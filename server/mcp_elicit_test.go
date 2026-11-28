@@ -236,6 +236,12 @@ func TestConfirmableActsChangeNothingOnNo(t *testing.T) {
 				if (n == 1) != answer.logged {
 					t.Errorf("%s: %d mcp.declined entries", answer.action, n)
 				}
+				// A closed question is no decline, but it is recorded with
+				// what the client sent (#1139).
+				f.s.db.QueryRow(`SELECT COUNT(*) FROM audit_log WHERE action = 'mcp.unanswered' AND detail = ?`, a.tool+" (action: cancel)").Scan(&n)
+				if (n == 1) != !answer.logged {
+					t.Errorf("%s: %d mcp.unanswered entries", answer.action, n)
+				}
 			}
 		})
 	}
@@ -457,5 +463,54 @@ func TestConfirmationTitleCannotEscapeTheFrame(t *testing.T) {
 	inside := msg[strings.Index(msg, "BEGIN UNTRUSTED CONTENT -----\n")+len("BEGIN UNTRUSTED CONTENT -----\n") : strings.LastIndex(msg, "\n-----")]
 	if strings.Contains(inside, "\n") || len([]rune(inside)) > len("Page: ")+120 {
 		t.Errorf("the title is not one short line: %q", inside)
+	}
+}
+
+// A retry that carries the question's state but no answer under its key is
+// what the Claude app sent in #1139: nothing runs, nothing is logged as a
+// decline, and the log says what came instead, so the next try shows whose
+// fault it is.
+func TestAnUnansweredConfirmationIsLoggedWithWhatCame(t *testing.T) {
+	f := newElicitFixture(t)
+	a := f.acts(t)["trash a tree"]
+	_, state := asked(t, elicitCall(t, f.s, f.tok, capsElicit, a.tool, a.args, "", "", false))
+	text, isErr := answered(t, elicitCall(t, f.s, f.tok, capsElicit, a.tool, a.args, state, "", false))
+	if isErr || a.done() || !strings.Contains(text, "closed the question") {
+		t.Fatalf("%v %q, done %v", isErr, text, a.done())
+	}
+	var detail string
+	f.s.db.QueryRow(`SELECT detail FROM audit_log WHERE action = 'mcp.unanswered'`).Scan(&detail)
+	if detail != a.tool+" (no answer sent)" {
+		t.Errorf("detail %q", detail)
+	}
+	var n int
+	f.s.db.QueryRow(`SELECT COUNT(*) FROM audit_log WHERE action = 'mcp.declined'`).Scan(&n)
+	if n != 0 {
+		t.Errorf("%d mcp.declined entries, want 0", n)
+	}
+}
+
+// The detail is the client's text, so it is cut short and kept to printable
+// ASCII: a client cannot write a line break or a page of text into the log.
+func TestUnansweredWhyCleansWhatTheClientSent(t *testing.T) {
+	raw := func(s string) json.RawMessage { return json.RawMessage(s) }
+	for _, c := range []struct {
+		in   map[string]json.RawMessage
+		want string
+	}{
+		{nil, "no answer sent"},
+		{map[string]json.RawMessage{"other": raw(`{}`), "b": raw(`{}`)}, "no answer under confirm; sent: b, other"},
+		{map[string]json.RawMessage{"a": nil, "b": nil, "c": nil, "d": nil}, "no answer under confirm; sent: a, b, c, …"},
+		{map[string]json.RawMessage{mcpConfirmKey: raw(`{"action":"cancel"}`)}, "action: cancel"},
+		{map[string]json.RawMessage{mcpConfirmKey: raw(`{}`)}, "answer has no action"},
+		{map[string]json.RawMessage{mcpConfirmKey: raw(`{"action":""}`)}, "action is empty"},
+		{map[string]json.RawMessage{mcpConfirmKey: raw(`{"action":true}`)}, "action is not text"},
+		{map[string]json.RawMessage{mcpConfirmKey: raw(`"accept"`)}, "answer is not an object"},
+		{map[string]json.RawMessage{mcpConfirmKey: raw(`{"action":"a\nb c"}`)}, "action: a?b?c"},
+		{map[string]json.RawMessage{mcpConfirmKey: raw(`{"action":"` + strings.Repeat("x", 40) + `"}`)}, "action: " + strings.Repeat("x", 24) + "…"},
+	} {
+		if got := unansweredWhy(c.in); got != c.want {
+			t.Errorf("%v: %q, want %q", c.in, got, c.want)
+		}
 	}
 }

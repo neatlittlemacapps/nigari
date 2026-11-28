@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -360,11 +361,70 @@ func (s *Server) confirmGate(u *user, name string, rawArgs json.RawMessage, a co
 	}
 	if answer.Action != "decline" && answer.Action != "accept" {
 		// Dismissed without a choice (cancel, or an answer that is none of
-		// the three): nobody said no, so the log says nothing.
+		// the three): nobody said no, so it is not logged as a decline. It is
+		// logged as unanswered, with what the client actually sent (#1139):
+		// the Claude app answered every question this way without ever
+		// showing it, and with nothing recorded, whether the app or nigari
+		// was at fault could only be guessed.
+		s.audit("agent", u.ID, u.Name+" (MCP)", "mcp.unanswered", a.PageID, ws, name+" ("+unansweredWhy(ask.responses)+")")
 		return true, "The person closed the question without answering. Nothing was changed. Ask them again only if they want this done.", nil
 	}
 	s.audit("agent", u.ID, u.Name+" (MCP)", "mcp.declined", a.PageID, ws, name)
 	return true, "The person declined. Nothing was changed. Do not try this again unless they ask for it.", nil
+}
+
+// unansweredWhy says, for the activity log, what a retry carried instead of
+// a yes or no: the action it sent under the question's key, or that none
+// came and which keys did. Everything here is the client's text, so it is cut
+// to printable ASCII and a few short words: a log line, not a channel.
+func unansweredWhy(responses map[string]json.RawMessage) string {
+	clean := func(s string) string {
+		var b strings.Builder
+		for _, r := range s {
+			if b.Len() >= 24 {
+				b.WriteString("…")
+				break
+			}
+			if r >= 0x21 && r <= 0x7e {
+				b.WriteRune(r)
+			} else {
+				b.WriteRune('?')
+			}
+		}
+		return b.String()
+	}
+	r, ok := responses[mcpConfirmKey]
+	if !ok {
+		if len(responses) == 0 {
+			return "no answer sent"
+		}
+		keys := make([]string, 0, len(responses))
+		for k := range responses {
+			keys = append(keys, clean(k))
+		}
+		sort.Strings(keys)
+		if len(keys) > 3 {
+			keys = append(keys[:3], "…")
+		}
+		return "no answer under " + mcpConfirmKey + "; sent: " + strings.Join(keys, ", ")
+	}
+	var answer struct {
+		Action any `json:"action"`
+	}
+	if json.Unmarshal(r, &answer) != nil {
+		return "answer is not an object"
+	}
+	switch v := answer.Action.(type) {
+	case nil:
+		return "answer has no action"
+	case string:
+		if v == "" {
+			return "action is empty"
+		}
+		return "action: " + clean(v)
+	default:
+		return "action is not text"
+	}
 }
 
 // ---- requestState ------------------------------------------------------------
