@@ -7,6 +7,28 @@ entries are not edited away.
 
 ---
 
+## 2026-11-28 — A closed confirmation is logged, with what the client sent
+
+#1139, changes the "No and cancel differ" point of the confirmations entry
+below. The Claude app declared it could ask, yet never showed nigari's
+question: the owner saw only Claude's own "Allow" prompt, and every retry came
+back as "closed without answering". With nothing logged, whether the app or
+nigari was at fault was a guess. nigari's shapes match the 2026-07-28 spec
+(`basic/patterns/mrtr`, `client/elicitation`).
+
+- *Chosen* (owner, option A): a closed question is logged as `mcp.unanswered`,
+  not `mcp.declined`, with the tool's name and what came instead: the action,
+  or that no answer arrived under `confirm` and which keys did. The client's
+  text is cut to 16 letters, digits and `_.-` per word, at most three keys,
+  so it fits the 60 characters the activity log shows and cannot fake the
+  line's punctuation. The activity log now says the detail of
+  `mcp.declined` and `mcp.unanswered` even when the entry names a page; it
+  used to show only the page, so the tool was never seen.
+- *Turned down*: waiting for the client without a log (still a guess);
+  treating cancel as yes (the question would protect nothing).
+
+---
+
 ## 2026-11-28 — The agent skill over MCP: one generator, no client declaration
 
 Spec 027, phase E (US4, plan D8).

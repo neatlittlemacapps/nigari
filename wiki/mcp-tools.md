@@ -205,8 +205,11 @@ untrusted-content frame, because people and agents wrote them.
   yes is refused and nothing changes.
 - A decline, or an accept with `confirm` false, changes nothing and is written
   to the activity log as `mcp.declined`, with the tool's name as detail.
-- Cancel (the question closed without an answer) changes nothing and is not
-  logged.
+- Cancel (the question closed without an answer) changes nothing. It is not a
+  decline, but it is written to the activity log as `mcp.unanswered`, with the
+  tool's name and what the client sent instead, e.g. `set_trashed: cancel`,
+  `set_trashed: nothing sent` or `set_trashed: other keys …`. That shows whether a client
+  that says it can ask actually showed the question.
 
 Legacy clients (the 2025 revisions) and 2026-07-28 clients without the
 capability get the old behaviour, unchanged. This is a safety net for the

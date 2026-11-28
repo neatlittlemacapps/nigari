@@ -989,6 +989,7 @@
   "used {date}": "benutzt {date}",
   "value": "Wert",
   "via {name}": "über {name}",
+  "got no answer when it asked to:": "bekam keine Antwort, als es fragte:",
   "was told no when it asked to:": "bekam ein Nein, als es fragte:",
   "with": "mit",
   "your password right now": "dein jetziges Passwort",

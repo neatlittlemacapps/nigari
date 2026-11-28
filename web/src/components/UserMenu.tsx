@@ -437,6 +437,9 @@ export function ActivityModal({ onClose, pageId, pageTitle }: { onClose: () => v
     // A person said no when an agent asked before something hard to undo
     // (spec 027, server/mcp_elicit.go). The detail is the tool's name.
     'mcp.declined': t('was told no when it asked to:'),
+    // The question was closed, or never shown, without a yes or no (#1139).
+    // The detail is the tool's name and what the client sent instead.
+    'mcp.unanswered': t('got no answer when it asked to:'),
   };
   // A database's views (spec 013, server/viewaudit.go): the entry's page is
   // the database, its detail the view's name ("Old → New" for a rename). Said
@@ -459,6 +462,10 @@ export function ActivityModal({ onClose, pageId, pageTitle }: { onClose: () => v
     // An edited comment (spec 017): the detail is the comment's id, which
     // means nothing to a reader, so only the page is named.
     if (e.action === 'comment.edit') return { text: `${e.actorName} ${t('edited a comment on')}`, namesDetail: true, comma: false };
+    // An agent's question that was declined or went unanswered: the detail
+    // (the tool, and for unanswered what the client sent instead, #1139) is
+    // the point of the entry, so it is said even when a page is named too.
+    if (e.action === 'mcp.declined' || e.action === 'mcp.unanswered') return { text: `${e.actorName} ${label[e.action]} “${e.detail.slice(0, 60)}”`, namesDetail: true, comma: true };
     if (viewLabel[e.action]) return { text: `${e.actorName}: ${viewLabel[e.action]} “${e.detail.slice(0, 60)}”`, namesDetail: true, comma: true };
     return { text: `${e.actorName} ${label[e.action] ?? e.action}`, namesDetail: false, comma: false };
   };
