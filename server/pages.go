@@ -1089,8 +1089,15 @@ func (s *Server) handleDeletePage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if r.URL.Query().Get("permanent") != "1" {
-		if _, err := s.trashTree(id); err != nil {
+		// Already in the trash is a success here: a stale tab (the page went
+		// along with its parent in another tab) asks for what is already done,
+		// and the sidebar and boards send this without checking first. An
+		// agent is told instead, because it reports what it did.
+		if _, err := s.trashTree(id); err != nil && !errors.Is(err, errAlreadyTrashed) {
 			httpError(w, treeErrStatus(err), err.Error())
+			return
+		} else if err != nil {
+			writeJSON(w, map[string]bool{"ok": true})
 			return
 		}
 		s.audit("human", requestUser(r).ID, requestUser(r).Name, "trash_page", id, s.pageWorkspace(id), "")
@@ -1287,9 +1294,12 @@ func (s *Server) restoreTree(id string) ([]string, error) {
 	if err := tx.Commit(); err != nil {
 		return nil, err
 	}
+	// The restore is committed: a page that fails to reindex is logged, not
+	// reported as a failed restore (the caller would retry and be told "not
+	// in the trash"), and the rest still get indexed and announced.
 	for _, pid := range back {
 		if err := s.reindexPage(pid); err != nil {
-			return nil, err
+			log.Printf("restore: reindex %s: %v", pid, err)
 		}
 	}
 	s.pagesChanged()

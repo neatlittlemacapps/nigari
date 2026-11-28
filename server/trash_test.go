@@ -147,9 +147,9 @@ func TestPreviewShowsATrashedPageAndRunsNothing(t *testing.T) {
 
 // The case that decides how the log is read. An agent trashed X on its own an
 // hour ago and restored it; today a person trashed X's parent, which took X
-// along, and X ended up in a batch of its own (here its trash time is moved
-// by hand: an agent's restore used to bring back only the parent, which is
-// how this happened until #1141), so restoring the parent leaves X behind. Everything logged ON X is the agent's: an old trashing and a restore.
+// along, and X ended up in a batch of its own, so restoring the parent left X
+// behind. Until #1141 an agent's restore of the parent alone did that; now
+// only data from before it can, so the test moves X's trash time by hand. Everything logged ON X is the agent's: an old trashing and a restore.
 // Neither put X where it is, and the entry must say nobody rather than blame
 // the agent. Recency would name the restore; any trashing on X would name the
 // hour-old one.
@@ -233,8 +233,12 @@ func TestAnAgentRestoresTheWholeBatch(t *testing.T) {
 	if !trashed(lone) {
 		t.Error("Hotel, trashed on its own earlier, came back with the batch")
 	}
-	// The browser's Restore answers the same, through the same function.
+	// The browser's Restore answers the same, through the same function. Its
+	// trash of a page already there stays a quiet success (a stale tab).
 	if rec := trashReq(t, s, "POST", "/api/pages/"+root+"/restore", cookie); rec.Code != 400 {
 		t.Errorf("browser restore of a live page: %d, want 400", rec.Code)
+	}
+	if rec := trashReq(t, s, "DELETE", "/api/pages/"+lone, cookie); rec.Code != 200 {
+		t.Errorf("browser trash of a page already in the trash: %d, want 200", rec.Code)
 	}
 }
