@@ -221,27 +221,30 @@ func (s *Server) mcpSetTrashed(pageID string, trashed *bool) (string, error) {
 		return "", fmt.Errorf("trashed is required (true to move to the trash, false to restore)")
 	}
 	if !*trashed {
-		return s.mcpRestorePage(pageID)
+		back, err := s.restoreTree(pageID)
+		if err != nil {
+			return "", treeErrForAgent(pageID, err)
+		}
+		return fmt.Sprintf("Restored page %s (and %s) from the trash", pageID, countWord(len(back)-1, "sub-page", "sub-pages")), nil
 	}
-	ids, err := subtreeIDs(s.db, pageID)
-	if err != nil || len(ids) == 0 {
-		return "", fmt.Errorf("page %q not found", pageID)
+	moved, err := s.trashTree(pageID)
+	if err != nil {
+		return "", treeErrForAgent(pageID, err)
 	}
-	idArgs := make([]any, len(ids))
-	for i, v := range ids {
-		idArgs[i] = v
+	return fmt.Sprintf("Moved page %s (and %s) to the trash", pageID, countWord(len(moved)-1, "sub-page", "sub-pages")), nil
+}
+
+// treeErrForAgent names the page in trashTree's and restoreTree's refusals.
+func treeErrForAgent(pageID string, err error) error {
+	switch {
+	case errors.Is(err, errTreeNotFound):
+		return fmt.Errorf("page %q not found", pageID)
+	case errors.Is(err, errAlreadyTrashed):
+		return fmt.Errorf("page %q is already in the trash; nothing was moved", pageID)
+	case errors.Is(err, errNotTrashed):
+		return fmt.Errorf("page %q is not in the trash", pageID)
 	}
-	ts := now()
-	if _, err := s.db.Exec(`UPDATE pages SET trashed_at = ?, updated_at = ? WHERE id IN (`+placeholders(len(ids))+`) AND trashed_at IS NULL`,
-		append([]any{ts, ts}, idArgs...)...); err != nil {
-		return "", err
-	}
-	s.db.Exec(`DELETE FROM pages_fts WHERE id IN (`+placeholders(len(ids))+`)`, idArgs...)
-	for _, pid := range ids {
-		s.collab.reset(pid)
-	}
-	s.pagesChanged()
-	return fmt.Sprintf("Moved page %s (and %d sub-pages) to trash", pageID, len(ids)-1), nil
+	return err
 }
 
 // --- links ------------------------------------------------------------------

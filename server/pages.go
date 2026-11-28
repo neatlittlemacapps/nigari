@@ -1088,11 +1088,16 @@ func (s *Server) handleDeletePage(w http.ResponseWriter, r *http.Request) {
 		httpError(w, 404, "page not found")
 		return
 	}
-	action := "trash_page"
-	if r.URL.Query().Get("permanent") == "1" {
-		action = "delete_page"
+	if r.URL.Query().Get("permanent") != "1" {
+		if _, err := s.trashTree(id); err != nil {
+			httpError(w, treeErrStatus(err), err.Error())
+			return
+		}
+		s.audit("human", requestUser(r).ID, requestUser(r).Name, "trash_page", id, s.pageWorkspace(id), "")
+		writeJSON(w, map[string]bool{"ok": true})
+		return
 	}
-	s.audit("human", requestUser(r).ID, requestUser(r).Name, action, id, s.pageWorkspace(id), "")
+	s.audit("human", requestUser(r).ID, requestUser(r).Name, "delete_page", id, s.pageWorkspace(id), "")
 	tx, err := s.db.Begin()
 	if err != nil {
 		httpError(w, 500, err.Error())
@@ -1113,35 +1118,23 @@ func (s *Server) handleDeletePage(w http.ResponseWriter, r *http.Request) {
 	for i, v := range ids {
 		idArgs[i] = v
 	}
-
-	if r.URL.Query().Get("permanent") == "1" {
-		// Explicitly clear extracted file text for the subtree: older DBs may
-		// predate the file_texts foreign key, so CASCADE can't be relied on.
-		if _, err := tx.Exec(`DELETE FROM file_texts WHERE page_id IN (`+placeholders(len(ids))+`)`, idArgs...); err != nil {
-			httpError(w, 500, err.Error())
-			return
-		}
-		// chunks_fts is virtual and knows no cascade — otherwise the passages of the
-		// deleted pages would stay in the search index and return hits on text that
-		// no longer exists.
-		if _, err := tx.Exec(`DELETE FROM chunks_fts WHERE chunk_id IN
-			(SELECT id FROM page_chunks WHERE page_id IN (`+placeholders(len(ids))+`))`, idArgs...); err != nil {
-			httpError(w, 500, err.Error())
-			return
-		}
-		if _, err := tx.Exec(`DELETE FROM pages WHERE id = ?`, id); err != nil {
-			httpError(w, 500, err.Error())
-			return
-		}
-	} else {
-		// One shared timestamp marks the batch, so restore can un-trash
-		// exactly the pages that were trashed together.
-		ts := now()
-		args := append([]any{ts, ts}, idArgs...)
-		if _, err := tx.Exec(`UPDATE pages SET trashed_at = ?, updated_at = ? WHERE id IN (`+placeholders(len(ids))+`) AND trashed_at IS NULL`, args...); err != nil {
-			httpError(w, 500, err.Error())
-			return
-		}
+	// Explicitly clear extracted file text for the subtree: older DBs may
+	// predate the file_texts foreign key, so CASCADE can't be relied on.
+	if _, err := tx.Exec(`DELETE FROM file_texts WHERE page_id IN (`+placeholders(len(ids))+`)`, idArgs...); err != nil {
+		httpError(w, 500, err.Error())
+		return
+	}
+	// chunks_fts is virtual and knows no cascade — otherwise the passages of the
+	// deleted pages would stay in the search index and return hits on text that
+	// no longer exists.
+	if _, err := tx.Exec(`DELETE FROM chunks_fts WHERE chunk_id IN
+		(SELECT id FROM page_chunks WHERE page_id IN (`+placeholders(len(ids))+`))`, idArgs...); err != nil {
+		httpError(w, 500, err.Error())
+		return
+	}
+	if _, err := tx.Exec(`DELETE FROM pages WHERE id = ?`, id); err != nil {
+		httpError(w, 500, err.Error())
+		return
 	}
 	if _, err := tx.Exec(`DELETE FROM pages_fts WHERE id IN (`+placeholders(len(ids))+`)`, idArgs...); err != nil {
 		httpError(w, 500, err.Error())
@@ -1151,6 +1144,77 @@ func (s *Server) handleDeletePage(w http.ResponseWriter, r *http.Request) {
 		httpError(w, 500, err.Error())
 		return
 	}
+	s.pagesGone(ids)
+	writeJSON(w, map[string]bool{"ok": true})
+}
+
+// Trash and restore, for the browser and for agents alike (#1141). The MCP
+// tool once had copies of its own: its restore brought back the page alone
+// and left every sub-page in the trash, its trash told no webhook and no open
+// board, and trashing a page already in the trash answered "Moved". One
+// function per direction keeps the two doors from drifting apart again.
+
+var (
+	errTreeNotFound   = errors.New("page not found")
+	errAlreadyTrashed = errors.New("page is already in the trash")
+	errNotTrashed     = errors.New("page is not in the trash")
+)
+
+// treeErrStatus is the HTTP status of trashTree's and restoreTree's errors.
+func treeErrStatus(err error) int {
+	switch {
+	case errors.Is(err, errTreeNotFound):
+		return 404
+	case errors.Is(err, errAlreadyTrashed), errors.Is(err, errNotTrashed):
+		return 400
+	}
+	return 500
+}
+
+// trashTree moves a page and its sub-pages to the trash and returns the ids
+// that moved, the page first. Sub-pages already in the trash keep their own
+// timestamp: one shared timestamp marks this batch, so restoreTree can
+// un-trash exactly the pages that were trashed together.
+func (s *Server) trashTree(id string) ([]string, error) {
+	tx, err := s.db.Begin()
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback()
+	var trashedAt sql.NullString
+	if err := tx.QueryRow(`SELECT trashed_at FROM pages WHERE id = ?`, id).Scan(&trashedAt); err == sql.ErrNoRows {
+		return nil, errTreeNotFound
+	} else if err != nil {
+		return nil, err
+	}
+	if trashedAt.Valid {
+		return nil, errAlreadyTrashed
+	}
+	ids, err := subtreeIDs(tx, id)
+	if err != nil {
+		return nil, err
+	}
+	moved, err := idsWhere(tx, ids, `trashed_at IS NULL`)
+	if err != nil {
+		return nil, err
+	}
+	ts := now()
+	args := append([]any{ts, ts}, anyArgs(moved)...)
+	if _, err := tx.Exec(`UPDATE pages SET trashed_at = ?, updated_at = ? WHERE id IN (`+placeholders(len(moved))+`)`, args...); err != nil {
+		return nil, err
+	}
+	if _, err := tx.Exec(`DELETE FROM pages_fts WHERE id IN (`+placeholders(len(moved))+`)`, anyArgs(moved)...); err != nil {
+		return nil, err
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, err
+	}
+	s.pagesGone(moved)
+	return moved, nil
+}
+
+// pagesGone tells everyone watching that pages were trashed or deleted.
+func (s *Server) pagesGone(ids []string) {
 	// Kick live editors of any page in the subtree so they don't keep
 	// editing a trashed/deleted page.
 	for _, pid := range ids {
@@ -1170,7 +1234,107 @@ func (s *Server) handleDeletePage(w http.ResponseWriter, r *http.Request) {
 	for _, pid := range ids {
 		s.fireWebhook("page.trashed", pid)
 	}
-	writeJSON(w, map[string]bool{"ok": true})
+}
+
+// restoreTree brings a page back out of the trash with every sub-page of the
+// same trash batch, and returns the ids that came back, the page first.
+// Sub-pages trashed separately (earlier) keep their own trashed_at and stay in
+// the trash. If the page's parent is gone or still in the trash, the page
+// comes back at the top level.
+func (s *Server) restoreTree(id string) ([]string, error) {
+	tx, err := s.db.Begin()
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback()
+
+	var parentID, trashedAt sql.NullString
+	err = tx.QueryRow(`SELECT parent_id, trashed_at FROM pages WHERE id = ?`, id).Scan(&parentID, &trashedAt)
+	if err == sql.ErrNoRows {
+		return nil, errTreeNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	if !trashedAt.Valid {
+		return nil, errNotTrashed
+	}
+	var newParent any
+	if parentID.Valid {
+		var alive int
+		if err := tx.QueryRow(`SELECT COUNT(*) FROM pages WHERE id = ? AND trashed_at IS NULL`, parentID.String).Scan(&alive); err != nil {
+			return nil, err
+		}
+		if alive > 0 {
+			newParent = parentID.String
+		}
+	}
+	ids, err := subtreeIDs(tx, id)
+	if err != nil {
+		return nil, err
+	}
+	back, err := idsWhere(tx, ids, `trashed_at = ?`, trashedAt.String)
+	if err != nil {
+		return nil, err
+	}
+	args := append([]any{now()}, anyArgs(back)...)
+	if _, err := tx.Exec(`UPDATE pages SET trashed_at = NULL, updated_at = ? WHERE id IN (`+placeholders(len(back))+`)`, args...); err != nil {
+		return nil, err
+	}
+	if _, err := tx.Exec(`UPDATE pages SET parent_id = ? WHERE id = ?`, newParent, id); err != nil {
+		return nil, err
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, err
+	}
+	for _, pid := range back {
+		if err := s.reindexPage(pid); err != nil {
+			return nil, err
+		}
+	}
+	s.pagesChanged()
+	// Same on the way back: a restored row has to reappear on an open board.
+	for _, pid := range back {
+		s.rowChanged(pid)
+	}
+	return back, nil
+}
+
+// idsWhere keeps the ids (in their order) whose page matches cond. ids is
+// never empty here: it always holds at least the page itself.
+func idsWhere(q querier, ids []string, cond string, condArgs ...any) ([]string, error) {
+	rows, err := q.Query(`SELECT id FROM pages WHERE `+cond+` AND id IN (`+placeholders(len(ids))+`)`, append(condArgs, anyArgs(ids)...)...)
+	if err != nil {
+		return nil, err
+	}
+	match := map[string]bool{}
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		match[id] = true
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	out := make([]string, 0, len(match))
+	for _, id := range ids {
+		if match[id] {
+			out = append(out, id)
+		}
+	}
+	return out, nil
+}
+
+func anyArgs(ids []string) []any {
+	out := make([]any, len(ids))
+	for i, v := range ids {
+		out[i] = v
+	}
+	return out
 }
 
 func (s *Server) handleRestorePage(w http.ResponseWriter, r *http.Request) {
@@ -1179,76 +1343,9 @@ func (s *Server) handleRestorePage(w http.ResponseWriter, r *http.Request) {
 		httpError(w, 404, "page not found")
 		return
 	}
-	tx, err := s.db.Begin()
-	if err != nil {
-		httpError(w, 500, err.Error())
+	if _, err := s.restoreTree(id); err != nil {
+		httpError(w, treeErrStatus(err), err.Error())
 		return
-	}
-	defer tx.Rollback()
-
-	var parentID sql.NullString
-	var trashedAt sql.NullString
-	err = tx.QueryRow(`SELECT parent_id, trashed_at FROM pages WHERE id = ?`, id).Scan(&parentID, &trashedAt)
-	if err == sql.ErrNoRows {
-		httpError(w, 404, "page not found")
-		return
-	}
-	if err != nil {
-		httpError(w, 500, err.Error())
-		return
-	}
-	if !trashedAt.Valid {
-		httpError(w, 400, "page is not in the trash")
-		return
-	}
-
-	// If the original parent is gone or still trashed, restore to top level.
-	var newParent any
-	if parentID.Valid {
-		var alive int
-		if err := tx.QueryRow(`SELECT COUNT(*) FROM pages WHERE id = ? AND trashed_at IS NULL`, parentID.String).Scan(&alive); err != nil {
-			httpError(w, 500, err.Error())
-			return
-		}
-		if alive > 0 {
-			newParent = parentID.String
-		}
-	}
-
-	ids, err := subtreeIDs(tx, id)
-	if err != nil {
-		httpError(w, 500, err.Error())
-		return
-	}
-	idArgs := make([]any, len(ids))
-	for i, v := range ids {
-		idArgs[i] = v
-	}
-	// Only un-trash pages from the same trash batch: descendants that were
-	// trashed separately (earlier) keep their own trashed_at and stay in the trash.
-	args := append([]any{now(), trashedAt.String}, idArgs...)
-	if _, err := tx.Exec(`UPDATE pages SET trashed_at = NULL, updated_at = ? WHERE trashed_at = ? AND id IN (`+placeholders(len(ids))+`)`, args...); err != nil {
-		httpError(w, 500, err.Error())
-		return
-	}
-	if _, err := tx.Exec(`UPDATE pages SET parent_id = ? WHERE id = ?`, newParent, id); err != nil {
-		httpError(w, 500, err.Error())
-		return
-	}
-	if err := tx.Commit(); err != nil {
-		httpError(w, 500, err.Error())
-		return
-	}
-	for _, pid := range ids {
-		if err := s.reindexPage(pid); err != nil {
-			httpError(w, 500, err.Error())
-			return
-		}
-	}
-	s.pagesChanged()
-	// Same on the way back: a restored row has to reappear on an open board.
-	for _, pid := range ids {
-		s.rowChanged(pid)
 	}
 	writeJSON(w, map[string]bool{"ok": true})
 }

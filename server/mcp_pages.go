@@ -1,7 +1,6 @@
 package server
 
 import (
-	"database/sql"
 	"encoding/json"
 	"fmt"
 	"strings"
@@ -330,25 +329,6 @@ func min(a, b int) int {
 }
 
 // --- Trash and favourites --------------------------------------------------
-
-// mcpRestorePage brings a page back out of the trash. The counterpart to
-// trash_page: without this tool an agent could neither judge nor undo the
-// consequences of its own deletion.
-func (s *Server) mcpRestorePage(pageID string) (string, error) {
-	var trashed sql.NullString
-	if err := s.db.QueryRow(`SELECT trashed_at FROM pages WHERE id = ?`, pageID).Scan(&trashed); err != nil {
-		return "", fmt.Errorf("page %q not found", pageID)
-	}
-	if !trashed.Valid {
-		return "", fmt.Errorf("page %q is not in the trash", pageID)
-	}
-	if _, err := s.db.Exec(`UPDATE pages SET trashed_at = NULL, updated_at = ? WHERE id = ?`, now(), pageID); err != nil {
-		return "", err
-	}
-	s.reindexPage(pageID)
-	s.pagesChanged()
-	return fmt.Sprintf("Restored page %s from the trash", pageID), nil
-}
 
 // mcpSetFavorite marks a page as a favourite (per user) or takes the mark
 // away.

@@ -147,8 +147,9 @@ func TestPreviewShowsATrashedPageAndRunsNothing(t *testing.T) {
 
 // The case that decides how the log is read. An agent trashed X on its own an
 // hour ago and restored it; today a person trashed X's parent, which took X
-// along, and an agent restored only the parent — so X is an entry of its own
-// now. Everything logged ON X is the agent's: an old trashing and a restore.
+// along, and X ended up in a batch of its own (here its trash time is moved
+// by hand: an agent's restore used to bring back only the parent, which is
+// how this happened until #1141), so restoring the parent leaves X behind. Everything logged ON X is the agent's: an old trashing and a restore.
 // Neither put X where it is, and the entry must say nobody rather than blame
 // the agent. Recency would name the restore; any trashing on X would name the
 // hour-old one.
@@ -173,6 +174,9 @@ func TestTrashNamesNobodyItCannotPlace(t *testing.T) {
 	if rec := trashReq(t, s, "DELETE", "/api/pages/"+parent, cookie); rec.Code != 200 {
 		t.Fatalf("person trashes the parent: %d", rec.Code)
 	}
+	if _, err := s.db.Exec(`UPDATE pages SET trashed_at = ? WHERE id = ?`, time.Now().UTC().Add(-time.Minute).Format(time.RFC3339Nano), x); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := callTool(t, s, agent, "set_trashed", `{"page_id":"`+parent+`","trashed":false}`); err != nil {
 		t.Fatal(err)
 	}
@@ -183,5 +187,54 @@ func TestTrashNamesNobodyItCannotPlace(t *testing.T) {
 	}
 	if m.TrashedBy != "" || m.TrashedByAgent {
 		t.Errorf("by=%q agent=%v — nothing on X put it there; want nobody named", m.TrashedBy, m.TrashedByAgent)
+	}
+}
+
+// An agent's restore brings back what went to the trash together, as the
+// browser's Restore does (#1141): it used to bring back the page alone, and an
+// agent undoing its own trash got an empty page. A sub-page trashed on its own
+// earlier stays in the trash. Trashing a page already in the trash is refused
+// instead of reported as moved.
+func TestAnAgentRestoresTheWholeBatch(t *testing.T) {
+	s := testServer(t)
+	uid, cookie := signedIn(t, s, "trash-batch@example.test")
+	ws := s.firstWorkspaceOf(t, uid)
+	root := s.makePage(t, ws, uid, "", "Demo trip", `{}`)
+	a := s.makePage(t, ws, uid, root, "Flights", `{}`)
+	b := s.makePage(t, ws, uid, a, "Seats", `{}`)
+	lone := s.makePage(t, ws, uid, root, "Hotel", `{}`)
+	agent := &user{ID: uid, Name: "Test"}
+	trashed := func(id string) bool {
+		var at *string
+		s.db.QueryRow(`SELECT trashed_at FROM pages WHERE id = ?`, id).Scan(&at)
+		return at != nil
+	}
+
+	if _, err := callTool(t, s, agent, "set_trashed", `{"page_id":"`+lone+`","trashed":true}`); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(2 * time.Millisecond) // a batch of its own
+	out, err := callTool(t, s, agent, "set_trashed", `{"page_id":"`+root+`","trashed":true}`)
+	if err != nil || !strings.Contains(out, "(and 2 sub-pages)") {
+		t.Fatalf("trash: %q %v, want 2 sub-pages moved (Hotel was already in the trash)", out, err)
+	}
+	if _, err := callTool(t, s, agent, "set_trashed", `{"page_id":"`+root+`","trashed":true}`); err == nil || !strings.Contains(err.Error(), "already in the trash") {
+		t.Errorf("second trash: %v, want 'already in the trash'", err)
+	}
+	out, err = callTool(t, s, agent, "set_trashed", `{"page_id":"`+root+`","trashed":false}`)
+	if err != nil || !strings.Contains(out, "(and 2 sub-pages)") {
+		t.Fatalf("restore: %q %v", out, err)
+	}
+	for _, id := range []string{root, a, b} {
+		if trashed(id) {
+			t.Errorf("%s still in the trash after the agent's restore", id)
+		}
+	}
+	if !trashed(lone) {
+		t.Error("Hotel, trashed on its own earlier, came back with the batch")
+	}
+	// The browser's Restore answers the same, through the same function.
+	if rec := trashReq(t, s, "POST", "/api/pages/"+root+"/restore", cookie); rec.Code != 400 {
+		t.Errorf("browser restore of a live page: %d, want 400", rec.Code)
 	}
 }

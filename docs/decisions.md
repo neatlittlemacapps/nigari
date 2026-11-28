@@ -7,6 +7,38 @@ entries are not edited away.
 
 ---
 
+## 2026-11-28 — Trash and restore are one function each, for the browser and for agents
+
+#1141. `set_trashed` had its own copies: its restore brought back the page
+alone (its sub-pages stayed in the trash), its trash told no webhook and no
+open board, and trashing a page already in the trash answered "Moved". The
+wiki had documented the restore as a known asymmetry.
+
+- *Chosen*: `trashTree` and `restoreTree` (`server/pages.go`), called by the
+  REST handlers and by `mcpSetTrashed`, as `.claude/rules/mcp.md` asks. A page
+  already in the trash is refused with 400 / "already in the trash" on both
+  doors.
+- *Turned down*: copying the batch rule into the MCP path (the drift this
+  fixes); keeping the asymmetry documented (an agent undoing its own trash got
+  an empty page).
+
+---
+
+## 2026-11-28 — The Claude app's confirmations: no special case for one client
+
+The activity log proved it (#1139): the Claude app declares it can ask, then
+answers nigari's question with `cancel` without showing it. So the four
+confirmable acts end in "closed without answering" from that app.
+
+- *Chosen* (owner, option A): leave nigari as it is; those four acts are done
+  in the browser for now, and the owner reports the app's behaviour to
+  Anthropic.
+- *Turned down*: treating the Claude app as a client that cannot ask (B). It
+  would switch the protection off for the client used most, and leave a
+  client-name special case to remember and remove.
+
+---
+
 ## 2026-11-28 — A closed confirmation is logged, with what the client sent
 
 #1139, changes the "No and cancel differ" point of the confirmations entry
