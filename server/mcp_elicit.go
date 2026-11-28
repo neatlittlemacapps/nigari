@@ -366,7 +366,7 @@ func (s *Server) confirmGate(u *user, name string, rawArgs json.RawMessage, a co
 		// the Claude app answered every question this way without ever
 		// showing it, and with nothing recorded, whether the app or nigari
 		// was at fault could only be guessed.
-		s.audit("agent", u.ID, u.Name+" (MCP)", "mcp.unanswered", a.PageID, ws, name+" ("+unansweredWhy(ask.responses)+")")
+		s.audit("agent", u.ID, u.Name+" (MCP)", "mcp.unanswered", a.PageID, ws, name+": "+unansweredWhy(ask.responses))
 		return true, "The person closed the question without answering. Nothing was changed. Ask them again only if they want this done.", nil
 	}
 	s.audit("agent", u.ID, u.Name+" (MCP)", "mcp.declined", a.PageID, ws, name)
@@ -375,17 +375,20 @@ func (s *Server) confirmGate(u *user, name string, rawArgs json.RawMessage, a co
 
 // unansweredWhy says, for the activity log, what a retry carried instead of
 // a yes or no: the action it sent under the question's key, or that none
-// came and which keys did. Everything here is the client's text, so it is cut
-// to printable ASCII and a few short words: a log line, not a channel.
+// came and which keys did. Everything here is the client's text, so each word
+// is cut to 16 letters, digits and "_.-" (anything else becomes "?"), and at
+// most three keys are named: a log line, not a channel, and no word can fake
+// the line's own punctuation. It stays short because the activity log shows
+// 60 characters of a detail.
 func unansweredWhy(responses map[string]json.RawMessage) string {
 	clean := func(s string) string {
 		var b strings.Builder
 		for _, r := range s {
-			if b.Len() >= 24 {
-				b.WriteString("…")
+			if b.Len() >= 16 {
+				b.WriteString("...")
 				break
 			}
-			if r >= 0x21 && r <= 0x7e {
+			if r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || r == '_' || r == '.' || r == '-' {
 				b.WriteRune(r)
 			} else {
 				b.WriteRune('?')
@@ -396,7 +399,7 @@ func unansweredWhy(responses map[string]json.RawMessage) string {
 	r, ok := responses[mcpConfirmKey]
 	if !ok {
 		if len(responses) == 0 {
-			return "no answer sent"
+			return "nothing sent"
 		}
 		keys := make([]string, 0, len(responses))
 		for k := range responses {
@@ -404,26 +407,26 @@ func unansweredWhy(responses map[string]json.RawMessage) string {
 		}
 		sort.Strings(keys)
 		if len(keys) > 3 {
-			keys = append(keys[:3], "…")
+			keys = append(keys[:3], "...")
 		}
-		return "no answer under " + mcpConfirmKey + "; sent: " + strings.Join(keys, ", ")
+		return "other keys " + strings.Join(keys, " ")
 	}
 	var answer struct {
 		Action any `json:"action"`
 	}
 	if json.Unmarshal(r, &answer) != nil {
-		return "answer is not an object"
+		return "not an object"
 	}
 	switch v := answer.Action.(type) {
 	case nil:
-		return "answer has no action"
+		return "no action"
 	case string:
 		if v == "" {
-			return "action is empty"
+			return "empty action"
 		}
-		return "action: " + clean(v)
+		return clean(v)
 	default:
-		return "action is not text"
+		return "action not text"
 	}
 }
 

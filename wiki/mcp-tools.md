@@ -207,8 +207,8 @@ untrusted-content frame, because people and agents wrote them.
   to the activity log as `mcp.declined`, with the tool's name as detail.
 - Cancel (the question closed without an answer) changes nothing. It is not a
   decline, but it is written to the activity log as `mcp.unanswered`, with the
-  tool's name and what the client sent instead, e.g. `set_trashed (action:
-  cancel)` or `set_trashed (no answer sent)`. That shows whether a client
+  tool's name and what the client sent instead, e.g. `set_trashed: cancel`,
+  `set_trashed: nothing sent` or `set_trashed: other keys …`. That shows whether a client
   that says it can ask actually showed the question.
 
 Legacy clients (the 2025 revisions) and 2026-07-28 clients without the

@@ -462,6 +462,10 @@ export function ActivityModal({ onClose, pageId, pageTitle }: { onClose: () => v
     // An edited comment (spec 017): the detail is the comment's id, which
     // means nothing to a reader, so only the page is named.
     if (e.action === 'comment.edit') return { text: `${e.actorName} ${t('edited a comment on')}`, namesDetail: true, comma: false };
+    // An agent's question that was declined or went unanswered: the detail
+    // (the tool, and for unanswered what the client sent instead, #1139) is
+    // the point of the entry, so it is said even when a page is named too.
+    if (e.action === 'mcp.declined' || e.action === 'mcp.unanswered') return { text: `${e.actorName} ${label[e.action]} “${e.detail.slice(0, 60)}”`, namesDetail: true, comma: true };
     if (viewLabel[e.action]) return { text: `${e.actorName}: ${viewLabel[e.action]} “${e.detail.slice(0, 60)}”`, namesDetail: true, comma: true };
     return { text: `${e.actorName} ${label[e.action] ?? e.action}`, namesDetail: false, comma: false };
   };

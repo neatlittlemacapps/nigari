@@ -19,7 +19,11 @@ nigari was at fault was a guess. nigari's shapes match the 2026-07-28 spec
 - *Chosen* (owner, option A): a closed question is logged as `mcp.unanswered`,
   not `mcp.declined`, with the tool's name and what came instead: the action,
   or that no answer arrived under `confirm` and which keys did. The client's
-  text is cut to 24 printable ASCII characters per word, at most three keys.
+  text is cut to 16 letters, digits and `_.-` per word, at most three keys,
+  so it fits the 60 characters the activity log shows and cannot fake the
+  line's punctuation. The activity log now says the detail of
+  `mcp.declined` and `mcp.unanswered` even when the entry names a page; it
+  used to show only the page, so the tool was never seen.
 - *Turned down*: waiting for the client without a log (still a guess);
   treating cancel as yes (the question would protect nothing).
 

@@ -238,7 +238,7 @@ func TestConfirmableActsChangeNothingOnNo(t *testing.T) {
 				}
 				// A closed question is no decline, but it is recorded with
 				// what the client sent (#1139).
-				f.s.db.QueryRow(`SELECT COUNT(*) FROM audit_log WHERE action = 'mcp.unanswered' AND detail = ?`, a.tool+" (action: cancel)").Scan(&n)
+				f.s.db.QueryRow(`SELECT COUNT(*) FROM audit_log WHERE action = 'mcp.unanswered' AND detail = ?`, a.tool+": cancel").Scan(&n)
 				if (n == 1) != !answer.logged {
 					t.Errorf("%s: %d mcp.unanswered entries", answer.action, n)
 				}
@@ -480,7 +480,7 @@ func TestAnUnansweredConfirmationIsLoggedWithWhatCame(t *testing.T) {
 	}
 	var detail string
 	f.s.db.QueryRow(`SELECT detail FROM audit_log WHERE action = 'mcp.unanswered'`).Scan(&detail)
-	if detail != a.tool+" (no answer sent)" {
+	if detail != a.tool+": nothing sent" {
 		t.Errorf("detail %q", detail)
 	}
 	var n int
@@ -498,16 +498,18 @@ func TestUnansweredWhyCleansWhatTheClientSent(t *testing.T) {
 		in   map[string]json.RawMessage
 		want string
 	}{
-		{nil, "no answer sent"},
-		{map[string]json.RawMessage{"other": raw(`{}`), "b": raw(`{}`)}, "no answer under confirm; sent: b, other"},
-		{map[string]json.RawMessage{"a": nil, "b": nil, "c": nil, "d": nil}, "no answer under confirm; sent: a, b, c, …"},
-		{map[string]json.RawMessage{mcpConfirmKey: raw(`{"action":"cancel"}`)}, "action: cancel"},
-		{map[string]json.RawMessage{mcpConfirmKey: raw(`{}`)}, "answer has no action"},
-		{map[string]json.RawMessage{mcpConfirmKey: raw(`{"action":""}`)}, "action is empty"},
-		{map[string]json.RawMessage{mcpConfirmKey: raw(`{"action":true}`)}, "action is not text"},
-		{map[string]json.RawMessage{mcpConfirmKey: raw(`"accept"`)}, "answer is not an object"},
-		{map[string]json.RawMessage{mcpConfirmKey: raw(`{"action":"a\nb c"}`)}, "action: a?b?c"},
-		{map[string]json.RawMessage{mcpConfirmKey: raw(`{"action":"` + strings.Repeat("x", 40) + `"}`)}, "action: " + strings.Repeat("x", 24) + "…"},
+		{nil, "nothing sent"},
+		{map[string]json.RawMessage{"other": raw(`{}`), "b": raw(`{}`)}, "other keys b other"},
+		{map[string]json.RawMessage{"a": nil, "b": nil, "c": nil, "d": nil}, "other keys a b c ..."},
+		{map[string]json.RawMessage{mcpConfirmKey: raw(`{"action":"cancel"}`)}, "cancel"},
+		{map[string]json.RawMessage{mcpConfirmKey: raw(`{}`)}, "no action"},
+		{map[string]json.RawMessage{mcpConfirmKey: raw(`{"action":""}`)}, "empty action"},
+		{map[string]json.RawMessage{mcpConfirmKey: raw(`{"action":true}`)}, "action not text"},
+		{map[string]json.RawMessage{mcpConfirmKey: raw(`"accept"`)}, "not an object"},
+		// A key cannot imitate the line's punctuation (code review).
+		{map[string]json.RawMessage{"x);declined:a": nil}, "other keys x??declined?a"},
+		{map[string]json.RawMessage{mcpConfirmKey: raw(`{"action":"a\\nb cé"}`)}, "a?nb?c?"},
+		{map[string]json.RawMessage{mcpConfirmKey: raw(`{"action":"` + strings.Repeat("x", 40) + `"}`)}, strings.Repeat("x", 16) + "..."},
 	} {
 		if got := unansweredWhy(c.in); got != c.want {
 			t.Errorf("%v: %q, want %q", c.in, got, c.want)
