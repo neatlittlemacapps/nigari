@@ -253,13 +253,12 @@ What an agent should know before using it:
 
 - **There is no permanent deletion over MCP.** No tool in the catalogue deletes
   a page for good. That act belongs to a person in the browser.
-- **`set_trashed` with `trashed: false` restores only the page you name.** It
-  does not bring the subtree with it, and it leaves the parent link pointing at
-  the trashed parent. The page is not stranded (the sidebar draws any page
-  whose parent is not visible at the top level), but it slides back underneath
-  as soon as that parent is restored, which the **Restore** button in the
-  sidebar never does, because that one clears the parent link. Restore from the
-  top of the subtree downwards, or use the browser.
+- **`set_trashed` works as the browser's Trash does.** `trashed: true` takes
+  the whole subtree; `trashed: false` brings back the page with every sub-page
+  that went to the trash with it, and puts the page at the top level if its
+  parent is gone or still in the trash, as the **Restore** button does. A page
+  already in the trash is refused ("already in the trash; nothing was
+  moved") rather than reported as moved.
 - **A trashed page can still be read**: `get_page` returns it. Not with
   `include_children` (or `recursive`): that form walks the subtree and answers
   *page "…" not found* for a page in the trash.

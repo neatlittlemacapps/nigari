@@ -900,15 +900,17 @@ keeps existing either way. See [Trash and recovery](trash-and-recovery.md).
 A client that can ask its person is asked before a page with live sub-pages is
 trashed; see [Confirmations](#confirmations).
 
-The two directions are not mirror images. **Trashing takes the whole sub-tree**
-and reports how many went with it:
-`Moved page <id> (and N sub-pages) to trash`. **Restoring brings back only the
-page you named**: its sub-pages stay in the trash, and if its parent is still
-trashed the restored page has no visible place in the tree. Restore the parent
-first, or restore the page in the browser, where the whole batch comes back.
+Both directions work as they do in the browser, through the same functions.
+**Trashing takes the whole sub-tree** and reports how many went with it:
+`Moved page <id> (and N sub-pages) to the trash`. **Restoring brings back the
+page with every sub-page that went to the trash with it**:
+`Restored page <id> (and N sub-pages) from the trash`. A sub-page trashed on
+its own, earlier, stays in the trash. If the page's parent is gone or still
+in the trash, the page comes back at the top level.
 
 Errors: `trashed is required (true to move to the trash, false to restore)`;
-`page "…" not found`; `page "…" is not in the trash`.
+`page "…" not found`; `page "…" is already in the trash; nothing was moved`;
+`page "…" is not in the trash`.
 
 ### save_as_template
 
