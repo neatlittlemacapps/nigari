@@ -14,14 +14,16 @@ entries are not edited away.
 
 - *Chosen*: `agentAuditEntry` (`server/mcp_auditentry.go`) files `set_trashed`
   as `trash_page` or `restore_page` and `create_page`/`create_database` as
-  `create_page` on the new page with no detail, so the log links it by title.
+  `create_page` on the new page, so the log links it by title. The detail is
+  the page's title, as a person's entry carries; the reply's sub-page count
+  is dropped, as a person's trash entry has none.
   A person's restore is now logged too (`restore_page`); it never was. The
   trash's "who put it there" still reads the old `set_trashed` entries.
 - *Turned down*: wording keyed on the tool name in `UserMenu.tsx` alone. It
   could not tell a trash from a restore without parsing the reply text, and a
   new page would still have no link.
-- *Left for later*: other tools without a page (`import_url`,
-  `save_as_template`, `create_rows`) keep the generic entry.
+- *Left for later*: other tools that make pages (`import_url`,
+  `duplicate_page`, `save_as_template`, `create_rows`) keep the generic entry.
 
 ---
 

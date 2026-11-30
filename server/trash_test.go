@@ -323,7 +323,8 @@ func TestARowWaitsForItsDatabase(t *testing.T) {
 
 // An agent's acts read in the activity log as a person's do (#1142): a trash
 // and a restore told apart, and a new page or database named by the page
-// itself rather than by the tool's reply.
+// itself rather than by the tool's reply, with its title as the detail so the
+// entry still names it once the page is deleted for good.
 func TestTheLogSaysWhatAnAgentDid(t *testing.T) {
 	s := testServer(t)
 	uid, cookie := signedIn(t, s, "agent-log@example.test")
@@ -344,32 +345,34 @@ func TestTheLogSaysWhatAnAgentDid(t *testing.T) {
 	if page == "" {
 		t.Fatalf("no id read from %q", out)
 	}
-	if e := last(); e != (entry{"create_page", page, ""}) {
-		t.Errorf("agent's new page logged as %+v, want create_page on the page itself with no detail", e)
+	if e := last(); e != (entry{"create_page", page, `Packing "with id" list`}) {
+		t.Errorf("agent's new page logged as %+v, want create_page on the page itself with its title", e)
 	}
 	out, err = callTool(t, s, agent, "create_database", `{"title":"Trips","workspace_id":"`+ws+`"}`)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if e, db := last(), createdID(out); db == "" || e != (entry{"create_page", db, ""}) {
+	if e, db := last(), createdID(out); db == "" || e != (entry{"create_page", db, "Trips"}) {
 		t.Errorf("agent's new database logged as %+v (reply %q)", e, out)
 	}
 
 	if _, err := callTool(t, s, agent, "set_trashed", `{"page_id":"`+page+`","trashed":true}`); err != nil {
 		t.Fatal(err)
 	}
-	if e := last(); e != (entry{"trash_page", page, ""}) {
+	if e := last(); e != (entry{"trash_page", page, `Packing "with id" list`}) {
 		t.Errorf("agent's trash logged as %+v", e)
 	}
 	if _, err := callTool(t, s, agent, "set_trashed", `{"page_id":"`+page+`","trashed":false}`); err != nil {
 		t.Fatal(err)
 	}
-	if e := last(); e != (entry{"restore_page", page, ""}) {
+	if e := last(); e != (entry{"restore_page", page, `Packing "with id" list`}) {
 		t.Errorf("agent's restore logged as %+v", e)
 	}
 
 	// A person's restore is logged too, with the same action.
-	trashReq(t, s, "DELETE", "/api/pages/"+page, cookie)
+	if rec := trashReq(t, s, "DELETE", "/api/pages/"+page, cookie); rec.Code != 200 {
+		t.Fatalf("browser trash: %d", rec.Code)
+	}
 	if rec := trashReq(t, s, "POST", "/api/pages/"+page+"/restore", cookie); rec.Code != 200 {
 		t.Fatalf("browser restore: %d", rec.Code)
 	}
@@ -383,11 +386,12 @@ func TestTheLogSaysWhatAnAgentDid(t *testing.T) {
 func TestCreatedIDReadsBothReplies(t *testing.T) {
 	id := "0123456789abcdef0123456789abcdef"
 	for reply, want := range map[string]string{
-		`Created page "Trip" with id ` + id + ` (path: /p/` + id + `)`:           id,
-		`Created database "Trips" with id ` + id:                                 id,
-		`Created page ` + id + ` from template fedcba9876543210fedcba9876543210`: id,
-		`Created page "a\" with id ` + id + `" with id ` + "f" + id[1:]:          "f" + id[1:],
-		`Moved page ` + id + ` to the trash`:                                     "",
+		`Created page "Trip" with id ` + id + ` (path: /p/` + id + `)`:                                                       id,
+		`Created database "Trips" with id ` + id:                                                                             id,
+		`Created page ` + id + ` from template fedcba9876543210fedcba9876543210`:                                             id,
+		`Created row ` + id + ` in database fedcba9876543210fedcba9876543210 from template fedcba9876543210fedcba9876543210`: id,
+		`Created page "a\" with id ` + id + `" with id ` + "f" + id[1:]:                                                      "f" + id[1:],
+		`Moved page ` + id + ` to the trash`:                                                                                 "",
 	} {
 		if got := createdID(reply); got != want {
 			t.Errorf("createdID(%q) = %q, want %q", reply, got, want)

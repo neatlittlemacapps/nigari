@@ -1558,7 +1558,11 @@ func (s *Server) mcpCallAsk(u *user, name string, rawArgs json.RawMessage, publi
 			ownAudit = false
 		}
 		if name != "working_on" && name != "note" && name != "set_properties" && !ownAudit {
-			action, pageID, detail := agentAuditEntry(name, args.PageID, args.Trashed, result)
+			action, pageID, detail, asAct := agentAuditEntry(name, args.PageID, args.Trashed, result)
+			if asAct {
+				// The page's title, as a person's entry for the same act carries.
+				s.db.QueryRow(`SELECT title FROM pages WHERE id = ?`, pageID).Scan(&detail)
+			}
 			ws := s.pageWorkspace(pageID)
 			if ws == "" {
 				ws = s.mcpAuditWorkspace(u, name, parentID, args.DatabaseID, args.TemplateID, args.WorkspaceID, result)
