@@ -7,6 +7,24 @@ entries are not edited away.
 
 ---
 
+## 2026-11-30 — An agent's trash, restore and new pages are logged as the act
+
+#1142, seen on the owner's instance: an agent's trash and restore both read
+`set_trashed`, and a new page read as the tool's reply with its id in it.
+
+- *Chosen*: `agentAuditEntry` (`server/mcp_auditentry.go`) files `set_trashed`
+  as `trash_page` or `restore_page` and `create_page`/`create_database` as
+  `create_page` on the new page with no detail, so the log links it by title.
+  A person's restore is now logged too (`restore_page`); it never was. The
+  trash's "who put it there" still reads the old `set_trashed` entries.
+- *Turned down*: wording keyed on the tool name in `UserMenu.tsx` alone. It
+  could not tell a trash from a restore without parsing the reply text, and a
+  new page would still have no link.
+- *Left for later*: other tools without a page (`import_url`,
+  `save_as_template`, `create_rows`) keep the generic entry.
+
+---
+
 ## 2026-11-30 — A page waits in the trash until its parent is restored
 
 #1143, found by `/code-review` on #1141. Restoring a page whose parent was

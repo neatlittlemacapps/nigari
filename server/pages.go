@@ -1385,7 +1385,8 @@ func (s *Server) handleRestorePage(w http.ResponseWriter, r *http.Request) {
 		httpError(w, 404, "page not found")
 		return
 	}
-	if _, err := s.restoreTree(id); err != nil {
+	_, err := s.restoreTree(id)
+	if err != nil {
 		var pt *parentTrashedError
 		if errors.As(err, &pt) {
 			// The browser names the parent in the reader's own language.
@@ -1395,6 +1396,10 @@ func (s *Server) handleRestorePage(w http.ResponseWriter, r *http.Request) {
 		httpError(w, treeErrStatus(err), err.Error())
 		return
 	}
+	// A restore was never logged, so the log showed a page going to the trash
+	// and then simply being there again (#1142). An agent's restore is logged
+	// with the same action (agentAuditEntry).
+	s.audit("human", requestUser(r).ID, requestUser(r).Name, "restore_page", id, s.pageWorkspace(id), "")
 	writeJSON(w, map[string]bool{"ok": true})
 }
 

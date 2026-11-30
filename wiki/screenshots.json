@@ -732,7 +732,7 @@
         }
       ],
       "takenAt": {
-        "web/src/components/UserMenu.tsx": "890292b68268",
+        "web/src/components/UserMenu.tsx": "dae06fd7775b",
         "web/src/tokens.css": "8d21b71b2e0e",
         "web/src/theme.css": "3feaedbcede5"
       },
@@ -768,7 +768,7 @@
       ],
       "takenAt": {
         "server/users.go": "d9b1488e2ecf",
-        "web/src/components/UserMenu.tsx": "890292b68268",
+        "web/src/components/UserMenu.tsx": "dae06fd7775b",
         "web/src/components/AccountAdmin.tsx": "45466365ea7d",
         "web/src/tokens.css": "8d21b71b2e0e",
         "web/src/theme.css": "3feaedbcede5"
@@ -839,7 +839,7 @@
       ],
       "takenAt": {
         "web/src/components/AgentConnect.tsx": "f782d67997ca",
-        "server/mcp.go": "1cc1aa111a84",
+        "server/mcp.go": "04949cbc9611",
         "web/src/tokens.css": "8d21b71b2e0e",
         "web/src/theme.css": "3feaedbcede5"
       },

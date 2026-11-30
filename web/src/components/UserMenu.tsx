@@ -419,6 +419,9 @@ export function ActivityModal({ onClose, pageId, pageTitle }: { onClose: () => v
     edit_content: t('changed'),
     write_content: t('changed'),
     trash_page: t('moved to trash'),
+    // Logged since #1142, for a person and an agent alike: before, a page went
+    // to the trash in the log and was simply back again later.
+    restore_page: t('restored from trash'),
     delete_page: t('permanently deleted'),
     upload_file: t('uploaded a file to'),
     disable_user: t('deactivated the account:'),

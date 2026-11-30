@@ -373,7 +373,10 @@ func TestAnAgentsNewPageIsLoggedWhereItLives(t *testing.T) {
 	}
 	for _, title := range titles {
 		var ws string
-		f.s.db.QueryRow(`SELECT COALESCE(workspace_id, '') FROM audit_log WHERE detail LIKE ?`, "%"+title+"%").Scan(&ws)
+		// The entry names the new page itself since #1142 (its detail is empty):
+		// found through the page, not through the reply text.
+		f.s.db.QueryRow(`SELECT COALESCE(a.workspace_id, '') FROM audit_log a JOIN pages p ON p.id = a.page_id
+			WHERE a.action = 'create_page' AND p.title = ?`, title).Scan(&ws)
 		if ws != away {
 			t.Errorf("%q is logged in %q, not where it was made", title, ws)
 		}

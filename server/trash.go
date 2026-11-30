@@ -21,9 +21,11 @@ import (
 // the answer is only found on the page somebody actually threw away — which is
 // the entry the sidebar shows. Two things keep it from naming the wrong one:
 //
-//   - Only trashings count. set_trashed is also the tool that restores, and a
-//     restore is logged under the same name; its entry carries the tool's
-//     answer, and only a trashing answers "Moved page …" (mcpSetTrashed).
+//   - Only trashings count. Since #1142 an agent's trashing is logged as
+//     trash_page, like a person's, and its restore as restore_page. Entries
+//     from before that carry the tool's name, set_trashed, for both
+//     directions; of those only a trashing's detail reads "Moved page …"
+//     (mcpSetTrashed), so they still count.
 //   - It is matched by TIME, not by recency. The trashing that put a page where
 //     it is now happened at its trashed_at, give or take the moment between
 //     writing the log line and the row. An older trashing of the same page —

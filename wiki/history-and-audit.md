@@ -182,10 +182,10 @@ tail. An instance where nothing has happened says *Nothing has happened yet.*
 
 | Wording in the log | What happened |
 | --- | --- |
-| created | a page was created; the detail is its title |
+| created | a page or database was created, by a person or an agent; the entry links the new page by its title |
 | changed | a page's title, icon, cover, description, visibility or tags was changed over MCP (`update_page`) |
 | uploaded a file to | a file was attached over MCP |
-| moved to trash / permanently deleted | a page was trashed or deleted for good from the browser or the API |
+| moved to trash / restored from trash / permanently deleted | a page was trashed, restored or deleted for good, from the browser, the API or by an agent (`set_trashed`); deleting for good is the browser's alone |
 | started working on: / finished working on: | an agent checked in or out of a page, with its own note as the detail |
 | deactivated the account: / reactivated the account: / deleted the account: | account administration |
 | deleted the workspace: / took over the workspace: / adopted the ownerless workspace: | workspace lifecycle |
@@ -201,7 +201,7 @@ page's body.
 Beyond the table, more events are recorded than have wording of their own, and
 those rows show the raw action name instead of a sentence. Among them:
 `write_content`, which is how **an agent writing a page's body** appears;
-trashing or restoring a page over MCP; importing a Markdown file or an archive;
+importing a Markdown file or an archive;
 exporting or importing a whole workspace; creating a workspace from a blueprint;
 signing in from the desktop app; approving an agent over OAuth; creating and
 deleting webhooks; changing a workspace's agent access or its rules; and
@@ -211,8 +211,11 @@ it any more.
 
 **Every mutating call an agent makes is one entry**, filed under the tool's own
 name, with the account's name and *(MCP)* after it, and the tool's reply as the
-detail. Four tools are deliberately not double-recorded: an agent's check-in
-writes its own entry with the note as the detail, `note` writes nothing here
+detail. Three tools are filed as the act instead, so they read as a person's do:
+`set_trashed` as *moved to trash* or *restored from trash*, and `create_page`
+and `create_database` as *created*, linking the new page (entries written before
+this change, #1142, still show `set_trashed` and the reply). Four tools are
+deliberately not double-recorded: an agent's check-in writes its own entry with the note as the detail, `note` writes nothing here
 because the raw trail on the page already is the record, and `set_view` and
 `delete_view` write the view entries above instead, one per changed view, and
 none for a change of layout only.
