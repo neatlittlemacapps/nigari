@@ -284,8 +284,8 @@ func TestARowWaitsForItsDatabase(t *testing.T) {
 		t.Fatalf("browser restore of the row: %d %s, want 409 parent_in_trash naming Tasks", rec.Code, rec.Body.String())
 	}
 	if _, err := callTool(t, s, agent, "set_trashed", `{"page_id":"`+row+`","trashed":false}`); err == nil ||
-		!strings.Contains(err.Error(), `parent "Tasks"`) || !strings.Contains(err.Error(), "restore the parent first") {
-		t.Fatalf("agent restore of the row: %v, want a refusal naming Tasks", err)
+		!strings.Contains(err.Error(), `parent page "`+db+`"`) || strings.Contains(err.Error(), "Tasks") {
+		t.Fatalf("agent restore of the row: %v, want a refusal naming the parent by id only", err)
 	}
 	if !inTrash(row) || parentOf(row) != db {
 		t.Fatalf("refused restore changed the row: in trash %v, parent %q", inTrash(row), parentOf(row))

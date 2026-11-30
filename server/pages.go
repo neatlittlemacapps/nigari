@@ -1177,8 +1177,16 @@ type parentTrashedError struct {
 	parentID, title string
 }
 
+// Error is the English for curl and scripts. The browser builds its own from
+// the title (an empty one becomes its own word for Untitled), and an agent is
+// given the parent's id alone (treeErrForAgent): a title is text a person
+// wrote, and an error message is no place for it unframed.
 func (e *parentTrashedError) Error() string {
-	return fmt.Sprintf("restore %q first: this page belongs inside it, and it is still in the trash", e.title)
+	title := e.title
+	if title == "" {
+		title = "Untitled"
+	}
+	return fmt.Sprintf("restore %q first: this page belongs inside it, and it is still in the trash", title)
 }
 
 // treeErrStatus is the HTTP status of trashTree's and restoreTree's errors.
@@ -1295,9 +1303,6 @@ func (s *Server) restoreTree(id string) ([]string, error) {
 		case err != nil:
 			return nil, err
 		case parentTrashed.Valid:
-			if title == "" {
-				title = "Untitled"
-			}
 			return nil, &parentTrashedError{parentID: parentID.String, title: title}
 		default:
 			newParent = parentID.String

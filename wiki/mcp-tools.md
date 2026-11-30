@@ -929,8 +929,8 @@ good, the page comes back at the top level.
 
 Errors: `trashed is required (true to move to the trash, false to restore)`;
 `page "…" not found`; `page "…" is already in the trash; nothing was moved`;
-`page "…" is not in the trash`; `page "…" was not restored: its parent "…" (…)
-is still in the trash; restore the parent first`.
+`page "…" is not in the trash`; `page "…" was not restored: its parent page "…"
+is still in the trash; restore the parent first` (the parent by id).
 
 ### save_as_template
 

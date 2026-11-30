@@ -16,7 +16,8 @@ database's board again once the database came back.
 
 - *Chosen* (owner, "Ok" to B, 2026-11-30): `restoreTree` refuses, for rows and
   sub-pages alike, in the browser (409 `parent_in_trash`, a toast naming the
-  parent) and over MCP (an error naming the parent and its id). The page stays
+  parent) and over MCP (an error naming the parent by id only: its title is text a
+  person wrote, and an error is no place for it unframed). The page stays
   in the trash with its parent link. Only a parent deleted for good still sends
   the page to the top level. This is Notion's behaviour, read from its restore
   tool.

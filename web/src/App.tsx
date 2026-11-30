@@ -1111,9 +1111,11 @@ export default function App() {
       try {
         await api.restorePage(id);
       } catch (e) {
-        if ((e as Error).message !== 'unauthorized') toastError((e as Error).message);
-        return;
+        if ((e as Error).message === 'unauthorized') return;
+        toastError((e as Error).message);
       }
+      // After a refusal too: it means this list is behind (another tab or an
+      // agent trashed the parent), and the entry belongs under its parent.
       await loadPages();
     },
     [loadPages],

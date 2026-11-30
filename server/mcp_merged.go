@@ -246,7 +246,7 @@ func treeErrForAgent(pageID string, err error) error {
 	}
 	var pt *parentTrashedError
 	if errors.As(err, &pt) {
-		return fmt.Errorf("page %q was not restored: its parent %q (%s) is still in the trash; restore the parent first", pageID, pt.title, pt.parentID)
+		return fmt.Errorf("page %q was not restored: its parent page %q is still in the trash; restore the parent first", pageID, pt.parentID)
 	}
 	return err
 }

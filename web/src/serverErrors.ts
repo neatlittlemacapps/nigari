@@ -50,7 +50,7 @@ export function serverMessage(code: string, fallback: string, data?: ErrorData):
     // A row restored before its database used to become a loose page for good.
     case 'parent_in_trash':
       return t('Restore “{title}” first: this page belongs inside it, and it is still in the trash.', {
-        title: typeof data?.parent === 'string' ? (data.parent as string) : '',
+        title: (typeof data?.parent === 'string' && (data.parent as string)) || t('Untitled'),
       });
 
     // ---- a property's visibility on a row's page (spec 015) ----
