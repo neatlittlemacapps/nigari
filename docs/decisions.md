@@ -7,6 +7,30 @@ entries are not edited away.
 
 ---
 
+## 2026-11-30 — A page waits in the trash until its parent is restored
+
+#1143, found by `/code-review` on #1141. Restoring a page whose parent was
+still in the trash cleared its parent link. For a database row that was for
+good: the row became a loose top-level page and never showed on the
+database's board again once the database came back.
+
+- *Chosen* (owner, "Ok" to B, 2026-11-30): `restoreTree` refuses, for rows and
+  sub-pages alike, in the browser (409 `parent_in_trash`, a toast naming the
+  parent) and over MCP (an error naming the parent by id only: its title is text a
+  person wrote, and an error is no place for it unframed). The page stays
+  in the trash with its parent link. Only a parent deleted for good still sends
+  the page to the top level. This is Notion's behaviour, read from its restore
+  tool.
+- *Turned down*: A, keep the parent link and draw the page at the top level
+  until the parent comes back. It restores silently into a place the person
+  cannot see, and a row would show nowhere: not on the trashed database's
+  board, and not as a database row anywhere else.
+- *Left as it was*: an agent restoring a page that is not in the trash is still
+  told "not in the trash" (Notion succeeds and changes nothing). Asked of the
+  owner, not yet answered.
+
+---
+
 ## 2026-11-30 — MCP tools carry annotations; read-only is derived from the token gate
 
 #1145, from an mcptest report on the owner's instance (2026-11-29). No tool set

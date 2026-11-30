@@ -1167,6 +1167,28 @@ var (
 	errNotTrashed     = errors.New("page is not in the trash")
 )
 
+// parentTrashedError refuses to restore a page whose parent is still in the
+// trash (#1143). Restoring it used to clear its parent link, so a row restored
+// before its database became a loose page for good: once the database came
+// back, the row was no longer one of its rows and never showed on its board
+// again. Notion refuses the same way. The parent's title is carried so the
+// person and the agent are told which page to restore first.
+type parentTrashedError struct {
+	parentID, title string
+}
+
+// Error is the English for curl and scripts. The browser builds its own from
+// the title (an empty one becomes its own word for Untitled), and an agent is
+// given the parent's id alone (treeErrForAgent): a title is text a person
+// wrote, and an error message is no place for it unframed.
+func (e *parentTrashedError) Error() string {
+	title := e.title
+	if title == "" {
+		title = "Untitled"
+	}
+	return fmt.Sprintf("restore %q first: this page belongs inside it, and it is still in the trash", title)
+}
+
 // treeErrStatus is the HTTP status of trashTree's and restoreTree's errors.
 func treeErrStatus(err error) int {
 	switch {
@@ -1174,6 +1196,10 @@ func treeErrStatus(err error) int {
 		return 404
 	case errors.Is(err, errAlreadyTrashed), errors.Is(err, errNotTrashed):
 		return 400
+	}
+	var pt *parentTrashedError
+	if errors.As(err, &pt) {
+		return 409
 	}
 	return 500
 }
@@ -1246,8 +1272,9 @@ func (s *Server) pagesGone(ids []string) {
 // restoreTree brings a page back out of the trash with every sub-page of the
 // same trash batch, and returns the ids that came back, the page first.
 // Sub-pages trashed separately (earlier) keep their own trashed_at and stay in
-// the trash. If the page's parent is gone or still in the trash, the page
-// comes back at the top level.
+// the trash. A page whose parent is still in the trash is refused
+// (parentTrashedError): the parent comes back first. Only a parent that is
+// gone for good sends the page to the top level.
 func (s *Server) restoreTree(id string) ([]string, error) {
 	tx, err := s.db.Begin()
 	if err != nil {
@@ -1268,11 +1295,16 @@ func (s *Server) restoreTree(id string) ([]string, error) {
 	}
 	var newParent any
 	if parentID.Valid {
-		var alive int
-		if err := tx.QueryRow(`SELECT COUNT(*) FROM pages WHERE id = ? AND trashed_at IS NULL`, parentID.String).Scan(&alive); err != nil {
+		var title string
+		var parentTrashed sql.NullString
+		switch err := tx.QueryRow(`SELECT title, trashed_at FROM pages WHERE id = ?`, parentID.String).Scan(&title, &parentTrashed); {
+		case err == sql.ErrNoRows:
+			// Gone for good: the top level is the only place left.
+		case err != nil:
 			return nil, err
-		}
-		if alive > 0 {
+		case parentTrashed.Valid:
+			return nil, &parentTrashedError{parentID: parentID.String, title: title}
+		default:
 			newParent = parentID.String
 		}
 	}
@@ -1354,6 +1386,12 @@ func (s *Server) handleRestorePage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if _, err := s.restoreTree(id); err != nil {
+		var pt *parentTrashedError
+		if errors.As(err, &pt) {
+			// The browser names the parent in the reader's own language.
+			httpErrorData(w, 409, "parent_in_trash", err.Error(), map[string]any{"parent": pt.title, "parent_id": pt.parentID})
+			return
+		}
 		httpError(w, treeErrStatus(err), err.Error())
 		return
 	}

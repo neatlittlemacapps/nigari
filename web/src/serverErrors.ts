@@ -46,6 +46,13 @@ export function serverMessage(code: string, fallback: string, data?: ErrorData):
     case 'cross_origin':
       return t("This request did not come from nigari's own page, so it was refused. Behind a proxy, pass on the address you opened nigari by (Host or X-Forwarded-Host).");
 
+    // ---- the trash (#1143) ----
+    // A row restored before its database used to become a loose page for good.
+    case 'parent_in_trash':
+      return t('Restore “{title}” first: this page belongs inside it, and it is still in the trash.', {
+        title: (typeof data?.parent === 'string' && (data.parent as string)) || t('Untitled'),
+      });
+
     // ---- a property's visibility on a row's page (spec 015) ----
     case 'form_upload_limit':
       return t('Too many files were sent from here. Wait a minute, then try again.');
