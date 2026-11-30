@@ -242,3 +242,81 @@ func TestAnAgentRestoresTheWholeBatch(t *testing.T) {
 		t.Errorf("browser trash of a page already in the trash: %d, want 200", rec.Code)
 	}
 }
+
+// A row restored while its database is still in the trash used to come back as
+// a loose top-level page, and stayed one after the database came back (#1143).
+// Now the restore is refused, by the browser and by an agent alike, and names
+// the database to restore first; the row keeps its place under it.
+func TestARowWaitsForItsDatabase(t *testing.T) {
+	s := testServer(t)
+	uid, cookie := signedIn(t, s, "trash-parent@example.test")
+	ws := s.firstWorkspaceOf(t, uid)
+	db := s.makeCollection(t, ws, uid, "Tasks", `[]`)
+	row := s.makeRow(t, ws, uid, db, "Buy paint", `{}`)
+	agent := &user{ID: uid, Name: "Test"}
+	parentOf := func(id string) string {
+		var p *string
+		s.db.QueryRow(`SELECT parent_id FROM pages WHERE id = ?`, id).Scan(&p)
+		if p == nil {
+			return ""
+		}
+		return *p
+	}
+	inTrash := func(id string) bool {
+		var at *string
+		s.db.QueryRow(`SELECT trashed_at FROM pages WHERE id = ?`, id).Scan(&at)
+		return at != nil
+	}
+
+	// The row goes first, on its own; later its database follows.
+	if rec := trashReq(t, s, "DELETE", "/api/pages/"+row, cookie); rec.Code != 200 {
+		t.Fatalf("trash row: %d %s", rec.Code, rec.Body.String())
+	}
+	time.Sleep(2 * time.Millisecond) // a batch of its own
+	if rec := trashReq(t, s, "DELETE", "/api/pages/"+db, cookie); rec.Code != 200 {
+		t.Fatalf("trash database: %d %s", rec.Code, rec.Body.String())
+	}
+
+	rec := trashReq(t, s, "POST", "/api/pages/"+row+"/restore", cookie)
+	var body map[string]any
+	json.Unmarshal(rec.Body.Bytes(), &body)
+	if rec.Code != 409 || body["code"] != "parent_in_trash" || body["parent"] != "Tasks" {
+		t.Fatalf("browser restore of the row: %d %s, want 409 parent_in_trash naming Tasks", rec.Code, rec.Body.String())
+	}
+	if _, err := callTool(t, s, agent, "set_trashed", `{"page_id":"`+row+`","trashed":false}`); err == nil ||
+		!strings.Contains(err.Error(), `parent "Tasks"`) || !strings.Contains(err.Error(), "restore the parent first") {
+		t.Fatalf("agent restore of the row: %v, want a refusal naming Tasks", err)
+	}
+	if !inTrash(row) || parentOf(row) != db {
+		t.Fatalf("refused restore changed the row: in trash %v, parent %q", inTrash(row), parentOf(row))
+	}
+
+	// The database first, then the row: it is one of its rows again.
+	if rec := trashReq(t, s, "POST", "/api/pages/"+db+"/restore", cookie); rec.Code != 200 {
+		t.Fatalf("restore database: %d %s", rec.Code, rec.Body.String())
+	}
+	if !inTrash(row) {
+		t.Fatal("the row, trashed on its own earlier, came back with its database")
+	}
+	if out, err := callTool(t, s, agent, "set_trashed", `{"page_id":"`+row+`","trashed":false}`); err != nil {
+		t.Fatalf("agent restore after the database: %q %v", out, err)
+	}
+	if inTrash(row) || parentOf(row) != db {
+		t.Fatalf("row after restore: in trash %v, parent %q, want under %s", inTrash(row), parentOf(row), db)
+	}
+
+	// A parent gone for good still sends the page to the top level.
+	orphan := s.makePage(t, ws, uid, "", "Orphan", `{}`)
+	gone := s.makePage(t, ws, uid, "", "Gone", `{}`)
+	trashReq(t, s, "DELETE", "/api/pages/"+orphan, cookie)
+	s.db.Exec(`PRAGMA foreign_keys = OFF`)
+	s.db.Exec(`UPDATE pages SET parent_id = ? WHERE id = ?`, gone, orphan)
+	s.db.Exec(`DELETE FROM pages WHERE id = ?`, gone)
+	s.db.Exec(`PRAGMA foreign_keys = ON`)
+	if rec := trashReq(t, s, "POST", "/api/pages/"+orphan+"/restore", cookie); rec.Code != 200 {
+		t.Fatalf("restore under a deleted parent: %d %s", rec.Code, rec.Body.String())
+	}
+	if parentOf(orphan) != "" {
+		t.Errorf("page under a deleted parent: parent %q, want the top level", parentOf(orphan))
+	}
+}

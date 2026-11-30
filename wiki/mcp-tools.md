@@ -923,12 +923,14 @@ Both directions work as they do in the browser, through the same functions.
 `Moved page <id> (and N sub-pages) to the trash`. **Restoring brings back the
 page with every sub-page that went to the trash with it**:
 `Restored page <id> (and N sub-pages) from the trash`. A sub-page trashed on
-its own, earlier, stays in the trash. If the page's parent is gone or still
-in the trash, the page comes back at the top level.
+its own, earlier, stays in the trash. A page whose parent is still in the
+trash is not restored: restore the parent first. If the parent is gone for
+good, the page comes back at the top level.
 
 Errors: `trashed is required (true to move to the trash, false to restore)`;
 `page "…" not found`; `page "…" is already in the trash; nothing was moved`;
-`page "…" is not in the trash`.
+`page "…" is not in the trash`; `page "…" was not restored: its parent "…" (…)
+is still in the trash; restore the parent first`.
 
 ### save_as_template
 

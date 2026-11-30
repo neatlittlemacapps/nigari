@@ -160,14 +160,16 @@ so it is findable again straight away.
 Two rules decide where it lands, and both exist to stop a restore recreating
 something broken:
 
-- **A missing parent means the top level.** If the page used to sit under
-  another page and that parent has been permanently deleted, or is itself still
-  in the trash, the restored page becomes a top-level page in its workspace
-  instead: the parent link is cleared outright. It is not lost; it is one level
-  up from where you expect it. This applies to database rows too: restore a row
-  while its collection is still in the trash and you get an ordinary page at the
-  top level, with its property values but no table to belong to. Restore the
-  collection first.
+- **The parent comes back first.** A page whose parent is still in the trash
+  is not restored: nigari says *Restore “…” first: this page belongs inside it,
+  and it is still in the trash.*, naming the parent, and the page stays where it
+  is. This matters most for database rows: restoring a row before its database
+  used to turn it into a loose page for good, no longer one of the database's
+  rows once the database came back. Restore the database, then the row.
+- **A parent gone for good means the top level.** If the parent has been
+  permanently deleted, the restored page becomes a top-level page in its
+  workspace instead: the parent link is cleared outright. It is not lost; it is
+  one level up from where you expect it.
 - **Only its own batch comes back.** Everything trashed together is restored
   together. A sub-page that had been thrown away *earlier*, on its own, keeps
   its own place in the trash; restoring the parent does not quietly resurrect
@@ -255,8 +257,9 @@ What an agent should know before using it:
   a page for good. That act belongs to a person in the browser.
 - **`set_trashed` works as the browser's Trash does.** `trashed: true` takes
   the whole subtree; `trashed: false` brings back the page with every sub-page
-  that went to the trash with it, and puts the page at the top level if its
-  parent is gone or still in the trash, as the **Restore** button does. A page
+  that went to the trash with it, as the **Restore** button does. A page whose
+  parent is still in the trash is refused, naming the parent to restore first;
+  one whose parent is gone for good comes back at the top level. A page
   already in the trash is refused ("already in the trash; nothing was
   moved") rather than reported as moved.
 - **A trashed page can still be read**: `get_page` returns it. Not with

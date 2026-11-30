@@ -1105,7 +1105,15 @@ export default function App() {
 
   const restorePage = useCallback(
     async (id: string) => {
-      await api.restorePage(id);
+      // A refusal is said, not swallowed: a page whose parent is still in the
+      // trash stays there until the parent comes back (#1143), and the reader
+      // has to learn which page to restore first.
+      try {
+        await api.restorePage(id);
+      } catch (e) {
+        if ((e as Error).message !== 'unauthorized') toastError((e as Error).message);
+        return;
+      }
       await loadPages();
     },
     [loadPages],
