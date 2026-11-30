@@ -293,6 +293,23 @@ closed to agents, one the person is not a member of) reads exactly like one that
 does not exist: `-32602`, "No skill is served at …", and the same for a file:
 "No resource is served at …".
 
+### How each tool is labelled
+
+Every tool in `tools/list` carries a `title` and the four standard hints, so a
+client can tell a lookup from a change without guessing:
+
+| Hint | nigari sets it |
+| --- | --- |
+| `readOnlyHint` | `true` for the ten tools a read-only token may call (`list`, `search`, `get_page`, `query_rows`, `get_collection`, `get_links`, `whoami`, `get_workspace`, `get_permissions`, `get_import_status`). It comes from the same list that refuses read-only tokens, so the two cannot disagree |
+| `destructiveHint` | On tools that write: `true` when the tool can change or remove what is there (content, properties, views, sharing, the trash, comments, workspace rules), `false` when it only adds (a new page, row, database, file, copy, embed, import or note) |
+| `idempotentHint` | `true` where repeating the same call changes nothing more (`update_page`, `set_properties`, `set_trashed`, `delete_view`, `delete_comment`, `working_on`, `propose_workspace_rules`) |
+| `openWorldHint` | `false` everywhere except `import_url`, which fetches a public URL |
+
+`revisions`, `comments` and `database_templates` read or write depending on
+their `action`, so they are labelled as tools that write. The hints are advice
+to the client: nigari's own permission checks decide what a call may do,
+whatever a client makes of them.
+
 ### What a tool returns
 
 Every tool returns one block of text. Some return prose, most return JSON as

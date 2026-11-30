@@ -7,6 +7,26 @@ entries are not edited away.
 
 ---
 
+## 2026-11-30 — MCP tools carry annotations; read-only is derived from the token gate
+
+#1145, from an mcptest report on the owner's instance (2026-11-29). No tool set
+a title or a hint, so clients treated every tool as a possibly destructive,
+open-world write.
+
+- *Chosen*: a table in `server/mcp_annotations.go` with each tool's title and,
+  for writes, `destructiveHint`/`idempotentHint`. `readOnlyHint` is derived
+  from `readTools`, the list that refuses read-only tokens, and a test fails
+  when they disagree or a tool has no entry. `destructiveHint` follows the
+  spec's meaning ("not only additive"): `false` for the tools that only add
+  (create, duplicate, embed, upload, import, note).
+- *Turned down*: `destructiveHint: true` on every write to satisfy the Claude
+  directory's preflight ("readOnlyHint or destructiveHint true" on each tool).
+  It would mislabel creating a page as destructive; whether to list nigari in
+  a directory is a separate decision. Also turned down: a hand-kept
+  `readOnlyHint` beside `readTools` (two lists that drift).
+
+---
+
 ## 2026-11-28 — Trash and restore are one function each, for the browser and for agents
 
 #1141. `set_trashed` had its own copies: its restore brought back the page
