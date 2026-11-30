@@ -1,12 +1,10 @@
 package server
 
-import "fmt"
-
 // Tool annotations (MCP ToolAnnotations: title, readOnlyHint,
 // destructiveHint, idempotentHint, openWorldHint), #1145.
 //
-// Without them every client applied the spec's most cautious defaults: each
-// of the 34 tools counted as a possibly destructive, non-idempotent,
+// Without them every client applied the spec's most cautious defaults: every
+// tool counted as a possibly destructive, non-idempotent,
 // open-world write. Clients asked permission for a search as for a trash,
 // Claude Code never retried a read after a dropped connection, and the
 // Claude and ChatGPT connector directories refuse a server whose tools carry
@@ -20,7 +18,11 @@ import "fmt"
 // can write.
 //
 // Hints are advice to clients, never a gate: nigari's own checks decide what
-// a call may do whatever a client makes of them.
+// a call may do whatever a client makes of them. Two things the hints leave
+// out on purpose: a read tool called with a page_id still refreshes the
+// caller's own presence there (bookkeeping, not a change to anyone's data),
+// and a write may fire a webhook an admin configured (the admin's reach, not
+// the tool's).
 
 // mcpToolHint is what readTools cannot tell: a person-readable title, and for
 // a tool that writes whether it can remove or overwrite something
@@ -72,7 +74,7 @@ var mcpToolHints = map[string]mcpToolHint{
 	"delete_comment":          {title: "Delete a comment", destructive: true, idempotent: true},
 	"database_templates":      {title: "Manage a database's templates", destructive: true},
 	"workspace":               {title: "Create or change a workspace", destructive: true},
-	"working_on":              {title: "Say what you are working on", idempotent: true},
+	"working_on":              {title: "Say what you are working on", destructive: true, idempotent: true},
 	"propose_workspace_rules": {title: "Propose workspace rules", destructive: true, idempotent: true},
 }
 
@@ -81,14 +83,14 @@ var mcpToolHints = map[string]mcpToolHint{
 var mcpOpenWorld = map[string]bool{"import_url": true}
 
 // annotateMCPTools writes each tool's title and annotations into the
-// catalogue. It panics on a tool without a hint, so a new tool cannot ship
-// unlabelled; TestEveryToolIsAnnotated says the same with a better message.
+// catalogue. A tool without an entry is left unlabelled rather than stop the
+// server; TestEveryToolIsAnnotated fails on it, so it cannot ship that way.
 func annotateMCPTools(tools []map[string]any) {
 	for _, t := range tools {
 		name, _ := t["name"].(string)
 		h, ok := mcpToolHints[name]
 		if !ok {
-			panic(fmt.Sprintf("MCP tool %q has no entry in mcpToolHints (mcp_annotations.go)", name))
+			continue
 		}
 		ann := map[string]any{
 			"title":         h.title,

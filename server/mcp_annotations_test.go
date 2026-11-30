@@ -6,7 +6,8 @@ import (
 	"testing"
 )
 
-// Every tool carries a title and the four hints (#1145), and readOnlyHint is
+// Every tool carries a title and its hints (#1145: all four on a tool that
+// writes, readOnlyHint and openWorldHint on a read-only one), and readOnlyHint is
 // exactly the read-only token gate: a tool advertised as read-only that the
 // gate treats as a write (or the reverse) would tell clients to skip a
 // confirmation for something that writes.

@@ -19,6 +19,8 @@ open-world write.
   when they disagree or a tool has no entry. `destructiveHint` follows the
   spec's meaning ("not only additive"): `false` for the tools that only add
   (create, duplicate, embed, upload, import, note).
+  Left out of the hints on purpose: a read tool still refreshes the caller's
+  own presence, and a write may fire an admin's webhook.
 - *Turned down*: `destructiveHint: true` on every write to satisfy the Claude
   directory's preflight ("readOnlyHint or destructiveHint true" on each tool).
   It would mislabel creating a page as destructive; whether to list nigari in
