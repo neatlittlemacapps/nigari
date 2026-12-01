@@ -268,7 +268,7 @@ var mcpTools = []map[string]any{
 				"filter_groups": map[string]any{"type": "array", "description": "OR groups: each group is an array of conditions shaped like the items of filter, ANDed inside a group and ORed between groups. A group without one complete condition is ignored.",
 					"items": map[string]any{"type": "array", "items": filterConditionSchema()}},
 				"sort":               map[string]any{"type": "string", "description": "propertyId:asc or propertyId:desc"},
-				"limit":              map[string]any{"type": "integer", "description": "Max rows (default 50, max 500)"},
+				"limit":              map[string]any{"type": "integer", "description": "Max rows (default 50, max 500). With group_by \"__row\": the most groups to return (2 to 500); the rest are folded into one group with key \"__other\", its value their sum (or their min, max, or rows-weighted average) and \"folded\" how many rows it holds. Leave it out for every row."},
 				"offset":             map[string]any{"type": "integer"},
 				"today":              map[string]any{"type": "string", "description": "Your current day as YYYY-MM-DD, used to resolve relative date words (today, today-1M). Omit it and the server resolves against its own day instead, which can differ near midnight."},
 				"group_by":           map[string]any{"type": "string", "description": "Counts or totals per group instead of rows: a select, multiselect, person, checkbox, date or relation property id. A row with several values counts once under each. Groups come in display order with a label; \"\" is No value. \"__row\" gives one group per row (key the row id, label its title) with that row's own number: it needs aggregate sum, avg, min or max and aggregate_property, not count, and comes ordered by value, highest first."},
@@ -276,6 +276,8 @@ var mcpTools = []map[string]any{
 				"period":             map[string]any{"type": "string", "enum": chartPeriods, "description": "With a date group_by: day, week (ISO, Monday first), month (default) or year. Empty periods between the first and the last are included at zero; more than 400 periods are refused."},
 				"aggregate":          map[string]any{"type": "string", "enum": chartAggs, "description": "count (default) of rows, or sum, avg, min or max of aggregate_property. Without group_by you get one value over every row the filters let through."},
 				"aggregate_property": map[string]any{"type": "string", "description": "The number, formula or rollup property id that sum, avg, min and max read. Rows without a number are left out and counted in left_out."},
+				"chart_sort":         map[string]any{"type": "string", "enum": chartSorts, "description": "With group_by \"__row\" and a limit: the order the rows are kept in, value_desc (default, also auto), value_asc, label_asc or label_desc. A chart view's own sort is the default."},
+				"hidden_groups":      map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "With group_by \"__row\" and a limit: row ids to leave out of the groups; they come back apart as \"hidden\". A chart view's own hidden rows are the default."},
 				"view_id":            map[string]any{"type": "string", "description": "A chart view's id: take its grouping, aggregate and filters, the numbers that chart shows. Arguments you pass override the view's."},
 			},
 			"required": []string{"page_id"}},
@@ -1446,7 +1448,13 @@ func (s *Server) mcpCallAsk(u *user, name string, rawArgs json.RawMessage, publi
 			// interface's chart reads.
 			if args.GroupBy != nil || args.Aggregate != nil || args.AggregateProperty != nil || args.ViewID != "" {
 				req := aggRequest{ViewID: args.ViewID, GroupBy: args.GroupBy, Period: args.Period,
-					Aggregate: args.Aggregate, AggregateProp: args.AggregateProperty, StatusGroups: args.StatusGroups}
+					Aggregate: args.Aggregate, AggregateProp: args.AggregateProperty, StatusGroups: args.StatusGroups,
+					Sort: args.ChartSort, Hidden: args.HiddenGroups}
+				// limit means rows for rows; for each row it is the groups kept
+				// (#277). Absent, every row comes back, as before.
+				if args.Limit != 0 {
+					req.Limit = &args.Limit
+				}
 				return s.mcpAggregate(u, args.PageID, req, filters, args.Filter != nil, parsed, today)
 			}
 			return s.mcpQueryRows(u, args.PageID, filters, parsed, sort, args.Limit, args.Offset, today)

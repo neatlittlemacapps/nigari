@@ -534,7 +534,7 @@
         "web/src/components/ChartView.css": "ad6a7c9c7acf",
         "web/src/components/ChartSettings.tsx": "845dc5779885",
         "web/src/components/ChartSettings.css": "16a9584f65dc",
-        "web/src/chartLayout.ts": "1035a3e068ac",
+        "web/src/chartLayout.ts": "713df308bac5",
         "web/src/chartTheme.ts": "e520e5c58966",
         "web/src/tokens.css": "8d21b71b2e0e",
         "web/src/theme.css": "3feaedbcede5"
@@ -839,7 +839,7 @@
       ],
       "takenAt": {
         "web/src/components/AgentConnect.tsx": "f782d67997ca",
-        "server/mcp.go": "c15bacc0f818",
+        "server/mcp.go": "839530b93b7b",
         "web/src/tokens.css": "8d21b71b2e0e",
         "web/src/theme.css": "3feaedbcede5"
       },

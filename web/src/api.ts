@@ -535,6 +535,10 @@ export const api = {
       filters?: { property: string; op?: string; value: string; values?: string[]; value2?: string }[];
       statusGroups?: boolean;
       today?: string;
+      // Each row only (#277): the bars drawn, their order, the rows hidden.
+      limit?: number;
+      sort?: string;
+      hidden?: string[];
     },
   ) =>
     req<AggResult>(`/api/collections/${pageId}/aggregate`, {

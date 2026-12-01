@@ -14,12 +14,16 @@ export interface AggGroup {
   value: number | null;
   rows: number;
   missing?: boolean;
+  /** Each row's Other, folded by the server (#277): how many rows it holds. */
+  folded?: number;
 }
 
 export interface AggResult {
   groups: AggGroup[];
   leftOut: number;
   total: number;
+  /** Each row with a limit (#277): the hidden rows, apart from the groups. */
+  hidden?: AggGroup[];
 }
 
 export type ChartKind = 'bar' | 'hbar' | 'line' | 'donut' | 'number';
@@ -93,6 +97,10 @@ const byValue = (a: AggGroup, b: AggGroup) => (a.value ?? -Infinity) - (b.value 
 export function layoutChart(input: LayoutInput, compare: (a: string, b: string) => number = defaultCompare): Layout {
   const { result, kind, agg } = input;
   let groups = input.eachRow ? result.groups.filter((g) => g.value !== null) : result.groups.slice();
+  // Each row is folded by the server now (#277): it sent the bars and one
+  // Other, and the hidden rows apart. They join the list here so the table
+  // alternative still names them, marked hidden.
+  if (input.eachRow && result.hidden?.length) groups = [...groups, ...result.hidden];
 
   if (input.zeroOptions && (kind === 'bar' || kind === 'hbar' || kind === 'line')) {
     const have = new Map(groups.map((g) => [g.key, g]));
@@ -117,7 +125,14 @@ export function layoutChart(input: LayoutInput, compare: (a: string, b: string) 
   // "No value" stays last unless the order is by value: it is not a label
   // to put between B and D.
   let empty = visible.filter((g) => g.key === NO_VALUE);
-  let rest = visible.filter((g) => g.key !== NO_VALUE);
+  // The server's Other (each row, #277) is not a name to sort among the
+  // others: last, unless the order is by value.
+  let other = visible.filter((g) => g.key === OTHER);
+  let rest = visible.filter((g) => g.key !== NO_VALUE && g.key !== OTHER);
+  if (input.sort === 'value_asc' || input.sort === 'value_desc') {
+    rest = [...rest, ...other];
+    other = [];
+  }
   switch (input.sort ?? 'auto') {
     case 'label_asc':
       rest.sort((a, b) => (input.isDate ? cmpPlain(a.key, b.key) : compare(a.label, b.label)));
@@ -134,7 +149,7 @@ export function layoutChart(input: LayoutInput, compare: (a: string, b: string) 
       empty = [];
       break;
   }
-  const ordered = [...rest, ...empty];
+  const ordered = [...rest, ...other, ...empty];
 
   let drawn: DrawnGroup[] = ordered.map((g) => ({ key: g.key, label: g.label, value: g.value, rows: g.rows, missing: g.missing, keys: [g.key] }));
   const cap = input.eachRow && kind !== 'donut' ? MAX_EACH_ROW : MAX_DRAWN;
