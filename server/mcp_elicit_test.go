@@ -207,8 +207,13 @@ func TestConfirmableActsAskThenRunOnYes(t *testing.T) {
 				t.Fatalf("yes did not run it: %v %q", isErr, text)
 			}
 			// A confirmed act is logged as the direct call is (T021).
+			// set_trashed is logged as the act, trash_page, as a person's is (#1142).
+			action := a.tool
+			if action == "set_trashed" {
+				action = "trash_page"
+			}
 			var n int
-			f.s.db.QueryRow(`SELECT COUNT(*) FROM audit_log WHERE action = ? AND actor_type = 'agent'`, a.tool).Scan(&n)
+			f.s.db.QueryRow(`SELECT COUNT(*) FROM audit_log WHERE action = ? AND actor_type = 'agent'`, action).Scan(&n)
 			if a.tool != "delete_view" && n != 1 {
 				t.Errorf("%d audit entries for the confirmed %s, want 1", n, a.tool)
 			}

@@ -1558,11 +1558,16 @@ func (s *Server) mcpCallAsk(u *user, name string, rawArgs json.RawMessage, publi
 			ownAudit = false
 		}
 		if name != "working_on" && name != "note" && name != "set_properties" && !ownAudit {
-			ws := s.pageWorkspace(args.PageID)
+			action, pageID, detail, asAct := agentAuditEntry(name, args.PageID, args.Trashed, result)
+			if asAct {
+				// The page's title, as a person's entry for the same act carries.
+				s.db.QueryRow(`SELECT title FROM pages WHERE id = ?`, pageID).Scan(&detail)
+			}
+			ws := s.pageWorkspace(pageID)
 			if ws == "" {
 				ws = s.mcpAuditWorkspace(u, name, parentID, args.DatabaseID, args.TemplateID, args.WorkspaceID, result)
 			}
-			s.audit("agent", userID, u.Name+" (MCP)", name, args.PageID, ws, result)
+			s.audit("agent", userID, u.Name+" (MCP)", action, pageID, ws, detail)
 		}
 		// Idempotency applies to every mutating tool, including these two: a
 		// retried call must not append a second trail entry.
