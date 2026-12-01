@@ -3084,6 +3084,10 @@ body.is-col-resizing {
   min-width: 40px;
   width: 1%;
   white-space: nowrap;
+}
+/* The boxes sit in the middle of their rows; the heading stays at the top,
+   on the line of the other headings (owner, 2026-12-01). */
+.db-table td.db-check-col {
   vertical-align: middle;
 }
 .db-table th.db-check-col {

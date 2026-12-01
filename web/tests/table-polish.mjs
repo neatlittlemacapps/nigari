@@ -72,6 +72,11 @@ await withFixture(async ({ page, api, base, workspace }) => {
     embed.locator(`tr[data-row-id="${row.id}"] td.db-check-col .ui-checkbox-box`).evaluate((el) => el.getBoundingClientRect().left),
   ]);
   assert(Math.abs(headX - boxX) <= 1, `the boxes must start where the name does: ${headX} vs ${boxX}`);
+  // Its name sits on the line of the other headings, not in its middle: the
+  // same vertical alignment as Name's heading (a one-line heading row would
+  // not show the difference, so the style is compared).
+  const align = (loc) => loc.evaluate((el) => getComputedStyle(el).verticalAlign);
+  assert.equal(await align(lead), await align(embed.locator('th.db-title-col')), "the name must sit on the headings' line");
 
   // #999: the handle is level with the title.
   const title = embed.locator('.bn-db-title');
