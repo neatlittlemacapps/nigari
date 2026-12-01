@@ -15,6 +15,7 @@ import { eventually, withFixture } from './fixture.mjs';
 //   phone too, where every input is 16px.
 // - #999: a database block's handle is level with its title.
 // - #532: a document that ends with a database does not open with it chosen.
+// - #1002: a chosen database is tinted all over, its toolbar included.
 
 await withFixture(async ({ page, api, base, workspace }) => {
   page.setDefaultTimeout(15000);
@@ -87,6 +88,15 @@ await withFixture(async ({ page, api, base, workspace }) => {
   const hb = await handle.boundingBox();
   const off = Math.abs(hb.y + hb.height / 2 - (tb.y + tb.height / 2));
   assert(off <= 2, `the handle must be level with the title, ${off}px off`);
+
+  // #1002: a chosen database is tinted all over: its sticky toolbar used to
+  // keep the plain page colour and cut a band across the tint.
+  await page.getByText('Text above the database.').click();
+  await page.keyboard.press('End');
+  await page.keyboard.press('ArrowDown');
+  await page.locator('.ProseMirror-selectednode').waitFor();
+  const toolbarTint = await embed.locator('.collection-toolbar').evaluate((el) => getComputedStyle(el).backgroundImage);
+  assert.notEqual(toolbarTint, 'none', 'the chosen database\'s toolbar must take the tint');
 
   // #1007: on a phone the date is its text, as large as a text value and on
   // its left edge; a click opens the date input.

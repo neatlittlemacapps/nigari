@@ -1051,6 +1051,16 @@ body:has(.icon-picker) .bn-side-menu {
   outline: var(--space-100) solid var(--color-primary-subtle);
   border-radius: var(--radius-scale-md);
 }
+/* A chosen database's toolbar takes the tint too (#1002), and so does the ＋
+   that stays at the end of its view tabs. Both are sticky, so each
+   draws an opaque page background of its own, and that cut a plain band
+   across the tinted block, light in light mode and black in dark: the
+   chosen state looked broken. The tint is laid over the same opaque
+   background, so rows scrolling under it still do not show through. */
+.bn-container .ProseMirror-selectednode .collection-toolbar,
+.bn-container .ProseMirror-selectednode .collection-scroll.is-embed .view-add {
+  background: linear-gradient(var(--color-primary-subtle), var(--color-primary-subtle)) var(--bg);
+}
 /* Chosen with the keys, a thin ring in the focus colour joins the tint (#943,
    owner 2026-11-24): there the tint is the only sign, and it is 1.16:1
    against the page. 2px, right at the tint's edge, in place of the tint's
