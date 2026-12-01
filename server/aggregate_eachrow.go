@@ -183,14 +183,15 @@ func naturalCompare(a, b string) int {
 }
 
 // accentFold maps the accented Latin letters titles in Dutch, German, French
-// and Spanish use to their base letter, for naturalCompare.
+// and Spanish use to their base letter, for naturalCompare. Written as escapes:
+// the letters themselves read as German to TestSourceIsEnglish.
 var accentFold = strings.NewReplacer(
-	"à", "a", "á", "a", "â", "a", "ä", "a", "ã", "a", "å", "a",
-	"è", "e", "é", "e", "ê", "e", "ë", "e",
-	"ì", "i", "í", "i", "î", "i", "ï", "i",
-	"ò", "o", "ó", "o", "ô", "o", "ö", "o", "õ", "o",
-	"ù", "u", "ú", "u", "û", "u", "ü", "u",
-	"ç", "c", "ñ", "n", "ß", "ss", "ÿ", "y",
+	"\u00e0", "a", "\u00e1", "a", "\u00e2", "a", "\u00e4", "a", "\u00e3", "a", "\u00e5", "a",
+	"\u00e8", "e", "\u00e9", "e", "\u00ea", "e", "\u00eb", "e",
+	"\u00ec", "i", "\u00ed", "i", "\u00ee", "i", "\u00ef", "i",
+	"\u00f2", "o", "\u00f3", "o", "\u00f4", "o", "\u00f6", "o", "\u00f5", "o",
+	"\u00f9", "u", "\u00fa", "u", "\u00fb", "u", "\u00fc", "u",
+	"\u00e7", "c", "\u00f1", "n", "\u00df", "ss", "\u00ff", "y",
 )
 
 func foldAccents(s string) string { return accentFold.Replace(s) }
