@@ -52,8 +52,10 @@ await withFixture(async ({ page, api, base, path }) => {
   // Clearing a filled date to retype it keeps the input under the cursor
   // (the review of this fix found it swapped for the Empty button mid-edit).
   // After a reload the date was filled from the start, not opened through
-  // the Empty button, which is the case that broke.
+  // the Empty button, which is the case that broke. A filled date is its text
+  // until clicked (#1007): one click opens the input.
   await page.reload();
+  await field('Due').getByRole('button', { name: /^Due: / }).click();
   await input.waitFor();
   await input.focus();
   await input.fill('');

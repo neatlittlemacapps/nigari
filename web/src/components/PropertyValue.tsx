@@ -1187,6 +1187,30 @@ export default function PropertyValue({
       // nobody could find or hit on a phone (#911). It is set on the row's
       // page, or in the table.
       if (!value && !editing && compact) return null;
+      // A filled date is its text until it is clicked, the same text a
+      // reader without the right to edit sees, and the click opens the input
+      // with its picker. An always-on <input type="date"> drew the browser's
+      // own control: in a phone's row page it took the 16px every input gets
+      // there (so iOS does not zoom on focus) and sat beside the other values
+      // larger and further right (#1007), and in a narrow table column it was
+      // cut off mid-date (#1000).
+      if (value && !editing) {
+        return (
+          <Button
+            emphasis="low"
+            size="sm"
+            className={'prop-empty-edit prop-date-edit' + (compact ? ' is-compact' : '')}
+            aria-label={t('{name}: {date}', { name: def.name, date: fmtDate(String(value)) })}
+            onClick={(e) => {
+              e.stopPropagation();
+              wantPicker.current = true;
+              setEditing(true);
+            }}
+          >
+            <span className={'prop-date' + dateUrgency(String(value))}>{fmtDate(String(value))}</span>
+          </Button>
+        );
+      }
       if (!value && !editing) {
         return (
           <EmptyEdit

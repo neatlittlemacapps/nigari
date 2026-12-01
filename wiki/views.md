@@ -47,13 +47,19 @@ property with the **Group** button, or with `set_view` and `group_by`.
 The plainest view, and the only one that shows every visible property including
 the ones that are empty. The first column is **Name**; after it comes one column per visible property, in this view's order
 (the schema's order until you move one, see below). The one exception is a
-checkbox: the first checkbox the view shows comes before **Name**, in a column
-only as wide as its box, so you can tick rows off down the side of the table
-without scrolling sideways (its foot counts the ticked rows). Any further
+checkbox: the first checkbox the view shows comes before **Name**, in a narrow
+column headed by its name, so you can tick rows off down the side of the table
+without scrolling sideways (its foot counts the ticked rows). The box in each
+row is that property's value; there is no "tick all rows" box. Any further
 checkboxes stay where they are. Cells are
 editable where you stand: type into a number, tick a checkbox, pick a select
 option. Editing a select option's name or colour from a cell changes the schema,
 so it changes that option in every view and on every row.
+
+**A database inside a document** sizes its columns the way its own page does:
+each column as wide as its content between a floor and a ceiling, and the table
+scrolls sideways when they do not all fit, rather than squeezing every column
+into the document's width.
 
 ![A table view. Every row is a page in its own right.](img/collection-table.png)
 
