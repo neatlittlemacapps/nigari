@@ -36,12 +36,14 @@ try {
   const check = (name, got, want) => out.push({ name, got: String(got), want: String(want) });
 
   // A DOM element stand-in: listeners by type, and a way to fire them.
+  const inside = { where: 'editor' };
+  const outside = { where: 'sidebar' };
   const fakeRoot = () => {
     const on = {};
     return {
       addEventListener: (type, fn) => ((on[type] ??= new Set()).add(fn)),
       removeEventListener: (type, fn) => on[type]?.delete(fn),
-      fire: (type) => on[type]?.forEach((fn) => fn()),
+      fire: (type, target = inside) => on[type]?.forEach((fn) => fn({ target })),
       count: (type) => on[type]?.size ?? 0,
     };
   };
@@ -51,10 +53,11 @@ try {
     const subs = new Set();
     const ed = {
       prosemirrorView: { state: { selection } },
-      domElement: { ownerDocument: fakeRoot() },
+      domElement: { ownerDocument: fakeRoot(), contains: (t) => t === inside },
       document: blocks,
       placed: [],
-      onSelectionChange: (cb) => (subs.add(cb), () => subs.delete(cb)),
+      remote: null,
+      onSelectionChange: (cb, remote) => ((ed.remote = remote), subs.add(cb), () => subs.delete(cb)),
       setTextCursorPosition: (id, place) => {
         ed.placed.push(id + ':' + place);
         ed.prosemirrorView.state.selection = textSel;
@@ -78,13 +81,18 @@ try {
   let ed = fakeEditor(nodeSel, doc);
   let stop = noSelectionOnLoad(ed);
   check('chosen on load: moved', ed.placed.join(), 'p:start');
+  check('remote changes are heard (a Yjs sync)', ed.remote, true);
+  // A click outside the editor (the sidebar, a shortcut) does not end it.
+  ed.domElement.ownerDocument.fire('pointerdown', outside);
+  ed.select(nodeSel);
+  check('a click elsewhere: still moved', ed.placed.length, 2);
   // Content arriving later chooses it again: moved again.
   ed.select(nodeSel);
-  check('chosen again as content arrives: moved again', ed.placed.join(), 'p:start,p:start');
+  check('chosen again as content arrives: moved again', ed.placed.join(), 'p:start,p:start,p:start');
   // The person clicks the database: from then on, choosing it is theirs.
   ed.domElement.ownerDocument.fire('pointerdown');
   ed.select(nodeSel);
-  check('chosen after a click: left alone', ed.placed.length, 2);
+  check('chosen after a click: left alone', ed.placed.length, 3);
   stop();
   check('clean-up drops the subscription', ed.subscribers(), 0);
   check('clean-up drops the listeners', ed.domElement.ownerDocument.count('pointerdown') + ed.domElement.ownerDocument.count('keydown'), 0);

@@ -1012,7 +1012,7 @@ body:has(.icon-picker) .bn-side-menu {
    database that is the embed's top edge, 15px above its 28px title row. Twice
    the title's middle (15 + 14) centres them on it. */
 .bn-side-menu[data-block-type='database'] {
-  height: 58px;
+  height: 58px; /* token-ok: twice the title row's middle, measured in the block */
 }
 
 /* The + and the drag handle (#811). BlockNote sizes both as 24px squares with
@@ -2734,13 +2734,13 @@ body:has(.icon-picker) .bn-side-menu {
      !important, which beat the column floors below (Name shrank to 58px).
      Its own variable gives them back: the generic floor, Name's, and the
      leading checkbox column's. */
-  --default-cell-min-width: 84px;
+  --default-cell-min-width: 84px; /* token-ok: the column floor of .db-table th, td */
 }
 .ProseMirror table.db-table .db-title-col {
-  --default-cell-min-width: 200px;
+  --default-cell-min-width: 200px; /* token-ok: Name's floor, .db-table .db-title-col */
 }
 .ProseMirror table.db-table .db-check-col {
-  --default-cell-min-width: 40px;
+  --default-cell-min-width: 40px; /* token-ok: the checkbox column's floor, .db-check-col */
 }
 .ProseMirror table.db-table .db-row-gutter {
   --default-cell-min-width: 52px; /* token-ok: the row gutter's width, .db-table .db-row-gutter */
@@ -3089,8 +3089,9 @@ body.is-col-resizing {
 .db-table th.db-check-col {
   color: var(--muted);
 }
-/* A heading drawn as an icon (ColHead's icon): the name is read out and is
-   the tooltip, but not drawn. */
+/* A heading drawn as an icon (ColHead's icon, which no heading passes since
+   the leading checkbox column shows its name, #1001), a checkbox's label and
+   a toast's spoken line: read out, not drawn. */
 .th-hidden-name,
 .lead-check .ui-checkbox-label,
 .toast-say {
@@ -5880,6 +5881,15 @@ body.is-col-resizing {
 .row-prop-value .prop-date-edit .prop-date {
   font-size: inherit;
   font-weight: normal; /* not inherit: inside its button that is ui/Button's 500 */
+}
+/* In a list line a date is one of several short values side by side, read at
+   a glance as on a card (bold when due): its button is as wide as the date,
+   without the row page's inset. */
+.ui-button.prop-date-edit.is-compact[data-size] {
+  display: inline-flex;
+  width: auto;
+  padding: 0;
+  min-height: 0;
 }
 
 /* Spec 015: a property's name is the button that opens its menu, for someone

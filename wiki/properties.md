@@ -294,10 +294,10 @@ in their zone. See [Language and time](language-and-time.md).
 
 **Dates carry urgency**: a date in the past is drawn in orange, today and
 tomorrow in amber, everything else quietly, in a table, on a board or gallery
-card and on the row's page alike. On a card it is bold too, as it is read at a
-glance; in a table and on the row's page it keeps the weight of the values
-around it. Only while the date picker is open does the date show as the plain
-picker.
+card, in a list and on the row's page alike. On a card and in a list it is
+bold too, as it is read at a glance; in a table and on the row's page it keeps
+the weight of the values around it. Only while the date picker is open does
+the date show as the plain picker.
 
 **Filters** with is, is not, after, before, is empty, is not empty. **Sorts**
 chronologically, because the stored form sorts correctly as text.

@@ -1199,8 +1199,8 @@ export default function PropertyValue({
           <Button
             emphasis="low"
             size="sm"
-            className="prop-empty-edit prop-date-edit"
-            aria-label={def.name + ': ' + fmtDate(String(value))}
+            className={'prop-empty-edit prop-date-edit' + (compact ? ' is-compact' : '')}
+            aria-label={t('{name}: {date}', { name: def.name, date: fmtDate(String(value)) })}
             onClick={(e) => {
               e.stopPropagation();
               wantPicker.current = true;
