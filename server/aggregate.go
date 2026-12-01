@@ -59,8 +59,8 @@ type aggGroup struct {
 
 // aggResult is the whole answer: every group in display order (the browser
 // folds the smallest into "Other"; each row is folded here when the request
-// names a limit, #277), the rows a sum or average left out for want of a number, and how many
-// rows the filters let through.
+// names a limit, #277), the rows a sum or average left out for want of a
+// number, and how many rows the filters let through.
 type aggResult struct {
 	Groups  []aggGroup `json:"groups"`
 	LeftOut int        `json:"leftOut"`

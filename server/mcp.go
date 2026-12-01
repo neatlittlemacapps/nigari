@@ -1453,7 +1453,10 @@ func (s *Server) mcpCallAsk(u *user, name string, rawArgs json.RawMessage, publi
 				// limit means rows for rows; for each row it is the groups kept
 				// (#277). Absent, every row comes back, as before.
 				if args.Limit != 0 {
-					req.Limit = &args.Limit
+					// Clamped as a rows limit is: an agent that sends a large
+					// limit with every query gets every row it can, not a refusal.
+					n := min(args.Limit, maxEachRowLimit)
+					req.Limit = &n
 				}
 				return s.mcpAggregate(u, args.PageID, req, filters, args.Filter != nil, parsed, today)
 			}

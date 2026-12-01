@@ -83,6 +83,16 @@ func TestEachRowFoldsWhatTheChartDoesNotDraw(t *testing.T) {
 	if res.Total != 7 || res.LeftOut != 1 {
 		t.Errorf("total %d left out %d, want 7 and 1", res.Total, res.LeftOut)
 	}
+	// Titles compare as the browser orders them: numbers as numbers, case and
+	// common accents ignored (#277 review).
+	for _, c := range [][2]string{{"Row 2", "Row 10"}, {"apps", "Bike"}, {"Émile", "Zed"}, {"Row 09", "Row 10"}} {
+		if naturalCompare(c[0], c[1]) >= 0 || naturalCompare(c[1], c[0]) <= 0 {
+			t.Errorf("%q must come before %q", c[0], c[1])
+		}
+	}
+	if naturalCompare("Row 2", "row 2") != 0 {
+		t.Error("case must not matter")
+	}
 	// A limit that cannot work, and a sort that is not one, are refused.
 	for _, bad := range []aggSpec{{Agg: "sum", Limit: 1}, {Agg: "sum", Limit: maxEachRowLimit + 1}, {Agg: "sum", Limit: 3, Sort: "random"}} {
 		bad.GroupBy, bad.AggProp = rowGroupKey, "amt"

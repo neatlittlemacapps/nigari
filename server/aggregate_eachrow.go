@@ -3,6 +3,7 @@ package server
 import (
 	"sort"
 	"strings"
+	"unicode"
 )
 
 // Each row, folded on the server (#277).
@@ -39,9 +40,11 @@ func foldEachRow(gs []aggGroup, spec aggSpec) (drawn, hidden []aggGroup) {
 	kept := make([]aggGroup, 0, len(gs))
 	for _, g := range gs {
 		switch {
+		case g.Value == nil:
+			// No number, no bar, hidden or not: LeftOut counts it.
 		case hide[g.Key]:
 			hidden = append(hidden, g)
-		case g.Value != nil:
+		default:
 			kept = append(kept, g)
 		}
 	}
@@ -62,7 +65,10 @@ func foldEachRow(gs []aggGroup, spec aggSpec) (drawn, hidden []aggGroup) {
 
 // sortEachRow orders rows by value (highest first for "", auto and
 // value_desc) or by title. Ties fall back to the title, then the id, so the
-// same rows always come out in the same order.
+// same rows always come out in the same order. Titles compare the way the
+// browser orders them (naturalCompare): it re-sorts the bars it gets, and a
+// server that kept "Row 10" before "Row 2" would fold rows the chart then
+// claims come first.
 func sortEachRow(gs []aggGroup, order string) {
 	val := func(g aggGroup) float64 {
 		if g.Value == nil {
@@ -71,9 +77,8 @@ func sortEachRow(gs []aggGroup, order string) {
 		return *g.Value
 	}
 	byLabel := func(i, j int) bool {
-		li, lj := strings.ToLower(gs[i].Label), strings.ToLower(gs[j].Label)
-		if li != lj {
-			return li < lj
+		if c := naturalCompare(gs[i].Label, gs[j].Label); c != 0 {
+			return c < 0
 		}
 		return gs[i].Key < gs[j].Key
 	}
@@ -123,3 +128,69 @@ func foldOtherGroups(folded []aggGroup, agg string) aggGroup {
 	other.Value = &v
 	return other
 }
+
+// naturalCompare orders titles as the browser's Intl.Collator does with
+// numeric: true and sensitivity "base" (format.ts compare), as far as the
+// standard library allows: case is ignored, a run of digits compares as a
+// number ("Row 2" before "Row 10"), and a few common accents compare as their
+// letter. It is close, not identical: the browser still has the last word on
+// the order of the bars it draws.
+func naturalCompare(a, b string) int {
+	ra, rb := []rune(foldAccents(strings.ToLower(a))), []rune(foldAccents(strings.ToLower(b)))
+	i, j := 0, 0
+	for i < len(ra) && j < len(rb) {
+		if unicode.IsDigit(ra[i]) && unicode.IsDigit(rb[j]) {
+			si := i
+			for i < len(ra) && unicode.IsDigit(ra[i]) {
+				i++
+			}
+			sj := j
+			for j < len(rb) && unicode.IsDigit(rb[j]) {
+				j++
+			}
+			na := strings.TrimLeft(string(ra[si:i]), "0")
+			nb := strings.TrimLeft(string(rb[sj:j]), "0")
+			if len(na) != len(nb) {
+				if len(na) < len(nb) {
+					return -1
+				}
+				return 1
+			}
+			if na != nb {
+				if na < nb {
+					return -1
+				}
+				return 1
+			}
+			continue
+		}
+		if ra[i] != rb[j] {
+			if ra[i] < rb[j] {
+				return -1
+			}
+			return 1
+		}
+		i++
+		j++
+	}
+	switch {
+	case len(ra)-i < len(rb)-j:
+		return -1
+	case len(ra)-i > len(rb)-j:
+		return 1
+	}
+	return 0
+}
+
+// accentFold maps the accented Latin letters titles in Dutch, German, French
+// and Spanish use to their base letter, for naturalCompare.
+var accentFold = strings.NewReplacer(
+	"à", "a", "á", "a", "â", "a", "ä", "a", "ã", "a", "å", "a",
+	"è", "e", "é", "e", "ê", "e", "ë", "e",
+	"ì", "i", "í", "i", "î", "i", "ï", "i",
+	"ò", "o", "ó", "o", "ô", "o", "ö", "o", "õ", "o",
+	"ù", "u", "ú", "u", "û", "u", "ü", "u",
+	"ç", "c", "ñ", "n", "ß", "ss", "ÿ", "y",
+)
+
+func foldAccents(s string) string { return accentFold.Replace(s) }
