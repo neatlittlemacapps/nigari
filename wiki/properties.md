@@ -274,9 +274,10 @@ that already exists keeps its Status as a select until you convert it.
 
 ### date
 
-A calendar date, `2026-07-18`, optionally with a time, `2026-07-18T14:30`. The
-cell is a date picker, so the interface writes dates without a time; a time can
-arrive from an import or from an agent, and is shown when it is there.
+A calendar date, `2026-07-18`, optionally with a time, `2026-07-18T14:30`. A
+filled date reads as text in your regional format, like every other value, and
+a click opens the date picker; so the interface writes dates without a time. A
+time can arrive from an import or from an agent, and is shown when it is there.
 
 **An empty date looks empty.** Until it has a value, the field is a blank spot
 (in a table or on a board) or the word *Empty* (on the row page); click it and
@@ -291,11 +292,12 @@ pinned by tests: converting it moves it, and a contract then expires a day
 early. It is also why the date is shown in the reader's regional format but not
 in their zone. See [Language and time](language-and-time.md).
 
-**Dates carry urgency where they are read rather than edited**, on a board
-card, on a gallery card, and anywhere the row is read-only: a date in the past
-is drawn in bold orange, today and tomorrow in bold amber, everything else
-quietly. A cell you can type into is a plain date picker and shows no colour at
-all, so the same deadline is orange on the board and black in the table.
+**Dates carry urgency**: a date in the past is drawn in orange, today and
+tomorrow in amber, everything else quietly, in a table, on a board or gallery
+card and on the row's page alike. On a card it is bold too, as it is read at a
+glance; in a table and on the row's page it keeps the weight of the values
+around it. Only while the date picker is open does the date show as the plain
+picker.
 
 **Filters** with is, is not, after, before, is empty, is not empty. **Sorts**
 chronologically, because the stored form sorts correctly as text.

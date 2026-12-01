@@ -1,13 +1,14 @@
-import { SquareCheck } from 'lucide-react';
 import { t } from '../i18n';
 import type { PropDef } from '../types';
 import { Checkbox } from '../ui/Checkbox';
 import { ColHead, type ColumnMoves, type PropertyChanges } from './TableColumnHead';
 
-// The table's leading checkbox column (tableLead.ts, owner 2026-11-22): as
-// wide as its box, before Name, so rows are ticked off down the side of the
-// table. Its heading keeps the column's menu (rename, edit, hide in view…)
-// with the box's icon in place of the name, which stays its tooltip.
+// The table's leading checkbox column (tableLead.ts, owner 2026-11-22):
+// before Name, so rows are ticked off down the side of the table. Its heading
+// is the property's name, with the column's menu (rename, edit, hide in
+// view…), as every other heading. It used to be a box icon in a column as
+// narrow as the box: the icon was smaller than the boxes under it, and it
+// read as "tick all rows", which nothing does (#1001).
 
 export function LeadCheckHead({ prop, onHide, changes }: { prop: PropDef; onHide?: () => void; changes?: PropertyChanges }) {
   // It does not move among the other columns (it is drawn first whatever its
@@ -15,7 +16,7 @@ export function LeadCheckHead({ prop, onHide, changes }: { prop: PropDef; onHide
   const moves: ColumnMoves | undefined = onHide ? { onStartDrag: () => {}, consumeClick: () => false, onHide } : undefined;
   return (
     <th className="db-check-col">
-      <ColHead label={prop.name} icon={<SquareCheck size={14} />} onReset={() => {}} moves={moves} changes={changes} />
+      <ColHead label={prop.name} onReset={() => {}} moves={moves} changes={changes} />
     </th>
   );
 }

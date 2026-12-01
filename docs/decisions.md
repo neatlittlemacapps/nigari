@@ -7,6 +7,41 @@ entries are not edited away.
 
 ---
 
+## 2026-12-01 — UI bundle: a filled date is text until clicked; a document's table sizes like its page
+
+Owner, 2026-12-01: "Start with a bundle of ui ones" (#532, #999, #1000, #1001,
+#1002, #1007).
+
+- *A filled date is its text until clicked* (#1007): a button showing the
+  formatted date, with its urgency colour, that opens the date input with its
+  picker; the same as an empty date already did (#269). *Turned down*: dropping
+  the phone's 16px rule for date inputs (iOS zooms into a focused control under
+  16px, and that rule is why it exists); `maximum-scale=1` in the viewport (it
+  takes pinch zoom away on Android, WCAG 1.4.4); a transparent date input laid
+  over the text (a desktop keyboard would type into an invisible field). A
+  number keeps its always-on input and so its 16px on a phone: not reported,
+  noted on the pull request.
+- *A database in a document sizes its columns like its own page* (#1000):
+  BlockNote's `.ProseMirror table { table-layout: fixed }` and its
+  `!important` cell minimum were applying to our table. Overridden for
+  `.db-table` only, through BlockNote's own `--default-cell-min-width`.
+  *Turned down*: a higher column floor (the columns would still be equal and
+  fixed), a "+N" counter for select chips in narrow cells (a measuring
+  component for a problem the layout caused).
+- *The leading checkbox column is headed by its name* (#1001, the owner's
+  "this should actually be the name of the column"), as narrow as the name.
+  It stays a property, not a row selection: no "tick all" box. *Turned down*:
+  a larger box icon (still reads as select-all).
+- *A database block's handle is level with its title* (#999): BlockNote sizes
+  the side menu per block type; the database gets the height that centres it
+  on the title.
+- *Nothing is chosen when a page opens* (#532): until the first key or click,
+  a whole-block selection is moved to the first line with text
+  (`noSelectionOnLoad.ts`). *Turned down*: an empty paragraph appended after a
+  trailing database (it writes to the document on opening).
+
+---
+
 ## 2026-11-30 — An agent's trash, restore and new pages are logged as the act
 
 #1142, seen on the owner's instance: an agent's trash and restore both read

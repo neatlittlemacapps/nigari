@@ -1006,6 +1006,15 @@ body:has(.icon-picker) .bn-side-menu {
   visibility: hidden;
 }
 
+/* A database block's + and handle sit beside its title (#999), as a
+   heading's sit beside its text. BlockNote centres them in a box the height
+   of the block's first line (30px), measured from the block's top: for a
+   database that is the embed's top edge, 15px above its 28px title row. Twice
+   the title's middle (15 + 14) centres them on it. */
+.bn-side-menu[data-block-type='database'] {
+  height: 58px;
+}
+
 /* The + and the drag handle (#811). BlockNote sizes both as 24px squares with
    a 22px icon; narrower, they stay a full line tall, so the target is no
    harder to hit. The colour is set on the icons only: BlockNote's own
@@ -2712,6 +2721,30 @@ body:has(.icon-picker) .bn-side-menu {
   width: 100%;
   font-size: var(--font-size-md);
 }
+/* A database in a document is inside the editor, and BlockNote lays out every
+   table there with `table-layout: fixed` (for its own table block). That made
+   an embedded database share the document's width out in equal columns: with
+   nine of them each got 88px, and labels, dates and "Add person" were cut off
+   or wrapped (#1000), while the same table on its own page sizes its columns
+   to their content and scrolls sideways. Here it does the same. */
+.ProseMirror table.db-table {
+  table-layout: auto;
+  overflow: visible;
+  /* BlockNote also sets every cell's min-width to this variable, with
+     !important, which beat the column floors below (Name shrank to 58px).
+     Its own variable gives them back: the generic floor, Name's, and the
+     leading checkbox column's. */
+  --default-cell-min-width: 84px;
+}
+.ProseMirror table.db-table .db-title-col {
+  --default-cell-min-width: 200px;
+}
+.ProseMirror table.db-table .db-check-col {
+  --default-cell-min-width: 40px;
+}
+.ProseMirror table.db-table .db-row-gutter {
+  --default-cell-min-width: 52px; /* token-ok: the row gutter's width, .db-table .db-row-gutter */
+}
 
 .db-table th,
 .db-table td {
@@ -3042,14 +3075,15 @@ body.is-col-resizing {
   font-weight: inherit;
 }
 
-/* The leading checkbox column (TableView): as wide as its box. Its name is
-   the heading's tooltip and is read out, but not drawn. */
+/* The leading checkbox column (TableView): as wide as its name, which heads
+   it like any other column (#1001), and its boxes start where the name does.
+   width: 1% with nowrap is how an auto-sized table column takes only what it
+   needs; the floor of the other columns would leave a short name in a wide
+   empty column. */
 .db-table .db-check-col {
   min-width: 40px;
-  width: 40px;
-  max-width: 40px;
-  padding: 7px 0;
-  text-align: center;
+  width: 1%;
+  white-space: nowrap;
   vertical-align: middle;
 }
 .db-table th.db-check-col {
@@ -3067,21 +3101,15 @@ body.is-col-resizing {
   clip-path: inset(50%);
   white-space: nowrap;
 }
-.db-table th.db-check-col .th-inner {
-  display: flex;
-  justify-content: center;
-}
 /* The leading box (TableCheckColumn): ui/Checkbox, larger than its 14px
    default, because it is the thing you aim at here. */
-.lead-check {
-  justify-content: center;
-}
 .lead-check .ui-checkbox-box {
   width: 18px;
   height: 18px;
 }
 /* The whole 32 by 44 cell is the label, so a near miss still ticks. */
 .list-row-check .lead-check {
+  justify-content: center;
   width: 100%;
   min-height: 44px;
 }
@@ -3339,6 +3367,12 @@ body.is-col-resizing {
 .prop-empty {
   color: var(--muted);
   opacity: 0.5;
+}
+/* "Add person", "Add sub-task", "Add link" on one line in a table cell: at the
+   column floor they broke over two and made every row of the table twice as
+   tall as its values (#1000). The column takes their width instead. */
+.db-table td .prop-empty {
+  white-space: nowrap;
 }
 
 /* An empty date (and, on the row page, an empty number) is a button until it
@@ -5837,6 +5871,15 @@ body.is-col-resizing {
 }
 .row-prop-value .prop-date {
   font-size: 14px;
+}
+/* A date someone may edit is its text until clicked (#1007), in a table cell
+   and on the row page: there it keeps the size and weight of the values
+   around it (#814), and its colour alone says it is due. The bold stays on
+   cards, where a date is read at a glance. */
+.db-table td .prop-date,
+.row-prop-value .prop-date-edit .prop-date {
+  font-size: inherit;
+  font-weight: normal; /* not inherit: inside its button that is ui/Button's 500 */
 }
 
 /* Spec 015: a property's name is the button that opens its menu, for someone

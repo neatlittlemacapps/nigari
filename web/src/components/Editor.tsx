@@ -13,6 +13,7 @@ import { blockDrop, computeDropPosition } from '../blockDrop';
 import { holdSideMenuWhileHovered } from '../sideMenuHold';
 import { guardBlockNote } from '../blockNoteGuards';
 import { followInput } from '../inputModality';
+import { noSelectionOnLoad } from '../noSelectionOnLoad';
 import { openBlockMenu } from '../blockMenuKey';
 import { en as coreEn } from '@blocknote/core/locales';
 import { BlockNoteView } from '@blocknote/mantine';
@@ -1794,6 +1795,10 @@ function BlockContent({
   // A block chosen with the keys gets a thin ring beside its tint (#943,
   // inputModality.ts).
   useEffect(() => followInput(), []);
+
+  // A page does not open with a database or image already chosen (#532,
+  // noSelectionOnLoad.ts).
+  useEffect(() => noSelectionOnLoad(editor as never), [editor]);
 
   // ⌘/ opens the block menu of the caret's line (#818, blockMenuKey.ts): the
   // handle shows only under a pointer. Not while the caret is in a database

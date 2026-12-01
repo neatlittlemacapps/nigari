@@ -48,7 +48,10 @@ await withFixture(async ({ page, api, workspace, path }) => {
   });
   const text = await look(row.locator('td[data-prop-id="note"] .prop-text'));
   assert.equal(await look(row.locator('.db-title-link')), text, 'the Name column differs from a text cell');
-  assert.equal(await look(row.locator('td[data-prop-id="due"] input')), text, 'a date differs from a text cell');
+  // A date is its text until clicked (#1007), and that text reads as a text
+  // cell does; it was an <input> with the inputs' own 13px.
+  const dateLook = await look(row.locator('td[data-prop-id="due"] .prop-date'));
+  assert.equal(dateLook, text, 'a date differs from a text cell: ' + dateLook + ' vs ' + text);
 
   // ---- #806: a new option is offered in English ----
   await row.locator('td[data-prop-id="tag"] .select-cell-value').click();
