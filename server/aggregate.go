@@ -37,6 +37,12 @@ type aggSpec struct {
 	// property: a setting left on a status turned back into a select counts
 	// by option.
 	StatusGroups bool
+	// Each row only (#277, aggregate_eachrow.go): how many bars the chart
+	// draws, in which order, and which rows it hides. With Limit 0 every
+	// row comes back, highest first, as it always did.
+	Limit  int
+	Sort   string
+	Hidden []string
 }
 
 // aggGroup is one group of the answer. Value is nil when the group has no
@@ -47,16 +53,21 @@ type aggGroup struct {
 	Value   *float64 `json:"value"`
 	Rows    int      `json:"rows"`
 	Missing bool     `json:"missing,omitempty"`
+	// Folded is how many rows an each-row chart's Other holds (#277).
+	Folded int `json:"folded,omitempty"`
 }
 
 // aggResult is the whole answer: every group in display order (the browser
-// folds the smallest into "Other"; agents and the table alternative get them
-// all), the rows a sum or average left out for want of a number, and how many
-// rows the filters let through.
+// folds the smallest into "Other"; each row is folded here when the request
+// names a limit, #277), the rows a sum or average left out for want of a
+// number, and how many rows the filters let through.
 type aggResult struct {
 	Groups  []aggGroup `json:"groups"`
 	LeftOut int        `json:"leftOut"`
 	Total   int        `json:"total"`
+	// The rows an each-row chart with a limit hides (#277): by id and title,
+	// left out of Groups.
+	Hidden []aggGroup `json:"hidden,omitempty"`
 }
 
 // aggAllKey is the one group's key when there is no grouping.
@@ -168,7 +179,20 @@ func checkAggSpec(spec *aggSpec, schema []map[string]any) error {
 		if spec.Period != "" {
 			return errChart{"period only applies to a date grouping, not to each row"}
 		}
-	} else if spec.GroupBy != "" {
+		if spec.Limit != 0 && (spec.Limit < 2 || spec.Limit > maxEachRowLimit) {
+			return errChart{fmt.Sprintf("limit for each row must be between 2 and %d (one row and Other at least), not %d", maxEachRowLimit, spec.Limit)}
+		}
+		if spec.Sort != "" && !oneOf(spec.Sort, chartSorts) {
+			return errChart{fmt.Sprintf("sort must be auto, label_asc, label_desc, value_asc or value_desc, not %q", spec.Sort)}
+		}
+	} else {
+		// A grouping by a property sends few groups, and the browser folds
+		// them itself: limit, sort and hidden are each row's only. Ignored
+		// rather than refused, because query_rows's limit has always been
+		// passed beside a group_by and meant nothing there.
+		spec.Limit, spec.Sort, spec.Hidden = 0, "", nil
+	}
+	if spec.GroupBy != "" && spec.GroupBy != rowGroupKey {
 		p := schemaProp(schema, spec.GroupBy)
 		if p == nil {
 			return errChart{fmt.Sprintf("group_by %q is not a property of this database", spec.GroupBy)}
@@ -673,6 +697,9 @@ func (s *Server) finishGroups(ctx context.Context, u *user, res *aggResult, spec
 			return err
 		}
 		highestFirst(kept)
+		if spec.Limit > 0 {
+			kept, res.Hidden = foldEachRow(kept, spec)
+		}
 	case "checkbox":
 		labels := map[string]string{"true": "Checked", "false": "Unchecked"}
 		for i := range kept {
@@ -1145,6 +1172,12 @@ type aggRequest struct {
 	// A status counted by its groups (spec 016, R8): the view's
 	// statusGroups, or this when given.
 	StatusGroups *bool `json:"statusGroups"`
+	// Each row (#277): the bars the chart draws, their order and the rows it
+	// hides. A chart view's own chartSort and hiddenGroups are the defaults;
+	// the limit is the drawing's, so it is never read from the view.
+	Limit  *int      `json:"limit"`
+	Sort   *string   `json:"sort"`
+	Hidden *[]string `json:"hidden"`
 }
 
 // resolve turns the request into what aggregateRows takes. A view of another
@@ -1185,6 +1218,16 @@ func (s *Server) resolveAggRequest(ctx context.Context, colID string, req aggReq
 		}
 		spec.Agg, spec.AggProp = get("agg"), get("aggProp")
 		spec.StatusGroups, _ = view["statusGroups"].(bool)
+		if spec.GroupBy == rowGroupKey {
+			spec.Sort = get("chartSort")
+			if hs, ok := view["hiddenGroups"].([]any); ok {
+				for _, h := range hs {
+					if k, ok := h.(string); ok {
+						spec.Hidden = append(spec.Hidden, k)
+					}
+				}
+			}
+		}
 		if fs, ok := view["filters"].([]any); ok {
 			b, _ := json.Marshal(fs)
 			var list []filterJSON
@@ -1213,6 +1256,20 @@ func (s *Server) resolveAggRequest(ctx context.Context, colID string, req aggReq
 	}
 	if req.StatusGroups != nil {
 		spec.StatusGroups = *req.StatusGroups
+	}
+	if req.Limit != nil {
+		spec.Limit = *req.Limit
+	}
+	if req.Sort != nil {
+		spec.Sort = *req.Sort
+	}
+	if req.Hidden != nil {
+		spec.Hidden = *req.Hidden
+	}
+	if spec.Limit == 0 {
+		// Without a limit the answer is every row, as it always was: a view's
+		// sort and hidden rows only shape a folded answer.
+		spec.Sort, spec.Hidden = "", nil
 	}
 	if req.Filters != nil {
 		flat = nil

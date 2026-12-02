@@ -7,6 +7,7 @@ import { eventually, withFixture } from './fixture.mjs';
 // valued by the number, highest first; switching kinds keeps Each row; a
 // row's bar opens that row; and on a database with nothing to group by and no
 // number, picking bars says what to add instead of staying a number chart.
+// And on a database of many rows the server sends only the bars (#277).
 await withFixture(async ({ page, api, base, workspace }) => {
   page.setDefaultTimeout(15000);
   const made = async (title, schema) => {
@@ -87,6 +88,21 @@ await withFixture(async ({ page, api, base, workspace }) => {
     const u = new URL(page.url());
     return u.pathname === `/p/${ids.Rent}` || u.searchParams.get('peek') === ids.Rent;
   });
+
+  // ---- many rows (#277): the server sends the 50 bars, not every row ----
+  const many = await made('Many costs', [{ id: 'amount', name: 'Amount', type: 'number' }]);
+  for (let i = 1; i <= 60; i++) await api('POST', '/api/pages', { parentId: many, title: `Cost ${i}`, props: { amount: i } });
+  const answer = page.waitForResponse((r) => r.url().endsWith(`/api/collections/${many}/aggregate`) && r.request().method() === 'POST');
+  await addChart(many);
+  const res = await answer;
+  const sent = JSON.parse(res.request().postData() ?? '{}');
+  const got = await res.json();
+  assert.equal(sent.limit, 50, `the chart must ask for the bars it draws, asked ${JSON.stringify(sent)}`);
+  assert.equal(got.groups.length, 50, `the server must send 50 groups, sent ${got.groups.length}`);
+  const other = got.groups.find((g) => g.key === '__other');
+  assert.ok(other && other.folded === 11 && other.value === 66, `Other must hold rows 1 to 11 (66), got ${JSON.stringify(other)}`);
+  await figure.locator('.chart-group', { hasText: 'Other' }).waitFor();
+  assert.equal((await labels())[0], 'Cost 60', 'the highest row must come first');
 
   // ---- nothing to group by and no number (FR-031) ----
   const names = await made('Names only', []);

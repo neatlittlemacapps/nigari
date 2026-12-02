@@ -101,7 +101,11 @@ func (s *Server) mcpAggregate(u *user, pageID string, req aggRequest, filters []
 		g := res.Groups[0]
 		out, err = json.Marshal(map[string]any{"value": g.Value, "rows": res.Total, "left_out": res.LeftOut})
 	} else {
-		out, err = json.Marshal(map[string]any{"groups": res.Groups, "left_out": res.LeftOut, "total": res.Total})
+		m := map[string]any{"groups": res.Groups, "left_out": res.LeftOut, "total": res.Total}
+		if len(res.Hidden) > 0 {
+			m["hidden"] = res.Hidden
+		}
+		out, err = json.Marshal(m)
 	}
 	if err != nil {
 		return "", err

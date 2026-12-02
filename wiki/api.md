@@ -463,6 +463,16 @@ aggregate over every row. The answer is
 in display order (option order, time order, largest first; No value, key `""`,
 last). `aggregate` is `count` (the default), `sum`, `avg`, `min` or `max`;
 rows without a number are left out of the last four and counted in `leftOut`.
+
+`"groupBy": "__row"` gives one group per row (a chart of **Each row**). It also
+takes `limit` (2 to 500), `sort` (`value_desc`, the default, `value_asc`,
+`label_asc` or `label_desc`) and `hidden` (row ids): the server keeps `limit`
+groups in that order, the last one `{"key": "__other", "folded": n, …}` with
+the rest added up (their minimum, maximum or rows-weighted average for those
+aggregates), and returns the hidden rows apart as `"hidden"`. A chart view's
+own sort and hidden rows are the defaults with `viewId`. Without `limit` every
+row comes back, highest value first; beside any other grouping the three are
+ignored.
 A request that cannot work is a `400` with `"code": "invalid_chart"`, a date
 grouping of more than 400 periods a `400` with `"code": "too_many_periods"`. The
 gates are those of the rows: a database you may not read is a `404`. MCP's

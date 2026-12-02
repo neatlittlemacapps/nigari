@@ -64,6 +64,14 @@ try {
   check('a row without a number has no bar', keys(layoutChart({ result: someEmpty, kind: 'bar', agg: 'sum', eachRow: true })), 'r1 r3');
   check('no row with a number: nothing to chart', layoutChart({ result: res([{ key: 'r', label: 'r', value: null, rows: 1 }]), kind: 'bar', agg: 'sum', eachRow: true }).state, 'empty');
 
+  // ---- Each row folded by the server (#277) ----
+  const served = { ...res([g('r1', 9, 'Bike'), g('r2', 5, 'Apps'), { key: OTHER, label: 'Other', value: 7, rows: 4, folded: 4 }]), hidden: [g('r9', 99, 'Rent')] };
+  check('the server\'s Other stays last by name', keys(layoutChart({ result: served, kind: 'bar', agg: 'sum', eachRow: true, sort: 'label_asc', hidden: ['r9'] })), `r2 r1 ${OTHER}`);
+  check('by value the server\'s Other takes its place', keys(layoutChart({ result: served, kind: 'bar', agg: 'sum', eachRow: true, sort: 'value_desc', hidden: ['r9'] })), `r1 ${OTHER} r2`);
+  const withHidden = layoutChart({ result: served, kind: 'bar', agg: 'sum', eachRow: true, hidden: ['r9'] });
+  check('a row the server hid is listed, marked hidden, and not drawn', [withHidden.all.find((x) => x.key === 'r9')?.hidden, keys(withHidden).includes('r9')], [true, false]);
+  check('the server\'s Other is not folded again', withHidden.drawn.length, 3);
+
   // ---- hidden groups ----
   const hid = layoutChart({ result: base, kind: 'donut', agg: 'count', hidden: ['b', ''] });
   check('hidden groups are not drawn', keys(hid), 'a c');

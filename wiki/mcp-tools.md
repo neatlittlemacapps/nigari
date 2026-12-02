@@ -1269,6 +1269,16 @@ needs `aggregate` `sum`, `avg`, `min` or `max` and an `aggregate_property`; a
 `count` is refused, because every bar would be 1. Each group's `key` is the row
 id and its `label` the row's title, highest value first.
 
+On a large database, pass `limit` with `"__row"` to get the top rows only, as
+the chart draws them: at most `limit` groups (2 to 500), the rest folded into
+one group with `key` `"__other"`, its value their sum (or their minimum,
+maximum, or average weighted by rows) and `folded` how many rows it holds.
+`chart_sort` (`value_desc`, the default, `value_asc`, `label_asc` or
+`label_desc`) decides which rows are kept; `hidden_groups` leaves row ids out,
+and they come back apart in `hidden`. A chart view's own sort and hidden rows
+are the defaults with `view_id`. Without `limit` you get every row, as before;
+beside any other `group_by`, `limit` is ignored.
+
 `aggregate` is `count` (the default), `sum`, `avg`, `min` or `max`; all but
 `count` read `aggregate_property`, a number, formula or rollup property. Rows
 without a number are left out and counted in `left_out`; a number stored as

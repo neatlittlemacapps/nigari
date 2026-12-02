@@ -7,6 +7,30 @@ entries are not edited away.
 
 ---
 
+## 2026-12-01 — An each-row chart's Other is folded on the server
+
+#277 (owner, "A", after comparing with Notion). A chart of each row drew 50
+bars and folded the rest into Other in the browser, so it downloaded every
+row first: 761,291 bytes of JSON for the 8,979 rows of the 10k bench world.
+
+- *Chosen*: the aggregate request of an each-row chart names `limit` (50, or
+  12 for a donut), `sort` and `hidden`; the server keeps `limit - 1` rows in
+  that order and folds the rest into one `__other` group with `folded`, the
+  hidden rows apart in `hidden` (`aggregate_eachrow.go`). The same answer at
+  limit 50 is 4,274 bytes. Agents get the same three on `query_rows`
+  (`limit`, `chart_sort`, `hidden_groups`); without `limit` every row comes
+  back, as before. Beside any other grouping the three are ignored, because
+  `query_rows`'s row `limit` has always been passed beside `group_by`.
+- *Turned down*: B, leaving it (each row is meant for small databases, but
+  nothing stops a large one); folding in SQL with a window function (the
+  fold is over at most a few thousand groups already read, and one Go function
+  serves the SQL and the formula path alike).
+- *Consequence*: the chart's table alternative lists the drawn rows and Other
+  with its row count, not every row. Notion has no each-row chart and caps a
+  chart at 200 groups with no Other.
+
+---
+
 ## 2026-12-01 — UI bundle: a filled date is text until clicked; a document's table sizes like its page
 
 Owner, 2026-12-01: "Start with a bundle of ui ones" (#532, #999, #1000, #1001,

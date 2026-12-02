@@ -9,7 +9,7 @@ import { chartByGroup } from '../statusGroups';
 import type { AggResult, DrawnGroup } from '../chartLayout';
 import { groupFilter } from '../chartGroups';
 import { ROW_GROUP } from '../chartDefaults';
-import { OTHER } from '../chartLayout';
+import { MAX_DRAWN, MAX_EACH_ROW, OTHER } from '../chartLayout';
 
 // A database drawn as a chart (spec 004). Loaded lazily with Chart.js, so the
 // main bundle does not carry the library (SC-006): CollectionView imports this
@@ -80,8 +80,14 @@ export default function ChartView(props: ChartViewProps) {
       filters: filters.map((f) => ({ property: f.property, op: f.op, value: f.value, values: f.values, value2: f.value2 })),
       statusGroups: byGroup || undefined,
       today,
+      // Each row asks for the bars it draws (#277): the server folds the rest
+      // into Other, in the chart's order and without its hidden rows, rather
+      // than sending every row of a large database to be folded here.
+      ...(eachRow
+        ? { limit: kind === 'donut' ? MAX_DRAWN : MAX_EACH_ROW, sort: view.chartSort ?? 'auto', hidden: view.hiddenGroups ?? [] }
+        : {}),
     }),
-    [kind, view.groupBy, period, byGroup, agg, view.aggProp, filters, today],
+    [kind, view.groupBy, period, byGroup, agg, view.aggProp, filters, today, eachRow, view.chartSort, view.hiddenGroups],
   );
   const requestKey = JSON.stringify(request);
 
