@@ -6,19 +6,58 @@ name: Desktop app
 # instances older than itself, so its version answers a different question than
 # the server's — and tying them together would mean a server release nobody can
 # skip every time a menu item moves. `desktop-v0.2.0` here, `v1.6.18` there.
+#
+# A release is started by hand with a version (spec 029, owner's choice 2A):
+# Claude starts it with the owner's go when the app has changed, as it starts
+# the Umbrel store build. There is no tag trigger: one way in. Without a
+# version the run builds everything and publishes nothing, which is how a
+# build is tried without cutting a release.
 on:
-  push:
-    tags: ['desktop-v*']
-  # For trying the build without cutting a release: it produces artefacts and
-  # publishes nothing. Worth having, because two of these three platforms have
-  # never been built at all and the first attempt is not going to be clean.
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Desktop version to release, e.g. 0.1.0 (empty: build only, publish nothing)'
+        required: false
+        default: ''
 
 permissions:
   contents: write
 
 jobs:
+  # Refuses a bad or already-released version before anything builds, so a
+  # mistake costs seconds, not two platform builds.
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      publish: ${{ steps.v.outputs.publish }}
+    steps:
+      - id: v
+        env:
+          # Through env, never inline in the script: an input is text somebody
+          # typed, and ${{ }} inside run: would execute it as shell.
+          VERSION: ${{ inputs.version }}
+          REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -z "$VERSION" ]; then
+            echo "No version: building only, nothing is published."
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if ! printf '%s' "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-(beta|rc)\.[0-9]+)?$'; then
+            echo "::error::'$VERSION' is not a version like 0.1.0 or 0.2.0-beta.1"
+            exit 1
+          fi
+          if gh api "repos/${REPO}/git/ref/tags/desktop-v${VERSION}" > /dev/null 2>&1; then
+            echo "::error::desktop-v${VERSION} is already released; choose a new version"
+            exit 1
+          fi
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "publish=true" >> "$GITHUB_OUTPUT"
+
   build:
+    needs: version
     strategy:
       # Do NOT cancel the other when one fails. On the first real run the point
       # is to learn which platform works, and one failure hiding the other
@@ -55,6 +94,15 @@ jobs:
           cache-dependency-path: desktop/package-lock.json
       - run: npm ci
       - run: npm run check
+
+      # The app's version is the one asked for: the About box and the file
+      # names carry it. package.json is not committed back: a commit to main is
+      # a server release, and the release tag is the record.
+      - name: Set the version
+        if: needs.version.outputs.version != ''
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: npm version "$VERSION" --no-git-tag-version --allow-same-version
 
       # ---- signing, macOS only -------------------------------------------
       #
@@ -103,8 +151,16 @@ jobs:
           echo "$KEY" | base64 --decode > "$RUNNER_TEMP/AuthKey.p8"
           chmod 600 "$RUNNER_TEMP/AuthKey.p8"
 
+      # With no certificate the Mac build is ad-hoc signed (identity "-"):
+      # Apple silicon does not run code with no signature at all, and an app
+      # whose Electron signature was broken by packaging is "damaged" there.
+      # Ad-hoc is not a Developer ID, so macOS still asks once on first open
+      # (wiki/desktop-app.md, "Opening it the first time on a Mac"). The disk
+      # image itself is left unsigned for the same reason. With the secrets,
+      # nothing here applies and the real signing path below runs.
       - name: Build
         env:
+          UNSIGNED: ${{ matrix.os == 'macos-14' && secrets.APPLE_CERTIFICATE_P12 == '' }}
           # electron-builder notarises when all three are present and skips it
           # when they are not, saying so in the log.
           APPLE_API_KEY: ${{ runner.temp }}/AuthKey.p8
@@ -114,7 +170,10 @@ jobs:
           # sees a token. It must not: the release is assembled once, at the end,
           # from what every platform produced.
           GH_TOKEN: ''
-        run: npx electron-builder ${{ matrix.args }} --publish never
+        run: |
+          EXTRA=""
+          if [ "$UNSIGNED" = "true" ]; then EXTRA="-c.mac.identity=- -c.dmg.sign=false"; fi
+          npx electron-builder ${{ matrix.args }} $EXTRA --publish never
 
       # electron-builder notarises the .app and then packs it into a .dmg — so
       # the disk image itself is never submitted, and it is the disk image that
@@ -140,11 +199,25 @@ jobs:
       # Proof rather than hope. `spctl` answers the question a stranger's Mac
       # will ask, and the job should fail here rather than ship a .dmg that
       # opens on nobody's machine but ours.
+      #
+      # An ad-hoc build has no Authority line to show, so the grep that proves
+      # a Developer ID would end the job red on the build it is meant to ship.
+      # It is checked for what it is instead: a valid ad-hoc signature.
       - name: Check the signature
+        id: signature
         if: matrix.os == 'macos-14'
+        env:
+          CERT: ${{ secrets.APPLE_CERTIFICATE_P12 }}
         run: |
+          for APP in dist/mac*/*.app; do
+            codesign --verify --deep --strict --verbose=2 "$APP"
+          done
           APP=$(ls -d dist/mac*/*.app | head -1)
-          codesign --verify --deep --strict --verbose=2 "$APP"
+          if [ -z "$CERT" ]; then
+            codesign -dv --verbose=2 "$APP" 2>&1 | grep -E 'Signature=adhoc'
+            echo "unsigned (ad-hoc signed): macOS asks once on first open"
+            exit 0
+          fi
           codesign -dv --verbose=2 "$APP" 2>&1 | grep -E 'Authority|TeamIdentifier'
           if spctl -a -vvv -t exec "$APP" 2>&1 | grep -q 'accepted'; then
             echo "notarised and accepted by Gatekeeper"
@@ -164,8 +237,8 @@ jobs:
           if-no-files-found: error
 
   release:
-    needs: build
-    if: startsWith(github.ref, 'refs/tags/desktop-v')
+    needs: [version, build]
+    if: needs.version.outputs.publish == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
@@ -174,30 +247,53 @@ jobs:
       - run: |
           mkdir -p out && find artifacts -type f -exec mv {} out/ \;
           cd out && sha256sum * > SHA256SUMS.txt && ls -l
+      # The text says what was shipped: the build signs exactly when the
+      # certificate secret exists, so the same test decides the sentence. A
+      # fixed "signed and notarised" was in this file while no build had ever
+      # been signed (spec 029). (Not a job output: a matrix job's outputs come
+      # from whichever platform finished last.)
+      - name: Write the release text
+        env:
+          SIGNED: ${{ secrets.APPLE_CERTIFICATE_P12 != '' }}
+          REPO: ${{ github.repository }}
+        run: |
+          if [ "$SIGNED" = "true" ]; then
+            MAC="The macOS builds are signed and notarised by Apple: they open with no warning."
+          else
+            MAC="The macOS builds are not signed by Apple yet, so macOS asks once before the first open. The steps, with every click: https://github.com/${REPO}/blob/main/wiki/desktop-app.md#opening-it-the-first-time-on-a-mac"
+          fi
+          cat > body.md <<EOF
+          The nigari desktop app: a window onto a server you run.
+
+          It is **not** how you install nigari. The server is a separate download; see https://github.com/${REPO}/blob/main/wiki/self-hosting.md. Install that first, then point this at it.
+
+          **Which file**
+          - Mac with Apple silicon (M1 and later): \`nigari-<version>-mac-arm64.dmg\`
+          - Mac with an Intel processor: \`nigari-<version>-mac-x64.dmg\`
+          - Linux: the \`.AppImage\` (any distribution) or the \`.deb\` (Debian, Ubuntu)
+          - \`SHA256SUMS.txt\` holds the checksums of all of them.
+
+          ${MAC}
+
+          Linux builds are unsigned, which is ordinary there.
+
+          There is no Windows build yet: an unsigned installer meets SmartScreen and reads as malware, which is worse than offering nothing.
+          EOF
       - uses: softprops/action-gh-release@v2
         with:
           files: out/*
+          tag_name: desktop-v${{ needs.version.outputs.version }}
+          # The tag is made on the commit this run built.
+          target_commitish: ${{ github.sha }}
           # Its own release, not the server's. Somebody looking for the server
           # binaries should never find an installer for a different program
           # under the same tag.
-          name: Desktop ${{ github.ref_name }}
-          # A tag carrying -beta or -rc is not what somebody should land on when
-          # they click "latest". It also must not sit above the server release,
-          # which is the download people actually come for.
-          prerelease: ${{ contains(github.ref_name, '-beta') || contains(github.ref_name, '-rc') }}
+          name: Desktop desktop-v${{ needs.version.outputs.version }}
+          # A -beta or -rc is not what somebody should land on when they click
+          # "latest". It also must not sit above the server release, which is
+          # the download people actually come for.
+          prerelease: ${{ contains(needs.version.outputs.version, '-beta') || contains(needs.version.outputs.version, '-rc') }}
           # Never "latest": install.sh and the server's update notice read
           # /releases/latest and must land on a server release (#265).
           make_latest: "false"
-          body: |
-            The nigari desktop app — a window onto a server you run.
-
-            It is **not** how you install nigari. The server is a separate
-            download; see https://github.com/neatlittlemacapps/nigari/blob/main/wiki/self-hosting.md. Install that first, then
-            point this at it.
-
-            macOS builds are signed and notarised by Apple — they open with no
-            warning. Linux builds are unsigned, which is ordinary there.
-
-            There is no Windows build yet: an unsigned installer meets
-            SmartScreen and reads as malware, which is worse than offering
-            nothing.
+          body_path: body.md

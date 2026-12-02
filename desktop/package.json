@@ -50,10 +50,12 @@
       "hardenedRuntime": true,
       "gatekeeperAssess": false,
       "entitlements": "build/entitlements.mac.plist",
-      "entitlementsInherit": "build/entitlements.mac.plist"
+      "entitlementsInherit": "build/entitlements.mac.plist",
+      "artifactName": "${productName}-${version}-mac-${arch}.${ext}"
     },
     "dmg": {
-      "sign": true
+      "sign": true,
+      "title": "${productName} ${version}"
     },
     "win": {
       "target": [
@@ -70,7 +72,10 @@
         "AppImage",
         "deb"
       ],
-      "category": "Office"
+      "category": "Office",
+      "maintainer": "neatlittlemacapps <60575307+neatlittlemacapps@users.noreply.github.com>",
+      "executableName": "nigari",
+      "icon": "build/icon.png"
     },
     "protocols": [
       {
