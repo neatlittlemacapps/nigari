@@ -41,7 +41,7 @@ source:
   screen are rendered from the owner's artwork in `brand/` (#322, last changed
   together on 2026-11-21), and `check-brand.mjs` already scans `desktop/src`.
   The connect screen's own colours, however, are hand-written: its accent is
-  salt's green (`#2f7d4f`, dark `#4fa872`), copied from the web app, which
+  the inherited green (`#2f7d4f`, dark `#4fa872`), copied from the web app, which
   still uses that green too. #1152 (open, no priority) turns the web app's
   primary colour into the mark's purple. Nothing ties the connect screen's
   colours to the web app's, so they drift apart when #1152 lands.
@@ -104,7 +104,7 @@ colours, the About box, and a window background that matches the system's
 light or dark mode.
 
 **Why this priority**: The owner asked for it, and a first release that looks
-like salt.md or like a blank Electron window undoes the brand work of #322.
+like the pre-rename app or like a blank Electron window undoes the brand work of #322.
 
 **Independent Test**: Open the released app in light and dark mode and
 compare each place in the list with the web app and `brand/`.
