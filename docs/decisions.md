@@ -7,6 +7,24 @@ entries are not edited away.
 
 ---
 
+## 2026-12-02 — Claude starts the Umbrel store build after a release
+
+Owner, 2026-12-02: "allow it permanently". The store build had been by hand
+since 2026-11-23, and Claude's attempts to start it were stopped by the
+session's permission check, so every release ended with the owner tapping
+Actions → Umbrel store → Run workflow.
+
+- *Chosen*: an allow rule in `.claude/settings.json` for exactly
+  `gh api -X POST repos/neatlittlemacapps/nigari/actions/workflows/umbrel-store.yml/dispatches …`.
+  Claude starts it once the Release run is `completed` (rule 52 of the
+  handoff: the image must exist). The owner still merges the store's pull
+  request, which is what reaches an Umbrel.
+- *Turned down*: asking per release (the owner would still be a step in
+  every release); starting it from `release.yml` itself (the owner's
+  2026-11-23 "only when I ask" stands for releases nobody follows up).
+
+---
+
 ## 2026-12-01 — An each-row chart's Other is folded on the server
 
 #277 (owner, "A", after comparing with Notion). A chart of each row drew 50

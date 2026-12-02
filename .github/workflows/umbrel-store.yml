@@ -1,9 +1,12 @@
 name: Umbrel store
 
 # Opens a pull request on the Umbrel store that moves it to one nigari release.
-# Only by hand (owner, 2026-11-23: "only build store version when I ask"):
-# releases no longer do this on their own. Start it from the Actions tab
-# ("Umbrel store", "Run workflow"), or `gh workflow run umbrel-store.yml`.
+# Not on every release by itself (owner, 2026-11-23: "only build store version
+# when I ask"). Claude starts it after each release it ships (owner,
+# 2026-12-02: "allow it permanently"; the allow rule is in
+# .claude/settings.json), or anyone from the Actions tab ("Umbrel store", "Run
+# workflow"). The owner still decides what reaches an Umbrel by merging the
+# store's pull request.
 # Leave the version empty for the latest release, or give one such as 2.1.66.
 #
 # The Umbrel store pins one release by version and image digest, so Umbrel
