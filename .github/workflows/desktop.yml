@@ -96,7 +96,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: macos-14        # Apple silicon; builds both arches
+          - os: macos-15        # Apple silicon; builds both arches. macos-14 is retired (#323 first release run)
             name: macOS
             args: --mac dmg --arm64 --x64
           - os: ubuntu-latest
@@ -138,7 +138,7 @@ jobs:
       # a fork, and this repository before the certificate existed, must still
       # be able to build the thing.
       - name: Import the signing certificate
-        if: matrix.os == 'macos-14' && env.CERT != ''
+        if: runner.os == 'macOS' && env.CERT != ''
         env:
           CERT: ${{ secrets.APPLE_CERTIFICATE_P12 }}
           CERT_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
@@ -166,7 +166,7 @@ jobs:
       # once and cannot be downloaded again — it lives in the secret store and
       # is written to a file here because notarytool takes a path, not a value.
       - name: Place the notarisation key
-        if: matrix.os == 'macos-14' && env.KEY != ''
+        if: runner.os == 'macOS' && env.KEY != ''
         env:
           KEY: ${{ secrets.APPLE_API_KEY_P8 }}
         run: |
@@ -182,7 +182,7 @@ jobs:
       # nothing here applies and the real signing path below runs.
       - name: Build
         env:
-          UNSIGNED: ${{ matrix.os == 'macos-14' && secrets.APPLE_CERTIFICATE_P12 == '' }}
+          UNSIGNED: ${{ runner.os == 'macOS' && secrets.APPLE_CERTIFICATE_P12 == '' }}
           # electron-builder notarises when all three are present and skips it
           # when they are not, saying so in the log.
           APPLE_API_KEY: ${{ runner.temp }}/AuthKey.p8
@@ -206,7 +206,7 @@ jobs:
       - name: Notarise the disk images too
         # Both, as the build's own test: with a key but no certificate the
         # build is ad-hoc and there is no Developer ID to sign the image with.
-        if: matrix.os == 'macos-14' && env.KEY_ID != '' && env.CERT != ''
+        if: runner.os == 'macOS' && env.KEY_ID != '' && env.CERT != ''
         env:
           CERT: ${{ secrets.APPLE_CERTIFICATE_P12 }}
           KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
@@ -230,7 +230,7 @@ jobs:
       # It is checked for what it is instead: a valid ad-hoc signature.
       - name: Check the signature
         id: signature
-        if: matrix.os == 'macos-14'
+        if: runner.os == 'macOS'
         env:
           CERT: ${{ secrets.APPLE_CERTIFICATE_P12 }}
         run: |
