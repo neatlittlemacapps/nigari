@@ -431,8 +431,9 @@ proven otherwise.
 | Windows | an NSIS installer, 64-bit | no | no (see above) |
 
 **How a release is made.** `.github/workflows/desktop.yml` is started by hand
-(Actions → Desktop app → Run workflow) with a version such as `0.2.0`. It
-refuses a version that is already released, builds macOS and Linux, and
+(Actions → Desktop app → Run workflow) on `main` with a version such as
+`0.2.0`. It refuses a version that is already released or a run on another
+branch, builds macOS and Linux, and
 publishes the release only when both built. Started without a version it
 builds everything and publishes nothing, which is how a build is tried. The
 desktop app keeps its own version numbers, apart from the server's. Windows

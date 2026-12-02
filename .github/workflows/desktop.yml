@@ -20,8 +20,15 @@ on:
         required: false
         default: ''
 
+# Read-only by default: the build jobs run npm packages and electron-builder,
+# and a token that can push has no business there. Only the release job writes.
 permissions:
-  contents: write
+  contents: read
+
+# Two runs for one version must not both pass the "not released yet" check.
+concurrency:
+  group: desktop-release-${{ inputs.version || github.run_id }}
+  cancel-in-progress: false
 
 jobs:
   # Refuses a bad or already-released version before anything builds, so a
@@ -38,6 +45,7 @@ jobs:
           # typed, and ${{ }} inside run: would execute it as shell.
           VERSION: ${{ inputs.version }}
           REPO: ${{ github.repository }}
+          REF: ${{ github.ref }}
           GH_TOKEN: ${{ github.token }}
         run: |
           if [ -z "$VERSION" ]; then
@@ -49,8 +57,22 @@ jobs:
             echo "::error::'$VERSION' is not a version like 0.1.0 or 0.2.0-beta.1"
             exit 1
           fi
-          if gh api "repos/${REPO}/git/ref/tags/desktop-v${VERSION}" > /dev/null 2>&1; then
+          # A release is cut from main only, after the merge; a branch may
+          # still try a build without a version.
+          if [ "$REF" != "refs/heads/main" ]; then
+            echo "::error::a release is made from main; this run is on ${REF} (leave the version empty to only build)"
+            exit 1
+          fi
+          # 404 means the version is free; anything else (an existing tag, a
+          # rate limit, a GitHub error) stops the run, so an error can never
+          # pass as "not released yet". `|| true`: gh exits non-zero on a 404,
+          # and under bash -e -o pipefail that would end the step right here.
+          STATUS=$(gh api -i "repos/${REPO}/git/ref/tags/desktop-v${VERSION}" 2>/dev/null | head -1 | awk '{print $2}') || true
+          if [ "$STATUS" = "200" ]; then
             echo "::error::desktop-v${VERSION} is already released; choose a new version"
+            exit 1
+          elif [ "$STATUS" != "404" ]; then
+            echo "::error::could not check whether desktop-v${VERSION} exists (HTTP ${STATUS:-none}); try again"
             exit 1
           fi
           echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
@@ -182,8 +204,11 @@ jobs:
       # notarising, and stapling after: any signature applied later invalidates
       # the ticket.
       - name: Notarise the disk images too
-        if: matrix.os == 'macos-14' && env.KEY_ID != ''
+        # Both, as the build's own test: with a key but no certificate the
+        # build is ad-hoc and there is no Developer ID to sign the image with.
+        if: matrix.os == 'macos-14' && env.KEY_ID != '' && env.CERT != ''
         env:
+          CERT: ${{ secrets.APPLE_CERTIFICATE_P12 }}
           KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
           ISSUER: ${{ secrets.APPLE_API_ISSUER }}
         run: |
@@ -240,6 +265,8 @@ jobs:
     needs: [version, build]
     if: needs.version.outputs.publish == 'true'
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/download-artifact@v4
         with:
@@ -247,14 +274,16 @@ jobs:
       - run: |
           mkdir -p out && find artifacts -type f -exec mv {} out/ \;
           cd out && sha256sum * > SHA256SUMS.txt && ls -l
-      # The text says what was shipped: the build signs exactly when the
-      # certificate secret exists, so the same test decides the sentence. A
-      # fixed "signed and notarised" was in this file while no build had ever
-      # been signed (spec 029). (Not a job output: a matrix job's outputs come
-      # from whichever platform finished last.)
+      # The text says what was shipped. "Opens with no warning" needs the
+      # certificate AND the notarisation key: signed but not notarised still
+      # meets Gatekeeper, so that case gets the opening steps too. A fixed
+      # "signed and notarised" was in this file while no build had ever been
+      # signed (spec 029). (Not a job output: a matrix job's outputs come from
+      # whichever platform finished last.)
       - name: Write the release text
         env:
-          SIGNED: ${{ secrets.APPLE_CERTIFICATE_P12 != '' }}
+          SIGNED: ${{ secrets.APPLE_CERTIFICATE_P12 != '' && secrets.APPLE_API_KEY_P8 != '' && secrets.APPLE_API_KEY_ID != '' && secrets.APPLE_API_ISSUER != '' }}
+          VERSION: ${{ needs.version.outputs.version }}
           REPO: ${{ github.repository }}
         run: |
           if [ "$SIGNED" = "true" ]; then
@@ -268,8 +297,8 @@ jobs:
           It is **not** how you install nigari. The server is a separate download; see https://github.com/${REPO}/blob/main/wiki/self-hosting.md. Install that first, then point this at it.
 
           **Which file**
-          - Mac with Apple silicon (M1 and later): \`nigari-<version>-mac-arm64.dmg\`
-          - Mac with an Intel processor: \`nigari-<version>-mac-x64.dmg\`
+          - Mac with Apple silicon (M1 and later): \`nigari-${VERSION}-mac-arm64.dmg\`
+          - Mac with an Intel processor: \`nigari-${VERSION}-mac-x64.dmg\`
           - Linux: the \`.AppImage\` (any distribution) or the \`.deb\` (Debian, Ubuntu)
           - \`SHA256SUMS.txt\` holds the checksums of all of them.
 

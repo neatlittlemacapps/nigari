@@ -95,6 +95,15 @@ export function windowBackgrounds(mainJs) {
 export function compare({ tokensCss, connectHtml, mainJs }) {
   const failures = [];
   const tokens = tokenThemes(tokensCss);
+  // tokens.css says dark twice: for a system in dark mode and for a workspace
+  // set to dark ([data-theme='dark']). The copy follows the first; a change
+  // made to one block only would leave the other theme, and this copy, behind.
+  const explicitDark = props(block(tokensCss, "[data-theme='dark'] {"));
+  for (const role of ROLES) {
+    if (explicitDark[role] !== tokens.dark[role]) {
+      failures.push(`tokens.css dark --${role} differs between the system-dark block (${tokens.dark[role]}) and [data-theme='dark'] (${explicitDark[role]})`);
+    }
+  }
   const connect = connectThemes(connectHtml);
   for (const theme of ['light', 'dark']) {
     for (const role of ROLES) {
@@ -138,6 +147,10 @@ function selfTest(real) {
       '$1',
     ),
   });
+  expectFail('one dark block changed without the other', {
+    ...real,
+    tokensCss: real.tokensCss.replace(/(\[data-theme='dark'\] \{[\s\S]*?--color-primary:\s*)#[0-9a-f]+/i, '$1#123456'),
+  });
   expectFail('a wrong window background', {
     ...real,
     mainJs: real.mainJs.replace(/(dark:\s*)'#[0-9a-f]+'/i, "$1'#191919'"),
@@ -156,4 +169,4 @@ if (failures.length) {
   console.log(`\n  FAILED — the desktop app's colours differ from web/src/tokens.css. Copy the token values into desktop/src (and plan a desktop release).`);
   process.exit(1);
 }
-console.log(`  desktop brand: ${ROLES.length} roles × light and dark match tokens.css, window background too; 4 self-tests fail as they should`);
+console.log(`  desktop brand: ${ROLES.length} roles × light and dark match tokens.css, window background too; 5 self-tests fail as they should`);
