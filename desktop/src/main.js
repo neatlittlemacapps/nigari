@@ -49,6 +49,23 @@ function applyDockIcon() {
   if (!img.isEmpty()) app.dock.setIcon(img);
 }
 
+// The colour the window shows before the page paints, light or dark as the
+// system is. These are the web app's --color-surface-default token values
+// (web/src/tokens.css); check-desktopbrand.mjs fails when they differ, so the
+// first frame matches the page that follows instead of flashing dark in a
+// light room (it was a fixed '#191919').
+const windowBackground = { light: '#fbfaf5', dark: '#0b0b0d' };
+const currentBackground = () =>
+  nativeTheme.shouldUseDarkColors ? windowBackground.dark : windowBackground.light;
+
+// The app's own mark, for the About box: the light or dark icon from brand/,
+// as the dock uses it.
+function appIcon() {
+  const file = nativeTheme.shouldUseDarkColors ? 'icon-dark.png' : 'icon.png';
+  const img = nativeImage.createFromPath(path.join(__dirname, '../build', file));
+  return img.isEmpty() ? undefined : img.resize({ width: 128, height: 128 });
+}
+
 function readSettings() {
   try {
     return JSON.parse(fs.readFileSync(store, 'utf8'));
@@ -187,7 +204,7 @@ function createWindow() {
     // The traffic lights sit inside the window on macOS: nigari's own topbar
     // is the chrome, and a second title bar above it is a wasted stripe.
     titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'default',
-    backgroundColor: '#191919',
+    backgroundColor: currentBackground(),
     show: false,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
@@ -428,6 +445,7 @@ function buildMenu() {
           click: () =>
             dialog.showMessageBox(win, {
               type: 'info',
+              icon: appIcon(),
               message: 'nigari',
               detail:
                 `Version ${app.getVersion()}\n\n` +
@@ -498,7 +516,10 @@ app.whenReady().then(() => {
 
   buildMenu();
   applyDockIcon();
-  nativeTheme.on('updated', applyDockIcon);
+  nativeTheme.on('updated', () => {
+    applyDockIcon();
+    if (win && !win.isDestroyed()) win.setBackgroundColor(currentBackground());
+  });
   createWindow();
 
   app.on('activate', () => {

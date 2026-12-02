@@ -7,22 +7,40 @@
 <title>nigari</title>
 <style>
   /* Follows the system theme, because this page is the first thing anybody
-     sees and a white flash into a dark workspace is a poor greeting. */
+     sees and a white flash into a dark workspace is a poor greeting.
+
+     The values are the web app's design tokens (web/src/tokens.css), copied
+     because this page shows before any server is known and cannot load that
+     file. web/scripts/check-desktopbrand.mjs fails when a value here differs
+     from the token of the same name, so a change of brand colour (#1152)
+     cannot leave the first screen behind. The names are the tokens' own. */
   :root {
-    --bg: #ffffff; --fg: #37352f; --muted: #787774;
-    --border: #e9e7e4; --accent: #2f7d4f; --card: #ffffff;
+    --color-surface-default: #fbfaf5;
+    --color-surface-raised: #ffffff;
+    --color-text-default: #1c1b17;
+    --color-text-muted: #64635f;
+    --color-border-default: rgba(28, 27, 23, 0.11);
+    --color-primary: #b3123f;
+    --color-on-primary: #ffffff;
+    --color-destructive: #c2410c;
   }
   @media (prefers-color-scheme: dark) {
     :root {
-      --bg: #191919; --fg: #d4d4d4; --muted: #8f8f8f;
-      --border: #2f2f2f; --accent: #4fa872; --card: #242424;
+      --color-surface-default: #0b0b0d;
+      --color-surface-raised: #111114;
+      --color-text-default: #d8d8dc;
+      --color-text-muted: #8c8c8f;
+      --color-border-default: rgba(255, 255, 255, 0.08);
+      --color-primary: #fb6178;
+      --color-on-primary: #070709;
+      --color-destructive: #ff7d53;
     }
   }
   * { box-sizing: border-box; }
   body {
     margin: 0; height: 100vh;
     display: flex; align-items: center; justify-content: center;
-    background: var(--bg); color: var(--fg);
+    background: var(--color-surface-default); color: var(--color-text-default);
     font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
     /* Leaves room for the traffic lights, which sit inside the window. */
     padding-top: 28px;
@@ -34,32 +52,37 @@
   /* The real mark, not the 🧂 emoji: the emoji is somebody else's
      drawing and looks different on every platform, and this is the first screen
      anybody sees. */
-  .mark { width: 54px; height: 54px; margin: 0 auto 16px; display: block; color: var(--fg); }
+  .mark { width: 54px; height: 54px; margin: 0 auto 16px; display: block; color: var(--color-text-default); }
   h1 { font-size: 22px; margin: 0 0 6px; letter-spacing: -0.01em; }
-  p.sub { margin: 0 0 22px; color: var(--muted); font-size: 13.5px; }
+  p.sub { margin: 0 0 22px; color: var(--color-text-muted); font-size: 13.5px; }
   input {
     width: 100%; padding: 11px 13px; font: inherit; font-size: 14px;
-    color: var(--fg); background: var(--card);
-    border: 1px solid var(--border); border-radius: 8px; outline: none;
+    color: var(--color-text-default); background: var(--color-surface-raised);
+    border: 1px solid var(--color-border-default); border-radius: 8px; outline: none;
     -webkit-user-select: text; user-select: text;
   }
-  input:focus { border-color: var(--accent); }
+  input:focus { border-color: var(--color-primary); }
   button {
     width: 100%; margin-top: 10px; padding: 11px 13px;
     font: inherit; font-size: 14px; font-weight: 600;
-    color: #fff; background: var(--accent);
+    color: var(--color-on-primary); background: var(--color-primary);
     border: 0; border-radius: 8px; cursor: pointer;
   }
   button:disabled { opacity: 0.55; cursor: default; }
-  .msg { margin-top: 14px; font-size: 13px; min-height: 34px; color: var(--muted); }
-  .msg.bad { color: #c4554d; }
-  .hint { margin-top: 20px; font-size: 12px; color: var(--muted); line-height: 1.6; }
+  /* The browser's own ring is near-black: 1.03:1 on the dark background, so a
+     keyboard user lost track of focus there (WCAG 1.4.11 asks 3:1). */
+  button:focus-visible, .back:focus-visible {
+    outline: 2px solid var(--color-primary); outline-offset: 2px;
+  }
+  .msg { margin-top: 14px; font-size: 13px; min-height: 34px; color: var(--color-text-muted); }
+  .msg.bad { color: var(--color-destructive); }
+  .hint { margin-top: 20px; font-size: 12px; color: var(--color-text-muted); line-height: 1.6; }
   .back {
     display: inline-block; margin-top: 16px;
-    color: var(--muted); font-size: 13px; text-decoration: none;
+    color: var(--color-text-muted); font-size: 13px; text-decoration: none;
     -webkit-app-region: no-drag;
   }
-  .back:hover { color: var(--fg); }
+  .back:hover { color: var(--color-text-default); }
   code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
 </style>
 </head>

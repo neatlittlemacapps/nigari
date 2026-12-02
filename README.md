@@ -44,8 +44,8 @@ Or download the binary yourself: every release on the
 carries `nigari-linux-amd64`, `nigari-linux-arm64`, `nigari-darwin-amd64`,
 `nigari-darwin-arm64` and `nigari-windows-amd64.exe`, with `SHA256SUMS.txt` to
 check them. There is no need to clone this repository to run nigari. The
-desktop app is not published yet
-([#323](https://github.com/neatlittlemacapps/nigari/issues/323)).
+[desktop app](wiki/desktop-app.md) for macOS and Linux has releases of its own,
+named *Desktop desktop-v…* on the same page.
 
 There is nothing else to install: no database server, no cache, no object
 store. Reverse proxies, TLS and backups are in the
