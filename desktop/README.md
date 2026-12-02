@@ -28,20 +28,30 @@ npm run dist:mac   # build a .dmg (also :win, :linux)
 - Remembers the window size but **not its position**: a window restored onto a
   monitor that is no longer attached is invisible with no way to fetch it back.
 
-## Signing
+## Releasing and signing
 
-macOS builds are notarised when `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD` and
-`APPLE_TEAM_ID` are in the environment. Without them the build still works and
-macOS will tell whoever opens it that the app is damaged — which is what an
-unsigned app looks like from the outside.
+A release is started by hand: Actions → **Desktop app** → Run workflow, with a
+version such as `0.2.0` (`.github/workflows/desktop.yml`). It refuses a version
+already released, builds macOS and Linux, and publishes `Desktop
+desktop-v<version>` only when both built, never as the "latest" release (that
+is the server's). Without a version it builds and publishes nothing.
 
-Windows and Linux builds are unsigned for now.
+The macOS build is signed and notarised once these repository secrets exist:
+`APPLE_CERTIFICATE_P12`, `APPLE_CERTIFICATE_PASSWORD`, `APPLE_API_KEY_P8`,
+`APPLE_API_KEY_ID`, `APPLE_API_ISSUER`. Until then it is ad-hoc signed, which
+Apple silicon needs to run it at all, and macOS asks once on first open; the
+wiki's [Opening it the first time on a Mac](../wiki/desktop-app.md#opening-it-the-first-time-on-a-mac)
+has the steps. Linux builds are unsigned, as is usual there.
+
+The connect screen's colours are copies of the web app's tokens
+(`web/src/tokens.css`), kept equal by `web/scripts/check-desktopbrand.mjs`. When
+that check fails, copy the new values and release a new desktop version.
 
 ## Building it
 
 ```sh
 npm install
-npm run dist:mac     # → dist/nigari-<version>-arm64.dmg  (also :win, :linux)
+npm run dist:mac     # → dist/nigari-<version>-mac-arm64.dmg  (also :win, :linux)
 ```
 
 The icon comes from the owner's artwork in `brand/` (#322): `build/icon.png`
@@ -52,26 +62,6 @@ and `build/icon-dark.png` (1024×1024) are rendered by
 grid, an 824 px tile with rounded corners inside the 1024 px field: macOS does
 not round or shrink an app icon, and one drawn edge to edge looks bigger than
 everything beside it.
-
-## Unsigned builds and what they look like
-
-Without signing, macOS attaches a quarantine flag on download and then refuses
-to open the app with **"nigari is damaged and can't be opened"**. That message
-is about the missing signature, not about the file.
-
-Until signing is set up, the way past it is:
-
-```sh
-xattr -dr com.apple.quarantine /Applications/nigari.app
-```
-
-That is fine for you and unacceptable for anybody you hand the app to — nobody
-should be told to run a shell command to open an application.
-
-**Signing** happens automatically when `APPLE_ID`,
-`APPLE_APP_SPECIFIC_PASSWORD` and `APPLE_TEAM_ID` are in the environment at
-build time; the entitlements and the hardened runtime are already configured.
-Windows and Linux builds stay unsigned for now.
 
 ## The name in Finder
 

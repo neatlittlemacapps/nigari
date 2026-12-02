@@ -191,7 +191,7 @@ is signed. The release text links to it.
 | Page containers | No change: no page-level control. | ui |
 | Aggregation | No change: no property type. | backend |
 | Stored data | No change: nothing stored. The app's own settings file keeps its shape. | backend |
-| Outside names | New, and listed: the tag `desktop-v<version>`, the release name `Desktop desktop-v<version>`, the file names `nigari-<version>-mac-arm64.dmg`, `…-mac-x64.dmg`, `nigari-<version>.AppImage`, `nigari_<version>_amd64.deb`, `SHA256SUMS.txt`, the Linux executable `nigari`. Kept: app id `io.github.neatlittlemacapps.nigari`, URL scheme `nigari://`, the settings folder. None existed before (no release), so nothing moves. | backend |
+| Outside names | New, and listed: the tag `desktop-v<version>`, the release name `Desktop desktop-v<version>`, the file names `nigari-<version>-mac-arm64.dmg`, `…-mac-x64.dmg`, `nigari-<version>-linux-x86_64.AppImage`, `nigari-<version>-linux-amd64.deb`, `SHA256SUMS.txt`, the Linux executable `nigari`. Kept: app id `io.github.neatlittlemacapps.nigari`, URL scheme `nigari://`, the settings folder. None existed before (no release), so nothing moves. | backend |
 | Menu icons | No change: the app's native menus are not `ui/Menu` and have no icons; the About item keeps its place. | ui |
 | View lock | No change: no view write. | backend |
 | Cross-origin requests | No change: no route or socket. | backend |

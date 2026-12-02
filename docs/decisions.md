@@ -7,6 +7,40 @@ entries are not edited away.
 
 ---
 
+## 2026-12-02 — The desktop app is released by hand, unsigned, in the web app's colours
+
+Spec 029 (#323). The release workflow existed but had never run: it waited
+for a `desktop-v*` tag, and its signature check would have failed on the only
+build it could make, an unsigned one. Its texts promised a signed, notarised
+Mac app.
+
+- **Unsigned first** (owner, 1A). Rejected: an Apple Developer account first
+  ($99 a year; no warning on opening). The Mac build is **ad-hoc** signed:
+  Apple silicon refuses code with no signature, and packaging breaks
+  Electron's own. Rejected: no signature (the arm64 app would not start); a
+  self-signed certificate (no better for Gatekeeper, one more key to keep).
+  The wiki gives the opening steps per macOS version.
+- **Started by hand with a version** (owner, 2A). The tag trigger is gone:
+  one way in. The version is stamped at build time, not committed, because a
+  commit to `main` is a server release. Rejected: a release with every server
+  release (2B, ties two version numbers); the owner pushing tags (2C);
+  requiring the input to equal `package.json` (a bump would need a PR).
+- **No update notice in the app** (owner, 3A). Rejected: telling the user
+  about a newer desktop release (3B).
+- **Colours copied from the tokens, checked** (`check-desktopbrand.mjs`). The
+  connect screen shows before any server is known and cannot load the web
+  app's CSS. It used the legacy green `--accent`, while the web app's buttons
+  are the raspberry `--color-primary`. Rejected: copying all of `tokens.css`
+  (hundreds of lines for eight values); generating the page at build time
+  (`npm start` would show stale colours). Owner, option A: release in today's
+  colours; when #1152 makes the primary purple, the check fails until the
+  desktop copy follows, and that is a new desktop release. Rejected: B, #1152
+  first. No trial run before the first release (owner).
+- **The About box shows the mark with Electron's message box**, not macOS's
+  own About panel, which would differ on Linux.
+
+---
+
 ## 2026-12-02 — Claude starts the Umbrel store build after a release
 
 Owner, 2026-12-02: "allow it permanently". The store build had been by hand

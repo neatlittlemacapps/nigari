@@ -75,7 +75,8 @@
       "category": "Office",
       "maintainer": "neatlittlemacapps <60575307+neatlittlemacapps@users.noreply.github.com>",
       "executableName": "nigari",
-      "icon": "build/icon.png"
+      "icon": "build/icon.png",
+      "artifactName": "${productName}-${version}-linux-${arch}.${ext}"
     },
     "protocols": [
       {

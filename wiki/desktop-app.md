@@ -12,8 +12,10 @@ answers in a browser; see [Getting started](getting-started.md). Install that
 first. This app then points at it. The two are different downloads with
 different version numbers and neither contains the other.
 
-**The macOS build is signed and notarised by Apple**, so it opens with no
-warning, and there is one for Apple silicon and one for Intel. A Linux build is
+**The macOS build is not signed by Apple yet.** It runs on Apple silicon and on
+Intel, and macOS asks once, the first time you open it, whether you trust it;
+[Opening it the first time on a Mac](#opening-it-the-first-time-on-a-mac) has
+every click. Once the app is signed, that step goes away. A Linux build is
 published too, as an AppImage and a `.deb`; it carries no signature, which is
 normal there.
 
@@ -44,9 +46,68 @@ server to supply them, so pointing a new app at an instance nobody has updated
 in months is an ordinary case, not a broken one. The app's version (Help →
 **About this app**) and your instance's version are separate numbers.
 
-The app is not shipped with the server release. It is built from the `desktop/`
-folder of the nigari repository; see [Building it](#building-it) at the end of
-this page.
+The app is not shipped with the server release. It has releases of its own;
+see [Downloading it](#downloading-it).
+
+## Downloading it
+
+The app is on the repository's **Releases** page, under a release named
+**Desktop desktop-v** followed by its version (for example *Desktop
+desktop-v0.1.0*). It is never the release marked *Latest*: that one is always
+the server. Pick the file for your computer:
+
+| Your computer | The file |
+| --- | --- |
+| A Mac with Apple silicon (M1 and later) | `nigari-<version>-mac-arm64.dmg` |
+| A Mac with an Intel processor | `nigari-<version>-mac-x64.dmg` |
+| Linux, any distribution | `nigari-<version>-linux-x86_64.AppImage` |
+| Debian or Ubuntu | `nigari-<version>-linux-amd64.deb` |
+
+Not sure which Mac you have: Apple menu → **About This Mac**. *Chip* means
+Apple silicon; *Processor* naming Intel means Intel.
+
+`SHA256SUMS.txt` holds a checksum for every file, to compare against the one
+you downloaded (`shasum -a 256 <file>` on a Mac).
+
+On a Mac: open the `.dmg`, drag **nigari** onto **Applications** in the window
+that appears, then eject the disk image. Then open it once as the next section
+describes.
+
+## Opening it the first time on a Mac
+
+The app is not signed by Apple yet, so the first time you open a downloaded
+copy, macOS stops it and asks you to confirm. You do this **once per
+download**; after that it opens with a plain double-click. It is a step about
+who made the app, not about the file: nothing is wrong with it.
+
+**macOS 15 (Sequoia) and later**
+
+1. Open **nigari** from Applications. A dialog says *"nigari" Not Opened* and
+   that Apple could not verify it. Press **Done** (not Move to Trash).
+2. Open **System Settings** → **Privacy & Security**.
+3. Scroll down to **Security**. A line says *"nigari" was blocked to protect
+   your Mac.* Press **Open Anyway** next to it. (The button shows for about an
+   hour after step 1; if it is gone, repeat step 1.)
+4. Confirm with your password or Touch ID.
+5. A last dialog asks again: press **Open Anyway**. The connect screen appears.
+
+**macOS 11 to 14**
+
+1. In Finder, open **Applications**.
+2. Hold **Control** and click **nigari** (or right-click it), then choose
+   **Open**.
+3. The dialog now has an **Open** button: press it. The connect screen appears.
+
+**If macOS says the app "is damaged and can't be opened"**, the steps above
+do not offer a way past it. Open **Terminal** and run this once, then open the
+app as usual:
+
+```sh
+xattr -dr com.apple.quarantine /Applications/nigari.app
+```
+
+That removes the "downloaded from the internet" mark macOS put on the copy,
+and nothing else.
 
 ## Connecting it to your instance
 
@@ -323,7 +384,7 @@ been connected. Do that piece of setup in a browser.
   anything that says Electron, and this window is a visible one with no script
   of the app's own in the page.
 - **Help → nigari documentation** opens this wiki. **Help → About this app**
-  shows the app's version and which instance it is connected to.
+  shows the nigari mark, the app's version and which instance it is connected to.
 
 One consequence worth knowing: anything the interface opens **in a new tab**
 opens in your browser, even when it points at your own instance. That is the
@@ -365,35 +426,36 @@ proven otherwise.
 
 | Platform | Configured to build | Ever built | Signed |
 | --- | --- | --- | --- |
-| macOS | `.dmg`, for Apple silicon and Intel | yes | yes, and notarised |
-| Linux | AppImage and `.deb` | yes | no, and none is expected there |
+| macOS | `.dmg`, for Apple silicon and Intel | yes, by the release workflow | no: ad-hoc only, until the Apple secrets exist |
+| Linux | AppImage and `.deb` | yes, by the release workflow | no, and none is expected there |
 | Windows | an NSIS installer, 64-bit | no | no (see above) |
 
-`.github/workflows/desktop.yml` builds macOS and Linux on a tag of the form
-`desktop-v*`. Windows is left out of it deliberately.
+**How a release is made.** `.github/workflows/desktop.yml` is started by hand
+(Actions → Desktop app → Run workflow) with a version such as `0.2.0`. It
+refuses a version that is already released, builds macOS and Linux, and
+publishes the release only when both built. Started without a version it
+builds everything and publishes nothing, which is how a build is tried. The
+desktop app keeps its own version numbers, apart from the server's. Windows
+is left out of it deliberately.
 
 Cross-building is why this needs a build server rather than one machine: an
 NSIS installer wants Wine on a Mac, and the Linux targets want a Linux machine
 or a container.
 
-**Signing.** macOS builds are signed and then notarised automatically when a
-Developer ID certificate is in the keychain **and** `APPLE_ID`,
-`APPLE_APP_SPECIFIC_PASSWORD` and `APPLE_TEAM_ID` are in the environment at
-build time; the hardened runtime and entitlements are already configured. With
-no certificate the build skips signing altogether: notarisation is part of the
-signing step and never runs, so the three variables change nothing on their own.
+**Signing.** The release workflow signs and notarises the macOS build as soon
+as these repository secrets exist: `APPLE_CERTIFICATE_P12` and
+`APPLE_CERTIFICATE_PASSWORD` (a Developer ID Application certificate, base64),
+and `APPLE_API_KEY_P8`, `APPLE_API_KEY_ID` and `APPLE_API_ISSUER` (an App Store
+Connect API key for notarisation). The hardened runtime and entitlements are
+already configured, and the release text then says the build is signed. Without
+the certificate the build is **ad-hoc** signed: Apple silicon will not run an
+app with no signature at all, and an ad-hoc signature is the one a build
+without a certificate can make. macOS still asks once, as described in
+[Opening it the first time on a Mac](#opening-it-the-first-time-on-a-mac).
 
-An unsigned build still works, and macOS then tells whoever opens it that the
-app is damaged; that message is about the missing signature, not about the
-file. Removing the quarantine flag by hand gets past it:
-
-```sh
-xattr -dr com.apple.quarantine /Applications/nigari.app
-```
-
-That is acceptable for your own machine and not something to ask a colleague to
-do, and it is the reason the released builds are signed and notarised, so that
-nobody ever has to. Linux builds carry no signature and are not expected to.
+A build you make yourself with `npm run dist:mac` and no certificate opens on
+your own Mac without a question, because it was not downloaded. Linux builds
+carry no signature and are not expected to.
 
 **The name everywhere is "nigari".** The menu bar, the dock, the About box,
 Finder and Spotlight all say **nigari**. (salt.md's app showed as *salt.md.app*
