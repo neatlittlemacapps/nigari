@@ -40,11 +40,14 @@ source:
   (`desktop/build/icon.png`, `icon-dark.png`) and the mark on the connect
   screen are rendered from the owner's artwork in `brand/` (#322, last changed
   together on 2026-11-21), and `check-brand.mjs` already scans `desktop/src`.
-  The connect screen's own colours, however, are hand-written: its accent is
-  the inherited green (`#2f7d4f`, dark `#4fa872`), copied from the web app, which
-  still uses that green too. #1152 (open, no priority) turns the web app's
-  primary colour into the mark's purple. Nothing ties the connect screen's
-  colours to the web app's, so they drift apart when #1152 lands.
+  The connect screen's own colours, however, are hand-written: its button is
+  the inherited green (`#2f7d4f`, dark `#4fa872`), the web app's legacy
+  `--accent`. The web app's buttons have since moved to the design tokens
+  (spec 019): `--color-primary` is raspberry (`#b3123f`, dark `#fb6178`) in
+  `web/src/tokens.css`, so the connect screen already differs from the
+  sign-in screen it leads to. #1152 (open, no priority) turns that primary
+  colour into the mark's purple. Nothing ties the connect screen's colours to
+  the tokens, so they drift further when #1152 lands.
 - **The window is dark before the page paints** (`backgroundColor: '#191919'`
   in `createWindow`), even when the system is light: a light-mode user sees a
   dark flash on every launch.
@@ -58,6 +61,10 @@ source:
 - Q: Signing? → A: Unsigned first; the wiki gives the steps to open it.
   Rejected: B, buy an Apple Developer account first (no warning on opening,
   $99 a year).
+- Q: Release before or after #1152 (the purple brand colour)? → A: Now, in
+  the web app's current colours; the check forces a follow-up when #1152
+  lands. Rejected: B, #1152 first. No trial build before the first release
+  (owner: "no trial"): the first release run is the first build.
 - Q: How does a desktop release start? → A: Claude starts the desktop build by
   hand with a version number when the app has changed. Rejected: B, every
   server release also builds the app (ties two version numbers, a desktop
@@ -238,10 +245,10 @@ exist; whoever downloads it meets a warning the docs say they will not.
 
 ## Assumptions
 
-- The connect screen follows the web app's colours **as they are at release
-  time**. If #1152 lands first the app ships purple; otherwise it ships the
-  current green and the check of FR-006 forces a follow-up desktop release
-  when #1152 changes the web app.
+- The connect screen follows the web app's colour tokens **as they are at
+  release time**: raspberry today. When #1152 changes them, the check of
+  FR-006 fails until the desktop app follows, and that change is released
+  as a new desktop version (owner, option A).
 - The first version is `0.1.0`, the version in `desktop/package.json`; the
   desktop app keeps its own numbers, apart from the server's.
 - No update mechanism inside the app (owner, 3A); a newer desktop release is
