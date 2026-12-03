@@ -98,7 +98,9 @@ jobs:
         include:
           - os: macos-15        # Apple silicon; builds both arches. macos-14 is retired (#323 first release run)
             name: macOS
-            args: --mac dmg --arm64 --x64
+            # The app only; the disk images are made below (see "Make the disk
+            # images"), because electron-builder's own step fails on these Macs.
+            args: --mac dir --arm64 --x64
           - os: ubuntu-latest
             name: Linux
             args: --linux AppImage deb --x64
@@ -173,16 +175,11 @@ jobs:
           echo "$KEY" | base64 --decode > "$RUNNER_TEMP/AuthKey.p8"
           chmod 600 "$RUNNER_TEMP/AuthKey.p8"
 
-      # With no certificate the Mac build is ad-hoc signed (identity "-"):
-      # Apple silicon does not run code with no signature at all, and an app
-      # whose Electron signature was broken by packaging is "damaged" there.
-      # Ad-hoc is not a Developer ID, so macOS still asks once on first open
-      # (wiki/desktop-app.md, "Opening it the first time on a Mac"). The disk
-      # image itself is left unsigned for the same reason. With the secrets,
-      # nothing here applies and the real signing path below runs.
+      # With no certificate electron-builder must not look for one (it would
+      # find none and say so); the app is signed ad-hoc in the next step.
       - name: Build
         env:
-          UNSIGNED: ${{ runner.os == 'macOS' && secrets.APPLE_CERTIFICATE_P12 == '' }}
+          CSC_IDENTITY_AUTO_DISCOVERY: ${{ secrets.APPLE_CERTIFICATE_P12 == '' && 'false' || 'true' }}
           # electron-builder notarises when all three are present and skips it
           # when they are not, saying so in the log.
           APPLE_API_KEY: ${{ runner.temp }}/AuthKey.p8
@@ -192,12 +189,51 @@ jobs:
           # sees a token. It must not: the release is assembled once, at the end,
           # from what every platform produced.
           GH_TOKEN: ''
-        run: |
-          EXTRA=""
-          if [ "$UNSIGNED" = "true" ]; then EXTRA="-c.mac.identity=- -c.dmg.sign=false"; fi
-          npx electron-builder ${{ matrix.args }} $EXTRA --publish never
+        run: npx electron-builder ${{ matrix.args }} --publish never
 
-      # electron-builder notarises the .app and then packs it into a .dmg — so
+      # Without a certificate the app is signed ad-hoc, by Apple's own codesign.
+      # Apple silicon does not run code with no signature at all, and an app
+      # whose Electron signature was broken by packaging is "damaged" to a Mac
+      # that downloaded it. Ad-hoc is not a Developer ID, so macOS still asks
+      # once on first open (wiki/desktop-app.md, "Opening it the first time on
+      # a Mac"). electron-builder 25 cannot do this itself: given identity "-"
+      # it looked for a certificate of that name and skipped signing (#1174).
+      # The entitlements are the ones the signed build uses; they also allow
+      # Electron's frameworks to load under the hardened runtime.
+      - name: Sign ad-hoc
+        if: runner.os == 'macOS' && env.CERT == ''
+        env:
+          CERT: ${{ secrets.APPLE_CERTIFICATE_P12 }}
+        run: |
+          for APP in dist/mac*/*.app; do
+            codesign --force --deep --sign - --options runtime \
+              --entitlements build/entitlements.mac.plist "$APP"
+          done
+
+      # The disk images are made here, not by electron-builder. Its way mounts
+      # the image to arrange the window and then detaches it, and on GitHub's
+      # macos-15 machines the detach failed every time ("hdiutil detach"
+      # exit 16 then 1, five retries; #1174). `hdiutil create -srcfolder`
+      # never mounts anything. The image holds the app and a link to
+      # Applications, so the window that opens shows what to drag where.
+      - name: Make the disk images
+        if: runner.os == 'macOS'
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          for PAIR in mac-arm64:arm64 mac:x64; do
+            DIR=${PAIR%%:*}; ARCH=${PAIR##*:}
+            STAGE=$(mktemp -d)
+            # ditto keeps the signature and the bundle's extended attributes.
+            ditto "dist/$DIR/nigari.app" "$STAGE/nigari.app"
+            ln -s /Applications "$STAGE/Applications"
+            hdiutil create -volname "nigari $VERSION" -srcfolder "$STAGE" \
+              -ov -format UDZO "dist/nigari-$VERSION-mac-$ARCH.dmg"
+            hdiutil verify "dist/nigari-$VERSION-mac-$ARCH.dmg"
+            rm -rf "$STAGE"
+          done
+          ls -l dist/*.dmg
+
+      # electron-builder notarises the .app, and the step above packs it into a .dmg: so
       # the disk image itself is never submitted, and it is the disk image that
       # somebody downloads. Without this the app inside is perfect and the thing
       # they double-click still gets a warning. Signing must come before
