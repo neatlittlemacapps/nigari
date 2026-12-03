@@ -89,7 +89,9 @@ a pull request, and every merge to `main` is a server release).
 nothing and says which platform failed.
 
 **D3 — An unsigned Mac build is ad-hoc signed.** Apple silicon refuses to run
-code with no signature at all. With no certificate, the build passes
+code with no signature at all. *(Changed 2026-12-03, #1174: the electron-builder flags
+below did not sign; the workflow now runs `codesign --sign -` itself and makes
+the disk images with `hdiutil create`. See `docs/decisions.md`.)* With no certificate, the build passes
 `-c.mac.identity=-` (ad-hoc) and `-c.dmg.sign=false`. The entitlements
 already disable library validation, so Electron's frameworks load under the
 hardened runtime. When `APPLE_CERTIFICATE_P12` exists, the existing path runs

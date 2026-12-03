@@ -96,9 +96,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: macos-14        # Apple silicon; builds both arches
+          - os: macos-15        # Apple silicon; builds both arches. macos-14 is retired (#323 first release run)
             name: macOS
-            args: --mac dmg --arm64 --x64
+            # The app only; the disk images are made below (see "Make the disk
+            # images"), because electron-builder's own step fails on these Macs.
+            args: --mac dir --arm64 --x64
           - os: ubuntu-latest
             name: Linux
             args: --linux AppImage deb --x64
@@ -138,7 +140,7 @@ jobs:
       # a fork, and this repository before the certificate existed, must still
       # be able to build the thing.
       - name: Import the signing certificate
-        if: matrix.os == 'macos-14' && env.CERT != ''
+        if: runner.os == 'macOS' && env.CERT != ''
         env:
           CERT: ${{ secrets.APPLE_CERTIFICATE_P12 }}
           CERT_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
@@ -166,23 +168,18 @@ jobs:
       # once and cannot be downloaded again — it lives in the secret store and
       # is written to a file here because notarytool takes a path, not a value.
       - name: Place the notarisation key
-        if: matrix.os == 'macos-14' && env.KEY != ''
+        if: runner.os == 'macOS' && env.KEY != ''
         env:
           KEY: ${{ secrets.APPLE_API_KEY_P8 }}
         run: |
           echo "$KEY" | base64 --decode > "$RUNNER_TEMP/AuthKey.p8"
           chmod 600 "$RUNNER_TEMP/AuthKey.p8"
 
-      # With no certificate the Mac build is ad-hoc signed (identity "-"):
-      # Apple silicon does not run code with no signature at all, and an app
-      # whose Electron signature was broken by packaging is "damaged" there.
-      # Ad-hoc is not a Developer ID, so macOS still asks once on first open
-      # (wiki/desktop-app.md, "Opening it the first time on a Mac"). The disk
-      # image itself is left unsigned for the same reason. With the secrets,
-      # nothing here applies and the real signing path below runs.
+      # With no certificate electron-builder must not look for one (it would
+      # find none and say so); the app is signed ad-hoc in the next step.
       - name: Build
         env:
-          UNSIGNED: ${{ matrix.os == 'macos-14' && secrets.APPLE_CERTIFICATE_P12 == '' }}
+          CSC_IDENTITY_AUTO_DISCOVERY: ${{ secrets.APPLE_CERTIFICATE_P12 == '' && 'false' || 'true' }}
           # electron-builder notarises when all three are present and skips it
           # when they are not, saying so in the log.
           APPLE_API_KEY: ${{ runner.temp }}/AuthKey.p8
@@ -192,28 +189,102 @@ jobs:
           # sees a token. It must not: the release is assembled once, at the end,
           # from what every platform produced.
           GH_TOKEN: ''
-        run: |
-          EXTRA=""
-          if [ "$UNSIGNED" = "true" ]; then EXTRA="-c.mac.identity=- -c.dmg.sign=false"; fi
-          npx electron-builder ${{ matrix.args }} $EXTRA --publish never
+        run: npx electron-builder ${{ matrix.args }} --publish never
 
-      # electron-builder notarises the .app and then packs it into a .dmg — so
+      # Without a certificate the app is signed ad-hoc, by Apple's own codesign.
+      # Apple silicon does not run code with no signature at all, and an app
+      # whose Electron signature was broken by packaging is "damaged" to a Mac
+      # that downloaded it. Ad-hoc is not a Developer ID, so macOS still asks
+      # once on first open (wiki/desktop-app.md, "Opening it the first time on
+      # a Mac"). electron-builder 25 cannot do this itself: given identity "-"
+      # it looked for a certificate of that name and skipped signing (#1174).
+      # The entitlements are the ones the signed build uses; they also allow
+      # Electron's frameworks to load under the hardened runtime.
+      - name: Sign ad-hoc
+        if: runner.os == 'macOS' && env.CERT == ''
+        env:
+          CERT: ${{ secrets.APPLE_CERTIFICATE_P12 }}
+        run: |
+          for APP in dist/mac*/*.app; do
+            codesign --force --deep --sign - --options runtime \
+              --entitlements build/entitlements.mac.plist "$APP"
+          done
+
+      # The disk images are made here, not by electron-builder. Its way mounts
+      # the image to arrange the window and then detaches it, and on GitHub's
+      # macos-15 machines the detach failed every time ("hdiutil detach"
+      # exit 16 then 1, five retries; #1174). `hdiutil create -srcfolder`
+      # never mounts anything. The image holds the app and a link to
+      # Applications, so the window that opens shows what to drag where.
+      #
+      # It still failed once with "Resource busy". macOS's malware scanner
+      # (XProtectBehaviorService, since macOS 13) locks a fresh image for a
+      # moment; GitHub's runner team names it and advises a retry
+      # (actions/runner-images#7522), and advises against killing the
+      # scanner. So each create is tried up to six times, 15 seconds apart,
+      # together with the verify that reads the new image straight after (the
+      # moment the scanner holds it).
+      #
+      # The app's name and the file names come from package.json (productName,
+      # mac.artifactName "${productName}-${version}-mac-${arch}.${ext}"), so a
+      # rename there reaches this step instead of breaking it.
+      - name: Make the disk images
+        if: runner.os == 'macOS'
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          NAME=$(node -p "require('./package.json').productName")
+          for PAIR in mac-arm64:arm64 mac:x64; do
+            DIR=${PAIR%%:*}; ARCH=${PAIR##*:}
+            DMG="dist/$NAME-$VERSION-mac-$ARCH.dmg"
+            STAGE=$(mktemp -d)
+            # ditto keeps the signature and the bundle's extended attributes.
+            # The copy is checked, not only the original: it is the copy that
+            # goes into the image people download.
+            ditto "dist/$DIR/$NAME.app" "$STAGE/$NAME.app"
+            codesign --verify --deep --strict "$STAGE/$NAME.app"
+            ln -s /Applications "$STAGE/Applications"
+            for TRY in 1 2 3 4 5 6; do
+              if hdiutil create -volname "$NAME $VERSION" -srcfolder "$STAGE" \
+                   -ov -format UDZO "$DMG" && hdiutil verify "$DMG"; then
+                break
+              fi
+              if [ "$TRY" = 6 ]; then echo "::error::hdiutil create or verify failed 6 times"; exit 1; fi
+              echo "hdiutil create or verify failed (try $TRY of 6); waiting 15 s"
+              sleep 15
+            done
+            rm -rf "$STAGE"
+          done
+          ls -l dist/*.dmg
+
+      # With a certificate the disk image carries the Developer ID too, with or
+      # without a notarisation key. Before #1174 electron-builder did this
+      # (dmg.sign); now that the image is made above, this step does.
+      - name: Sign the disk images
+        if: runner.os == 'macOS' && env.CERT != ''
+        env:
+          CERT: ${{ secrets.APPLE_CERTIFICATE_P12 }}
+        run: |
+          for dmg in dist/*.dmg; do
+            codesign --sign "Developer ID Application" --timestamp -f "$dmg"
+            codesign --verify --verbose=2 "$dmg"
+          done
+
+      # electron-builder notarises the .app, and the step above packs it into a .dmg: so
       # the disk image itself is never submitted, and it is the disk image that
       # somebody downloads. Without this the app inside is perfect and the thing
-      # they double-click still gets a warning. Signing must come before
-      # notarising, and stapling after: any signature applied later invalidates
-      # the ticket.
+      # they double-click still gets a warning. Signing (the step above) must
+      # come before notarising, and stapling after: any signature applied later
+      # invalidates the ticket.
       - name: Notarise the disk images too
         # Both, as the build's own test: with a key but no certificate the
         # build is ad-hoc and there is no Developer ID to sign the image with.
-        if: matrix.os == 'macos-14' && env.KEY_ID != '' && env.CERT != ''
+        if: runner.os == 'macOS' && env.KEY_ID != '' && env.CERT != ''
         env:
           CERT: ${{ secrets.APPLE_CERTIFICATE_P12 }}
           KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
           ISSUER: ${{ secrets.APPLE_API_ISSUER }}
         run: |
           for dmg in dist/*.dmg; do
-            codesign --sign "Developer ID Application" --timestamp -f "$dmg"
             xcrun notarytool submit "$dmg" \
               --key "$RUNNER_TEMP/AuthKey.p8" --key-id "$KEY_ID" --issuer "$ISSUER" \
               --wait --timeout 45m
@@ -230,7 +301,7 @@ jobs:
       # It is checked for what it is instead: a valid ad-hoc signature.
       - name: Check the signature
         id: signature
-        if: matrix.os == 'macos-14'
+        if: runner.os == 'macOS'
         env:
           CERT: ${{ secrets.APPLE_CERTIFICATE_P12 }}
         run: |
@@ -250,6 +321,26 @@ jobs:
             echo "::warning::signed but NOT notarised — it will not open on another Mac"
             spctl -a -vvv -t exec "$APP" 2>&1 || true
           fi
+
+      # codesign --verify says the seals hold, not that the app runs. An
+      # ad-hoc signature under the hardened runtime (--deep, the same
+      # entitlements on every helper) could still stop a helper at launch,
+      # leaving a blank window. So the Apple-silicon app, the one this
+      # machine can run, is started for real: its renderer helper must be up
+      # after 20 seconds. With no server it stays on the connect screen.
+      - name: Start the app once
+        if: runner.os == 'macOS'
+        run: |
+          NAME=$(node -p "require('./package.json').productName")
+          "dist/mac-arm64/$NAME.app/Contents/MacOS/$NAME" > "$RUNNER_TEMP/launch.log" 2>&1 &
+          PID=$!
+          sleep 20
+          OK=1
+          kill -0 "$PID" 2>/dev/null || { echo "::error::the app exited at launch"; OK=0; }
+          pgrep -f "$NAME Helper \(Renderer\)" > /dev/null || { echo "::error::no renderer helper running"; OK=0; }
+          pkill -f "dist/mac-arm64/$NAME.app" || true
+          cat "$RUNNER_TEMP/launch.log"
+          [ "$OK" = 1 ]
 
       - uses: actions/upload-artifact@v4
         with:

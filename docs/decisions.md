@@ -7,6 +7,26 @@ entries are not edited away.
 
 ---
 
+## 2026-12-03 — The Mac build signs ad-hoc and makes its disk images itself
+
+#1174, found by the first release run and three build-only trials. GitHub
+retired `macos-14`; its Apple-silicon pool then had no capacity twice
+(owner chose B: keep Apple silicon, `macos-15`, over the Intel fallback
+`macos-15-intel`, which GitHub is phasing out). When a Mac was free, two faults
+showed. electron-builder 25.1.8 read identity `-` as a certificate name and
+skipped signing, so spec 029's D3 did not work. Its disk-image step mounts the
+image and failed to detach it on every retry. Now electron-builder builds the
+app only, `codesign --sign -` signs it ad-hoc when there is no certificate, and
+`hdiutil create -srcfolder` makes each `.dmg` without mounting it, retried up
+to six times because macOS's malware scanner briefly locks a new image
+("Resource busy"; actions/runner-images#7522). Rejected: killing the scanner
+(GitHub's runner team advises against it);
+upgrading electron-builder in the hope that a later version fixes both (not
+shown to; a lockfile change for a guess); building without a signature (the
+download would be "damaged" on Apple silicon).
+
+---
+
 ## 2026-12-02 — The desktop app is released by hand, unsigned, in the web app's colours
 
 Spec 029 (#323). The release workflow existed but had never run: it waited
