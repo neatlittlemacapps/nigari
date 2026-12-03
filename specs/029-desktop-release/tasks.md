@@ -10,6 +10,8 @@ layout or component, only colours taken from existing tokens.
 **Tests**: the new `check-desktopbrand.mjs` carries self-tests and is
 mutation-checked (it fails with each fix taken out). The workflow is first
 run by the real release (owner: no trial run); a failure publishes nothing.
+The first release attempt failed on the runner (#1174); after the fix (#1175)
+and build-only trials, desktop-v0.1.0 was published on 2026-12-03.
 
 **Issues**: parent #323; tasks T001–T016 are #1157–#1172
 
@@ -55,7 +57,7 @@ and the owner says go, T016 cuts the release.
 
 ## Phase 5: Release (after merge, with the owner's go)
 
-- [ ] T016 [US1] [ui] After the PR merges and the owner says go: start `desktop.yml` on `main` with version `0.1.0` (`gh api -X POST repos/neatlittlemacapps/nigari/actions/workflows/desktop.yml/dispatches -f ref=main -f inputs[version]=0.1.0`); wait for `completed`; check the release has the 5 files (2 `.dmg`, AppImage, `.deb`, `SHA256SUMS.txt`) and is not "latest" (`/releases/latest` still names a server `v…` tag, SC-002); give the owner the link and the wiki steps; the owner installs it (SC-001). A failure: find the cause, fix it in a new PR, release again
+- [x] T016 [US1] [ui] After the PR merges and the owner says go: start `desktop.yml` on `main` with version `0.1.0` (`gh api -X POST repos/neatlittlemacapps/nigari/actions/workflows/desktop.yml/dispatches -f ref=main -f inputs[version]=0.1.0`); wait for `completed`; check the release has the 5 files (2 `.dmg`, AppImage, `.deb`, `SHA256SUMS.txt`) and is not "latest" (`/releases/latest` still names a server `v…` tag, SC-002); give the owner the link and the wiki steps; the owner installs it (SC-001). A failure: find the cause, fix it in a new PR, release again
 
 ## Dependencies
 
