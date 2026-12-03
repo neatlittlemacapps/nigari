@@ -216,6 +216,12 @@ jobs:
       # exit 16 then 1, five retries; #1174). `hdiutil create -srcfolder`
       # never mounts anything. The image holds the app and a link to
       # Applications, so the window that opens shows what to drag where.
+      #
+      # It still failed once with "Resource busy". macOS's malware scanner
+      # (XProtectBehaviorService, since macOS 13) locks a fresh image for a
+      # moment; GitHub's runner team names it and advises a retry
+      # (actions/runner-images#7522), and advises against killing the
+      # scanner. So each create is tried up to six times, 15 seconds apart.
       - name: Make the disk images
         if: runner.os == 'macOS'
         run: |
@@ -226,8 +232,15 @@ jobs:
             # ditto keeps the signature and the bundle's extended attributes.
             ditto "dist/$DIR/nigari.app" "$STAGE/nigari.app"
             ln -s /Applications "$STAGE/Applications"
-            hdiutil create -volname "nigari $VERSION" -srcfolder "$STAGE" \
-              -ov -format UDZO "dist/nigari-$VERSION-mac-$ARCH.dmg"
+            for TRY in 1 2 3 4 5 6; do
+              if hdiutil create -volname "nigari $VERSION" -srcfolder "$STAGE" \
+                   -ov -format UDZO "dist/nigari-$VERSION-mac-$ARCH.dmg"; then
+                break
+              fi
+              if [ "$TRY" = 6 ]; then echo "::error::hdiutil create failed 6 times"; exit 1; fi
+              echo "hdiutil create failed (try $TRY of 6); waiting 15 s"
+              sleep 15
+            done
             hdiutil verify "dist/nigari-$VERSION-mac-$ARCH.dmg"
             rm -rf "$STAGE"
           done

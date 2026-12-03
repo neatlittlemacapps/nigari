@@ -17,7 +17,10 @@ showed. electron-builder 25.1.8 read identity `-` as a certificate name and
 skipped signing, so spec 029's D3 did not work. Its disk-image step mounts the
 image and failed to detach it on every retry. Now electron-builder builds the
 app only, `codesign --sign -` signs it ad-hoc when there is no certificate, and
-`hdiutil create -srcfolder` makes each `.dmg` without mounting it. Rejected:
+`hdiutil create -srcfolder` makes each `.dmg` without mounting it, retried up
+to six times because macOS's malware scanner briefly locks a new image
+("Resource busy"; actions/runner-images#7522). Rejected: killing the scanner
+(GitHub's runner team advises against it);
 upgrading electron-builder in the hope that a later version fixes both (not
 shown to; a lockfile change for a guess); building without a signature (the
 download would be "damaged" on Apple silicon).
