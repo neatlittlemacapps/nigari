@@ -96,7 +96,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: macos-15-intel  # builds both arches. macos-14 is retired; the Apple-silicon pool (macos-15) had no capacity twice on 2026-12-02 (#1174). Move back to an Apple-silicon label when GitHub retires its Intel Macs
+          - os: macos-15        # Apple silicon; builds both arches. macos-14 is retired (#323 first release run)
             name: macOS
             args: --mac dmg --arm64 --x64
           - os: ubuntu-latest
