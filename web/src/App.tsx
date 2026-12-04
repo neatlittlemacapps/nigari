@@ -744,8 +744,15 @@ export default function App() {
     // was hidden and throttled. Coming back to the window is the moment a person
     // expects to see current state, so that is when it is fetched, regardless of
     // what the stream thinks.
+    //
+    // The workspace list too: it carries the pending rules proposal, which an
+    // agent submits over MCP with no live event. Fetched only at start, it
+    // stayed as it was in a window that is never reloaded — the desktop app
+    // showed no proposal the website showed (#1176).
     const onVisible = () => {
-      if (document.visibilityState === 'visible') void loadPages();
+      if (document.visibilityState !== 'visible') return;
+      void loadPages();
+      void loadWorkspaces();
     };
     document.addEventListener('visibilitychange', onVisible);
     window.addEventListener('focus', onVisible);
@@ -759,7 +766,7 @@ export default function App() {
       window.removeEventListener('online', onVisible);
       es.close();
     };
-  }, [me?.authenticated, loadPages, liveNonce]);
+  }, [me?.authenticated, loadPages, loadWorkspaces, liveNonce]);
 
   // Any modal opening collapses the sidebar drawer (mobile) — a popup and the
   // menu should never be visible at once.

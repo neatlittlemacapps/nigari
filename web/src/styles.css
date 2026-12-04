@@ -1900,6 +1900,12 @@ body:has(.icon-picker) .bn-side-menu {
   resize: vertical;
   min-height: 180px;
   margin-bottom: 12px;
+  /* Without these each engine used its own default for a text box: the
+     desktop app (Chromium) showed the rules larger than Safari did (#1176).
+     The same size and spacing as .ws-rules-view below. */
+  font: inherit;
+  font-size: var(--font-size-md);
+  line-height: 1.5;
 }
 
 .ws-rules-view {

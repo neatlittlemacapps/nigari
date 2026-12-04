@@ -1,5 +1,5 @@
 import { Button } from '../ui/Button';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api } from '../api';
 import Portal from './Portal';
 import { useExclusiveModal } from '../modal';
@@ -37,6 +37,19 @@ export default function WorkspaceRules({
   const [proposal, setProposal] = useState(initialProposal);
   const [saving, setSaving] = useState(false);
   useExclusiveModal(onClose);
+
+  // The dialog opens on the list the app already holds and asks for a fresh
+  // one at the same moment (#1176): a proposal submitted over MCP since the
+  // app started reaches the dialog a moment later, here. The rules text
+  // follows too, but only while the admin has not typed anything, so a fetch
+  // never overwrites their edit.
+  useEffect(() => setProposal(initialProposal), [initialProposal]);
+  const lastInitial = useRef(initial);
+  useEffect(() => {
+    const before = lastInitial.current;
+    lastInitial.current = initial;
+    setText((cur) => (cur === before ? initial : cur));
+  }, [initial]);
 
   const save = async () => {
     setSaving(true);
