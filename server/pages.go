@@ -849,6 +849,14 @@ func (s *Server) handleUpdatePage(w http.ResponseWriter, r *http.Request) {
 			// replacement. What was typed into it goes to the page history
 			// instead; out of the transaction first, there is one connection.
 			tx.Rollback()
+			if s.autosaveCatchingUp(r, id) {
+				// An outside write is on its way to this editor's live
+				// document (docgen.go, door 1): what it typed is there, and
+				// it saves again once it hears the new generation.
+				httpErrorCode(w, 409, "doc_catching_up",
+					"an outside change is still reaching this editor; the page saves again once it has arrived")
+				return
+			}
 			s.keepRefusedCopy(id, requestUser(r), string(body.Content))
 			httpErrorCode(w, 409, "doc_replaced",
 				"this page was replaced since the editor loaded it, so this copy was kept in its history instead of saved; reload the page")

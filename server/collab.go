@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"strconv"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/coder/websocket"
@@ -95,7 +96,18 @@ type collabConn struct {
 	// see who is already here without waiting for the next 15s re-announce.
 	aware     map[uint64]uint64
 	lastAware []byte
+
+	// joined orders the connections of a room by arrival, so the applier of
+	// outside writes is picked the same way every time (outside_write.go).
+	joined uint64
+	// mayWrite asks whether this connection's credential may write the page
+	// now, the same check every incoming update frame gets. It reads the
+	// database: never call it under room.mu.
+	mayWrite func() bool
 }
+
+// collabJoins numbers connections as they arrive (collabConn.joined).
+var collabJoins atomic.Uint64
 
 // enqueue queues a frame for the writer goroutine. Non-blocking: a client
 // too slow to keep up is disconnected rather than stalling the whole room.
@@ -270,6 +282,14 @@ type collabRoom struct {
 	epoch       int64
 	seeded      bool
 	seedConn    *collabConn
+
+	// Outside writes waiting to reach the live document (outside_write.go):
+	// the queue, the editor that applies them, the generation that is out
+	// with it (0: none), and the timer that falls back to a reset.
+	outside      []outsideChange
+	applier      *collabConn
+	inFlight     int64
+	outsideTimer *time.Timer
 }
 
 // broadcast enqueues a frame to every connection except `from`. Caller holds room.mu.
@@ -337,6 +357,13 @@ func (h *collabHub) leave(r *collabConn, room *collabRoom) {
 // resetYjsDoc discards the persisted CRDT state and kicks connected editors.
 // The DB deletes and the epoch bump happen under room.mu, and room.conns is
 // emptied, so any in-flight persist from a reset connection is skipped.
+//
+// It is no longer how an outside write reaches an open page: that is
+// outsideWrite, which falls back to this when it cannot deliver the change
+// live. It stays the path for a page that is trashed or deleted. A new live
+// document begins here, so doc_base and live_gen move to doc_gen: from now
+// on only an editor holding the current generation may join or autosave
+// (docgen.go).
 func (s *Server) resetYjsDoc(pageID string) {
 	s.collab.mu.Lock()
 	room := s.collab.rooms[pageID]
@@ -347,9 +374,11 @@ func (s *Server) resetYjsDoc(pageID string) {
 	}
 	s.db.Exec(`DELETE FROM yjs_updates WHERE page_id = ?`, pageID)
 	s.db.Exec(`DELETE FROM yjs_state WHERE page_id = ?`, pageID)
+	s.db.Exec(`UPDATE pages SET doc_base = doc_gen, live_gen = doc_gen WHERE id = ?`, pageID)
 	if room == nil {
 		return
 	}
+	room.clearOutsideLocked()
 	room.epoch++
 	room.loaded = false
 	room.seq = -1
@@ -366,6 +395,20 @@ func (s *Server) resetYjsDoc(pageID string) {
 	room.mu.Unlock()
 	for _, c := range conns {
 		c.shutdown(closeReset, "document reset")
+	}
+}
+
+// leaveCollab is collab.leave plus the applier's exit: an outside write that
+// is out with (or queued for) a connection that is gone can no longer be
+// answered, and the open editors fall back to the reset rather than wait for
+// the timer.
+func (s *Server) leaveCollab(conn *collabConn, room *collabRoom) {
+	s.collab.leave(conn, room)
+	room.mu.Lock()
+	orphaned := room.applier == conn && (room.inFlight != 0 || len(room.outside) > 0)
+	room.mu.Unlock()
+	if orphaned {
+		s.resetYjsDoc(room.pageID)
 	}
 }
 
@@ -462,10 +505,18 @@ func (s *Server) handleCollab(w http.ResponseWriter, r *http.Request) {
 	// and the honest editor that would have compacted it never got in.
 	var stored int
 	s.db.QueryRow(`SELECT COUNT(*) FROM yjs_updates WHERE page_id = ?`, pageID).Scan(&stored)
-	conn := &collabConn{ws: ws, out: make(chan outMsg, outBuffer+stored), done: make(chan struct{}), aware: map[uint64]uint64{}, userID: requestUser(r).ID}
+	conn := &collabConn{ws: ws, out: make(chan outMsg, outBuffer+stored), done: make(chan struct{}), aware: map[uint64]uint64{}, userID: requestUser(r).ID,
+		joined: collabJoins.Add(1), mayWrite: func() bool { return s.canWriteReq(r, pageID) }}
 	go conn.writeLoop(ctx)
 	go conn.pingLoop(ctx)
 	go s.recheckCollabAccess(ctx, r, conn, pageID)
+
+	// A live document that lacks an outside write nobody is applying (the
+	// server stopped before the applier answered) is discarded before anyone
+	// joins it; the new one is seeded from the body that has the write.
+	if s.liveDocBehind(pageID) {
+		s.resetYjsDoc(pageID)
+	}
 
 	room := s.collab.join(pageID, conn)
 
@@ -480,12 +531,21 @@ func (s *Server) handleCollab(w http.ResponseWriter, r *http.Request) {
 	// 4001), or seed the live doc from the old body (the rewrite landed between
 	// loading the page and joining). Under room.mu, so a reset cannot slip
 	// between this check and the membership that would make it reach us.
-	gen := s.docGen(pageID)
-	if want := r.URL.Query().Get("gen"); want != "" && want != strconv.FormatInt(gen, 10) {
-		room.mu.Unlock()
-		s.collab.leave(conn, room)
-		conn.shutdown(closeReset, "document reset")
-		return
+	//
+	// Replaced means older than doc_base, where the current live document
+	// began. A number from doc_base up is the same live document, only behind
+	// on outside writes that reached it live (spec 030): it catches up from
+	// the replay. A brand-new live document is only ever seeded after a
+	// reset, where doc_base = doc_gen, so a seed still needs the newest body.
+	gen, base, live := s.docGens(pageID)
+	if want := r.URL.Query().Get("gen"); want != "" {
+		w, err := strconv.ParseInt(want, 10, 64)
+		if err != nil || w < base || w > gen {
+			room.mu.Unlock()
+			s.collab.leave(conn, room)
+			conn.shutdown(closeReset, "document reset")
+			return
+		}
 	}
 	var snapshot []byte
 	var stateSeq int64
@@ -529,7 +589,10 @@ func (s *Server) handleCollab(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	hello, _ := json.Marshal(map[string]any{"isNew": isNew, "gen": gen})
+	// The generation the replayed document contains, not that of the stored
+	// body: while an outside write is still on its way, the editor's autosave
+	// must name the older one and be told to wait (doc_catching_up).
+	hello, _ := json.Marshal(map[string]any{"isNew": isNew, "gen": live})
 	conn.enqueue(outMsg{websocket.MessageText, hello})
 	if snapshot != nil {
 		conn.enqueue(outMsg{websocket.MessageBinary, append([]byte{frameUpdate}, snapshot...)})
@@ -547,13 +610,18 @@ func (s *Server) handleCollab(w http.ResponseWriter, r *http.Request) {
 	conn.enqueue(outMsg{websocket.MessageText, []byte(`{"synced":true}`)})
 	room.mu.Unlock()
 
-	defer s.collab.leave(conn, room)
+	defer s.leaveCollab(conn, room)
 	defer conn.shutdown(websocket.StatusNormalClosure, "")
 
 	for {
 		typ, data, err := ws.Read(ctx)
 		if err != nil {
 			return
+		}
+		if typ == websocket.MessageText {
+			// The applier's answer to an outside write (outside_write.go).
+			s.outsideAnswer(room, conn, data)
+			continue
 		}
 		if typ != websocket.MessageBinary || len(data) < 1 {
 			continue

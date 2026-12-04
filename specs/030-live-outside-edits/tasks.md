@@ -24,27 +24,27 @@ tested.
 
 ## Phase 1: Foundations (blocking)
 
-- [ ] T001 [backend] `server/upgrade_steps.go`: step 8 `liveDocGenerations`. It adds `pages.live_gen` and `pages.doc_base` (`INTEGER NOT NULL DEFAULT 0`) through `ensureColumn`, then runs `UPDATE pages SET live_gen = doc_gen, doc_base = doc_gen`. Write the fixture `server/testdata/upgrade/step-7.db` the way the earlier fixtures were written. Add a case to the upgrade test showing a page with `doc_gen = 3` comes out with `live_gen = doc_base = 3`. Comment the columns' meaning from research R4.
-- [ ] T002 [backend] `server/collab.go` `resetYjsDoc`: in the same locked section that deletes the live document, also run `UPDATE pages SET doc_base = doc_gen, live_gen = doc_gen WHERE id = ?`, and empty the room's outside-write queue (T004). Its comment says it is now the fallback and the path for trash and delete, and that outside writes call `outsideWrite`.
-- [ ] T003 [backend] `server/docgen.go` `materializeGuard` and its caller `handleUpdatePage` in `server/pages.go`:
+- [x] T001 [backend] `server/upgrade_steps.go`: step 8 `liveDocGenerations`. It adds `pages.live_gen` and `pages.doc_base` (`INTEGER NOT NULL DEFAULT 0`) through `ensureColumn`, then runs `UPDATE pages SET live_gen = doc_gen, doc_base = doc_gen`. Write the fixture `server/testdata/upgrade/step-7.db` the way the earlier fixtures were written. Add a case to the upgrade test showing a page with `doc_gen = 3` comes out with `live_gen = doc_base = 3`. Comment the columns' meaning from research R4.
+- [x] T002 [backend] `server/collab.go` `resetYjsDoc`: in the same locked section that deletes the live document, also run `UPDATE pages SET doc_base = doc_gen, live_gen = doc_gen WHERE id = ?`, and empty the room's outside-write queue (T004). Its comment says it is now the fallback and the path for trash and delete, and that outside writes call `outsideWrite`.
+- [x] T003 [backend] `server/docgen.go` `materializeGuard` and its caller `handleUpdatePage` in `server/pages.go`:
   - `gen = doc_gen` is written.
   - `doc_base ≤ gen < doc_gen` gets `409` with the code `doc_catching_up`. Nothing is written and `keepRefusedCopy` is not called.
   - `gen < doc_base` gets `doc_replaced` plus the copy, as today.
   - `replaced=1` and the no-`gen` legacy branch are unchanged.
 
   Rewrite the long comment at the top of `docgen.go` for the live path (R4's table). Go tests in `server/docgen_test.go`: one per branch, including the refusal that keeps no copy.
-- [ ] T004 [backend] `server/collab.go`: add `func (s *Server) outsideWrite(pageID, before string)`. It is called after the door's statement has replaced the content and moved `doc_gen`.
+- [x] T004 [backend] `server/collab.go`: add `func (s *Server) outsideWrite(pageID, before string)`. It is called after the door's statement has replaced the content and moved `doc_gen`.
   - It reads `content, doc_gen` and appends `{gen, before, after}` to the room's queue.
   - With no room, or a room with no connection whose user passes `canWrite` (checked outside `room.mu`, research R3), it calls `resetYjsDoc` and returns.
   - Otherwise it picks the applier and sends the queue head as `{"outside":{gen,before,after}}` (contract), unless a pair is already in flight. It then starts a 5-second timer for that gen.
   - Never hold `room.mu` across a database call.
-- [ ] T005 [backend] `server/collab.go` `handleCollab`: read text frames from the client.
+- [x] T005 [backend] `server/collab.go` `handleCollab`: read text frames from the client.
   - `{"applied":n}` from the room's applier, where `n` is the queue head: update `live_gen` (`WHERE live_gen < n`), pop the head, broadcast `{"gen":n}` to every connection under `room.mu` (it follows the update frames already relayed), then send the next pair if there is one.
   - `{"applyFailed":n}` under the same rule: `resetYjsDoc`.
   - Any other sender or `n`: ignore it.
   - Timer fired with the gen still at the head: `resetYjsDoc`.
   - In `collab.leave`, the applier leaving with a non-empty queue: `resetYjsDoc`.
-- [ ] T006 [backend] `server/collab.go` `handleCollab` join:
+- [x] T006 [backend] `server/collab.go` `handleCollab` join:
   - Accept `doc_base ≤ want ≤ doc_gen`; anything else gets the 4001 as today.
   - Seeding (`isNew`) still needs `want = doc_gen`.
   - The hello carries `gen: live_gen`.
