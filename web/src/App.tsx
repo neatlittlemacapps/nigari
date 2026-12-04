@@ -320,10 +320,19 @@ export default function App() {
     }
   }, []);
 
+  // Several fetches can be in flight at once since #1176 (opening the rules
+  // dialog, coming back to the window, a dismissal), and nothing orders their
+  // answers: only the newest request's answer counts, or a slow older one
+  // would bring back a proposal that was just dismissed. And an answer equal
+  // to what is held keeps the old array, so a mere change of window does not
+  // re-render everything that depends on the list.
+  const workspacesSeq = useRef(0);
   const loadWorkspaces = useCallback(async () => {
+    const seq = ++workspacesSeq.current;
     try {
       const ws = await api.listWorkspaces();
-      setWorkspaces(ws);
+      if (seq !== workspacesSeq.current) return;
+      setWorkspaces((cur) => (JSON.stringify(cur) === JSON.stringify(ws) ? cur : ws));
       // The remembered workspace only counts while it still exists and you are
       // still a member — otherwise fall back to the first reachable one.
       setCurrentWs((cur) => (cur && ws.some((w) => w.id === cur) ? cur : ws[0]?.id ?? ''));
@@ -744,8 +753,15 @@ export default function App() {
     // was hidden and throttled. Coming back to the window is the moment a person
     // expects to see current state, so that is when it is fetched, regardless of
     // what the stream thinks.
+    //
+    // The workspace list too: it carries the pending rules proposal, which an
+    // agent submits over MCP with no live event. Fetched only at start, it
+    // stayed as it was in a window that is never reloaded — the desktop app
+    // showed no proposal the website showed (#1176).
     const onVisible = () => {
-      if (document.visibilityState === 'visible') void loadPages();
+      if (document.visibilityState !== 'visible') return;
+      void loadPages();
+      void loadWorkspaces();
     };
     document.addEventListener('visibilitychange', onVisible);
     window.addEventListener('focus', onVisible);
@@ -759,7 +775,7 @@ export default function App() {
       window.removeEventListener('online', onVisible);
       es.close();
     };
-  }, [me?.authenticated, loadPages, liveNonce]);
+  }, [me?.authenticated, loadPages, loadWorkspaces, liveNonce]);
 
   // Any modal opening collapses the sidebar drawer (mobile) — a popup and the
   // menu should never be visible at once.

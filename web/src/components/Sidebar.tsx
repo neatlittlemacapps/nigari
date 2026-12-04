@@ -1423,7 +1423,12 @@ export default function Sidebar({
             isOwner={user.orgRole === 'owner'}
             onChanged={onWorkspacesChanged}
             onOpenMembers={() => { setWsSettingsOpen(false); setMembersOpen(true); }}
-            onOpenRules={() => { setWsSettingsOpen(false); setRulesOpen(true); }}
+            onOpenRules={() => {
+              setWsSettingsOpen(false);
+              setRulesOpen(true);
+              // The proposal may have arrived since the list was fetched (#1176).
+              onWorkspacesChanged();
+            }}
             onOpenFiles={() => { setWsSettingsOpen(false); setFilesFor({}); }}
             onOpenBreakGlass={() => { setWsSettingsOpen(false); setBgLogOpen(true); }}
             onOpenImage={() => { setWsSettingsOpen(false); setWsImageOpen(true); }}
