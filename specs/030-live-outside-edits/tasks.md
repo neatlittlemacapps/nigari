@@ -14,7 +14,7 @@ tasks:
 - a check script for the diff;
 - a Playwright spec for the live behaviour and its timing.
 
-**Issues**: none yet
+**Issues**: parent #26; tasks T001–T023 are #1183–#1205
 
 **Delivery**: one pull request from `claude/upbeat-pascal-k47n84`. US1 and US2
 share every server piece, so they ship together. US3 is today's path, kept and
