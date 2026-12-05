@@ -20,16 +20,22 @@ import (
 // any bytes do); web/tests/live-outside-edit.mjs drives the real editor.
 
 // outsideRewrite is what every door does: replace the body and move doc_gen in
-// one statement, then hand the write to outsideWrite with the body it
-// replaced.
+// one statement, then hand the write to outsideWrite with the pair it made.
 func outsideRewrite(t *testing.T, s *Server, page, text string) {
 	t.Helper()
-	before := storedContent(s, page)
+	s.outsideWrite(page, outsideCommit(t, s, page, text))
+}
+
+// outsideCommit makes the write and returns its pair without delivering it,
+// so a test can deliver writes in another order than they committed.
+func outsideCommit(t *testing.T, s *Server, page, text string) outsideChange {
+	t.Helper()
 	after := `[{"type":"paragraph","content":[{"type":"text","text":"` + text + `"}]}]`
-	if _, err := s.db.Exec(`UPDATE pages SET content = ?, `+bumpDocGen+` WHERE id = ?`, after, page); err != nil {
-		t.Fatal(err)
+	ch, n, err := s.replaceOutside(page, `UPDATE pages SET content = ?, `+bumpDocGen+` WHERE id = ?`, after, page)
+	if err != nil || n != 1 {
+		t.Fatal(err, n)
 	}
-	s.outsideWrite(page, before)
+	return ch
 }
 
 // nextText reads the socket until a text frame with key arrives. closed is the
@@ -395,5 +401,158 @@ func TestNoDoorResetsTheLiveDocumentDirectly(t *testing.T) {
 		if strings.Contains(string(src), ".resetYjsDoc(") {
 			t.Errorf("%s calls resetYjsDoc: an outside write goes through outsideWrite (outside_write.go)", f)
 		}
+	}
+}
+
+// quiet reads the socket for d and fails if the server closes it meanwhile.
+func quiet(t *testing.T, c *websocket.Conn, d time.Duration) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), d)
+	defer cancel()
+	for {
+		if _, _, err := c.Read(ctx); err != nil {
+			if code := websocket.CloseStatus(err); code != -1 {
+				t.Fatalf("the editor was closed (%d)", code)
+			}
+			return
+		}
+	}
+}
+
+func roomConns(s *Server, page string) int {
+	s.collab.mu.Lock()
+	room := s.collab.rooms[page]
+	s.collab.mu.Unlock()
+	if room == nil {
+		return 0
+	}
+	room.mu.Lock()
+	defer room.mu.Unlock()
+	return len(room.conns)
+}
+
+func afterText(msg map[string]any) string {
+	out := msg["outside"].(map[string]any)
+	a, _ := json.Marshal(out["after"])
+	return string(a)
+}
+
+// Two writes that commit back to back can reach outsideWrite in the other
+// order. Code review of spec 030: the pair was read again after the commit,
+// so the first write's pair could carry the second's blocks (an agent's two
+// quick appends shown twice), and the generations reached the editors out
+// of order, leaving their autosaves refused for good. Each pair is now the
+// write's own, and the later one waits for the earlier.
+func TestOutsideWritesArriveInTheOrderTheyCommitted(t *testing.T) {
+	s, tab, c := liveEditor(t)
+	gen0, _, _ := gensOf(s, tab.page)
+	first := outsideCommit(t, s, tab.page, "first")
+	second := outsideCommit(t, s, tab.page, "second")
+	if strings.Contains(first.after, "second") {
+		t.Fatalf("the first pair carries the second write: %s", first.after)
+	}
+
+	s.outsideWrite(tab.page, second) // arrives first
+	s.outsideWrite(tab.page, first)
+	msg, closed := nextText(t, c, "outside")
+	if msg == nil {
+		t.Fatalf("closed (%d) instead of asked", closed)
+	}
+	if g := int64(msg["outside"].(map[string]any)["gen"].(float64)); g != gen0+1 || !strings.Contains(afterText(msg), "first") {
+		t.Fatalf("first out: gen %d after %s; want gen %d, the first write", g, afterText(msg), gen0+1)
+	}
+	say(t, c, `{"applied":`+strconv.FormatInt(gen0+1, 10)+`}`)
+	msg, closed = nextText(t, c, "outside")
+	if msg == nil {
+		t.Fatalf("closed (%d) before the second write", closed)
+	}
+	if g := int64(msg["outside"].(map[string]any)["gen"].(float64)); g != gen0+2 || !strings.Contains(afterText(msg), "second") {
+		t.Fatalf("second out: gen %d after %s", g, afterText(msg))
+	}
+}
+
+// Code review of spec 030: the applier closing its tab with nothing pending
+// left the room pointing at it, so the next write found it gone and reset
+// every other editor. The next write goes to a connection still there.
+func TestApplierLeavingPicksAnotherForTheNextWrite(t *testing.T) {
+	s, tab, c := liveEditor(t)
+	c2, _, err := tab.open("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	gen0, _, _ := gensOf(s, tab.page)
+	outsideRewrite(t, s, tab.page, "one")
+	nextText(t, c, "outside")
+	say(t, c, `{"applied":`+strconv.FormatInt(gen0+1, 10)+`}`)
+	nextText(t, c2, "gen")
+
+	c.Close(websocket.StatusNormalClosure, "")
+	for i := 0; i < 100 && roomConns(s, tab.page) != 1; i++ {
+		time.Sleep(20 * time.Millisecond)
+	}
+	outsideRewrite(t, s, tab.page, "two")
+	if msg, closed := nextText(t, c2, "outside"); msg == nil {
+		t.Fatalf("the remaining editor was closed (%d) instead of asked", closed)
+	}
+}
+
+// Code review of spec 030: the last editor leaving with a change out removed
+// the room from the hub, the reset by page id missed it, and its timer later
+// reset the room opened next for the page.
+func TestALeftRoomsTimerDoesNotResetTheNextOne(t *testing.T) {
+	fastOutside(t)
+	s, tab, c := liveEditor(t)
+	outsideRewrite(t, s, tab.page, "agent fix")
+	nextText(t, c, "outside")
+	c.Close(websocket.StatusNormalClosure, "")
+	for i := 0; i < 100 && roomConns(s, tab.page) != 0; i++ {
+		time.Sleep(20 * time.Millisecond)
+	}
+	c3, _, err := tab.open("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	tab.typeInto(s, c3)
+	quiet(t, c3, 3*outsideTimeout)
+	if yjsRowCount(s, tab.page) == 0 {
+		t.Fatal("the new room's live document was deleted")
+	}
+}
+
+// Code review of spec 030: an autosave refused while catching up is not kept,
+// because its typing is in the live document; when the write then falls back
+// to a reset, the live document goes, and the typing went with it. It is
+// held on the room and kept as a copy by the reset.
+func TestACatchingUpAutosaveIsKeptWhenTheFallbackResets(t *testing.T) {
+	fastOutside(t)
+	s, tab, c := liveEditor(t)
+	gen0, _, _ := gensOf(s, tab.page)
+	outsideRewrite(t, s, tab.page, "agent fix")
+	nextText(t, c, "outside")
+	if code, reason := tab.patch("?materialize=1&gen="+strconv.FormatInt(gen0, 10), "typed meanwhile"); reason != "doc_catching_up" {
+		t.Fatalf("HTTP %d %q, want doc_catching_up", code, reason)
+	}
+	if code := closedWith(c); code != closeReset {
+		t.Fatalf("closed with %d, want the reset", code)
+	}
+	var kept int
+	s.db.QueryRow(`SELECT COUNT(*) FROM page_revisions WHERE page_id = ? AND content LIKE '%typed meanwhile%'`, tab.page).Scan(&kept)
+	if kept != 1 {
+		t.Fatalf("%d copies of the refused autosave in the history, want 1", kept)
+	}
+}
+
+// Code review of spec 030: an editor joining between a write's commit and
+// its delivery saw live_gen behind with nothing queued, took it for a server
+// restart, and reset everyone already on the page.
+func TestJoiningBetweenAWriteAndItsDeliveryResetsNobody(t *testing.T) {
+	s, tab, c := liveEditor(t)
+	ch := outsideCommit(t, s, tab.page, "agent fix")
+	if _, _, err := tab.open(""); err != nil {
+		t.Fatalf("the joining editor was refused: %v", err)
+	}
+	s.outsideWrite(tab.page, ch)
+	if msg, closed := nextText(t, c, "outside"); msg == nil {
+		t.Fatalf("the editor already open was closed (%d)", closed)
 	}
 }

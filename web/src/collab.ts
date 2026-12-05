@@ -149,7 +149,9 @@ export class NigariProvider {
         } else if ('gen' in msg) {
           // Sent after the applier's update frames, on this same socket, so
           // this doc already holds the change it names.
-          if (typeof msg.gen === 'number') {
+          // Never backwards: an older number would have every autosave
+          // refused as catching up with nothing left to move it on.
+          if (typeof msg.gen === 'number' && (this.gen === null || msg.gen > this.gen)) {
             this.gen = msg.gen;
             this.onGen?.(msg.gen);
           }

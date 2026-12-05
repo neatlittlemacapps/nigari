@@ -124,6 +124,11 @@ memory, the first join after a restart takes the reset path instead.
 The applier gets them one at a time and confirms each with `{"applied":gen}`.
 Only after a confirmation does the server send the next pair.
 
+Each pair is read in the transaction that made the write, and the queue
+applies generations strictly in order: two writes can commit in one order
+and reach the server's queue in the other, and the later waits for the
+earlier (found by the code review, 2026-12-05).
+
 **Rejected**:
 
 - *Merge the queue into one pair.* Merging is cheaper, but if the applier had
@@ -135,7 +140,8 @@ Only after a confirmation does the server send the next pair.
 **Decision**: The server falls back to `resetYjsDoc`, which also sets
 `doc_base` and `live_gen` to `doc_gen`, when any of these happens:
 
-- The applier has not confirmed within 5 seconds.
+- The live generation has not moved within 5 seconds: the applier did not
+  confirm, or a generation the queue waits for never arrived.
 - The applier's socket closes while a write is pending.
 - The applier answers `{"applyFailed":gen}`, because the content cannot be
   drawn as blocks.

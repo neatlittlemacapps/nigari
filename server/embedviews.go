@@ -334,10 +334,14 @@ func (s *Server) changeEmbedViews(u *user, pageID, embedID string, e *embedState
 	if _, err := tx.Exec(`UPDATE pages SET content = ?, updated_at = ?, `+bumpDocGen+` WHERE id = ?`, string(merged), now(), pageID); err != nil {
 		return "", err
 	}
+	change, err := outsideAfter(tx, pageID, content)
+	if err != nil {
+		return "", err
+	}
 	if err := tx.Commit(); err != nil {
 		return "", err
 	}
-	s.outsideWrite(pageID, content) // live to open editors (spec 030)
+	s.outsideWrite(pageID, change) // live to open editors (spec 030)
 	s.reindexPage(pageID)
 	s.pagesChanged()
 	s.fireWebhook("page.updated", pageID)

@@ -2125,7 +2125,10 @@ function BlockContent({
           if (e instanceof ApiError && e.code === 'doc_catching_up') {
             // An outside write is on its way into this live document (spec
             // 030). Nothing is lost: save again once it has arrived (onGen).
+            // If it arrived while this request was out, onGen found nothing
+            // dirty and did nothing, so save again now.
             dirty.current = true;
+            if (provider.gen !== null && opts.gen !== null && provider.gen > opts.gen) flush(false);
             return;
           }
           dirty.current = true; // retry on next change / unmount flush

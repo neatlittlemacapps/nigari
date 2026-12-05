@@ -284,12 +284,17 @@ type collabRoom struct {
 	seedConn    *collabConn
 
 	// Outside writes waiting to reach the live document (outside_write.go):
-	// the queue, the editor that applies them, the generation that is out
-	// with it (0: none), and the timer that falls back to a reset.
+	// the queue in generation order, the editor that applies them, the
+	// generation that is out with it (0: none), the newest generation the
+	// live document holds (0: not read yet), the timer that falls back to a
+	// reset, and the autosaves refused while catching up, by account, kept
+	// until a save makes them redundant or a reset keeps them as copies.
 	outside      []outsideChange
 	applier      *collabConn
 	inFlight     int64
+	liveGen      int64
 	outsideTimer *time.Timer
+	catchingUp   map[string]refusedCopy
 }
 
 // broadcast enqueues a frame to every connection except `from`. Caller holds room.mu.
@@ -360,7 +365,7 @@ func (h *collabHub) leave(r *collabConn, room *collabRoom) {
 //
 // It is no longer how an outside write reaches an open page: that is
 // outsideWrite, which falls back to this when it cannot deliver the change
-// live. It stays the path for a page that is trashed or deleted. A new live
+// live (a trashed or deleted page goes through collabHub.reset). A new live
 // document begins here, so doc_base and live_gen move to doc_gen: from now
 // on only an editor holding the current generation may join or autosave
 // (docgen.go).
@@ -368,7 +373,20 @@ func (s *Server) resetYjsDoc(pageID string) {
 	s.collab.mu.Lock()
 	room := s.collab.rooms[pageID]
 	s.collab.mu.Unlock()
+	s.resetRoom(pageID, room)
+}
 
+// resetRoom is resetYjsDoc on a room the caller already holds, which may have
+// left the hub: the last editor leaving removes it, and what it still holds
+// (a pending timer, refused autosaves) must be dealt with all the same.
+func (s *Server) resetRoom(pageID string, room *collabRoom) {
+	var kept []refusedCopy
+	defer func() {
+		// After room.mu is released: keepRefusedCopy writes to the database.
+		for _, c := range kept {
+			s.keepRefusedCopy(pageID, c.u, c.body)
+		}
+	}()
 	if room != nil {
 		room.mu.Lock()
 	}
@@ -378,6 +396,13 @@ func (s *Server) resetYjsDoc(pageID string) {
 	if room == nil {
 		return
 	}
+	// Autosaves refused while an outside write was on its way were not kept,
+	// because the typing was in the live document; the live document is
+	// gone now, so they are kept the way any refused copy is.
+	for _, c := range room.catchingUp {
+		kept = append(kept, c)
+	}
+	room.catchingUp = nil
 	room.clearOutsideLocked()
 	room.epoch++
 	room.loaded = false
@@ -401,14 +426,24 @@ func (s *Server) resetYjsDoc(pageID string) {
 // leaveCollab is collab.leave plus the applier's exit: an outside write that
 // is out with (or queued for) a connection that is gone can no longer be
 // answered, and the open editors fall back to the reset rather than wait for
-// the timer.
+// the timer. With nothing pending, the room only forgets the applier, so the
+// next write picks a connection that is still there instead of finding the
+// old one gone and resetting everyone.
+//
+// The reset goes to the room held here, not the hub's: when this was the last
+// connection, leave() has already removed the room from the hub, and a reset
+// by page id would miss its timer, which would then fire into the next room
+// opened for the page.
 func (s *Server) leaveCollab(conn *collabConn, room *collabRoom) {
 	s.collab.leave(conn, room)
 	room.mu.Lock()
 	orphaned := room.applier == conn && (room.inFlight != 0 || len(room.outside) > 0)
+	if room.applier == conn && !orphaned {
+		room.applier = nil
+	}
 	room.mu.Unlock()
 	if orphaned {
-		s.resetYjsDoc(room.pageID)
+		s.resetRoom(room.pageID, room)
 	}
 }
 

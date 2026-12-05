@@ -123,14 +123,13 @@ func (s *Server) handleRestoreRevision(w http.ResponseWriter, r *http.Request) {
 	}
 	// Capture the pre-restore state first so a restore can be undone.
 	s.snapshotRevision(pageID, u.ID, u.Name)
-	var before string
-	s.db.QueryRow(`SELECT content FROM pages WHERE id = ?`, pageID).Scan(&before)
-	if _, err := s.db.Exec(`UPDATE pages SET content = ?, updated_at = ?, `+bumpDocGen+` WHERE id = ?`, content, now(), pageID); err != nil {
+	change, _, err := s.replaceOutside(pageID, `UPDATE pages SET content = ?, updated_at = ?, `+bumpDocGen+` WHERE id = ?`, content, now(), pageID)
+	if err != nil {
 		httpError(w, 500, err.Error())
 		return
 	}
+	s.outsideWrite(pageID, change)
 	s.reindexPage(pageID)
-	s.outsideWrite(pageID, before)
 	s.pagesChanged()
 	writeJSON(w, map[string]bool{"ok": true})
 }

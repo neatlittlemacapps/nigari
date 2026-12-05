@@ -1,6 +1,7 @@
 package server
 
 import (
+	"database/sql"
 	"encoding/json"
 	"log"
 	"sort"
@@ -36,8 +37,17 @@ import (
 //     updates; the socket refuses them per frame),
 //   - no live document stored yet (nothing to change; the seed takes the new
 //     body),
-//   - no answer within outsideTimeout, the applier's socket closing first, or
-//     the applier saying it could not apply the change.
+//   - no progress within outsideTimeout (the applier not answering, or a
+//     generation that never arrives, below), the applier's socket closing
+//     first, or the applier saying it could not apply the change.
+//
+// Generations are applied strictly in order. doc_gen moves only in the
+// statements that replace content (bumpDocGen), one step each, so each write
+// makes the generation after the last. Two writes to one page can commit in
+// one order and reach outsideWrite in the other; the later one then waits in
+// the queue for the earlier, because applying it first would let the live
+// generation (and the autosaves it lets through) pass a write the live
+// document does not hold yet.
 //
 // pages.live_gen is the generation the stored live document contains; it
 // moves on the applier's answer. Until then the editors hold the previous
@@ -52,22 +62,71 @@ var outsideTimeout = 5 * time.Second
 // before it and just after it, and the generation it made. Each write is its
 // own pair, applied in order (research R5): a merged pair would show the
 // applier a second write's blocks as conflicts with the first.
+//
+// All three come from the transaction that made the write (outsideAfter).
+// Read again after the commit, they could already include the next write to
+// the page, and both pairs would carry its blocks: an agent's two quick
+// appends would show the second one twice.
 type outsideChange struct {
 	gen           int64
 	before, after string
 }
 
-// outsideWrite delivers an outside write to the page's open editors. Call it
-// after the statement that replaced the content and moved doc_gen has
-// committed, in place of resetYjsDoc; before is the content that statement
-// replaced. With no editor to apply it, it is resetYjsDoc.
-func (s *Server) outsideWrite(pageID, before string) {
-	var after string
-	var gen int64
-	if err := s.db.QueryRow(`SELECT content, doc_gen FROM pages WHERE id = ?`, pageID).Scan(&after, &gen); err != nil {
-		s.resetYjsDoc(pageID)
-		return
+// refusedCopy is an autosave refused while an outside write was on its way.
+type refusedCopy struct {
+	u    *user
+	body string
+}
+
+// rowQuerier is a *sql.Tx or the *sql.DB, for reads that must see a write.
+type rowQuerier interface {
+	QueryRow(query string, args ...any) *sql.Row
+}
+
+// outsideAfter reads, in the transaction that just replaced a page's content,
+// what it wrote and the generation it made, and pairs them with the content
+// it replaced. Call it before the commit.
+func outsideAfter(q rowQuerier, pageID, before string) (outsideChange, error) {
+	ch := outsideChange{before: before}
+	err := q.QueryRow(`SELECT content, doc_gen FROM pages WHERE id = ?`, pageID).Scan(&ch.after, &ch.gen)
+	return ch, err
+}
+
+// replaceOutside runs one statement that replaces a page's content (with
+// bumpDocGen in its SET list) in a transaction, between reads of the body it
+// replaces and the body it writes, and returns that pair and the rows the
+// statement changed (0: nothing written, nothing to deliver). For the doors
+// that write in a single statement; the others read in their own
+// transaction with outsideAfter.
+func (s *Server) replaceOutside(pageID, stmt string, args ...any) (outsideChange, int64, error) {
+	tx, err := s.db.Begin()
+	if err != nil {
+		return outsideChange{}, 0, err
 	}
+	defer tx.Rollback()
+	var before string
+	tx.QueryRow(`SELECT content FROM pages WHERE id = ?`, pageID).Scan(&before)
+	res, err := tx.Exec(stmt, args...)
+	if err != nil {
+		return outsideChange{}, 0, err
+	}
+	n, _ := res.RowsAffected()
+	if n == 0 {
+		return outsideChange{}, 0, nil
+	}
+	ch, err := outsideAfter(tx, pageID, before)
+	if err != nil {
+		return outsideChange{}, 0, err
+	}
+	return ch, n, tx.Commit()
+}
+
+// outsideWrite delivers an outside write to the page's open editors. Call it
+// after the transaction that made ch has committed, in place of resetYjsDoc,
+// and before anything that can fail and return early (reindexing): a write
+// that never arrives here leaves the queue waiting for it until the timer.
+// With no editor to apply it, it is resetYjsDoc.
+func (s *Server) outsideWrite(pageID string, ch outsideChange) {
 	s.collab.mu.Lock()
 	room := s.collab.rooms[pageID]
 	s.collab.mu.Unlock()
@@ -77,7 +136,7 @@ func (s *Server) outsideWrite(pageID, before string) {
 	}
 	// Both bodies go to the applier as JSON inside JSON. A body that is not
 	// JSON cannot be drawn as blocks anyway.
-	if !json.Valid([]byte(before)) || !json.Valid([]byte(after)) {
+	if !json.Valid([]byte(ch.before)) || !json.Valid([]byte(ch.after)) {
 		s.resetYjsDoc(pageID)
 		return
 	}
@@ -90,6 +149,8 @@ func (s *Server) outsideWrite(pageID, before string) {
 		s.resetYjsDoc(pageID)
 		return
 	}
+	var liveGen int64
+	s.db.QueryRow(`SELECT live_gen FROM pages WHERE id = ?`, pageID).Scan(&liveGen)
 
 	room.mu.Lock()
 	epoch := room.epoch
@@ -126,6 +187,15 @@ func (s *Server) outsideWrite(pageID, before string) {
 		room.mu.Unlock()
 		return
 	}
+	if room.liveGen == 0 {
+		room.liveGen = liveGen
+	}
+	if ch.gen <= room.liveGen {
+		// Already in the live document: a reset that ran between this write's
+		// commit and now re-seeded from a body that has it.
+		room.mu.Unlock()
+		return
+	}
 	if _, ok := room.conns[applier]; !ok {
 		room.mu.Unlock()
 		s.resetYjsDoc(pageID)
@@ -139,18 +209,30 @@ func (s *Server) outsideWrite(pageID, before string) {
 		return
 	}
 	room.applier = applier
-	room.outside = append(room.outside, outsideChange{gen: gen, before: before, after: after})
+	at := sort.Search(len(room.outside), func(i int) bool { return room.outside[i].gen >= ch.gen })
+	if at < len(room.outside) && room.outside[at].gen == ch.gen {
+		room.mu.Unlock()
+		return // the same write twice; doc_gen never repeats
+	}
+	room.outside = append(room.outside, outsideChange{})
+	copy(room.outside[at+1:], room.outside[at:])
+	room.outside[at] = ch
 	s.sendNextOutsideLocked(room)
 	room.mu.Unlock()
 }
 
 // sendNextOutsideLocked sends the head of the queue to the applier, unless a
-// change is already out. Caller holds room.mu.
+// change is already out or the head is not the next generation, and keeps a
+// timer running while anything is waiting. Caller holds room.mu.
 func (s *Server) sendNextOutsideLocked(room *collabRoom) {
 	if room.inFlight != 0 || len(room.outside) == 0 || room.applier == nil {
 		return
 	}
+	s.armOutsideTimerLocked(room)
 	head := room.outside[0]
+	if head.gen != room.liveGen+1 {
+		return // an earlier write has committed and not arrived yet
+	}
 	msg, err := json.Marshal(map[string]any{"outside": map[string]any{
 		"gen":    head.gen,
 		"before": json.RawMessage(head.before),
@@ -162,13 +244,24 @@ func (s *Server) sendNextOutsideLocked(room *collabRoom) {
 	}
 	room.inFlight = head.gen
 	room.applier.enqueue(outMsg{websocket.MessageText, msg})
-	epoch, gen := room.epoch, head.gen
+}
+
+// armOutsideTimerLocked starts the fallback timer unless one runs. It fires
+// a reset when the live generation has not moved in outsideTimeout: the
+// applier did not answer, or a generation the queue waits for never came.
+// A timer whose room has since been reset or replaced does nothing. Caller
+// holds room.mu.
+func (s *Server) armOutsideTimerLocked(room *collabRoom) {
+	if room.outsideTimer != nil {
+		return
+	}
+	epoch, live := room.epoch, room.liveGen
 	room.outsideTimer = time.AfterFunc(outsideTimeout, func() {
 		room.mu.Lock()
-		late := room.epoch == epoch && room.inFlight == gen
+		stalled := room.epoch == epoch && room.liveGen == live && len(room.outside) > 0
 		room.mu.Unlock()
-		if late {
-			s.resetYjsDoc(room.pageID)
+		if stalled {
+			s.resetRoom(room.pageID, room)
 		}
 	})
 }
@@ -222,6 +315,7 @@ func (s *Server) outsideAnswer(room *collabRoom, conn *collabConn, data []byte) 
 	}
 	room.outside = room.outside[1:]
 	room.inFlight = 0
+	room.liveGen = gen
 	// To everyone, the applier included. Its update frames were relayed when
 	// they arrived, before this answer on the same socket, so whoever reads
 	// this already holds the change.
@@ -230,10 +324,15 @@ func (s *Server) outsideAnswer(room *collabRoom, conn *collabConn, data []byte) 
 	s.sendNextOutsideLocked(room)
 }
 
-// liveDocBehind says the stored live document lacks an outside write that
-// nobody is applying: the server stopped between the write and the
+// liveDocBehind says the stored live document lacks an outside write and no
+// room is open to apply it: the server stopped between the write and the
 // applier's answer. The first join then resets, so that no editor autosaves a
 // live document without the write over the body that has it.
+//
+// An open room is never behind in this sense. Its queue may be empty for a
+// moment between a write's commit and its outsideWrite (reindexing can run in
+// between); resetting there would close every open editor for a write that
+// is about to arrive live, and a write that never arrives is the timer's.
 func (s *Server) liveDocBehind(pageID string) bool {
 	var live, gen int64
 	if s.db.QueryRow(`SELECT live_gen, doc_gen FROM pages WHERE id = ?`, pageID).Scan(&live, &gen) != nil || live >= gen {
@@ -242,12 +341,44 @@ func (s *Server) liveDocBehind(pageID string) bool {
 	s.collab.mu.Lock()
 	room := s.collab.rooms[pageID]
 	s.collab.mu.Unlock()
+	return room == nil
+}
+
+// holdCatchingUp keeps an autosave refused while an outside write is on its
+// way (docgen.go, door 1) on the page's open room, newest per account. It
+// was not kept as a copy because the typing is in the live document; if a
+// reset throws that away before anyone saves it, resetRoom keeps it then.
+// false: no room is open, so nothing will deliver the write to this editor,
+// and the refusal is an ordinary replaced copy.
+func (s *Server) holdCatchingUp(pageID string, u *user, body string) bool {
+	s.collab.mu.Lock()
+	room := s.collab.rooms[pageID]
+	s.collab.mu.Unlock()
 	if room == nil {
-		return true
+		return false
 	}
 	room.mu.Lock()
 	defer room.mu.Unlock()
-	return len(room.outside) == 0 && room.inFlight == 0
+	if room.catchingUp == nil {
+		room.catchingUp = map[string]refusedCopy{}
+	}
+	room.catchingUp[u.ID] = refusedCopy{u: u, body: body}
+	return true
+}
+
+// savedLive forgets the held autosaves once an editor on the current
+// generation has saved: what they held reached the live document before it,
+// and is in the body now.
+func (s *Server) savedLive(pageID string) {
+	s.collab.mu.Lock()
+	room := s.collab.rooms[pageID]
+	s.collab.mu.Unlock()
+	if room == nil {
+		return
+	}
+	room.mu.Lock()
+	room.catchingUp = nil
+	room.mu.Unlock()
 }
 
 // clearOutsideLocked forgets every pending outside write; a reset re-seeds
@@ -259,5 +390,6 @@ func (room *collabRoom) clearOutsideLocked() {
 	}
 	room.outside = nil
 	room.inFlight = 0
+	room.liveGen = 0
 	room.applier = nil
 }

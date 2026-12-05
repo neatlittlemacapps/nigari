@@ -100,19 +100,17 @@ func (s *Server) mcpReplaceContent(u *user, pageID, md string) (string, error) {
 	// agent would be beyond recovery — and get_page_history would stay empty even
 	// though the agent just replaced half the page.
 	s.snapshotRevision(pageID, u.ID, u.Name)
-	// The body this write replaces, for the editor that applies it: what it
-	// changes is the difference between the two (outside_write.go).
-	var before string
-	s.db.QueryRow(`SELECT content FROM pages WHERE id = ?`, pageID).Scan(&before)
-	res, err := s.db.Exec(`UPDATE pages SET content = ?, updated_at = ?, `+bumpDocGen+` WHERE id = ? AND trashed_at IS NULL`,
+	// The bodies before and after this write, for the editor that applies it:
+	// what it changes is the difference between the two (outside_write.go).
+	change, n, err := s.replaceOutside(pageID, `UPDATE pages SET content = ?, updated_at = ?, `+bumpDocGen+` WHERE id = ? AND trashed_at IS NULL`,
 		content, now(), pageID)
 	if err != nil {
 		return "", err
 	}
-	if n, _ := res.RowsAffected(); n == 0 {
+	if n == 0 {
 		return "", fmt.Errorf("page %q not found", pageID)
 	}
-	s.outsideWrite(pageID, before)
+	s.outsideWrite(pageID, change)
 	s.reindexPage(pageID)
 	s.pagesChanged()
 	s.fireWebhook("page.updated", pageID)
@@ -156,10 +154,14 @@ func (s *Server) mcpPrependMarkdown(u *user, pageID, md string) (string, error) 
 	if _, err := tx.Exec(`UPDATE pages SET content = ?, updated_at = ?, `+bumpDocGen+` WHERE id = ?`, string(merged), now(), pageID); err != nil {
 		return "", err
 	}
+	change, err := outsideAfter(tx, pageID, content)
+	if err != nil {
+		return "", err
+	}
 	if err := tx.Commit(); err != nil {
 		return "", err
 	}
-	s.outsideWrite(pageID, content)
+	s.outsideWrite(pageID, change)
 	s.reindexPage(pageID)
 	s.pagesChanged()
 	s.fireWebhook("page.updated", pageID) // as replace does; it was missing here (#47)

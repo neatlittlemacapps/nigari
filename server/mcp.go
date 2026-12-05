@@ -1755,12 +1755,15 @@ func (s *Server) appendBlockJSON(pageID, blockJSON string) error {
 	if _, err := tx.Exec(`UPDATE pages SET content = ?, updated_at = ?, `+bumpDocGen+` WHERE id = ?`, string(merged), now(), pageID); err != nil {
 		return err
 	}
+	change, err := outsideAfter(tx, pageID, content)
+	if err != nil {
+		return err
+	}
 	if err := tx.Commit(); err != nil {
 		return err
 	}
-	if err := s.reindexPage(pageID); err != nil {
-		return err
-	}
-	s.outsideWrite(pageID, content)
-	return nil
+	// To the open editors before reindexing, which can fail and return: a
+	// write that never reaches outsideWrite holds up the queue (spec 030).
+	s.outsideWrite(pageID, change)
+	return s.reindexPage(pageID)
 }

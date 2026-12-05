@@ -161,7 +161,9 @@ func (s *Server) editPageContent(u *user, pageID string, req editRequest) ([]int
 	// To the open editors as a live change (outsideWrite, spec 030): the
 	// person typing elsewhere on the page is no longer reloaded by an
 	// agent's one-word fix, which spec 003 (FR-008) left for #26.
-	s.outsideWrite(pageID, content)
+	// The guard above makes the pair exact: the body replaced is the one read
+	// at gen, and the write made gen+1.
+	s.outsideWrite(pageID, outsideChange{gen: gen + 1, before: content, after: joinBlocks(blocks)})
 	s.reindexPage(pageID)
 	s.pagesChanged()
 	s.fireWebhook("page.updated", pageID)

@@ -35,7 +35,11 @@ function normalize(editor: AnyEditor, blocks: unknown[]): OutsideBlock[] {
   });
 }
 
-const newId = () => crypto.randomUUID();
+// Not crypto.randomUUID: it exists only in a secure context, and nigari is
+// often reached over plain HTTP on a home network, where every append would
+// fail to apply and reload everyone (columnEnter.ts has the same reason).
+const newId = () =>
+  [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, '0')).join('');
 
 export function useOutsideWrites(editor: AnyEditor, provider: NigariProvider) {
   useEffect(() => {
