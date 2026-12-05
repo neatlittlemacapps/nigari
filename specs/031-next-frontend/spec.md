@@ -42,6 +42,14 @@ served, 2026-12-05) and the source:
 - **Overlap.** No open pull request; no open spec touches `main.go`,
   `server/static.go` or the build files.
 
+## Clarifications
+
+### Session 2026-12-05
+
+- Q: How does the owner switch between the two frontends on the test
+  instance? → A: By restarting it with the setting on or off (option A).
+  Turned down: both side by side on one instance, the new one under `/next/`.
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - The owner opens the new frontend on a test instance (Priority: P1)
@@ -192,9 +200,8 @@ type error in the new frontend.
   serving both at once under a second path such as `/next/` (two apps on one
   address share one service worker scope and one sign-in cookie, and every
   route of the new app would carry a prefix that is removed again at the
-  switch). [NEEDS CLARIFICATION: is a restart to switch between the two
-  frontends acceptable on the test instance, or does the owner want both
-  side by side on one instance (`/next/`) to compare them?]
+  switch). The owner chose this, option A, on 2026-12-05: switching between
+  the two frontends on the test instance is a restart.
 - **Step 1's frontend is a shell**: sign in, who is signed in, the release,
   sign out. No shadcn or Tailwind yet (step 2, #1208) and no editor (step 4,
   #1210). It exists to prove the serving, the build and the sign-in path.

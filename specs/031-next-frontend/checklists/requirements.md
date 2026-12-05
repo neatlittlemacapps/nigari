@@ -13,7 +13,7 @@
 
 ## Requirement Completeness
 
-- [ ] No [NEEDS CLARIFICATION] markers remain
+- [x] No [NEEDS CLARIFICATION] markers remain
 - [x] Requirements are testable and unambiguous
 - [x] Success criteria are measurable
 - [x] Success criteria are technology-agnostic (no implementation details)
@@ -35,4 +35,4 @@
   purpose: the owner's decision (`docs/decisions.md`, 2026-12-05) fixes them,
   and this repository's specs name the code they build on (see spec 030). No
   framework choice beyond "same stack as today" is made here.
-- One clarification open: restart to switch versus both side by side.
+- Q1 answered by the owner (A): a restart switches the frontend.
