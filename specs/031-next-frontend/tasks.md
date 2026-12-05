@@ -68,8 +68,8 @@ Before it: the owner adds two lines to the root `.gitignore` on `main`
 
 ## Phase 6: Polish
 
-- [ ] T019 [backend] `codegraph sync`, then `codegraph callers` on `ServeFrontend`, `nextFrontend` and `spaHandler`: one caller each (`main`, `main`, `New` plus `ServeFrontend`); the result goes into the pull request's `## CodeGraph` section.
-- [ ] T020 [backend] `docs/decisions.md`: no new entry unless implementation turned down something research R1–R6 did not; `.specify/memory/surfaces.md` already has "Second frontend" (plan). Reviews before the pull request: `/code-review`; `ux-ui-audit` of the shell in light and dark, desktop and phone, on the test instance; `/security-review` (sign-in in a new client, the worker that unregisters).
+- [x] T019 [backend] `codegraph sync`, then `codegraph callers` on `ServeFrontend`, `nextFrontend` and `spaHandler`: one caller each (`main`, `main`, `New` plus `ServeFrontend`); the result goes into the pull request's `## CodeGraph` section.
+- [x] T020 [backend] `docs/decisions.md`: no new entry unless implementation turned down something research R1–R6 did not; `.specify/memory/surfaces.md` already has "Second frontend" (plan). Reviews before the pull request: `/code-review`; `ux-ui-audit` of the shell in light and dark, desktop and phone, on the test instance; `/security-review` (sign-in in a new client, the worker that unregisters).
 
 ## Dependencies
 
