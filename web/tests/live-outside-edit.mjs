@@ -85,5 +85,30 @@ await withFixture(async ({ page, context, api, base, workspace }) => {
     return body.includes('Paragraph 1 typed again') && body.includes('fixed by an agent') && body.includes('Added at the end');
   });
 
+  // Every outside write behaves the same (US2): a find-and-replace and a
+  // restore over REST arrive live too, with the caret where it was.
+  // The caret goes into a block neither write touches: the restore takes
+  // block 1 back to its first text, and a caret in a block a write changes
+  // moves with it, which is expected.
+  await block(page, 1).locator('.bn-inline-content').click();
+  await page.keyboard.press('End');
+  await api('POST', `/api/pages/${doc.id}/edits`, { edits: [{ old: 'Paragraph 3', new: 'Paragraph three, replaced' }] });
+  await eventually(async () => (await block(page, 2).innerText()).includes('Paragraph three, replaced'));
+  const revisions = await api('GET', `/api/pages/${doc.id}/revisions`);
+  const oldest = revisions[revisions.length - 1];
+  await api('POST', `/api/pages/${doc.id}/revisions/${oldest.id}/restore`);
+  await eventually(async () => !(await page.locator('.bn-editor').innerText()).includes('Paragraph three, replaced'));
+  assert(await page.evaluate(() => window.__firstBlock.isConnected), 'a find-and-replace or a restore reloaded the editor');
+  await page.keyboard.type('!');
+  assert.equal(await block(page, 1).innerText(), 'Paragraph 2!', 'the caret moved during the restore');
+
+  // Nobody has the page open (US3): today's path, and the next editor shows
+  // the new text.
+  await second.close();
+  await page.goto(`${base}/`);
+  await mcp('write_content', { page_id: doc.id, markdown: 'Written while the page was closed' });
+  await page.goto(`${base}/p/${doc.id}`);
+  await eventually(async () => (await page.locator('.bn-editor').innerText()).includes('Written while the page was closed'));
+
   console.log(`An agent's edit arrived live in ${took} ms; the typing, the caret and undo were kept.`);
 });

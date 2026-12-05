@@ -113,11 +113,11 @@ tested.
 
 **Independent test**: With a page open, run each kind of outside write. None of them reloads the editor.
 
-- [ ] T014 [P] [US2] [backend] `server/pages.go` (REST content `PATCH` without `materialize`) and `server/cap_edits.go` (find-and-replace): read `before`, call `outsideWrite`.
-- [ ] T015 [P] [US2] [backend] `server/history.go` and `server/mcp_history.go` (restore over REST and MCP): read `before`, call `outsideWrite`.
-- [ ] T016 [P] [US2] [backend] `server/mdimport.go` (import or append into an existing page) and `server/embedviews.go` (an embed's views written into the document): read `before`, call `outsideWrite`.
-- [ ] T017 [US2] [test] `server/outside_write_test.go`: `TestEveryOutsideWriteDoorGoesLive` calls each door from T011, T014, T015 and T016 against a room with a writer, and asserts an `outside` message and no 4001. A source scan fails if any file other than `collab.go` calls `resetYjsDoc` for a body write; trash and delete are named as the allowed callers with their reason.
-- [ ] T018 [US2] [test] `web/tests/live-outside-edit.mjs`: add a whole-page rewrite (`write_content` mode `replace` on the whole body: unchanged blocks keep their DOM node) and a revision restore over REST. Both must not reload.
+- [x] T014 [P] [US2] [backend] `server/pages.go` (REST content `PATCH` without `materialize`) and `server/cap_edits.go` (find-and-replace): read `before`, call `outsideWrite`.
+- [x] T015 [P] [US2] [backend] `server/history.go` and `server/mcp_history.go` (restore over REST and MCP): read `before`, call `outsideWrite`.
+- [x] T016 [P] [US2] [backend] `server/mdimport.go` (import or append into an existing page) and `server/embedviews.go` (an embed's views written into the document): read `before`, call `outsideWrite`.
+- [x] T017 [US2] [test] `server/outside_write_test.go`: `TestEveryOutsideWriteDoorGoesLive` calls each door from T011, T014, T015 and T016 against a room with a writer, and asserts an `outside` message and no 4001. A source scan fails if any file other than `collab.go` calls `resetYjsDoc` for a body write; trash and delete are named as the allowed callers with their reason.
+- [x] T018 [US2] [test] `web/tests/live-outside-edit.mjs`: add a whole-page rewrite (`write_content` mode `replace` on the whole body: unchanged blocks keep their DOM node) and a revision restore over REST. Both must not reload.
 
 ## Phase 4: User Story 3 — nobody has the page open (P2)
 
@@ -125,7 +125,7 @@ tested.
 
 **Independent test**: Write a page with no editor open, then open it. The new content shows.
 
-- [ ] T019 [US3] [test] `server/outside_write_test.go`: with no room, a write resets, sets `live_gen = doc_base = doc_gen`, and the next join gets `isNew` and seeds from the new body. The Playwright spec opens a page written while closed and shows the new text.
+- [x] T019 [US3] [test] `server/outside_write_test.go`: with no room, a write resets, sets `live_gen = doc_base = doc_gen`, and the next join gets `isNew` and seeds from the new body. The Playwright spec opens a page written while closed and shows the new text.
 
 ## Phase 5: Surfaces and documents
 

@@ -337,7 +337,7 @@ func (s *Server) changeEmbedViews(u *user, pageID, embedID string, e *embedState
 	if err := tx.Commit(); err != nil {
 		return "", err
 	}
-	s.resetYjsDoc(pageID)
+	s.outsideWrite(pageID, content) // live to open editors (spec 030)
 	s.reindexPage(pageID)
 	s.pagesChanged()
 	s.fireWebhook("page.updated", pageID)

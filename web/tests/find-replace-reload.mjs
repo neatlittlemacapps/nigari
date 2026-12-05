@@ -2,10 +2,10 @@ import assert from 'node:assert/strict';
 import { eventually, withFixture } from './fixture.mjs';
 
 // A find-and-replace edit lands while a person is typing in the same page
-// (#13, spec 003 FR-008). The editor is moved onto the new text, as with every
-// write from outside it; what must never happen is that either side's words are
-// lost: the agent's edit is in the page, and the person's typing is in the page
-// or in its history. Delivering the edit without the reload is #26.
+// (#13, spec 003 FR-008). What must never happen is that either side's words
+// are lost: the agent's edit is in the page, and the person's typing is in the
+// page or in its history. Since spec 030 (#26) the edit arrives live instead
+// of reloading the editor; live-outside-edit.mjs checks that part.
 await withFixture(async ({ page, api, base, workspace }) => {
   page.setDefaultTimeout(15000);
   const doc = await api('POST', '/api/pages', { title: 'Shared draft', workspaceId: workspace.id });

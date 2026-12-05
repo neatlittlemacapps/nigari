@@ -103,7 +103,7 @@ func (s *Server) handleGetRevision(w http.ResponseWriter, r *http.Request) {
 
 // handleRestoreRevision snapshots the current state (so the restore is itself
 // undoable) then overwrites the page's content with the chosen revision and
-// resets the live CRDT doc so open editors reload.
+// hands it to the open editors as a live change (outsideWrite, spec 030).
 func (s *Server) handleRestoreRevision(w http.ResponseWriter, r *http.Request) {
 	pageID := r.PathValue("id")
 	u := requestUser(r)
@@ -123,12 +123,14 @@ func (s *Server) handleRestoreRevision(w http.ResponseWriter, r *http.Request) {
 	}
 	// Capture the pre-restore state first so a restore can be undone.
 	s.snapshotRevision(pageID, u.ID, u.Name)
+	var before string
+	s.db.QueryRow(`SELECT content FROM pages WHERE id = ?`, pageID).Scan(&before)
 	if _, err := s.db.Exec(`UPDATE pages SET content = ?, updated_at = ?, `+bumpDocGen+` WHERE id = ?`, content, now(), pageID); err != nil {
 		httpError(w, 500, err.Error())
 		return
 	}
 	s.reindexPage(pageID)
-	s.resetYjsDoc(pageID)
+	s.outsideWrite(pageID, before)
 	s.pagesChanged()
 	writeJSON(w, map[string]bool{"ok": true})
 }

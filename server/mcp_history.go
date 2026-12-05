@@ -119,7 +119,7 @@ func (s *Server) mcpRestoreRevision(u *user, pageID, revID string) (string, erro
 		title, content, now(), pageID); err != nil {
 		return "", err
 	}
-	s.resetYjsDoc(pageID)
+	s.outsideWrite(pageID, curContent) // live to open editors (spec 030)
 	s.reindexPage(pageID)
 	s.pagesChanged()
 	return fmt.Sprintf("Restored page %s to revision %s (the previous state was saved as a new revision first, so this is reversible)", pageID, revID), nil

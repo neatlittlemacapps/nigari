@@ -837,6 +837,13 @@ func (s *Server) handleUpdatePage(w http.ResponseWriter, r *http.Request) {
 		where += clause
 		args = append(args, more...)
 	}
+	// The body an outside write replaces, for the open editor that applies it
+	// (outsideWrite, spec 030). Read in the transaction: the same connection.
+	var before string
+	outside := len(body.Content) > 0 && !materialize
+	if outside {
+		tx.QueryRow(`SELECT content FROM pages WHERE id = ?`, id).Scan(&before)
+	}
 	res, err := tx.Exec("UPDATE pages SET "+strings.Join(sets, ", ")+where, args...)
 	if err != nil {
 		httpError(w, 500, err.Error())
@@ -881,10 +888,11 @@ func (s *Server) handleUpdatePage(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	// Content writes from outside the editor (API/MCP) invalidate the live
-	// CRDT doc; the editor's own materialization passes ?materialize=1.
-	if len(body.Content) > 0 && !materialize {
-		s.resetYjsDoc(id)
+	// Content writes from outside the editor (API/MCP) reach the open editors
+	// as a live change; the editor's own materialization passes
+	// ?materialize=1 and never comes here.
+	if outside {
+		s.outsideWrite(id, before)
 	}
 	// Snapshot a version-history entry on any content write (throttled inside).
 	if len(body.Content) > 0 {

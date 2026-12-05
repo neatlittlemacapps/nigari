@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
@@ -365,5 +367,33 @@ func TestWriteContentGoesLiveInBothProtocolEras(t *testing.T) {
 				t.Fatalf("outside gen %d, want %d", g, gen0+1)
 			}
 		})
+	}
+}
+
+// No door may discard the live document itself (spec 030): a body written
+// from outside the editor goes through outsideWrite, which falls back to
+// resetYjsDoc only when no open editor can apply it. A new door that called
+// resetYjsDoc directly would bring back the reload #26 removed, and nothing
+// else would notice: the generation tests pass either way.
+func TestNoDoorResetsTheLiveDocumentDirectly(t *testing.T) {
+	files, err := filepath.Glob("*.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	allowed := map[string]bool{
+		"collab.go":        true, // defines it
+		"outside_write.go": true, // the fallback
+	}
+	for _, f := range files {
+		if strings.HasSuffix(f, "_test.go") || allowed[f] {
+			continue
+		}
+		src, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(string(src), ".resetYjsDoc(") {
+			t.Errorf("%s calls resetYjsDoc: an outside write goes through outsideWrite (outside_write.go)", f)
+		}
 	}
 }
