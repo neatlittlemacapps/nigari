@@ -30,7 +30,7 @@ served, 2026-12-05) and the source:
   logo for MCP clients (`favicon.svg`). Share pages, the print view and MCP
   must keep looking as they do while the new frontend is only a shell.
 - **Instance settings are environment variables** read through `Env`/`EnvOr`
-  (`NIGARI_` prefix; an old `SALT_` name stops the start). Settings an admin
+  (`NIGARI_` prefix; a variable under the old name stops the start). Settings an admin
   changes in the interface live in `app_settings`.
 - **The current frontend installs a service worker** (`web/public/sw.js`):
   pages are network-first, hashed assets cache-first. A browser that opened
