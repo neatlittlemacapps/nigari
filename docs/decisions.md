@@ -7,6 +7,83 @@ entries are not edited away.
 
 ---
 
+## 2026-12-05 — nigari moves towards Notion's block model: Plate, shadcn and Tailwind, and a server that edits the live document
+
+Owner's decisions after research into Notion's "everything is a block" model
+and the technologies that could bring nigari closer to it. The research, with
+sources, and a table of the decisions with what each one changes, live in the
+owner's nigari, Personal Workspace, page "nigari" → "Block model research" and
+"Decisions". Nothing is built yet; each step below starts as a spec with the
+owner's go.
+
+What was found. Notion's block has an id, a type, properties, children and a
+parent, and the type only decides how it is drawn: "Turn into" changes the type
+and keeps every property, so it can be undone (tested in Notion: a ticked to-do
+turned into a bullet and back stays ticked). nigari matches this for database
+properties already (`changePropertyType` keeps the values) but not for
+document blocks: BlockNote 0.51.4 drops a prop the new type does not declare
+(the same test comes back unticked, ProseMirror keeps only declared
+attributes), and a list cannot become a table or a database. Worse, the Go
+server never reads the collaborative document: every server-side change
+(`resetYjsDoc`, 10 callers, MCP edits among them) throws the Yjs state away and
+closes every open editor with 4001. Notion's storage (a database row per block,
+200 billion rows, sharded Postgres) is not the model to copy; the open-source
+systems that fit one binary (AppFlowy, AFFiNE, Docmost, Outline, SiYuan) all
+keep one CRDT document per page as the truth, a rebuildable block table as an
+index, and a server path that edits the live document.
+
+The decisions:
+
+- **The server edits the live document**, through a pure-Go Yjs library
+  (reearth/ygo or Deln0r/ygo, MIT, no cgo), after a trial on real documents and
+  behind a small internal package with a pinned version and a differential test
+  against JavaScript Yjs. Rejected: Loro (no BlockNote or Plate binding),
+  Automerge and the cgo bindings (cgo), yrs through wazero and BlockNote's
+  JavaScript in goja (untested glue), a Node sidecar or Hocuspocus (a second
+  runtime breaks the one binary). Known limit: in Yjs a move or a retype is
+  delete plus insert, so a concurrent edit inside that block can be lost.
+- **A `blocks` index**, built from each document and always rebuildable, so
+  search, backlinks, links and agents can address one block. A new concept for
+  `surfaces.md` when it is specified. modernc's SQLite has what it needs
+  (`json_tree`, generated columns, FTS5; tested).
+- **Conversions across levels** (list or table into a database, block into a
+  page, row out to a page), after the server can edit the live document;
+  before that, each conversion would be a reset.
+- **The editor moves from BlockNote to Plate** (platejs, MIT, on Slate). Its
+  blocks are plain objects that can keep fields the type does not use, and it
+  ships a block menu, block selection and drag and drop. Two requirements move
+  into that switch instead of being built on BlockNote: "Turn into" keeps hidden
+  data (done when the Notion test passes), and one block menu with Turn into,
+  Duplicate and selecting several blocks. Rejected: keeping BlockNote and
+  building these on top (the owner preferred Plate's model and experience).
+  Known cost: every stored document and its Yjs history is converted (Plate
+  stores collaboration through slate-yjs, a different layout); `Editor.tsx`,
+  the eight custom blocks and the BlockNote guards are rewritten; the seven Go
+  files that read BlockNote JSON learn the new shape; 12 of the decisions in
+  this file are about BlockNote's dragging, handle and columns and will be made
+  again.
+- **The whole interface moves to shadcn and Tailwind** (option C). Base UI
+  stays (shadcn's default since July 2026, and spec 001's component layer
+  already uses it), and the design tokens stay and feed Tailwind's theme. What
+  changes is spec 001's styling rules: utility classes instead of per-component
+  CSS on `var(--…)`, and class names computed in JavaScript, which FR-009
+  forbids today. A new spec replaces those rules and keeps the owner's rule that
+  a component owns its look (no restyling through `className` from where it is
+  used). Rejected: B, Tailwind only inside the editor (two styling systems side
+  by side); A, Plate's components rebuilt in today's `ui/` (smaller, but the
+  owner wants shadcn's catalogue for the whole app).
+- **The BlockNote upgrade (0.51.4 to 0.57.0) is parked**: effort spent on an
+  editor that is being replaced. Reopened only if the switch stalls and a
+  BlockNote bug forces it.
+
+Order: the interface on shadcn and Tailwind, then the editor on Plate, then
+the server editing the live document, then the blocks index, then conversions.
+The Go Yjs trial can run early on a small Plate document, because Plate's
+layout may make finding a block by id harder, and that is worth knowing before
+the migration.
+
+---
+
 ## 2026-12-03 — The Mac build signs ad-hoc and makes its disk images itself
 
 #1174, found by the first release run and three build-only trials. GitHub
