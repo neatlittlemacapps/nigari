@@ -43,7 +43,7 @@ fixing in the other.
 
 ---
 
-## 2026-12-05 — nigari moves towards Notion's block model: Plate, shadcn and Tailwind, and a server that edits the live document
+## 2026-12-05 — nigari moves towards Notion's block model: Plate, shadcn and Tailwind
 
 Owner's decisions after research into Notion's "everything is a block" model
 and the technologies that could bring nigari closer to it. The research, with
@@ -59,38 +59,44 @@ turned into a bullet and back stays ticked). nigari matches this for database
 properties already (`changePropertyType` keeps the values) but not for
 document blocks: BlockNote 0.51.4 drops a prop the new type does not declare
 (the same test comes back unticked, ProseMirror keeps only declared
-attributes), and a list cannot become a table or a database. Worse, the Go
-server never reads the collaborative document: every server-side change
-(`resetYjsDoc`, 10 callers, MCP edits among them) throws the Yjs state away and
-closes every open editor with 4001. Notion's storage (a database row per block,
-200 billion rows, sharded Postgres) is not the model to copy; the open-source
-systems that fit one binary (AppFlowy, AFFiNE, Docmost, Outline, SiYuan) all
-keep one CRDT document per page as the truth, a rebuildable block table as an
-index, and a server path that edits the live document.
+attributes), and a list cannot become a table or a database. Notion's storage
+(a database row per block, 200 billion rows, sharded Postgres) is not the model
+to copy; the open-source systems that fit one binary (AppFlowy, AFFiNE,
+Docmost, Outline, SiYuan) all keep one CRDT document per page as the truth, a
+rebuildable block table as an index, and a path by which an outside write
+reaches the live document. nigari has that path since spec 030 (2026-12-04
+entry): the open editor applies the change.
 
 The decisions:
 
-- **The server edits the live document**, through a pure-Go Yjs library
-  (reearth/ygo or Deln0r/ygo, MIT, no cgo), after a trial on real documents and
-  behind a small internal package with a pinned version and a differential test
-  against JavaScript Yjs. Rejected: Loro (no BlockNote or Plate binding),
-  Automerge and the cgo bindings (cgo), yrs through wazero and BlockNote's
-  JavaScript in goja (untested glue), a Node sidecar or Hocuspocus (a second
-  runtime breaks the one binary). Known limit: in Yjs a move or a retype is
-  delete plus insert, so a concurrent edit inside that block can be lost.
+- **Outside writes keep reaching the live document through the open editor**
+  (spec 030), and its block-diff applier is rebuilt for Plate as part of the
+  editor switch. The server still never reads the editor's format. Rejected:
+  the server building Yjs updates in Go through a pure-Go Yjs library
+  (reearth/ygo or Deln0r/ygo) after a trial. It was first chosen in this
+  session on the claim that every outside write still reloaded every editor;
+  that claim came from a checkout older than spec 030, and once corrected the
+  owner chose spec 030's way (option A), as on 2026-10-27. The Go route would
+  be a second way of doing what works, tie the server to Plate's slate-yjs
+  layout, and lose a concurrent edit inside a moved or retyped block (Yjs
+  moves are delete plus insert). Also rejected for any server-side CRDT work:
+  Loro (no editor binding), Automerge and cgo bindings (cgo), yrs through
+  wazero or BlockNote in goja (untested glue), a Node sidecar or Hocuspocus
+  (a second runtime breaks the one binary).
 - **A `blocks` index**, built from each document and always rebuildable, so
   search, backlinks, links and agents can address one block. A new concept for
   `surfaces.md` when it is specified. modernc's SQLite has what it needs
   (`json_tree`, generated columns, FTS5; tested).
 - **Conversions across levels** (list or table into a database, block into a
-  page, row out to a page), after the server can edit the live document;
-  before that, each conversion would be a reset.
+  page, row out to a page), after the editor runs on Plate; a conversion that
+  changes a document is an outside write and goes live through the applier.
 - **The editor moves from BlockNote to Plate** (platejs, MIT, on Slate). Its
   blocks are plain objects that can keep fields the type does not use, and it
   ships a block menu, block selection and drag and drop. Two requirements move
   into that switch instead of being built on BlockNote: "Turn into" keeps hidden
   data (done when the Notion test passes), and one block menu with Turn into,
-  Duplicate and selecting several blocks. Rejected: keeping BlockNote and
+  Duplicate and selecting several blocks. Spec 030's applier for outside
+  writes is ported with it. Rejected: keeping BlockNote and
   building these on top (the owner preferred Plate's model and experience).
   Known cost: every stored document and its Yjs history is converted (Plate
   stores collaboration through slate-yjs, a different layout); `Editor.tsx`,
@@ -112,11 +118,9 @@ The decisions:
   editor that is being replaced. Reopened only if the switch stalls and a
   BlockNote bug forces it.
 
-Order: the interface on shadcn and Tailwind, then the editor on Plate, then
-the server editing the live document, then the blocks index, then conversions.
-The Go Yjs trial can run early on a small Plate document, because Plate's
-layout may make finding a block by id harder, and that is worth knowing before
-the migration.
+Order: the interface on shadcn and Tailwind, then the editor on Plate (with
+the applier), the rest of the screens, then the blocks index, then
+conversions.
 
 ---
 
