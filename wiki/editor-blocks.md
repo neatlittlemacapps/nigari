@@ -26,13 +26,15 @@ page whose writes the server would reject. Dropping a file onto such a page does
 nothing and says nothing: the drop zone, the dashed outline and the bar at the
 bottom are all switched off. See [Permissions](permissions.md).
 
-**An agent writing into the page replaces what you see.** When something writes
-through the API or MCP with `write_content`, in any of its three modes, the
-live document is discarded and your editor reloads the stored content. Unsaved
-keystrokes from the last moment before that do not make it into the new text;
-they are kept in the page's version history. `append` is the default
-mode because it is the one that cannot destroy what is already on the page, not
-because it spares open editors. See [Agents](agents.md).
+**An agent writing into the page arrives while you work.** When something
+writes through the API or MCP (`write_content` in any mode, a find-and-replace,
+a restore), the change appears in your editor the way a colleague's typing
+does: nothing reloads, and your caret, selection, undo and unsaved typing stay.
+Only where you and the agent changed the same paragraph at once does the
+agent's version win; what you typed there is kept in the page's version
+history. With only readers on the page, or if the change cannot be applied
+live, the editor reloads the stored content as before. See
+[Collaboration](collaboration.md) and [Agents](agents.md).
 
 **The editor's own menus are English**, always, including on an instance running
 in another language. The four blocks nigari adds itself are translated; the

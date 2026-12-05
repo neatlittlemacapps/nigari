@@ -90,12 +90,13 @@ content it cannot draw, today's reset runs. Decisions and rejected options:
 | File references | No change: a write that carries files keeps its `checkFilesValue`/`recordFile` path before `outsideWrite`. | backend |
 | Protocol era | No change: MCP answers are the same in both eras. The test of the doors sends `write_content` in both through `mcpRequest`. | mcp |
 | Desktop app | No desktop release is needed for the feature itself: the desktop app loads the server's frontend. No brand, sign-in route or `/api/health` change. | ui |
+| Outside writes | Introduced here: the 10 doors call `outsideWrite(pageID, before)` after moving `doc_gen`; `resetYjsDoc` stays only as its fallback; `TestNoDoorResetsTheLiveDocumentDirectly` and `TestEveryOutsideWriteStartsANewGeneration` hold later doors to it. | backend |
 
 **New concepts**: Yes, the **live generation**. A new door that writes a page's
 body from outside the editor must call `outsideWrite(pageID, before)`, never
 `resetYjsDoc` directly, and must move `doc_gen` in the same statement.
-`resetYjsDoc` stays the only way to discard a live document, for trash, delete
-and the fallback. This is added to `.specify/memory/surfaces.md` as "Outside
+`resetYjsDoc` stays the only way to discard a live document, as the fallback
+inside `outsideWrite`. This is added to `.specify/memory/surfaces.md` as "Outside
 writes", checked by the door-listing Go test.
 
 **Parity statement**: Agents write pages over MCP (`write_content`,

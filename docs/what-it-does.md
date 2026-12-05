@@ -171,8 +171,9 @@ same address, so a connector set up before keeps working.
 
 To change part of a page it quotes the passage and its replacement, and only
 that passage changes. A quote that matches twice, or not at all, is refused
-rather than guessed. Not built yet: such an edit still reloads the editor of
-anyone who has the page open (their unsaved typing goes to the history).
+rather than guessed. Such an edit, like every write from outside the editor,
+arrives in the editor of anyone who has the page open while they work, the way
+a colleague's typing does: nothing reloads, and their caret and typing stay.
 
 Two things that are not standard elsewhere:
 

@@ -129,16 +129,16 @@ tested.
 
 ## Phase 5: Surfaces and documents
 
-- [ ] T020 [P] [backend] `.specify/memory/surfaces.md`: add the row **Outside writes** (tag `backend`, since 2026-12-04, introduced by spec 030) with the plan's "New concepts" text. Add its row to this plan's Surfaces table in the same commit.
-- [ ] T021 [P] [wiki] Remove the claim that open editors reload on an agent's write, and describe the live path and the fallback:
+- [x] T020 [P] [backend] `.specify/memory/surfaces.md`: add the row **Outside writes** (tag `backend`, since 2026-12-04, introduced by spec 030) with the plan's "New concepts" text. Add its row to this plan's Surfaces table in the same commit.
+- [x] T021 [P] [wiki] Remove the claim that open editors reload on an agent's write, and describe the live path and the fallback:
   - `wiki/editor-blocks.md` ("An agent writing into the page…");
   - `wiki/collaboration.md` (the list of what reloads an open editor, and the note near "people's keystrokes");
   - `wiki/mcp-tools.md` and `server/mcp*.go` (the `write_content` description);
   - `docs/what-it-does.md` ("Not built yet: such an edit still reloads").
 
   Write it plainly, and keep the known limit from R7.
-- [ ] T022 [P] [wiki] `docs/decisions.md`: a 2026-12-04 entry for spec 030 covering R1 (block diff, not converge), R2 (`addToHistory`), R4 (two persisted numbers) and R6 (the fallback), each with its rejected options.
-- [ ] T023 [test] Run `scripts/agent-gate.sh`, the new Playwright spec, and `web/tests/rules-proposal.mjs` and the existing collab specs (text search on `/collab` and `4001` under `web/tests/`). Run `codegraph sync`, then `codegraph callers resetYjsDoc` (expect only trash/delete and `collab.go`) and `codegraph callers outsideWrite` (expect the 10 doors). Write the result in the pull request's `## CodeGraph` section.
+- [x] T022 [P] [wiki] `docs/decisions.md`: a 2026-12-04 entry for spec 030 covering R1 (block diff, not converge), R2 (`addToHistory`), R4 (two persisted numbers) and R6 (the fallback), each with its rejected options.
+- [x] T023 [test] Run `scripts/agent-gate.sh`, the new Playwright spec, and `web/tests/rules-proposal.mjs` and the existing collab specs (text search on `/collab` and `4001` under `web/tests/`). Run `codegraph sync`, then `codegraph callers resetYjsDoc` (expect only trash/delete and `collab.go`) and `codegraph callers outsideWrite` (expect the 10 doors). Write the result in the pull request's `## CodeGraph` section.
 
 ## Dependencies
 
