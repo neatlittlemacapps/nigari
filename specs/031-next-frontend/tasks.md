@@ -10,7 +10,7 @@ No mockup: the shell is a plain sign-in form, and its design arrives with step 2
 **Tests**: Go tests for the serving and the refusal, a Playwright spec for
 sign-in and the worker handover, and the existing suites unchanged (SC-001).
 
-**Issues**: none yet
+**Issues**: parent #1207; tasks T001–T020 are #1218–#1237
 
 **Delivery**: one pull request. The serving (US1) needs the build (US3) to have
 anything to serve, and US2 is proved by the same tests running unchanged.
