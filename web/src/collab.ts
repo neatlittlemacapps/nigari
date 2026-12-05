@@ -39,6 +39,13 @@ export class NigariProvider {
   private reconnectAttempt = 0;
   private onSynced: (isNew: boolean) => void;
   private onReset: () => void;
+  /** An outside write for this editor to apply (spec 030), set by the editor
+   *  once it is mounted. Until then the server's request goes unanswered and
+   *  it falls back to the reset after its deadline. */
+  onOutside: ((gen: number, before: unknown[], after: unknown[]) => void) | null = null;
+  /** The live document now contains generation `gen`: an autosave that was
+   *  told to wait (doc_catching_up) may go again. */
+  onGen: ((gen: number) => void) | null = null;
   // Dead-socket watchdog. Proxies kill idle WebSockets without telling the
   // browser (half-open TCP): the socket looks OPEN but nothing ever arrives
   // again — the exact "I only see his edits after a reload" bug. The server
@@ -132,6 +139,22 @@ export class NigariProvider {
           // isNew only counts for the very first sync; after a reconnect the
           // local doc already has state and must not be re-seeded.
           if (!this.everSynced) this.isNew = msg.isNew === true;
+          // The generation the replay brings, which can trail the body this
+          // page was loaded with while an outside write is on its way to the
+          // live document (server/docgen.go). Autosaves name this one.
+          if (typeof msg.gen === 'number') this.gen = msg.gen;
+        } else if ('outside' in msg) {
+          const o = msg.outside as { gen: number; before: unknown[]; after: unknown[] };
+          if (this.onOutside) this.onOutside(o.gen, o.before, o.after);
+        } else if ('gen' in msg) {
+          // Sent after the applier's update frames, on this same socket, so
+          // this doc already holds the change it names.
+          // Never backwards: an older number would have every autosave
+          // refused as catching up with nothing left to move it on.
+          if (typeof msg.gen === 'number' && (this.gen === null || msg.gen > this.gen)) {
+            this.gen = msg.gen;
+            this.onGen?.(msg.gen);
+          }
         } else if ('synced' in msg) {
           this.synced = true;
           this.reconnectAttempt = 0; // a clean sync resets the backoff
@@ -206,6 +229,15 @@ export class NigariProvider {
     setTimeout(() => {
       if (!this.closed) this.connect();
     }, delay);
+  }
+
+  /** Answers an outside write: {"applied":gen} or {"applyFailed":gen}. The
+   *  doc's update listener has already sent the change itself, synchronously,
+   *  so on this socket the answer arrives after it, and the server tells the
+   *  others only once it holds the change (contracts/collab-socket.md). */
+  answerOutside(gen: number, ok: boolean) {
+    if (this.replacedDoc || this.ws?.readyState !== WebSocket.OPEN) return;
+    this.ws.send(JSON.stringify(ok ? { applied: gen } : { applyFailed: gen }));
   }
 
   private send(type: number, payload: Uint8Array) {

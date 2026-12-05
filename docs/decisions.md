@@ -7,6 +7,50 @@ entries are not edited away.
 
 ---
 
+## 2026-12-04 — An outside write reaches open editors as a live change
+
+Spec 030, #26. Before, every write from outside the editor (an agent's
+`write_content`, a find-and-replace, a restore, an import, a REST PATCH, an
+embedded view's change) reset the live document and closed every open editor;
+they reloaded, and a person's caret, selection and undo history went with it.
+The owner decided on 2026-10-27: the open editor applies the change, so the
+server never learns the editor's document format; every outside write goes
+live; with no editor open, nothing changes. The details
+(`specs/030-live-outside-edits/research.md`):
+
+- **The editor applies a block diff from "before" to "after".** The server
+  sends one open editor the stored body just before and just after the write.
+  It matches blocks by id, then by content (a Markdown rewrite gives every
+  block a new id), then by position in what is left, and changes only those
+  blocks. Rejected: making the live document equal to "after" (erases typing in
+  other paragraphs that has not been saved yet); building the Yjs update in Go
+  (the owner's no); a headless second editor on a copy (a second schema to keep
+  in step, for no gain once the next point holds).
+- **The change stays out of undo.** One transaction marked
+  `addToHistory: false`, which y-prosemirror's undo manager honours. Rejected:
+  a separate Yjs origin (BlockNote offers no way to set one without writing
+  ProseMirror steps by hand).
+- **Generations: the write still moves `doc_gen`; `live_gen` and `doc_base`
+  say what is stale.** An autosave between `doc_base` and `doc_gen` gets the
+  new `409 doc_catching_up` and keeps no copy, a reconnect in that range may
+  join, and the hello carries `live_gen`. Both numbers are stored (upgrade
+  step 8), so a server stopped mid-change resets on the next join instead of
+  letting an editor save the old text over the write. Rejected: leaving
+  `doc_gen` alone on a live write (an autosave computed before the change
+  would pass the guard and overwrite it); keeping the numbers in memory only
+  (the restart case needs them).
+- **Everything that cannot go live falls back to the reset.** Only readers
+  open, no answer in 5 seconds, the applier leaving or reporting a failure,
+  a live document not yet stored, a restart mid-change. A source-scan test
+  keeps every door going through `outsideWrite`, so no door resets the live
+  document by itself again.
+
+Known limit: keystrokes still on their way, in the very paragraph a write
+replaces, can be lost within the last fraction of a second; what the applier
+had seen goes to the version history.
+
+---
+
 ## 2026-12-03 — The Mac build signs ad-hoc and makes its disk images itself
 
 #1174, found by the first release run and three build-only trials. GitHub

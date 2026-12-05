@@ -164,6 +164,10 @@ func genOf(t *testing.T, hello map[string]any) string {
 // not put the old text back: on 1.1.1 it did, and the rewrite was in no
 // revision either.
 func TestStaleAutosaveCannotUndoOutsideRewrite(t *testing.T) {
+	// The tab here never answers an outside write, as a frontend from before
+	// spec 030 would not: the server falls back to the reset these tests are
+	// about once its deadline passes, shortened here.
+	fastOutside(t)
 	s, tab, _ := newEditorTab(t)
 	if code, _ := tab.patch("", "original"); code != 200 {
 		t.Fatalf("seed write: HTTP %d", code)
@@ -203,6 +207,10 @@ func TestStaleAutosaveCannotUndoOutsideRewrite(t *testing.T) {
 // reset is turned away on reconnect instead of pushing its old state into the
 // live document.
 func TestEditorsAreHeldToTheirDocumentGeneration(t *testing.T) {
+	// The tab here never answers an outside write, as a frontend from before
+	// spec 030 would not: the server falls back to the reset these tests are
+	// about once its deadline passes, shortened here.
+	fastOutside(t)
 	s, tab, _ := newEditorTab(t)
 	if code, _ := tab.patch("", "original"); code != 200 {
 		t.Fatalf("seed write: HTTP %d", code)
@@ -288,7 +296,9 @@ func TestEditorsAreHeldToTheirDocumentGeneration(t *testing.T) {
 
 // Every way of replacing a body from outside the editor has to start a new
 // generation, or the autosave of an editor that was open before it is still
-// taken. One forgotten path is the whole bug again.
+// taken. One forgotten path is the whole bug again. Here the open editor never
+// applies the write, so whichever way the door delivers it, the editor's old
+// copy has to be refused.
 func TestEveryOutsideWriteStartsANewGeneration(t *testing.T) {
 	s, tab, u := newEditorTab(t)
 	coll := s.makeCollection(t, s.firstWorkspaceOf(t, u.ID), u.ID, "Tasks", `[]`)
@@ -341,8 +351,16 @@ func TestEveryOutsideWriteStartsANewGeneration(t *testing.T) {
 		gen := genOf(t, hello)
 		tab.typeInto(s, c)
 		w.do()
-		if got := closedWith(c); got != closeReset {
-			t.Errorf("%s: the open editor was not reset (close %d)", w.name, got)
+		// Since spec 030 the open editor is asked to apply the write instead
+		// of being closed; either way the write must have started a new
+		// generation, which is what the stale copy below is refused by.
+		// Every door goes live (spec 030, US2): a door that still reset would
+		// reload every open editor, which is what #26 removed.
+		if msg, closed := nextText(t, c, "outside"); msg == nil {
+			t.Errorf("%s: the open editor was not asked to apply the write (closed %d)", w.name, closed)
+		} else {
+			c.Close(websocket.StatusNormalClosure, "") // never answers: the fallback resets
+			time.Sleep(100 * time.Millisecond)
 		}
 		before := storedContent(s, tab.page)
 		if code, _ := tab.patch("?materialize=1&gen="+gen, "stale copy"); code != 409 {
@@ -362,6 +380,10 @@ func TestEveryOutsideWriteStartsANewGeneration(t *testing.T) {
 // the next keystroke. The editor names the generation of the body it loaded,
 // and a body that is already out of date is turned away before it can seed.
 func TestEditorCannotSeedFromABodyThatWasReplacedMeanwhile(t *testing.T) {
+	// The tab here never answers an outside write, as a frontend from before
+	// spec 030 would not: the server falls back to the reset these tests are
+	// about once its deadline passes, shortened here.
+	fastOutside(t)
 	s, tab, _ := newEditorTab(t)
 	if code, _ := tab.patch("", "first write"); code != 200 {
 		t.Fatalf("first write: HTTP %d", code)

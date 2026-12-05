@@ -378,7 +378,7 @@ var mcpTools = []map[string]any{
 			"properties": map[string]any{
 				"page_id":  map[string]any{"type": "string"},
 				"markdown": map[string]any{"type": "string", "description": "The Markdown to write, for append, prepend and replace. Not used by edit."},
-				"mode":     map[string]any{"type": "string", "description": "append (default) | prepend | replace | edit. replace overwrites the body and bypasses the realtime editor, so anyone with the page open loses unsaved edits — prefer edit for a change, append for an addition."},
+				"mode":     map[string]any{"type": "string", "description": "append (default) | prepend | replace | edit. replace overwrites the body: it reaches open editors live, but every paragraph that differs from what you send is changed, including one a person is typing in (their text goes to the page history) — prefer edit for a change, append for an addition."},
 				"edits": map[string]any{"type": "array", "description": "mode edit only: up to 100 edits, applied in order.",
 					"items": map[string]any{"type": "object",
 						"properties": map[string]any{
@@ -1755,12 +1755,15 @@ func (s *Server) appendBlockJSON(pageID, blockJSON string) error {
 	if _, err := tx.Exec(`UPDATE pages SET content = ?, updated_at = ?, `+bumpDocGen+` WHERE id = ?`, string(merged), now(), pageID); err != nil {
 		return err
 	}
+	change, err := outsideAfter(tx, pageID, content)
+	if err != nil {
+		return err
+	}
 	if err := tx.Commit(); err != nil {
 		return err
 	}
-	if err := s.reindexPage(pageID); err != nil {
-		return err
-	}
-	s.resetYjsDoc(pageID)
-	return nil
+	// To the open editors before reindexing, which can fail and return: a
+	// write that never reaches outsideWrite holds up the queue (spec 030).
+	s.outsideWrite(pageID, change)
+	return s.reindexPage(pageID)
 }
