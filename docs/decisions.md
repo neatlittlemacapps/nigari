@@ -7,6 +7,123 @@ entries are not edited away.
 
 ---
 
+## 2026-12-05 — The new version is built beside the current one, on main, behind a setting
+
+The move to shadcn, Tailwind and Plate (next entry) is months of work, and the
+owner wants the current nigari left as it is until the new version is fully
+working, and the build carried on the same way as nigari has been built.
+
+So: the new frontend lives in its own folder, `web-next/`, and goes into the
+same binary. The server serves it only when a setting is on (e.g.
+`NIGARI_NEXT=1`), on a test instance with a copy of the data; the real
+instance never turns it on. Server changes only add: the server reads both
+document formats, and the routes and MCP tools keep working for the current
+frontend. Every step is a spec, tasks, issues on the board and small pull
+requests to main, through the gate and the reviews, as now. While both exist,
+the gate, CI, the rule files and the checks cover both folders. The frontend
+and the server keep sharing the test cases in `server/testdata/`.
+
+The switch is its own small pull request at the end: the setting becomes the
+default and documents are converted with a backup. Then the old `web/` is
+removed, and `web-next/` is renamed to `web/` in a pull request that holds
+only the move and the paths (build, CI, gate, `.claude/` rules and settings,
+`AGENTS.md`, Spec Kit templates, two Go tests, `wiki/screenshots.json`,
+`.gitignore`), with a search for any `web-next` left over shown in it. Old
+specs and `docs/` keep their paths: they describe the past.
+
+Rejected: a long-lived branch (issues close and the board moves only on main,
+and the branch drifts from the bug fixes landing there into one large, risky
+merge); a separate repository (the specs, checks, CodeGraph, board and
+decision log would have to be set up again or drift apart); moving the
+current frontend aside to `web-legacy/` now and building in `web/` (the same
+rename, done today, on the version that is meant to stay untouched).
+
+Known cost: two frontends to maintain for a while; a bug fixed in one may need
+fixing in the other.
+
+---
+
+## 2026-12-05 — nigari moves towards Notion's block model: Plate, shadcn and Tailwind
+
+Owner's decisions after research into Notion's "everything is a block" model
+and the technologies that could bring nigari closer to it. The research, with
+sources, and a table of the decisions with what each one changes, live in the
+owner's nigari, Personal Workspace, page "nigari" → "Block model research" and
+"Decisions". Nothing is built yet; each step below starts as a spec with the
+owner's go.
+
+What was found. Notion's block has an id, a type, properties, children and a
+parent, and the type only decides how it is drawn: "Turn into" changes the type
+and keeps every property, so it can be undone (tested in Notion: a ticked to-do
+turned into a bullet and back stays ticked). nigari matches this for database
+properties already (`changePropertyType` keeps the values) but not for
+document blocks: BlockNote 0.51.4 drops a prop the new type does not declare
+(the same test comes back unticked, ProseMirror keeps only declared
+attributes), and a list cannot become a table or a database. Notion's storage
+(a database row per block, 200 billion rows, sharded Postgres) is not the model
+to copy; the open-source systems that fit one binary (AppFlowy, AFFiNE,
+Docmost, Outline, SiYuan) all keep one CRDT document per page as the truth, a
+rebuildable block table as an index, and a path by which an outside write
+reaches the live document. nigari has that path since spec 030 (2026-12-04
+entry): the open editor applies the change.
+
+The decisions:
+
+- **Outside writes keep reaching the live document through the open editor**
+  (spec 030), and its block-diff applier is rebuilt for Plate as part of the
+  editor switch. The server still never reads the editor's format. Rejected:
+  the server building Yjs updates in Go through a pure-Go Yjs library
+  (reearth/ygo or Deln0r/ygo) after a trial. It was first chosen in this
+  session on the claim that every outside write still reloaded every editor;
+  that claim came from a checkout older than spec 030, and once corrected the
+  owner chose spec 030's way (option A), as on 2026-10-27. The Go route would
+  be a second way of doing what works, tie the server to Plate's slate-yjs
+  layout, and lose a concurrent edit inside a moved or retyped block (Yjs
+  moves are delete plus insert). Also rejected for any server-side CRDT work:
+  Loro (no editor binding), Automerge and cgo bindings (cgo), yrs through
+  wazero or BlockNote in goja (untested glue), a Node sidecar or Hocuspocus
+  (a second runtime breaks the one binary).
+- **A `blocks` index**, built from each document and always rebuildable, so
+  search, backlinks, links and agents can address one block. A new concept for
+  `surfaces.md` when it is specified. modernc's SQLite has what it needs
+  (`json_tree`, generated columns, FTS5; tested).
+- **Conversions across levels** (list or table into a database, block into a
+  page, row out to a page), after the editor runs on Plate; a conversion that
+  changes a document is an outside write and goes live through the applier.
+- **The editor moves from BlockNote to Plate** (platejs, MIT, on Slate). Its
+  blocks are plain objects that can keep fields the type does not use, and it
+  ships a block menu, block selection and drag and drop. Two requirements move
+  into that switch instead of being built on BlockNote: "Turn into" keeps hidden
+  data (done when the Notion test passes), and one block menu with Turn into,
+  Duplicate and selecting several blocks. Spec 030's applier for outside
+  writes is ported with it. Rejected: keeping BlockNote and
+  building these on top (the owner preferred Plate's model and experience).
+  Known cost: every stored document and its Yjs history is converted (Plate
+  stores collaboration through slate-yjs, a different layout); `Editor.tsx`,
+  the eight custom blocks and the BlockNote guards are rewritten; the seven Go
+  files that read BlockNote JSON learn the new shape; 12 of the decisions in
+  this file are about BlockNote's dragging, handle and columns and will be made
+  again.
+- **The whole interface moves to shadcn and Tailwind** (option C). Base UI
+  stays (shadcn's default since July 2026, and spec 001's component layer
+  already uses it), and the design tokens stay and feed Tailwind's theme. What
+  changes is spec 001's styling rules: utility classes instead of per-component
+  CSS on `var(--…)`, and class names computed in JavaScript, which FR-009
+  forbids today. A new spec replaces those rules and keeps the owner's rule that
+  a component owns its look (no restyling through `className` from where it is
+  used). Rejected: B, Tailwind only inside the editor (two styling systems side
+  by side); A, Plate's components rebuilt in today's `ui/` (smaller, but the
+  owner wants shadcn's catalogue for the whole app).
+- **The BlockNote upgrade (0.51.4 to 0.57.0) is parked**: effort spent on an
+  editor that is being replaced. Reopened only if the switch stalls and a
+  BlockNote bug forces it.
+
+Order: the interface on shadcn and Tailwind, then the editor on Plate (with
+the applier), the rest of the screens, then the blocks index, then
+conversions.
+
+---
+
 ## 2026-12-04 — An outside write reaches open editors as a live change
 
 Spec 030, #26. Before, every write from outside the editor (an agent's
