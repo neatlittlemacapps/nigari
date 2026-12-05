@@ -18,7 +18,7 @@ import { gzipSync } from 'node:zlib';
 
 const web = join(dirname(fileURLToPath(import.meta.url)), '..');
 const assets = join(web, 'dist/assets');
-const { bundleGzip } = JSON.parse(readFileSync(join(web, 'tokens/budgets.json'), 'utf8'));
+const { bundleGzip, nextBundleGzip } = JSON.parse(readFileSync(join(web, 'tokens/budgets.json'), 'utf8'));
 
 let files;
 try {
@@ -46,11 +46,9 @@ if (gz > bundleGzip) {
 console.log(`  bundle: main chunk ${raw.length.toLocaleString('en')} B, ${gz.toLocaleString('en')} B gzip, ${kb(bundleGzip - gz)} under the cap`); // i18n-ok: build output
 
 // The second frontend (web-next/, spec 031) gets the same kind of cap, but its
-// own: it is a separate bundle with a separate baseline. Measured on
-// 2026-12-05 (spec 031): the main chunk was 47,689 B gzip; the cap is that
-// plus spec 001's 60 KB margin (61,440 B). web-next may not be built (it is
-// served only with NIGARI_NEXT=1), so a missing folder is a note, not a failure.
-const nextBundleGzip = 47689 + 61440;
+// own (nextBundleGzip in budgets.json, with its measurement): it is a separate
+// bundle with a separate baseline. A checkout may not have built it, so a
+// missing folder is a note, not a failure.
 const nextAssets = join(web, '../web-next/dist/assets');
 let nextFiles = [];
 try {

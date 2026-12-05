@@ -58,15 +58,16 @@ func TestTheSecondFrontendIsServedAfterServeFrontend(t *testing.T) {
 	if rec := get(s, "/sw.js"); rec.Body.String() != "removing worker" || rec.Header().Get("Cache-Control") != "no-cache" {
 		t.Errorf("sw.js: got %q, Cache-Control %q", rec.Body.String(), rec.Header().Get("Cache-Control"))
 	}
-	// The current build is not reachable: its asset is a 404 like any
-	// missing hashed file, not the current app.
-	if rec := get(s, "/assets/current-abc.js"); rec.Code != 404 {
-		t.Errorf("the current build's asset answered %d, want 404", rec.Code)
+	// The current build's index.html and worker are never reached: an app
+	// route and /sw.js are the new build's (checked above). Its other files
+	// are, beneath the new build: share pages link its stylesheet (FR-004).
+	if rec := get(s, s.publicCSS); rec.Code != 200 || rec.Body.String() != "css" {
+		t.Errorf("the share pages' stylesheet %s answered %d %q, want the current build's file", s.publicCSS, rec.Code, rec.Body.String())
 	}
 	if rec := get(s, "/api/health"); !strings.Contains(rec.Body.String(), `"status"`) {
 		t.Errorf("/api/health answered %q: a server route lost to the frontend", rec.Body.String())
 	}
-	// Share pages keep the current build's stylesheet (FR-004).
+	// Share pages keep linking the current build's stylesheet (FR-004).
 	if s.publicCSS != "/assets/current.css" {
 		t.Errorf("share pages link %q, want the current build's stylesheet", s.publicCSS)
 	}

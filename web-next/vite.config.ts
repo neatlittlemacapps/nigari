@@ -1,15 +1,20 @@
-import { writeFileSync } from 'node:fs';
+import { readdirSync, rmSync } from 'node:fs';
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 
 // dist/.gitkeep is committed so a checkout that has not built this folder still
-// compiles (main.go embeds web-next/dist, and go:embed refuses a missing
-// folder). Vite empties dist before each build, so the file is put back after
-// it; without this, every build would show it as deleted in git.
+// compiles (main.go embeds web-next/dist, and go:embed refuses a folder with
+// no files). So Vite does not empty dist (emptyOutDir: false below); this
+// clears the previous build except that file before a build starts. A build
+// that then fails leaves .gitkeep in place, and Go still compiles.
+const dist = new URL('./dist/', import.meta.url);
 const keepDist = (): Plugin => ({
   name: 'keep-dist',
-  closeBundle() {
-    writeFileSync(new URL('./dist/.gitkeep', import.meta.url), '');
+  apply: 'build',
+  buildStart() {
+    for (const name of readdirSync(dist)) {
+      if (name !== '.gitkeep') rmSync(new URL(name, dist), { recursive: true, force: true });
+    }
   },
 });
 
@@ -26,6 +31,7 @@ export default defineConfig({
   define: {
     __NIGARI_VERSION__: JSON.stringify(version),
   },
+  build: { emptyOutDir: false },
   plugins: [react(), keepDist()],
   server: {
     proxy: {

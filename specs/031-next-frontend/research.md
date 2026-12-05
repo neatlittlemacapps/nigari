@@ -41,6 +41,14 @@ once, before any request, so no lock is needed. `spaHandler` is reused as is,
 so the caching rules and the fallback to `index.html` are the same for both
 builds (FR-003).
 
+**Found in review**: share pages and the print view link the current build's
+stylesheet under `/assets/`, which the new build does not have, so with the
+setting on they lost their styles. The new build is therefore served with the
+current one beneath it (`frontendOverlay`): the new build wins every name, the
+current `index.html` and `sw.js` are never reached, and any other file the new
+build lacks comes from the current one. The setting is also read before `New`,
+so a refused start does not open or upgrade the database.
+
 `main.go` reads `server.Env("NEXT") == "1"`. Any other value is off (spec edge
 case). With it on and no `index.html` in the second build, the start stops with
 a sentence (FR-007): "NIGARI_NEXT=1, but this binary was built without the new

@@ -24,6 +24,10 @@ const here = dirname(fileURLToPath(import.meta.url));
 // (spec 031): while web-next/ is built beside web/, its strings answer to the
 // same rules, and one check is the only way the two cannot drift apart.
 const dirArg = process.argv.indexOf('--dir');
+if (dirArg > 0 && !process.argv[dirArg + 1]) {
+  console.error('check-i18n: --dir needs a folder, e.g. --dir ../../web-next/src');
+  process.exit(2);
+}
 const src = dirArg > 0 ? join(here, process.argv[dirArg + 1]) : join(here, '../src');
 
 // format.ts is the one place allowed to touch Intl and build Dates from

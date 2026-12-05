@@ -12,13 +12,32 @@ declare const __NIGARI_VERSION__: string;
 
 export function App({ initial }: { initial: Me }) {
   const [me, setMe] = useState(initial);
+  const [error, setError] = useState('');
 
-  if (me.setupRequired) return <p>{t('Set up this instance in the current version first.')}</p>;
-  if (!me.authenticated || !me.user) return <SignIn onDone={async () => setMe(await api.me())} />;
+  // Who is signed in, read again after signing in or out. A failure is shown,
+  // not swallowed: the screen would otherwise keep saying the old state.
+  const refresh = async () => {
+    try {
+      setMe(await api.me());
+      setError('');
+    } catch {
+      setError(t('Something went wrong. Try again.'));
+    }
+  };
+
+  // With NIGARI_NEXT=1 the current frontend, and its setup screen, cannot be
+  // reached on this address, so the sentence says how to get to it.
+  if (me.setupRequired) return <p>{t('This instance is not set up yet. Start it without NIGARI_NEXT, set it up, then start it with the setting again.')}</p>;
+  if (!me.authenticated || !me.user) return <SignIn onDone={refresh} />;
 
   const signOut = async () => {
-    await api.logout().catch(() => {});
-    setMe(await api.me());
+    try {
+      await api.logout();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t('Something went wrong. Try again.'));
+      return;
+    }
+    await refresh();
   };
   return (
     <main>
@@ -29,6 +48,7 @@ export function App({ initial }: { initial: Me }) {
       <button type="button" onClick={signOut}>
         {t('Sign out')}
       </button>
+      {error && <p role="alert">{error}</p>}
     </main>
   );
 }

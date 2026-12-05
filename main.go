@@ -104,6 +104,14 @@ func main() {
 		log.Fatalf("embedded frontend missing: %v", err)
 	}
 
+	// Before New: a refused setting must stop the start before the database
+	// is opened or upgraded, so nothing about the data changes (spec 031).
+	next, err := nextFrontend(server.Env("NEXT"), nextFS)
+	if err != nil {
+		log.Print(err)
+		os.Exit(2)
+	}
+
 	srv, err := server.New(dataDir, dist)
 	if err == nil {
 		srv.SetNotices(noticesMD)
@@ -116,13 +124,8 @@ func main() {
 	if err != nil {
 		log.Fatalf("startup: %v", err)
 	}
-	// After New: the server's own reads (share-page stylesheet, print icons,
-	// MCP logo) come from the current build whichever frontend "/" serves.
-	next, err := nextFrontend(server.Env("NEXT"), nextFS)
-	if err != nil {
-		log.Print(err)
-		os.Exit(2)
-	}
+	// The server's own reads (share-page stylesheet, print icons, MCP logo)
+	// come from the current build whichever frontend "/" serves.
 	if next != nil {
 		srv.ServeFrontend(next)
 		log.Print("serving the new frontend (NIGARI_NEXT=1)")

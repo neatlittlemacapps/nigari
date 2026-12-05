@@ -13,10 +13,26 @@ import (
 //
 // It changes only what falls through to "/". Every server route is still
 // matched first, and New keeps reading index.html, lucide.json and
-// favicon.svg from the build it was given, so share pages, the print view and
-// MCP clients look the same whichever frontend a browser gets.
+// favicon.svg from the build it was given. A file the new build does not have
+// is still served from the current one (frontendOverlay): share pages and the
+// print view link the current build's stylesheet under /assets/, and it would
+// otherwise answer 404 and leave them unstyled.
 func (s *Server) ServeFrontend(dist fs.FS) {
-	s.frontend = spaHandler(dist)
+	s.frontend = spaHandler(frontendOverlay{next: dist, current: s.built})
+}
+
+// frontendOverlay is the new build with the current one beneath it. The new
+// build always wins, and its index.html is the only one served at an app
+// route: the current index.html and service worker are never reached through
+// it, so a browser never gets the current app back while the setting is on.
+type frontendOverlay struct{ next, current fs.FS }
+
+func (o frontendOverlay) Open(name string) (fs.File, error) {
+	f, err := o.next.Open(name)
+	if err == nil || o.current == nil || name == "." || name == "index.html" || name == "sw.js" {
+		return f, err
+	}
+	return o.current.Open(name)
 }
 
 func (s *Server) serveFrontend(w http.ResponseWriter, r *http.Request) {
