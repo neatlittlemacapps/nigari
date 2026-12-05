@@ -58,13 +58,13 @@ tested.
 
 **Independent test**: Type into paragraph 1 while an agent edits paragraph 5 over MCP. The change shows, and nothing reloads.
 
-- [ ] T007 [P] [US1] [ui] `web/src/outsideWrite.ts` (new, pure, no React):
+- [x] T007 [P] [US1] [ui] `web/src/outsideWrite.ts` (new, pure, no React):
   - `planOutsideWrite(before, after, live)` returns the steps (`insert`, `remove`, `replace` of top-level blocks, each anchored to a live block id) and `conflict: boolean`.
   - Match by block id first, then by equal content in order (LCS) for blocks without an id match (R1).
   - A block that the write changed and whose live content differs from `before` is a conflict (R7).
   - Blocks the write did not change produce no step.
   - The header comment gives the reasons from R1 and R7.
-- [ ] T008 [P] [US1] [test] `web/scripts/check-outside-write.mjs` (new), added to `check` in `web/package.json`. Cases:
+- [x] T008 [P] [US1] [test] `web/scripts/check-outside-write.mjs` (new), added to `check` in `web/package.json`. Cases:
   - a changed word keeps every other block's id;
   - an append adds one step at the end;
   - a Markdown rewrite with new ids matches unchanged content and touches only the changed blocks;
@@ -74,12 +74,12 @@ tested.
   - a 3,000-block page plans in under 50 ms.
 
   Mutation-check: the content fallback and the conflict test each fail with their fix taken out.
-- [ ] T009 [US1] [ui] `web/src/collab.ts` `NigariProvider`:
+- [x] T009 [US1] [ui] `web/src/collab.ts` `NigariProvider`:
   - The hello's `gen` sets `this.gen`.
   - `{"gen":n}` sets `this.gen = n` and calls a new `onGen` callback.
   - `{"outside":…}` calls a new `onOutside(gen, before, after)` callback, which answers `{"applied":gen}` or `{"applyFailed":gen}` through a new `sendText`. That answer is sent after the update frames, which the doc's `update` listener has already sent synchronously.
   - Comments say why the order matters (contract).
-- [ ] T010 [US1] [ui] `web/src/components/Editor.tsx` `CollabEditor` (wiring only, the logic stays in `outsideWrite.ts`).
+- [x] T010 [US1] [ui] `web/src/components/Editor.tsx` `CollabEditor` (wiring only, the logic stays in `outsideWrite.ts`).
   - `onOutside`:
     1. Read `editor.document`.
     2. Plan the change with `planOutsideWrite`.
@@ -87,8 +87,8 @@ tested.
     4. Apply the steps in one `editor.transact(tr => { tr.setMeta('addToHistory', false); … })` using `insertBlocks`/`removeBlocks`/`updateBlock`.
     5. Answer `applied`, or `applyFailed` on any thrown error.
   - The autosave `flush`: on `doc_catching_up`, keep `dirty` and flush again when `onGen` fires, with no toast and no `replaced()`.
-- [ ] T011 [US1] [backend] `server/mcp_pages.go` and `server/mcp.go`: the three MCP content doors (`write_content` modes, replace, prepend/append) read `before` with the same statement's page id before their update, and call `outsideWrite(pageID, before)` in place of `resetYjsDoc`.
-- [ ] T012 [US1] [test] `server/outside_write_test.go` (new), with a fake socket client from the existing collab test helpers:
+- [x] T011 [US1] [backend] `server/mcp_pages.go` and `server/mcp.go`: the three MCP content doors (`write_content` modes, replace, prepend/append) read `before` with the same statement's page id before their update, and call `outsideWrite(pageID, before)` in place of `resetYjsDoc`.
+- [x] T012 [US1] [test] `server/outside_write_test.go` (new), with a fake socket client from the existing collab test helpers:
   - a writer in the room gets `outside` with the right before/after, and does not get the 4001;
   - after `applied`, every connection gets `{"gen"}` and `live_gen` moves;
   - a reader-only room gets the reset (refusal);
@@ -100,7 +100,7 @@ tested.
   - a join with `doc_base ≤ gen < doc_gen` is let in, and one below `doc_base` gets the 4001.
 
   Send `write_content` in both protocol eras through `mcpRequest`.
-- [ ] T013 [US1] [test] `web/tests/live-outside-edit.mjs` (new), added to the `test` script in `web/tests/package.json`:
+- [x] T013 [US1] [test] `web/tests/live-outside-edit.mjs` (new), added to the `test` script in `web/tests/package.json`:
   - type into paragraph 1 continuously while `write_content` (replace) changes paragraph 5;
   - assert no reload (a `window` marker survives), the typed text is intact, the caret is still in paragraph 1, and the new word shows within 2 s (SC-002);
   - press undo and check it removes the person's typing, not the agent's word;

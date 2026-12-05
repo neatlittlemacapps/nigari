@@ -340,3 +340,30 @@ func TestOnlyReadersOpenMeansTheyReload(t *testing.T) {
 		t.Fatalf("the reader's editor closed with %d, want %d (it cannot apply)", got, closeReset)
 	}
 }
+
+// US1's door end to end, in both MCP protocol eras: an agent's write_content
+// reaches the open editor as a request to apply it, never as a 4001, and the
+// agent's answer is the same as before (FR-011).
+func TestWriteContentGoesLiveInBothProtocolEras(t *testing.T) {
+	for _, era := range []string{eraLegacy, eraModern} {
+		t.Run(era, func(t *testing.T) {
+			s, tab, c := liveEditor(t)
+			var uid string
+			s.db.QueryRow(`SELECT id FROM users WHERE email = 'tab@example.test'`).Scan(&uid)
+			tok := mcpToken(t, s, uid, "write")
+			gen0, _, _ := gensOf(s, tab.page)
+			rec := mcpRequest(t, s, tok, era, "tools/call",
+				`{"name":"write_content","arguments":{"page_id":"`+tab.page+`","markdown":"agent fix","mode":"replace"}}`)
+			if text, isErr := mcpToolText(t, rec); isErr {
+				t.Fatalf("write_content: %s", text)
+			}
+			msg, closed := nextText(t, c, "outside")
+			if msg == nil {
+				t.Fatalf("the open editor was closed (%d) instead of asked to apply the write", closed)
+			}
+			if g := int64(msg["outside"].(map[string]any)["gen"].(float64)); g != gen0+1 {
+				t.Fatalf("outside gen %d, want %d", g, gen0+1)
+			}
+		})
+	}
+}

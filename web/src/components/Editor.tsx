@@ -57,6 +57,7 @@ import { blockTypeFor, carriesExternalFiles } from '../dropFiles';
 import Portal from './Portal';
 import { followTitle } from '../titleCell';
 import { announceTitle, useAnnouncedTitle } from '../pageTitles';
+import { useOutsideWrites } from '../useOutsideWrites';
 
 export interface EditorProps {
   pageId: string;
@@ -2057,6 +2058,9 @@ function BlockContent({
     }));
   };
 
+  // An outside write the server asks this editor to apply (spec 030).
+  useOutsideWrites(editor, provider);
+
   // Seed initial content into an empty shared doc exactly once. If seeding
   // throws (e.g. a block shape BlockNote rejects), we must NOT enter the
   // materialize path, or the debounced write would persist an empty document
@@ -2118,6 +2122,12 @@ function BlockContent({
             provider.replaced();
             return;
           }
+          if (e instanceof ApiError && e.code === 'doc_catching_up') {
+            // An outside write is on its way into this live document (spec
+            // 030). Nothing is lost: save again once it has arrived (onGen).
+            dirty.current = true;
+            return;
+          }
           dirty.current = true; // retry on next change / unmount flush
           toastError(t('Page content not saved'));
         });
@@ -2129,7 +2139,13 @@ function BlockContent({
       matTimer.current = window.setTimeout(() => flush(false), 1500);
     };
     const unsub = editor.onChange?.(persist);
+    // The live document caught up with an outside write: an autosave that
+    // was told to wait goes now, under the new generation.
+    provider.onGen = () => {
+      if (dirty.current) flush(false);
+    };
     return () => {
+      provider.onGen = null;
       window.clearTimeout(matTimer.current);
       flush(true); // flush any pending edit before this editor unmounts
       if (typeof unsub === 'function') unsub();

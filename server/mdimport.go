@@ -490,8 +490,8 @@ func mdToBlocksJSON(md string) (string, error) {
 }
 
 // appendMarkdownToPage appends converted markdown blocks to a page's
-// content, refreshes the index, and resets any live CRDT doc so open
-// editors reload the new content. The read-modify-write runs in a
+// content, refreshes the index, and hands the write to the open editors as a
+// live change (outsideWrite, spec 030). The read-modify-write runs in a
 // transaction so concurrent appends can't clobber each other.
 func (s *Server) appendMarkdownToPage(pageID, md string) error {
 	blocks := mdToBlocks(md)
@@ -534,11 +534,10 @@ func (s *Server) appendMarkdownToPage(pageID, md string) error {
 	}
 	// Record a version-history snapshot of the appended state (throttled).
 	s.snapshotRevision(pageID, "", "agent") // Autor unbekannt -> get_page_history meldet "unknown"
-	// Discard the live CRDT doc so open editors reload from the new content
-	// (they re-seed via isNew). This is inherently lossy for edits made in the
-	// last debounce window before the append — documented as an append-vs-live
-	// edit conflict.
-	s.resetYjsDoc(pageID)
+	// One open editor adds the new blocks to the live document, and the others
+	// receive them like a colleague's typing; nobody reloads. With no editor
+	// able to apply it, the live document is reset as before.
+	s.outsideWrite(pageID, content)
 	// Subscribers hear about an append like any other change to the body. It
 	// used to fire nothing, so a hook watching a page missed every line an
 	// agent added to it (#47).

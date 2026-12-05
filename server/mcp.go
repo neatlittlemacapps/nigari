@@ -1761,6 +1761,6 @@ func (s *Server) appendBlockJSON(pageID, blockJSON string) error {
 	if err := s.reindexPage(pageID); err != nil {
 		return err
 	}
-	s.resetYjsDoc(pageID)
+	s.outsideWrite(pageID, content)
 	return nil
 }

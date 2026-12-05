@@ -288,7 +288,9 @@ func TestEditorsAreHeldToTheirDocumentGeneration(t *testing.T) {
 
 // Every way of replacing a body from outside the editor has to start a new
 // generation, or the autosave of an editor that was open before it is still
-// taken. One forgotten path is the whole bug again.
+// taken. One forgotten path is the whole bug again. Here the open editor never
+// applies the write, so whichever way the door delivers it, the editor's old
+// copy has to be refused.
 func TestEveryOutsideWriteStartsANewGeneration(t *testing.T) {
 	s, tab, u := newEditorTab(t)
 	coll := s.makeCollection(t, s.firstWorkspaceOf(t, u.ID), u.ID, "Tasks", `[]`)
@@ -341,8 +343,14 @@ func TestEveryOutsideWriteStartsANewGeneration(t *testing.T) {
 		gen := genOf(t, hello)
 		tab.typeInto(s, c)
 		w.do()
-		if got := closedWith(c); got != closeReset {
-			t.Errorf("%s: the open editor was not reset (close %d)", w.name, got)
+		// Since spec 030 the open editor is asked to apply the write instead
+		// of being closed; either way the write must have started a new
+		// generation, which is what the stale copy below is refused by.
+		if msg, closed := nextText(t, c, "outside"); msg == nil && closed != closeReset {
+			t.Errorf("%s: the open editor was neither asked to apply the write nor reset (close %d)", w.name, closed)
+		} else if msg != nil {
+			c.Close(websocket.StatusNormalClosure, "") // never answers: the fallback resets
+			time.Sleep(100 * time.Millisecond)
 		}
 		before := storedContent(s, tab.page)
 		if code, _ := tab.patch("?materialize=1&gen="+gen, "stale copy"); code != 409 {
