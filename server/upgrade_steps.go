@@ -30,6 +30,7 @@ func upgradeSteps() []*goose.Migration {
 		goose.NewGoMigration(5, &goose.GoFunc{RunTx: clientMetadataFetched}, nil),
 		goose.NewGoMigration(6, &goose.GoFunc{RunTx: mcpTasksTable}, nil),
 		goose.NewGoMigration(7, &goose.GoFunc{RunTx: databaseTemplatesIndex}, nil),
+		goose.NewGoMigration(8, &goose.GoFunc{RunTx: liveDocGenerations}, nil),
 	}
 }
 
@@ -396,6 +397,37 @@ func databaseTemplatesIndex(ctx context.Context, tx *sql.Tx) error {
 	if _, err := tx.Exec(`CREATE INDEX idx_pages_db_templates ON pages(workspace_id)
 		WHERE is_template = 1 AND template_of != ''`); err != nil {
 		return fmt.Errorf("create idx_pages_db_templates: %w", err)
+	}
+	return nil
+}
+
+// liveDocGenerations is step 8 (spec 030, research R4): an outside write can
+// now reach the open editors as a live change instead of discarding their
+// document, so one number per page (doc_gen, the generation of the stored
+// body) no longer says everything. Two more stand beside it:
+//
+//   - live_gen is the generation the stored live document contains. It trails
+//     doc_gen while an open editor is applying an outside write, and catches up
+//     when that editor confirms. It is persisted because a server that stops
+//     in that window must not let the next editor autosave a live document
+//     that lacks the write over the body that has it: on the first join after
+//     a restart, live_gen < doc_gen discards the live document instead.
+//   - doc_base is the generation at which the current live document began
+//     (the last reset). An editor holding a number from doc_base up is on the
+//     same live document and only catching up; one below it holds a document
+//     that was replaced, and the three doors in docgen.go stay shut to it.
+//
+// Every existing page's live document, if it has one, holds its current body,
+// so both start at doc_gen.
+func liveDocGenerations(ctx context.Context, tx *sql.Tx) error {
+	if err := ensureColumn(tx, "pages", "live_gen", `live_gen INTEGER NOT NULL DEFAULT 0`); err != nil {
+		return fmt.Errorf("migrate pages.live_gen: %w", err)
+	}
+	if err := ensureColumn(tx, "pages", "doc_base", `doc_base INTEGER NOT NULL DEFAULT 0`); err != nil {
+		return fmt.Errorf("migrate pages.doc_base: %w", err)
+	}
+	if _, err := tx.Exec(`UPDATE pages SET live_gen = doc_gen, doc_base = doc_gen`); err != nil {
+		return fmt.Errorf("backfill live_gen and doc_base: %w", err)
 	}
 	return nil
 }

@@ -163,21 +163,50 @@ edits made in that window exist only in that window until the connection returns
 If you have been typing and are not sure the page is live, leave the tab open
 until the faces come back.
 
+## When an agent or the API writes into an open page
+
+Changes made outside the editor arrive in it while you work, the same way a
+colleague's typing does. That covers:
+
+- an agent's `write_content` over MCP, in every mode;
+- a find-and-replace edit;
+- a version restored from the page history (see
+  [History and audit](history-and-audit.md));
+- a Markdown [import](import-export.md) or a `PATCH /api/pages/{id}` carrying
+  new content;
+- a change to the views of a database embedded in the page.
+
+Nothing reloads. Your caret, your selection, your undo history and anything
+you typed stay where they were. Only the paragraphs the change touches are
+changed: a paragraph you are typing in moves with the change if the change
+touches it, and stays put if it does not. Undo takes back your own typing,
+never somebody else's change; to undo an agent's write, restore the version
+from before it.
+
+One editor that has the page open applies the change for everyone. It must be
+the editor of someone who may edit the page; the others receive the change from
+it. If you and the agent changed the same paragraph at the same moment, the
+agent's version is what shows, and what you had typed in that paragraph is
+kept in the page's [version history](history-and-audit.md). Keystrokes still
+on their way, in the very paragraph the change replaces, are the one thing that
+can go missing, and only within the last fraction of a second before the
+change arrives.
+
 ## When the page is replaced under you
 
-Some changes do not merge into the live document; they replace it. When that
-happens, everyone's editor is closed and the page loads itself again. Where there
-is still a page to load, the new content simply appears: it takes a moment and
-there is no dialog. Where there is not (the page was permanently deleted), you
-get an error line and a **Back to workspace** button instead.
+Sometimes the change cannot be applied live. Then everyone's editor is closed
+and the page loads itself again, with the new content. Where there is still a
+page to load, the new content simply appears: it takes a moment and there is
+no dialog. Where there is not (the page was permanently deleted), you get an
+error line and a **Back to workspace** button instead.
 
 This happens when:
 
-- a version is restored from the page history (see
-  [History and audit](history-and-audit.md));
-- an agent or the API replaces the whole body of the page: `write_content` over
-  MCP, a Markdown [import](import-export.md), or a `PATCH /api/pages/{id}`
-  carrying new content;
+- the only people with the page open may read it but not edit it, so no open
+  editor may apply the change;
+- the editor that was asked to apply it closes, loses its connection, or has
+  not answered within five seconds;
+- the server was stopped while a change was on its way;
 - the page is moved to the trash or deleted, or a page above it is
   ([Trash and recovery](trash-and-recovery.md));
 - the whole [workspace](workspaces.md) is deleted, which closes every open editor
@@ -188,13 +217,12 @@ new text: the document it was typed into is gone. It is not lost either. The
 editor's last copy of the old document, typing included, is refused by the
 server, so it cannot put the old text back over the new, and is kept in the
 page's [version history](history-and-audit.md) instead, where it can be
-restored. In practice this matters when a person and an agent work on the same
-page at the same time, which is exactly what the agent badge below is for.
+restored.
 
-Note that `update_page` is **not** in that list, despite the name. Over MCP it
+Note that `update_page` is **not** among the writes above, despite the name. Over MCP it
 changes a page's metadata and where it sits (title, icon, cover, description,
 tags, visibility, parent, workspace, favourite) and never touches the body, so
-it never closes anybody's editor.
+it never touches anybody's editor.
 
 Deactivating an account is a different mechanism and belongs beside this rather
 than in it. It closes that account's open editors on the spot, so a window that
@@ -358,10 +386,12 @@ Things people expect and do not get:
   two after typing; the live connection says nothing at all. Treat an emergency
   look-in as a look, which is what it is meant to be
   ([Permissions](permissions.md)).
-- **A person and an agent on the same page can collide.** Live editing merges
-  people's keystrokes; an agent rewriting the whole body replaces the document
-  instead. The badge exists so this is visible before it happens: if an agent is
-  announced on the page you are about to rewrite, wait for it to check out.
+- **A person and an agent can collide in one paragraph.** An agent's write
+  arrives live, but where you and it changed the same paragraph at once, the
+  agent's version wins and yours goes to the version history. An agent's
+  `replace` rewrites every paragraph it sends, so it can overwrite typing it
+  never saw. The badge makes this visible before it happens: if an agent is
+  announced on the page, leave it the paragraphs it is working on.
 
 If edits seem to arrive only after a reload, or the presence row is empty when it
 should not be, [Troubleshooting](troubleshooting.md) covers what to check on the

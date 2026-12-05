@@ -87,11 +87,10 @@ func (s *Server) mcpUpdatePageMeta(pageID, title, icon, cover, description, visi
 // mcpReplaceContent replaces the ENTIRE page content with the Markdown given.
 //
 // Until now an agent could only append — fixing a typo or rewriting a paragraph
-// was impossible. An honest limitation, the same one append_markdown has: the
-// write path goes through SQL plus a reset of the Yjs document, not through the
-// CRDT. Whoever has the page open in the editor at that exact moment loses
-// their unsaved changes. That is why it is in the tool description too, so an
-// agent can weigh it up.
+// was impossible. The write goes through SQL, and then to the open editors as a
+// live change (outsideWrite, spec 030): one of them applies it, touching only
+// the blocks that changed. With no editor able to apply it, the live document
+// is reset as before.
 func (s *Server) mcpReplaceContent(u *user, pageID, md string) (string, error) {
 	content, err := mdToBlocksJSON(md)
 	if err != nil {
@@ -101,15 +100,17 @@ func (s *Server) mcpReplaceContent(u *user, pageID, md string) (string, error) {
 	// agent would be beyond recovery — and get_page_history would stay empty even
 	// though the agent just replaced half the page.
 	s.snapshotRevision(pageID, u.ID, u.Name)
-	res, err := s.db.Exec(`UPDATE pages SET content = ?, updated_at = ?, `+bumpDocGen+` WHERE id = ? AND trashed_at IS NULL`,
+	// The bodies before and after this write, for the editor that applies it:
+	// what it changes is the difference between the two (outside_write.go).
+	change, n, err := s.replaceOutside(pageID, `UPDATE pages SET content = ?, updated_at = ?, `+bumpDocGen+` WHERE id = ? AND trashed_at IS NULL`,
 		content, now(), pageID)
 	if err != nil {
 		return "", err
 	}
-	if n, _ := res.RowsAffected(); n == 0 {
+	if n == 0 {
 		return "", fmt.Errorf("page %q not found", pageID)
 	}
-	s.resetYjsDoc(pageID)
+	s.outsideWrite(pageID, change)
 	s.reindexPage(pageID)
 	s.pagesChanged()
 	s.fireWebhook("page.updated", pageID)
@@ -153,10 +154,14 @@ func (s *Server) mcpPrependMarkdown(u *user, pageID, md string) (string, error) 
 	if _, err := tx.Exec(`UPDATE pages SET content = ?, updated_at = ?, `+bumpDocGen+` WHERE id = ?`, string(merged), now(), pageID); err != nil {
 		return "", err
 	}
+	change, err := outsideAfter(tx, pageID, content)
+	if err != nil {
+		return "", err
+	}
 	if err := tx.Commit(); err != nil {
 		return "", err
 	}
-	s.resetYjsDoc(pageID)
+	s.outsideWrite(pageID, change)
 	s.reindexPage(pageID)
 	s.pagesChanged()
 	s.fireWebhook("page.updated", pageID) // as replace does; it was missing here (#47)
@@ -416,10 +421,10 @@ func (s *Server) mcpEmbedDatabase(u *user, pageID, databaseID, viewID string) (s
 	}
 	block := string(blockJSON)
 	s.snapshotRevision(pageID, u.ID, u.Name)
+	// appendBlockJSON hands the write to the open editors itself.
 	if err := s.appendBlockJSON(pageID, block); err != nil {
 		return "", err
 	}
-	s.resetYjsDoc(pageID)
 	s.pagesChanged()
 	s.fireWebhook("page.updated", pageID)
 	return fmt.Sprintf("Embedded database %q into page %s (embed_id %s). The database itself stays where it is — this is a view, not a copy. The embed has views of its own (view id %s): change them with set_view and embed_id; the database's views stay as they are.", title, pageID, embedID, view["id"]), nil

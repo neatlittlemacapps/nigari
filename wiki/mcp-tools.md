@@ -873,10 +873,15 @@ Snapshots are throttled to one per page every two minutes, so a burst of writes
 leaves one revision rather than ten, and two `replace` calls a minute apart
 leave only the state from before the first.
 
-All four write past the realtime editor and then reset the live document.
-Anyone with the page open at that moment loses unsaved edits from the page; they
-are kept in its version history, not in the text. That is why append is the
-recommendation, not politeness.
+All four reach anyone with the page open as a live change: one open editor
+applies it, touching only the paragraphs it changes, and nobody's editor
+reloads. Where a person was typing in a paragraph the write changes, the
+write wins there and their text is kept in the page's version history, not in
+the text. `replace` changes every paragraph that differs from what you send,
+including ones a person was just typing in, which is why `edit` and `append`
+are the recommendation. With only readers on the page, or when the change
+cannot be applied live, the open editors reload instead
+([Collaboration](collaboration.md)).
 
 Returns `Appended content to page <id>`, `Prepended N block(s) to page <id>`,
 `Replaced content of page <id>` or

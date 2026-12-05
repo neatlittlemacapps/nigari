@@ -490,8 +490,8 @@ func mdToBlocksJSON(md string) (string, error) {
 }
 
 // appendMarkdownToPage appends converted markdown blocks to a page's
-// content, refreshes the index, and resets any live CRDT doc so open
-// editors reload the new content. The read-modify-write runs in a
+// content, refreshes the index, and hands the write to the open editors as a
+// live change (outsideWrite, spec 030). The read-modify-write runs in a
 // transaction so concurrent appends can't clobber each other.
 func (s *Server) appendMarkdownToPage(pageID, md string) error {
 	blocks := mdToBlocks(md)
@@ -526,19 +526,24 @@ func (s *Server) appendMarkdownToPage(pageID, md string) error {
 	if _, err := tx.Exec(`UPDATE pages SET content = ?, updated_at = ?, `+bumpDocGen+` WHERE id = ?`, string(merged), now(), pageID); err != nil {
 		return err
 	}
+	change, err := outsideAfter(tx, pageID, content)
+	if err != nil {
+		return err
+	}
 	if err := tx.Commit(); err != nil {
 		return err
 	}
+	// One open editor adds the new blocks to the live document, and the others
+	// receive them like a colleague's typing; nobody reloads. With no editor
+	// able to apply it, the live document is reset as before. Before
+	// reindexing, which can fail and return: a write that never reaches
+	// outsideWrite holds up the queue.
+	s.outsideWrite(pageID, change)
 	if err := s.reindexPage(pageID); err != nil {
 		return err
 	}
 	// Record a version-history snapshot of the appended state (throttled).
 	s.snapshotRevision(pageID, "", "agent") // Autor unbekannt -> get_page_history meldet "unknown"
-	// Discard the live CRDT doc so open editors reload from the new content
-	// (they re-seed via isNew). This is inherently lossy for edits made in the
-	// last debounce window before the append — documented as an append-vs-live
-	// edit conflict.
-	s.resetYjsDoc(pageID)
 	// Subscribers hear about an append like any other change to the body. It
 	// used to fire nothing, so a hook watching a page missed every line an
 	// agent added to it (#47).

@@ -43,17 +43,64 @@ import (
 // number is refused, with a 4001 close on the socket and 409 doc_replaced on
 // the autosave. A refused autosave is not lost: it goes into the page history
 // (keepRefusedCopy).
+//
+// Since spec 030 an outside write usually does NOT throw the live document
+// away: an open editor applies it as a live change (outside_write.go). The
+// write still moves doc_gen in its own statement, so the rule above holds,
+// and two more numbers say what a stale number means:
+//
+//   - doc_base: where the current live document began (the last reset).
+//   - live_gen: the generation the live document contains. It trails doc_gen
+//     while the applier works, and catches up when it answers.
+//
+// The three doors then decide:
+//
+//  1. Autosave: gen = doc_gen is written. doc_base <= gen < doc_gen is an
+//     editor on the live document that has not caught up yet: refused with
+//     409 doc_catching_up and NOT kept, since what it typed is in the live
+//     document and nothing is lost; it saves again once it hears the new
+//     number ({"gen":n} on the socket). Below doc_base the document was
+//     replaced, and it is doc_replaced plus the kept copy, as before. Keeping
+//     every in-between autosave as a copy and reloading the editor would be
+//     exactly the interruption spec 030 removes.
+//  2. Reconnect: doc_base <= gen <= doc_gen may join (the same document, it
+//     catches up from the replay); below doc_base gets the 4001.
+//  3. Seed: a live document is only new after a reset, where doc_base =
+//     doc_gen, so door 2 already demands the newest body.
 
 // bumpDocGen belongs in the SET list of every statement that replaces a page's
 // body from outside the editor. Writes by the editor itself never carry it.
 const bumpDocGen = "doc_gen = doc_gen + 1"
 
-// docGen is the generation of a page's live document (0 for a page whose body
+// docGen is the generation of a page's stored body (0 for a page whose body
 // has never been replaced from outside).
 func (s *Server) docGen(pageID string) int64 {
-	var gen int64
-	s.db.QueryRow(`SELECT doc_gen FROM pages WHERE id = ?`, pageID).Scan(&gen)
+	gen, _, _ := s.docGens(pageID)
 	return gen
+}
+
+// docGens is a page's three generations: of its stored body (doc_gen), of the
+// start of its current live document (doc_base) and of what that live
+// document contains (live_gen). See the comment at the top.
+func (s *Server) docGens(pageID string) (gen, base, live int64) {
+	s.db.QueryRow(`SELECT doc_gen, doc_base, live_gen FROM pages WHERE id = ?`, pageID).Scan(&gen, &base, &live)
+	return gen, base, live
+}
+
+// autosaveCatchingUp says a refused autosave came from an editor on the
+// current live document that has not yet heard of the newest outside write
+// (door 1 above): refuse it without keeping a copy. A copy sent on purpose
+// (replaced=1) and a legacy one without a number never count.
+func (s *Server) autosaveCatchingUp(r *http.Request, pageID string) bool {
+	if r.URL.Query().Get("replaced") == "1" {
+		return false
+	}
+	want, err := strconv.ParseInt(r.URL.Query().Get("gen"), 10, 64)
+	if err != nil {
+		return false
+	}
+	gen, base, _ := s.docGens(pageID)
+	return want >= base && want < gen
 }
 
 // materializeGuard returns the condition an editor's autosave has to meet to

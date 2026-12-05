@@ -837,6 +837,13 @@ func (s *Server) handleUpdatePage(w http.ResponseWriter, r *http.Request) {
 		where += clause
 		args = append(args, more...)
 	}
+	// The body an outside write replaces, for the open editor that applies it
+	// (outsideWrite, spec 030). Read in the transaction: the same connection.
+	var before string
+	outside := len(body.Content) > 0 && !materialize
+	if outside {
+		tx.QueryRow(`SELECT content FROM pages WHERE id = ?`, id).Scan(&before)
+	}
 	res, err := tx.Exec("UPDATE pages SET "+strings.Join(sets, ", ")+where, args...)
 	if err != nil {
 		httpError(w, 500, err.Error())
@@ -849,6 +856,16 @@ func (s *Server) handleUpdatePage(w http.ResponseWriter, r *http.Request) {
 			// replacement. What was typed into it goes to the page history
 			// instead; out of the transaction first, there is one connection.
 			tx.Rollback()
+			if s.autosaveCatchingUp(r, id) && s.holdCatchingUp(id, requestUser(r), string(body.Content)) {
+				// An outside write is on its way to this editor's live
+				// document (docgen.go, door 1): what it typed is there, and
+				// it saves again once it hears the new generation. The body
+				// is held on the room in case a reset discards the live
+				// document first (holdCatchingUp).
+				httpErrorCode(w, 409, "doc_catching_up",
+					"an outside change is still reaching this editor; the page saves again once it has arrived")
+				return
+			}
 			s.keepRefusedCopy(id, requestUser(r), string(body.Content))
 			httpErrorCode(w, 409, "doc_replaced",
 				"this page was replaced since the editor loaded it, so this copy was kept in its history instead of saved; reload the page")
@@ -857,9 +874,28 @@ func (s *Server) handleUpdatePage(w http.ResponseWriter, r *http.Request) {
 		httpError(w, 404, "page not found")
 		return
 	}
+	// The pair for the open editors, read before the commit so it is this
+	// write's and not the next one's (outsideAfter).
+	var change outsideChange
+	if outside {
+		if change, err = outsideAfter(tx, id, before); err != nil {
+			httpError(w, 500, err.Error())
+			return
+		}
+	}
 	if err := tx.Commit(); err != nil {
 		httpError(w, 500, err.Error())
 		return
+	}
+	if guarded {
+		s.savedLive(id)
+	}
+	// Content writes from outside the editor (API/MCP) reach the open editors
+	// as a live change; the editor's own materialization passes
+	// ?materialize=1 and never comes here. Before reindexing, which can fail
+	// and return: a write that never reaches outsideWrite holds up the queue.
+	if outside {
+		s.outsideWrite(id, change)
 	}
 	// After the commit, never inside it: the server holds ONE database
 	// connection, and a write issued while the transaction is open deadlocks it.
@@ -872,11 +908,6 @@ func (s *Server) handleUpdatePage(w http.ResponseWriter, r *http.Request) {
 			httpError(w, 500, err.Error())
 			return
 		}
-	}
-	// Content writes from outside the editor (API/MCP) invalidate the live
-	// CRDT doc; the editor's own materialization passes ?materialize=1.
-	if len(body.Content) > 0 && !materialize {
-		s.resetYjsDoc(id)
 	}
 	// Snapshot a version-history entry on any content write (throttled inside).
 	if len(body.Content) > 0 {

@@ -115,11 +115,12 @@ func (s *Server) mcpRestoreRevision(u *user, pageID, revID string) (string, erro
 		VALUES (?, ?, ?, ?, ?, ?, ?)`, newID(), pageID, now(), u.ID, u.Name, curTitle, curContent); err != nil {
 		return "", err
 	}
-	if _, err := s.db.Exec(`UPDATE pages SET title = ?, content = ?, updated_at = ?, `+bumpDocGen+` WHERE id = ?`,
-		title, content, now(), pageID); err != nil {
+	change, _, err := s.replaceOutside(pageID, `UPDATE pages SET title = ?, content = ?, updated_at = ?, `+bumpDocGen+` WHERE id = ?`,
+		title, content, now(), pageID)
+	if err != nil {
 		return "", err
 	}
-	s.resetYjsDoc(pageID)
+	s.outsideWrite(pageID, change) // live to open editors (spec 030)
 	s.reindexPage(pageID)
 	s.pagesChanged()
 	return fmt.Sprintf("Restored page %s to revision %s (the previous state was saved as a new revision first, so this is reversible)", pageID, revID), nil
