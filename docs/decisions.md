@@ -7,6 +7,42 @@ entries are not edited away.
 
 ---
 
+## 2026-12-05 — The new version is built beside the current one, on main, behind a setting
+
+The move to shadcn, Tailwind and Plate (next entry) is months of work, and the
+owner wants the current nigari left as it is until the new version is fully
+working, and the build carried on the same way as nigari has been built.
+
+So: the new frontend lives in its own folder, `web-next/`, and goes into the
+same binary. The server serves it only when a setting is on (e.g.
+`NIGARI_NEXT=1`), on a test instance with a copy of the data; the real
+instance never turns it on. Server changes only add: the server reads both
+document formats, and the routes and MCP tools keep working for the current
+frontend. Every step is a spec, tasks, issues on the board and small pull
+requests to main, through the gate and the reviews, as now. While both exist,
+the gate, CI, the rule files and the checks cover both folders. The frontend
+and the server keep sharing the test cases in `server/testdata/`.
+
+The switch is its own small pull request at the end: the setting becomes the
+default and documents are converted with a backup. Then the old `web/` is
+removed, and `web-next/` is renamed to `web/` in a pull request that holds
+only the move and the paths (build, CI, gate, `.claude/` rules and settings,
+`AGENTS.md`, Spec Kit templates, two Go tests, `wiki/screenshots.json`,
+`.gitignore`), with a search for any `web-next` left over shown in it. Old
+specs and `docs/` keep their paths: they describe the past.
+
+Rejected: a long-lived branch (issues close and the board moves only on main,
+and the branch drifts from the bug fixes landing there into one large, risky
+merge); a separate repository (the specs, checks, CodeGraph, board and
+decision log would have to be set up again or drift apart); moving the
+current frontend aside to `web-legacy/` now and building in `web/` (the same
+rename, done today, on the version that is meant to stay untouched).
+
+Known cost: two frontends to maintain for a while; a bug fixed in one may need
+fixing in the other.
+
+---
+
 ## 2026-12-05 — nigari moves towards Notion's block model: Plate, shadcn and Tailwind, and a server that edits the live document
 
 Owner's decisions after research into Notion's "everything is a block" model
