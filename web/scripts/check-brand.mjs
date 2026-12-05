@@ -83,7 +83,7 @@ if (problems('self-test', mark).length) {
 }
 
 // Where a copy can live. Built output and installed packages are not copies.
-const ROOTS = ['server', 'web/src', 'web/public', 'web/index.html', 'desktop/src'];
+const ROOTS = ['server', 'web/src', 'web/public', 'web/index.html', 'desktop/src', 'web-next/src', 'web-next/public'];
 const SKIP = new Set(['node_modules', 'dist']);
 function* files(path) {
   if (statSync(join(repo, path)).isFile()) {
@@ -104,6 +104,8 @@ const EXPECTED = [
   'server/public.go',
   'server/desktop_auth.go',
   'desktop/src/connect.html',
+  // The second frontend's tab icon (spec 031).
+  'web-next/public/favicon.svg',
 ];
 
 const failures = [];

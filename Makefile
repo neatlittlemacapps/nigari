@@ -10,8 +10,12 @@ all: build
 # local build was "dev" in the browser and "1.6.8" on the server (#265).
 VERSION ?= $(shell git describe --tags --match 'v[0-9]*.[0-9]*.[0-9]*' 2>/dev/null || sed -n 's/^var Version = "\(.*\)"$$/v\1/p' server/backup.go)
 
+# web-next/ is the second frontend (spec 031), served only with NIGARI_NEXT=1.
+# It is built here too because main.go embeds web-next/dist: a build without it
+# would ship an empty second frontend.
 frontend:
 	cd web && (npm ci || npm install) && NIGARI_VERSION=$(VERSION) npm run build
+	cd web-next && (npm ci || npm install) && NIGARI_VERSION=$(VERSION) npm run build
 
 backend:
 	go mod tidy
@@ -22,5 +26,8 @@ backend:
 
 build: frontend backend
 
+# web-next/dist/.gitkeep is tracked so the embed pattern in main.go matches on
+# a fresh checkout; clean removes only the build output around it.
 clean:
-	rm -rf web/dist web/node_modules nigari
+	rm -rf web/dist web/node_modules web-next/node_modules nigari
+	find web-next/dist -mindepth 1 ! -name .gitkeep -delete 2>/dev/null || true

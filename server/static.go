@@ -7,6 +7,22 @@ import (
 	"strings"
 )
 
+// ServeFrontend makes "/" serve another frontend build in place of the one New
+// was given (spec 031: web-next/, only with NIGARI_NEXT=1). Call it before the
+// server listens: the field it sets is read without a lock by every request.
+//
+// It changes only what falls through to "/". Every server route is still
+// matched first, and New keeps reading index.html, lucide.json and
+// favicon.svg from the build it was given, so share pages, the print view and
+// MCP clients look the same whichever frontend a browser gets.
+func (s *Server) ServeFrontend(dist fs.FS) {
+	s.frontend = spaHandler(dist)
+}
+
+func (s *Server) serveFrontend(w http.ResponseWriter, r *http.Request) {
+	s.frontend.ServeHTTP(w, r)
+}
+
 // spaHandler serves the embedded frontend build and falls back to index.html
 // for client-side routes like /p/<id>.
 func spaHandler(dist fs.FS) http.Handler {

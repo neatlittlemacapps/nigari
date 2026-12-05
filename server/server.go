@@ -55,6 +55,9 @@ type Server struct {
 	clientMetadataTransport http.RoundTripper
 	clientMetadataRate      *rateLimiter
 	clientMetadataAll       *rateLimiter
+	// What "/" serves: the build New was given, or the one ServeFrontend
+	// set (static.go, spec 031).
+	frontend http.Handler
 }
 
 // Close stops background maintenance and releases the database. Call on
@@ -450,7 +453,8 @@ func New(dataDir string, dist fs.FS) (*Server, error) {
 		filesInner.ServeHTTP(w, r)
 	}))
 
-	m.Handle("/", spaHandler(dist))
+	s.frontend = spaHandler(dist)
+	m.HandleFunc("/", s.serveFrontend)
 	return s, nil
 }
 

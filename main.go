@@ -22,6 +22,13 @@ import (
 //go:embed all:web/dist
 var distFS embed.FS
 
+// The second frontend (spec 031), built beside web/ and served only with
+// NIGARI_NEXT=1. web-next/dist/.gitkeep keeps a checkout that has not built
+// it compilable; nextFrontend refuses the setting on such a binary.
+//
+//go:embed all:web-next/dist
+var nextFS embed.FS
+
 // The notices travel with the binary, not only with the repository. Somebody
 // who installs nigari with one command never sees GitHub, and "the notice
 // accompanies what you ship" is the one duty almost every licence here imposes.
@@ -109,6 +116,17 @@ func main() {
 	if err != nil {
 		log.Fatalf("startup: %v", err)
 	}
+	// After New: the server's own reads (share-page stylesheet, print icons,
+	// MCP logo) come from the current build whichever frontend "/" serves.
+	next, err := nextFrontend(server.Env("NEXT"), nextFS)
+	if err != nil {
+		log.Print(err)
+		os.Exit(2)
+	}
+	if next != nil {
+		srv.ServeFrontend(next)
+		log.Print("serving the new frontend (NIGARI_NEXT=1)")
+	}
 	srv.SetAddr(addr)
 	// A persistent Cloudflare tunnel enabled in the settings comes back up on
 	// its own after every restart — public access is part of the product.
@@ -177,6 +195,24 @@ func main() {
 		}
 		log.Print("stopped cleanly")
 	}
+}
+
+// nextFrontend decides which build "/" serves (spec 031). Only "1" turns the
+// second frontend on: a typo or "true" must never expose an unfinished
+// interface on a real instance. Turned on in a binary built without it, the
+// start stops with a sentence instead of serving an empty page.
+func nextFrontend(setting string, embedded fs.FS) (fs.FS, error) {
+	if setting != "1" {
+		return nil, nil
+	}
+	next, err := fs.Sub(embedded, "web-next/dist")
+	if err == nil {
+		_, err = fs.Stat(next, "index.html")
+	}
+	if err != nil {
+		return nil, errors.New("NIGARI_NEXT=1, but this binary was built without the new frontend (web-next/dist is empty). Build it with make build, or unset NIGARI_NEXT.")
+	}
+	return next, nil
 }
 
 // serveRefusal keeps a refused start reachable: the sentence goes to the log,

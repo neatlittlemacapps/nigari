@@ -70,7 +70,7 @@ fi
 # ---- Frontend, translations, wiki ------------------------------------------
 # check-wiki and check-parity read server/mcp.go and server.go too, so a server change that
 # renames a tool or a route has to pass it as well.
-if touches '^web/|^wiki/|^capabilities\.json$|^server/(mcp.*|server)\.go$|^specs/|^\.specify/'; then
+if touches '^web/|^web-next/|^wiki/|^capabilities\.json$|^server/(mcp.*|server)\.go$|^specs/|^\.specify/'; then
   if [[ ! -d web/node_modules ]]; then
     echo "gate: installing web dependencies (npm ci)…"
     if ! out="$(npm ci --prefix web --no-audit --no-fund 2>&1)"; then
@@ -79,6 +79,17 @@ if touches '^web/|^wiki/|^capabilities\.json$|^server/(mcp.*|server)\.go$|^specs
   fi
   if [[ -d web/node_modules ]] && ! out="$(npm run check --prefix web 2>&1)"; then
     report "npm run check failed:"; echo "$out" | grep -vE '^\s*(ok|note)\b' | tail -60 >&2
+  fi
+  # web-next/ is the second frontend (spec 031); it has its own dependencies
+  # and its own check, so a change to it is not covered by web's.
+  if [[ ! -d web-next/node_modules ]]; then
+    echo "gate: installing web-next dependencies (npm ci)…"
+    if ! out="$(npm ci --prefix web-next --no-audit --no-fund 2>&1)"; then
+      report "web-next npm ci failed:"; echo "$out" | tail -20 >&2
+    fi
+  fi
+  if [[ -d web-next/node_modules ]] && ! out="$(npm run check --prefix web-next 2>&1)"; then
+    report "web-next npm run check failed:"; echo "$out" | grep -vE '^\s*(ok|note)\b' | tail -60 >&2
   fi
   # The bundle cap needs a build, which the gate does not run (too slow to run
   # at every stop): it checks the web/dist that is there. CI builds and checks.

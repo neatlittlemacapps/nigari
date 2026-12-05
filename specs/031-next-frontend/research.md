@@ -6,7 +6,10 @@ Decisions this plan makes, with the options turned down.
 
 **Decision**: a second `//go:embed all:web-next/dist` in `main.go`, beside the
 current one, with `web-next/dist/.gitkeep` committed so a checkout that has not
-built it still compiles (the same trick `web/dist/.gitkeep` plays today).
+built it, but has built `web/`, still compiles. (The root `.gitignore` allows a
+`web/dist/.gitkeep`, but none is committed; the gate tests the root package
+only when `web/dist` exists.) Vite empties `dist` before each build, so
+`web-next/vite.config.ts` writes the file back after it.
 
 **Ignoring the build output**: `web-next/dist/*` (except `.gitkeep`) must be
 ignored, or every local build leaves untracked files and the gate's git check
