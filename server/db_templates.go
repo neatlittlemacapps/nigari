@@ -71,6 +71,11 @@ func (s *Server) addDatabaseTemplate(userID, collectionID, title, fromPageID str
 		return "", fmt.Errorf("not a database")
 	}
 	title = strings.TrimSpace(title)
+	// Before the snapshot branch: a template copied from a page skipped the
+	// check, on both doors (#730).
+	if err := checkTitle(title); err != nil {
+		return "", err
+	}
 	if fromPageID != "" {
 		// A snapshot of a page from another workspace would carry its content
 		// across a boundary nobody asked to cross.
@@ -81,9 +86,6 @@ func (s *Server) addDatabaseTemplate(userID, collectionID, title, fromPageID str
 	}
 	if title == "" {
 		title = "New template"
-	}
-	if len([]rune(title)) > maxTitleLen {
-		return "", fmt.Errorf("title is too long")
 	}
 	id := newID()
 	ts := now()
@@ -194,8 +196,8 @@ func (s *Server) handleRowFromTemplate(w http.ResponseWriter, r *http.Request) {
 		httpError(w, 400, "invalid JSON")
 		return
 	}
-	if len([]rune(body.Title)) > maxTitleLen {
-		httpError(w, 400, "title is too long")
+	if err := checkTitle(body.Title); err != nil {
+		httpError(w, 400, err.Error())
 		return
 	}
 	embedFilters, err := viewFiltersOf(body.ViewID, body.ViewFilters)

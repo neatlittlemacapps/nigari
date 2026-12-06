@@ -49,9 +49,9 @@ re-measures when the column gets narrower (a collapsed sidebar, a smaller
 window). Pressing **Enter** in the title does not insert a line break; it jumps
 the cursor into the body.
 
-The limit is 2000 characters in the browser and over the REST API: a longer
-title is refused rather than truncated. An agent writing over MCP is not held to
-it. See [Limits](#limits).
+The limit is 2000 characters, in the browser, over the REST API and for an
+agent over MCP alike: a longer title is refused rather than truncated. See
+[Limits](#limits).
 
 Editing the title saves after half a second of quiet, and the breadcrumb at the
 top of the screen follows along as you type. If a save fails you get the notice
@@ -108,8 +108,8 @@ the **Description** button under the title, or from the ⋯ menu with
 placeholder is *Add a description…*, and an empty one disappears again when you
 click away.
 
-In the browser and over the REST API it is capped at 2000 characters, and
-anything longer is trimmed on save. It is shown to readers who cannot edit as
+It is capped at 2000 characters, in the browser, over the REST API and over
+MCP alike, and anything longer is trimmed on save. It is shown to readers who cannot edit as
 plain text. The description is also the subtitle of the page's row in the
 [Library](library.md), where a page without one falls back to the first line of
 its body instead.
@@ -524,8 +524,8 @@ The REST equivalents are `/api/pages`, `/api/pages/{id}`,
 
 | Thing | Limit |
 | --- | --- |
-| Title | 2000 characters in the browser and over the REST API; longer is refused. Not enforced on the MCP path |
-| Description | 2000 characters in the browser and over the REST API; longer is trimmed on save. Not enforced on the MCP path |
+| Title | 2000 characters in the browser, over the REST API and over MCP; longer is refused |
+| Description | 2000 characters in the browser, over the REST API and over MCP; longer is trimmed on save |
 | Tags per page | 30 |
 | Tag length | 40 characters |
 | Tag colours | Default plus nine named colours |

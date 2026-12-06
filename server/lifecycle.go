@@ -243,8 +243,8 @@ func (s *Server) handleImport(w http.ResponseWriter, r *http.Request) {
 		httpError(w, 400, "invalid JSON")
 		return
 	}
-	if len([]rune(body.Title)) > maxTitleLen {
-		httpError(w, 400, "title is too long")
+	if err := checkTitle(body.Title); err != nil {
+		httpError(w, 400, err.Error())
 		return
 	}
 	// Parent (if any) must be writable; a root import lands in the user's

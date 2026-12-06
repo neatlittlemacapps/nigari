@@ -30,6 +30,9 @@ func (s *Server) mcpUpdatePageMeta(pageID, title, icon, cover, description, visi
 		changed = append(changed, label)
 	}
 	if title != "" {
+		if err := checkTitle(title); err != nil {
+			return "", err
+		}
 		add("title", title, "title")
 	}
 	if icon != "" {
@@ -49,7 +52,7 @@ func (s *Server) mcpUpdatePageMeta(pageID, title, icon, cover, description, visi
 		add("cover", cover, "cover")
 	}
 	if description != "" {
-		add("description", description, "description")
+		add("description", trimDescription(description), "description")
 	}
 	if visibility != "" {
 		if visibility != "workspace" && visibility != "private" {
