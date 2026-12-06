@@ -3,5 +3,6 @@
 # platform, the frontend is built inside the image, and history is not needed.
 **/node_modules
 web/dist
+web-next/dist
 .git
 desktop/out

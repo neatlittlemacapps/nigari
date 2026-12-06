@@ -21,6 +21,11 @@ COPY . /src
 # Same VERSION the backend is stamped with, so the two never disagree and the
 # "reload" banner only fires after an actual deploy.
 RUN NIGARI_VERSION=${VERSION} npm run build
+# The second frontend (spec 031) is embedded too (main.go), so the image builds
+# it from the same checkout and the same VERSION.
+WORKDIR /src/web-next
+RUN npm ci || npm install
+RUN NIGARI_VERSION=${VERSION} npm run build
 
 # --- Backend build (cross-compiled to the requested target arch) ---
 FROM --platform=$BUILDPLATFORM golang:1.27-alpine AS build
@@ -32,6 +37,7 @@ COPY go.mod go.sum* ./
 RUN go mod download || true
 COPY . .
 COPY --from=web /src/web/dist ./web/dist
+COPY --from=web /src/web-next/dist ./web-next/dist
 # CGO off + pure-Go SQLite ⇒ a fully static binary, and building on the native
 # builder while targeting $TARGETARCH avoids slow QEMU emulation of the compiler.
 RUN go mod tidy && CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} \

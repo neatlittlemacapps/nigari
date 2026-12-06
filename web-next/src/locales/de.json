@@ -1,0 +1,17 @@
+{
+  "2FA code (6 digits)": "2FA-Code (6-stellig)",
+  "Email": "E-Mail",
+  "New version": "Neue Version",
+  "Password": "Passwort",
+  "Please enter the 6-digit code from your authenticator app.": "Bitte den 6-stelligen Code aus deiner Authenticator-App eingeben.",
+  "Sign in": "Anmelden",
+  "Sign out": "Abmelden",
+  "Signed in as {name}": "Angemeldet als {name}",
+  "Something went wrong. Try again.": "Etwas ist schiefgelaufen. Versuch es noch einmal.",
+  "This account has been deactivated. Talk to an admin.": "Dieses Konto wurde stillgelegt. Wende dich an einen Admin.",
+  "This instance is not set up yet. Start it without NIGARI_NEXT, set it up, then start it with the setting again.": "Diese Instanz ist noch nicht eingerichtet. Starte sie ohne NIGARI_NEXT, richte sie ein und starte sie dann wieder mit der Einstellung.",
+  "Too many sign-in attempts. Wait a minute, then try again.": "Zu viele Anmeldeversuche. Warte eine Minute und versuch es dann noch einmal.",
+  "Version {version}": "Version {version}",
+  "Wrong code. Try again.": "Falscher Code. Nochmal versuchen.",
+  "Wrong email or wrong password.": "Falsche E-Mail oder falsches Passwort."
+}

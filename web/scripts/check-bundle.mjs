@@ -18,7 +18,7 @@ import { gzipSync } from 'node:zlib';
 
 const web = join(dirname(fileURLToPath(import.meta.url)), '..');
 const assets = join(web, 'dist/assets');
-const { bundleGzip } = JSON.parse(readFileSync(join(web, 'tokens/budgets.json'), 'utf8'));
+const { bundleGzip, nextBundleGzip } = JSON.parse(readFileSync(join(web, 'tokens/budgets.json'), 'utf8'));
 
 let files;
 try {
@@ -44,3 +44,25 @@ if (gz > bundleGzip) {
   process.exit(1);
 }
 console.log(`  bundle: main chunk ${raw.length.toLocaleString('en')} B, ${gz.toLocaleString('en')} B gzip, ${kb(bundleGzip - gz)} under the cap`); // i18n-ok: build output
+
+// The second frontend (web-next/, spec 031) gets the same kind of cap, but its
+// own (nextBundleGzip in budgets.json, with its measurement): it is a separate
+// bundle with a separate baseline. A checkout may not have built it, so a
+// missing folder is a note, not a failure.
+const nextAssets = join(web, '../web-next/dist/assets');
+let nextFiles = [];
+try {
+  nextFiles = readdirSync(nextAssets).filter((f) => /^index-.*\.js$/.test(f));
+} catch {
+  console.log('  bundle (web-next): web-next/dist/assets not built, skipped'); // i18n-ok: build output
+}
+if (nextFiles.length) {
+  const nextMain = nextFiles.map((f) => join(nextAssets, f)).sort((a, b) => statSync(b).size - statSync(a).size)[0];
+  const nextRaw = readFileSync(nextMain);
+  const nextGz = gzipSync(nextRaw, { level: 9 }).length;
+  if (nextGz > nextBundleGzip) {
+    console.error(`bundle (web-next): main chunk is ${nextGz.toLocaleString('en')} B gzip (${kb(nextGz)}), over its cap of ${nextBundleGzip.toLocaleString('en')} B.`); // i18n-ok: build output
+    process.exit(1);
+  }
+  console.log(`  bundle (web-next): main chunk ${nextRaw.length.toLocaleString('en')} B, ${nextGz.toLocaleString('en')} B gzip, ${kb(nextBundleGzip - nextGz)} under the cap`); // i18n-ok: build output
+}

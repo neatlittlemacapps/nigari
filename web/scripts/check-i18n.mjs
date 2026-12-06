@@ -2,6 +2,7 @@
 // text conversion has got.
 //
 //   node scripts/check-i18n.mjs
+//   node scripts/check-i18n.mjs --dir ../web-next/src
 //
 // The point of this file is that neither rule survives on good intentions. The
 // other German-first project this codebase learned from rotted exactly here:
@@ -19,7 +20,15 @@ import { join, relative, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const src = join(here, '../src');
+// --dir names another frontend's source folder, relative to this script
+// (spec 031): while web-next/ is built beside web/, its strings answer to the
+// same rules, and one check is the only way the two cannot drift apart.
+const dirArg = process.argv.indexOf('--dir');
+if (dirArg > 0 && !process.argv[dirArg + 1]) {
+  console.error('check-i18n: --dir needs a folder, e.g. --dir ../../web-next/src');
+  process.exit(2);
+}
+const src = dirArg > 0 ? join(here, process.argv[dirArg + 1]) : join(here, '../src');
 
 // format.ts is the one place allowed to touch Intl and build Dates from
 // strings; i18n.ts drives it. Everything else asks them.
@@ -114,7 +123,7 @@ function blankComments(text) {
 for (const file of files) {
   const name = file.split('/').pop();
   if (FORMAT_OWNERS.has(name)) continue;
-  const rel = relative(join(here, '..'), file);
+  const rel = relative(join(src, '..'), file);
   const lines = readFileSync(file, 'utf8').split('\n');
 
   lines.forEach((line, i) => {
@@ -196,7 +205,7 @@ const unwrappedSample = [];
 const allBare = [];
 
 for (const file of files) {
-  const rel = relative(join(here, '..'), file);
+  const rel = relative(join(src, '..'), file);
   const text = readFileSync(file, 'utf8');
   // Strip comments before collecting keys: i18n.ts documents t() with an
   // example, and an example is not a string the app ships.
@@ -341,7 +350,7 @@ const germanLines = [];
         // locales/ IS the German — that is the entire point of it.
         if (name !== 'locales') stack.push(p);
       } else if (/\.(tsx?|css)$/.test(p) && !SKIP.has(name)) {
-        const rel = relative(join(here, '..'), p);
+        const rel = relative(join(src, '..'), p);
         readFileSync(p, 'utf8')
           .split('\n')
           .forEach((line, i) => {
@@ -397,7 +406,7 @@ const germanStrings = [];
       if (statSync(p2).isDirectory()) {
         if (name !== 'locales') stack.push(p2);
       } else if (/\.tsx?$/.test(p2) && !SKIP.has(name)) {
-        const rel = relative(join(here, '..'), p2);
+        const rel = relative(join(src, '..'), p2);
         readFileSync(p2, 'utf8')
           .split('\n')
           .forEach((line, i) => {
@@ -497,6 +506,7 @@ if (missingFor > 0) {
 
 // ---- output ----
 
+console.log(`  ${relative(join(here, '../..'), src)}`);
 console.log('  Formatting confined to format.ts');
 if (errors.length === 0) console.log('    ok   no stray Intl, toLocale, locale tag or localeCompare');
 for (const e of errors) console.log(`    FAIL ${e}`);
