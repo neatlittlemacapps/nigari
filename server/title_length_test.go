@@ -148,3 +148,25 @@ func TestDescriptionIsTrimmedOnBothDoors(t *testing.T) {
 		}
 	}
 }
+
+// create_rows refuses an empty title before it makes any row (#730 review).
+// The check sat in the insert loop, so a batch with an empty second row made
+// the first and then answered "nothing was created".
+func TestCreateRowsRefusesAnEmptyTitleBeforeAnyRow(t *testing.T) {
+	s := testServer(t)
+	uid, _ := signedIn(t, s, "rows@example.test")
+	u := &user{ID: uid, Name: "Test"}
+	ws := s.firstWorkspaceOf(t, uid)
+	db := s.makeCollection(t, ws, uid, "Tasks", `[]`)
+
+	b, _ := json.Marshal(map[string]any{"page_id": db, "rows": []map[string]any{{"title": "First"}, {"title": "  "}}})
+	_, err := callTool(t, s, u, "create_rows", string(b))
+	if err == nil || !strings.Contains(err.Error(), "row 2 is empty") {
+		t.Fatalf("want the empty second row refused, got %v", err)
+	}
+	var n int
+	s.db.QueryRow(`SELECT COUNT(*) FROM pages WHERE parent_id = ?`, db).Scan(&n)
+	if n != 0 {
+		t.Errorf("%d row(s) were made before the refusal that says nothing was created", n)
+	}
+}

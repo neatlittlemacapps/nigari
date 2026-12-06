@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -125,12 +126,17 @@ func isMCPTool(name string) bool {
 
 // viewIDHint describes view_id on create_page and create_rows (spec 005).
 // The place arguments of create_page and update_page (spec 022).
-// titleHint tells an agent the limit checkTitle holds every door to (#730),
-// so a long title is shortened before the call, not after a refusal.
-const titleHint = "At most 2000 characters; a longer title is refused."
-
 const placeAfterHint = "Optional id of a sibling (a page with the same parent; for a row, another row of the same database) to put this page just after. For a database this sets the rows' order, which every view without a sort shows. Not together with before."
 const placeBeforeHint = "Optional id of a sibling to put this page just before. Not together with after."
+
+// titleHint and descHint tell an agent the limits checkTitle and
+// trimDescription hold every door to (#730, #1241), so a long title is
+// shortened before the call, not after a refusal, and a long description is
+// not cut without the agent knowing. Built from the limits, not copied.
+var (
+	titleHint = "At most " + strconv.Itoa(maxTitleLen) + " characters; a longer title is refused."
+	descHint  = "At most " + strconv.Itoa(maxDescLen) + " characters; anything longer is cut off when it is saved."
+)
 
 const viewIDHint = "The view the row is made in (call get_collection for view ids). The row gets every value that view's filters pin to a single answer (Status is To do → Status = To do), with properties you pass winning over them, and the answer says whether the row matches the view: one that does not will not show there. Only for rows of a database; a view of another database is refused and nothing is created. With embed, view_id names a view of that embed instead."
 
@@ -191,7 +197,7 @@ var mcpTools = []map[string]any{
 				"after":        map[string]any{"type": "string", "description": placeAfterHint},
 				"before":       map[string]any{"type": "string", "description": placeBeforeHint},
 				"cover":        map[string]any{"type": "string", "description": coverHint},
-				"description":  map[string]any{"type": "string", "description": "Optional one-line summary, shown under the title."},
+				"description":  map[string]any{"type": "string", "description": "Optional one-line summary, shown under the title. " + descHint},
 				"tags":         map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "Optional tags. Call list with kind=\"tags\" first and reuse what exists instead of inventing near-duplicates."},
 				"view_id":      map[string]any{"type": "string", "description": viewIDHint},
 				"embed":        embedArgSchema,
@@ -212,7 +218,7 @@ var mcpTools = []map[string]any{
 				"title":        map[string]any{"type": "string", "description": titleHint},
 				"icon":         map[string]any{"type": "string", "description": "Emoji, \"lucide:Name\", \"mdi:Name\" or an image URL"},
 				"cover":        map[string]any{"type": "string", "description": "Image URL or \"gradient:linear-gradient(...)\""},
-				"description":  map[string]any{"type": "string"},
+				"description":  map[string]any{"type": "string", "description": descHint},
 				"visibility":   map[string]any{"type": "string", "description": "\"workspace\" (everyone in the workspace) or \"private\" (only you)"},
 				"tags":         map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "Replaces all tags on the page"},
 				"parent_id":    map[string]any{"type": "string", "description": "Move under this page. Pass \"\" to move it to the top level."},
@@ -245,7 +251,7 @@ var mcpTools = []map[string]any{
 				"action":       map[string]any{"type": "string", "description": "list | add | rename | remove (default list)"},
 				"database_id":  map[string]any{"type": "string"},
 				"template_id":  map[string]any{"type": "string", "description": "rename and remove: which template"},
-				"title":        map[string]any{"type": "string", "description": "add: the template's title; rename: its new title"},
+				"title":        map[string]any{"type": "string", "description": "add: the template's title; rename: its new title. " + titleHint},
 				"from_page_id": map[string]any{"type": "string", "description": "add: snapshot this page (same workspace) instead of making an empty template"},
 			},
 			"required": []string{"database_id"}},

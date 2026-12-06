@@ -987,10 +987,15 @@ func (s *Server) mcpCreateRows(u *user, pageID string, rows json.RawMessage, vie
 	var pos float64
 	s.db.QueryRow(`SELECT COALESCE(MAX(position), 0) + 1 FROM pages WHERE parent_id = ?`, pageID).Scan(&pos)
 
-	// Every row's Files & media values are checked before the first row is
-	// made, so a refused file leaves no half-created rows behind (spec 028, D2).
-	// set_properties checks them again per row; this pass is about the order.
+	// Every row's title and Files & media values are checked before the first
+	// row is made, so a refused row leaves no half-created rows behind (spec
+	// 028, D2; #730). The empty-title check sat in the insert loop and said
+	// "nothing was created" after earlier rows had been. set_properties checks
+	// files again per row; this pass is about the order.
 	for i, r := range list {
+		if strings.TrimSpace(r.Title) == "" {
+			return "", fmt.Errorf("every row needs a title (row %d is empty) — nothing was created", i+1)
+		}
 		if err := checkTitle(r.Title); err != nil {
 			return "", fmt.Errorf("row %d: %w — nothing was created", i+1, err)
 		}
@@ -1005,9 +1010,6 @@ func (s *Server) mcpCreateRows(u *user, pageID string, rows json.RawMessage, vie
 	ids := []string{}
 	notMatching := []string{}
 	for _, r := range list {
-		if strings.TrimSpace(r.Title) == "" {
-			return "", fmt.Errorf("every row needs a title (row %d is empty) — nothing was created", len(ids)+1)
-		}
 		id := newID()
 		ts := now()
 		if _, err := s.db.Exec(`INSERT INTO pages (id, parent_id, title, icon, content, position, created_at, updated_at, workspace_id, owner_id, visibility) VALUES (?, ?, ?, ?, '[]', ?, ?, ?, ?, ?, 'workspace')`,
