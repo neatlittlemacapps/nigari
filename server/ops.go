@@ -17,6 +17,7 @@ import (
 
 const (
 	maxTitleLen   = 2000
+	maxDescLen    = 2000
 	maxCommentLen = 10000
 )
 
@@ -35,6 +36,17 @@ func checkTitle(title string) error {
 		return errTitleTooLong
 	}
 	return nil
+}
+
+// trimDescription is the one cap a page's description passes before it is
+// stored, on both doors. Trimmed, not refused, as the browser always did: the
+// description is a line under the title, and its end is the part that matters
+// least. The MCP path stored any length (found with #730).
+func trimDescription(d string) string {
+	if r := []rune(d); len(r) > maxDescLen {
+		return string(r[:maxDescLen])
+	}
+	return d
 }
 
 // clientIP extracts the caller's IP. Proxy headers (X-Forwarded-For /

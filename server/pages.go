@@ -310,8 +310,8 @@ func (s *Server) handleCreatePage(w http.ResponseWriter, r *http.Request) {
 		writePlaceError(w, errPlaceSide)
 		return
 	}
-	if len([]rune(body.Title)) > maxTitleLen {
-		httpError(w, 400, "title is too long")
+	if err := checkTitle(body.Title); err != nil {
+		httpError(w, 400, err.Error())
 		return
 	}
 	if body.Type != "collection" {
@@ -620,8 +620,8 @@ func (s *Server) handleUpdatePage(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if body.Title != nil {
-		if len([]rune(*body.Title)) > maxTitleLen {
-			httpError(w, 400, "title is too long")
+		if err := checkTitle(*body.Title); err != nil {
+			httpError(w, 400, err.Error())
 			return
 		}
 		sets = append(sets, "title = ?")
@@ -658,10 +658,7 @@ func (s *Server) handleUpdatePage(w http.ResponseWriter, r *http.Request) {
 		metaChanged = true
 	}
 	if body.Description != nil {
-		d := *body.Description
-		if len([]rune(d)) > 2000 {
-			d = string([]rune(d)[:2000])
-		}
+		d := trimDescription(*body.Description)
 		sets = append(sets, "description = ?")
 		args = append(args, d)
 		metaChanged = true

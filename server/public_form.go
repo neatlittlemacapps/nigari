@@ -203,8 +203,8 @@ func (s *Server) handlePublicFormSubmit(w http.ResponseWriter, r *http.Request) 
 		httpError(w, 400, "title is required")
 		return
 	}
-	if len([]rune(title)) > maxTitleLen {
-		httpError(w, 400, "title is too long")
+	if err := checkTitle(title); err != nil {
+		httpError(w, 400, err.Error())
 		return
 	}
 	var schemaJSON, ownerID, wsID string

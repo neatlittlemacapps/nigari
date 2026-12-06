@@ -259,6 +259,9 @@ func (s *Server) mcpCreateDatabase(u *user, title, parentID, wsID string, schema
 	if title == "" {
 		return "", fmt.Errorf("title is required")
 	}
+	if err := checkTitle(title); err != nil {
+		return "", err
+	}
 	schemaStr := defaultSchema
 	if len(schema) > 0 {
 		if !json.Valid(schema) {

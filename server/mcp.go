@@ -125,6 +125,10 @@ func isMCPTool(name string) bool {
 
 // viewIDHint describes view_id on create_page and create_rows (spec 005).
 // The place arguments of create_page and update_page (spec 022).
+// titleHint tells an agent the limit checkTitle holds every door to (#730),
+// so a long title is shortened before the call, not after a refusal.
+const titleHint = "At most 2000 characters; a longer title is refused."
+
 const placeAfterHint = "Optional id of a sibling (a page with the same parent; for a row, another row of the same database) to put this page just after. For a database this sets the rows' order, which every view without a sort shows. Not together with before."
 const placeBeforeHint = "Optional id of a sibling to put this page just before. Not together with after."
 
@@ -177,7 +181,7 @@ var mcpTools = []map[string]any{
 			"nobody goes back to finish.",
 		"inputSchema": map[string]any{"type": "object",
 			"properties": map[string]any{
-				"title":        map[string]any{"type": "string"},
+				"title":        map[string]any{"type": "string", "description": titleHint},
 				"template_id":  map[string]any{"type": "string", "description": "Build the page from a template instead of from scratch — call list with kind=\"templates\" for the ids. Only title applies alongside it. A template of a database (list with kind=\"templates\" and database_id) makes a ROW in that database, and then properties apply on top as well; parent_id may be left out."},
 				"parent_id":    map[string]any{"type": "string", "description": "Optional parent page id. Pass a database id to create a ROW in that database."},
 				"workspace_id": map[string]any{"type": "string", "description": "Which workspace to create in when there is no parent_id. Call list with kind=\"workspaces\" first — without this the page lands in your first workspace, which may not be the one you mean."},
@@ -205,7 +209,7 @@ var mcpTools = []map[string]any{
 		"inputSchema": map[string]any{"type": "object",
 			"properties": map[string]any{
 				"page_id":      map[string]any{"type": "string"},
-				"title":        map[string]any{"type": "string"},
+				"title":        map[string]any{"type": "string", "description": titleHint},
 				"icon":         map[string]any{"type": "string", "description": "Emoji, \"lucide:Name\", \"mdi:Name\" or an image URL"},
 				"cover":        map[string]any{"type": "string", "description": "Image URL or \"gradient:linear-gradient(...)\""},
 				"description":  map[string]any{"type": "string"},
@@ -297,7 +301,7 @@ var mcpTools = []map[string]any{
 		"description": "Create a new database (collection) page with a property schema. schema is an array of {id,name,type,...} property definitions (types: " + propTypeList() + "). A status is a select whose options each sit in one of three groups, todo, in_progress or complete: give each option a group, or leave them all out and they are placed by name (Done, Closed, Cancelled… complete; In progress, Doing, Review… in_progress; the rest todo) with an empty group filled by a default option. Every group needs at least one option. If omitted, a default Status board is created: its Status is a status with options todo (To do), doing (In progress) and done (Done).",
 		"inputSchema": map[string]any{"type": "object",
 			"properties": map[string]any{
-				"title":        map[string]any{"type": "string"},
+				"title":        map[string]any{"type": "string", "description": titleHint},
 				"parent_id":    map[string]any{"type": "string", "description": "Optional parent page id"},
 				"schema":       map[string]any{"type": "array", "description": "Property definitions. Options may be plain strings: [{\"name\":\"Status\",\"type\":\"select\",\"options\":[\"To do\",\"Done\"]}]. Each may carry pageVisibility, as in update_schema."},
 				"properties":   map[string]any{"type": "array", "description": "Alias for schema — same shape."},
@@ -350,7 +354,7 @@ var mcpTools = []map[string]any{
 					// a client that shows the schema and hides the prose is common,
 					// and the flat guess silently produced empty rows.
 					"properties": map[string]any{
-						"title":      map[string]any{"type": "string"},
+						"title":      map[string]any{"type": "string", "description": titleHint},
 						"icon":       map[string]any{"type": "string"},
 						"properties": map[string]any{"type": "object", "description": "Property values by property id — NOT beside title"},
 					},
@@ -1058,6 +1062,9 @@ func (s *Server) mcpCallAsk(u *user, name string, rawArgs json.RawMessage, publi
 			}
 			if strings.TrimSpace(args.Title) == "" {
 				return "", fmt.Errorf("title is required")
+			}
+			if err := checkTitle(args.Title); err != nil {
+				return "", err
 			}
 			if (args.ViewID != "" || args.Embed != nil) && parentID == "" {
 				return "", fmt.Errorf("view_id applies to a row of a database: pass the database as parent_id")

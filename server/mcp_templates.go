@@ -72,6 +72,9 @@ func (s *Server) mcpListTemplates(u *user, databaseID string) (string, error) {
 // mcpCreateFromTemplate instantiates a template in its source workspace.
 // The destination must be writable; duplicatePage enforces this for all callers.
 func (s *Server) mcpCreateFromTemplate(u *user, templateID, title, parentID string, props json.RawMessage, viewID string, embed *embedRef) (string, error) {
+	if err := checkTitle(title); err != nil {
+		return "", err
+	}
 	if templateID == "" {
 		return "", fmt.Errorf("template_id is required — call list with kind=\"templates\" for the ids")
 	}

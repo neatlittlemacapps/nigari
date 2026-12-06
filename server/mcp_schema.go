@@ -991,6 +991,9 @@ func (s *Server) mcpCreateRows(u *user, pageID string, rows json.RawMessage, vie
 	// made, so a refused file leaves no half-created rows behind (spec 028, D2).
 	// set_properties checks them again per row; this pass is about the order.
 	for i, r := range list {
+		if err := checkTitle(r.Title); err != nil {
+			return "", fmt.Errorf("row %d: %w — nothing was created", i+1, err)
+		}
 		var props map[string]json.RawMessage
 		if len(r.Properties) > 0 && json.Unmarshal(r.Properties, &props) == nil {
 			if err := s.checkFilesProps(pageID, ws, props); err != nil {
