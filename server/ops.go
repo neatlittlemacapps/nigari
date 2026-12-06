@@ -1,12 +1,14 @@
 package server
 
 import (
+	"errors"
 	"net"
 	"net/http"
 	"os"
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 // Operational hardening (Welle 14): login brute-force throttling, a background
@@ -17,6 +19,23 @@ const (
 	maxTitleLen   = 2000
 	maxCommentLen = 10000
 )
+
+// errTitleTooLong is checkTitle's refusal.
+var errTitleTooLong = errors.New("title is too long: a page title is limited to " + strconv.Itoa(maxTitleLen) + " characters")
+
+// checkTitle is the one length check a page title passes before it is stored,
+// by the REST routes and the MCP tools alike: creating a page, a row, a
+// database or a template, and renaming one. The REST side had it and MCP did
+// not, so an agent could store a title of any length that then showed in the
+// sidebar, in search and in every page list (#730, as #645 was for comments).
+// Imports that take a title from a file name or a feed shorten it instead
+// (import_zip.go, ingest.go): nobody typed it, so refusing helps no one.
+func checkTitle(title string) error {
+	if utf8.RuneCountInString(title) > maxTitleLen {
+		return errTitleTooLong
+	}
+	return nil
+}
 
 // clientIP extracts the caller's IP. Proxy headers (X-Forwarded-For /
 // X-Real-Ip) are only honored when the admin enabled "trust_proxy" or set
