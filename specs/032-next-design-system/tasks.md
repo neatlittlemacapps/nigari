@@ -12,7 +12,7 @@ tokens, and the shell's layout does not change (mockups only when risky).
 mutation-checked; `web/tests/next-frontend.mjs` extended; the catalogue test
 on `web-next/catalog/`.
 
-**Issues**: none yet
+**Issues**: parent #1208; tasks T001–T024 are #1245–#1268
 
 **Delivery**: one pull request (plan, "Pull requests").
 
