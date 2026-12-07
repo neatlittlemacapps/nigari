@@ -28,6 +28,12 @@
 // <textarea>, and role="dialog" (use the component). style is refused
 // everywhere, ui/ included: nothing needs it yet, and a style is a literal.
 //
+// And every component in src/ui/ is shown and described: the catalogue
+// (catalog/main.tsx) imports it, so its states are drawn, photographed and
+// run through axe (web/tests/catalog.mjs), and src/ui/README.md has an entry
+// (`## Name`) saying what it is for. A component without them is one nobody
+// checked in dark or read the rules of.
+//
 // Classes are read where they are written: className attributes (every string
 // inside the expression), and cva() calls: its base classes, the values of its
 // `variants`, and the `class` of each compound variant (the other keys there,
@@ -248,6 +254,25 @@ async function scan(dirs, base) {
   return { findings: [...new Set(findings)], classes: unique.length };
 }
 
+// Each src/ui/<Name>.tsx needs an import in catalog/main.tsx and a `## Name`
+// heading in src/ui/README.md.
+function coverage(base) {
+  const ui = join(base, 'src/ui');
+  if (!existsSync(ui)) return [];
+  const read = (p) => (existsSync(join(base, p)) ? readFileSync(join(base, p), 'utf8') : '');
+  const catalog = read('catalog/main.tsx');
+  const readme = read('src/ui/README.md');
+  const findings = [];
+  for (const file of readdirSync(ui).filter((f) => f.endsWith('.tsx')).sort()) {
+    const name = file.slice(0, -4);
+    if (!new RegExp(`from '\\.\\./src/ui/${name}'`).test(catalog)) {
+      findings.push(`src/ui/${file}: not in the catalogue: import it in catalog/main.tsx and show every state in a [data-section]`);
+    }
+    if (!new RegExp(`^## ${name}$`, 'm').test(readme)) findings.push(`src/ui/${file}: no entry in src/ui/README.md (a \`## ${name}\` heading)`);
+  }
+  return findings;
+}
+
 // ---- self-test ------------------------------------------------------------------
 
 // Each case is a file put into a scratch src/ (or src/ui/) and what the check
@@ -310,20 +335,48 @@ async function selfTest() {
       rmSync(dir, { recursive: true, force: true });
     }
   }
+  // The catalogue and README rule, on a component with neither, with each
+  // alone, and with both.
+  const component = 'export const Thing = () => <span className="text-sm" />;';
+  const listed = "import { Thing } from '../src/ui/Thing';";
+  const COVERAGE = [
+    [{}, [/not in the catalogue/, /no entry in src\/ui\/README\.md/]],
+    [{ 'catalog/main.tsx': listed }, [/no entry in src\/ui\/README\.md/]],
+    [{ 'src/ui/README.md': '# ui\n\n## Thing\n' }, [/not in the catalogue/]],
+    [{ 'catalog/main.tsx': listed, 'src/ui/README.md': '# ui\n\n## Thing\n' }, []],
+  ];
+  for (const [extra, expect] of COVERAGE) {
+    const dir = mkdtempSync(join(tmpdir(), 'nigari-check-ui-'));
+    try {
+      for (const [path, source] of Object.entries({ 'src/ui/Thing.tsx': component, ...extra })) {
+        mkdirSync(join(dir, dirname(path)), { recursive: true });
+        writeFileSync(join(dir, path), source);
+      }
+      const findings = coverage(dir);
+      const what = Object.keys(extra).join(' and ') || 'neither';
+      if (findings.length !== expect.length || !expect.every((re) => findings.some((f) => re.test(f)))) {
+        failures.push(`a component with ${what}: expected ${expect.join(', ') || 'no finding'}, got: ${findings.join('; ') || 'nothing'}`);
+      }
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
   if (failures.length) {
     console.error(`check-ui self-test: ${failures.length} case(s) went the wrong way\n  ` + failures.join('\n  '));
     process.exit(1);
   }
-  console.log(`  check-ui self-test: ${CASES.length - 1} refusals and one pass, as expected`);
+  console.log(`  check-ui self-test: ${CASES.length - 1} refusals and one pass, and the catalogue/README rule both ways, as expected`);
 }
 
 if (process.argv.includes('--self-test')) {
   await selfTest();
 } else {
-  const { findings, classes } = await scan([join(root, 'src'), join(root, 'catalog')], root);
+  const scanned = await scan([join(root, 'src'), join(root, 'catalog')], root);
+  const findings = [...scanned.findings, ...coverage(root)];
+  const { classes } = scanned;
   if (findings.length) {
     console.error(`check-ui: ${findings.length} problem(s) (spec 032; rules in src/ui/README.md)\n  ` + findings.join('\n  '));
     process.exit(1);
   }
-  console.log(`  check-ui: ${classes} classes, every one a token; no component restyled, no raw control`);
+  console.log(`  check-ui: ${classes} classes, every one a token; no component restyled, no raw control; every component catalogued and described`);
 }

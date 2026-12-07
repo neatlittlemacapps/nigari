@@ -4,7 +4,7 @@ import { once } from 'node:events';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { createServer } from 'node:net';
-import { dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { AxeBuilder } from '@axe-core/playwright';
@@ -42,9 +42,18 @@ import { eventually } from './fixture.mjs';
 // (CATALOG_WEB=<base>/web), then compares the pull request's against it.
 // CATALOG_BASELINES says where the reference lives (default: a temp dir).
 // CATALOG_SHOTS_ONLY=1 takes the shots and skips axe and the keyboard.
+//
+// The new frontend has a catalogue of its own (spec 032, research R6), drawn
+// and checked by this same script: `node catalog.mjs ../../web-next`, or
+// CATALOG_WEB=<path>/web-next. Its sections, shots and axe run as here; the
+// dialogs, panels and keyboard steps below are web/'s components, so for
+// web-next the keyboard part is its own (its Button and Field). Its reference
+// shots live in a folder of their own beside web/'s.
 
-const web = process.env.CATALOG_WEB ? resolve(process.env.CATALOG_WEB) : resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const baselines = process.env.CATALOG_BASELINES ?? join(tmpdir(), 'nigari-catalog-baselines');
+const folder = process.argv[2] ?? process.env.CATALOG_WEB;
+const web = folder ? resolve(folder) : resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const next = basename(web) === 'web-next';
+const baselines = join(process.env.CATALOG_BASELINES ?? join(tmpdir(), 'nigari-catalog-baselines'), next ? 'web-next' : '');
 const update = process.env.UPDATE_BASELINES === '1';
 const shotsOnly = process.env.CATALOG_SHOTS_ONLY === '1';
 const changes = [];
@@ -178,6 +187,7 @@ try {
       await matches(`${id}-${theme}`, await section.screenshot({ animations: 'disabled' }));
     }
     if (!shotsOnly) await axe(theme);
+    if (next) continue; // web-next has no dialog or panel yet
 
     for (const open of ['dialog', 'alert']) {
       await page.goto(`${base}?theme=${theme}&open=${open}`);
@@ -244,6 +254,37 @@ try {
   if (shotsOnly) throw 'done';
   await page.goto(`${base}?theme=light`);
   const last = page.getByTestId('last');
+
+  if (next) {
+    // web-next's Button: Enter and Space press it, a disabled one ignores a
+    // click and is out of the tab order. Its Field: the label is tied to the
+    // input, and an error is tied to the field it concerns (spec 032, R5).
+    const primary = page.getByRole('button', { name: 'primary' }).first();
+    await primary.focus();
+    await page.keyboard.press('Enter');
+    await eventually(async () => (await last.textContent()) === 'high primary md').catch(() => {
+      assert.fail('Button: Enter did not press it');
+    });
+    await page.getByRole('button', { name: 'destructive' }).first().focus();
+    await page.keyboard.press('Space');
+    await eventually(async () => (await last.textContent()) === 'high destructive md').catch(() => {
+      assert.fail('Button: Space did not press it');
+    });
+    const disabled = page.getByRole('button', { name: 'Disabled high' });
+    await disabled.click({ force: true });
+    await page.waitForTimeout(100);
+    assert.equal(await last.textContent(), 'high destructive md', 'Button: a disabled button took a click');
+    await disabled.evaluate((el) => el.focus());
+    assert(await disabled.evaluate((el) => el !== document.activeElement), 'Button: a disabled button takes focus');
+    await page.getByText('With a placeholder').click();
+    assert(await page.getByLabel('With a placeholder').evaluate((el) => el === document.activeElement), 'Field: its label does not focus the input');
+    const wrong = page.getByLabel('With an error');
+    assert.equal(await wrong.getAttribute('aria-invalid'), 'true', 'Field: an error does not mark the field invalid');
+    assert.equal(await wrong.evaluate((el) => el.labels?.length), 1, 'Field: the input has no label');
+    const desc = await page.getByLabel('Shares the next field\'s error').getAttribute('aria-describedby');
+    assert.equal(desc && (await page.locator(`#${desc}`).textContent()), 'Wrong email or password', "Field: errorFrom does not describe the field by the other field's message");
+    throw 'done';
+  }
 
   // Select: open with the keyboard, arrows move, a letter jumps, Enter picks,
   // Escape closes and gives focus back to the trigger.

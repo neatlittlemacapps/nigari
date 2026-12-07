@@ -74,9 +74,9 @@ on `web-next/catalog/`.
 
 **Independent Test**: open the catalogue; each component shows its states in both themes; `catalog.mjs` on it passes.
 
-- [ ] T018 [P] [US4] [ui] `web-next/catalog.html`, `web-next/catalog/main.tsx`, `web-next/vite.catalog.config.ts`, modelled on `web/`'s: every component of this step in every state (Button: each emphasis × tone × size, disabled; Field: empty, filled, with error, described by another's error; Alert; Page), `?theme=dark` choosing the theme, each section a `[data-section]`; on `styles.css` alone; never part of the production build. `check-ui.mjs` covers `catalog/` too.
-- [ ] T019 [US4] [test] `web/tests/catalog.mjs`: take the catalogue's folder as an argument (default `web`, today's behaviour) and run its axe scan, keyboard path and reference shots on `web-next`; CI's catalogue step (`.github/workflows/ci.yml`) runs it for both folders.
-- [ ] T020 [P] [US4] [ui] `web-next/src/ui/README.md`: the folder's rules (no `className`/`style` from outside, a variation is a prop, classes only from `theme.css` names, state as `data-*`, no `dark:`, no English text of its own, a component gets a catalogue section and an entry here), what `check-ui.mjs` enforces, and one entry per component.
+- [x] T018 [P] [US4] [ui] `web-next/catalog.html`, `web-next/catalog/main.tsx`, `web-next/vite.catalog.config.ts`, modelled on `web/`'s: every component of this step in every state (Button: each emphasis × tone × size, disabled; Field: empty, filled, with error, described by another's error; Alert; Page), `?theme=dark` choosing the theme, each section a `[data-section]`; on `styles.css` alone; never part of the production build. `check-ui.mjs` covers `catalog/` too.
+- [x] T019 [US4] [test] `web/tests/catalog.mjs`: take the catalogue's folder as an argument (default `web`, today's behaviour) and run its axe scan, keyboard path and reference shots on `web-next`; CI's catalogue step (`.github/workflows/ci.yml`) runs it for both folders.
+- [x] T020 [P] [US4] [ui] `web-next/src/ui/README.md`: the folder's rules (no `className`/`style` from outside, a variation is a prop, classes only from `theme.css` names, state as `data-*`, no `dark:`, no English text of its own, a component gets a catalogue section and an entry here), what `check-ui.mjs` enforces, and one entry per component.
 
 **Checkpoint**: every component is visible and scanned.
 
