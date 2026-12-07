@@ -20,6 +20,9 @@
   --text-display: var(--font-size-display);
   --font-sans: var(--font-family-sans);
   --font-mono: var(--font-family-mono);
+  --leading-none: var(--font-leading-none);
+  --leading-body: var(--font-leading-body);
+  --tracking-label: var(--font-tracking-label);
   --radius-xs: var(--radius-scale-xs);
   --radius-sm: var(--radius-scale-sm);
   --radius-md: var(--radius-scale-md);

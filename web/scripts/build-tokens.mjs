@@ -486,6 +486,10 @@ function tailwindName(t) {
   if (t.type === 'fontWeight') return '--font-weight-' + dashed(path.filter((p) => p !== 'font' && p !== 'weight'));
   if (t.type === 'shadow') return '--shadow-' + dashed(path.slice(1));
   if (t.type === 'cubicBezier') return '--ease-' + dashed(path.slice(1));
+  if (path[0] === 'font' && path[1] === 'leading') return '--leading-' + dashed(path.slice(2));
+  if (path[0] === 'font' && path[1] === 'tracking') return '--tracking-' + dashed(path.slice(2));
+  // Line widths have no Tailwind namespace: `border-(length:--border-width-hairline)`.
+  if (path[0] === 'border' || path[0] === 'focus') return null;
   if (t.type !== 'dimension') return null;
   const i = path.findIndex((p, k) => p === 'font' && path[k + 1] === 'size');
   if (i >= 0) return '--text-' + dashed([...path.slice(0, i), ...path.slice(i + 2)]);

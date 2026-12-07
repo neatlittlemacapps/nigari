@@ -6,7 +6,9 @@ import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createHmac } from 'node:crypto';
 import { chromium } from 'playwright';
+import AxeBuilder from '@axe-core/playwright';
 import { eventually } from './fixture.mjs';
 
 // Spec 031: a second frontend (web-next/) is served only with NIGARI_NEXT=1.
@@ -14,6 +16,11 @@ import { eventually } from './fixture.mjs';
 // FR-006: a browser that ran the current frontend on the same address, with
 // its service worker installed, gets the new one after one normal reload,
 // and the current one again after one reload once the setting is off.
+//
+// Spec 032: the shell is drawn from web-next's design system. Its controls
+// are the token heights (32 px, not the browser's 21), the saved theme
+// applies, axe finds nothing in either theme, and a refused sign-in marks the
+// fields it is about, with the message as their description.
 //
 // Its own fixture, not withFixture: the same data directory and address are
 // started three times, with and without the setting, and the browser keeps
@@ -34,6 +41,38 @@ async function freePort() {
   const port = listener.address().port;
   await new Promise(done => listener.close(done));
   return port;
+}
+
+// A current TOTP code (RFC 6238: SHA-1, 30 s, 6 digits, base32 secret), as an
+// authenticator app would show it, for the second-factor sign-in.
+function totp(secret) {
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+  let bits = '';
+  for (const ch of secret.replace(/=+$/, '').toUpperCase()) bits += alphabet.indexOf(ch).toString(2).padStart(5, '0');
+  const key = Buffer.from(bits.match(/.{8}/g).map((b) => parseInt(b, 2)));
+  const counter = Buffer.alloc(8);
+  counter.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30000)));
+  const mac = createHmac('sha1', key).update(counter).digest();
+  const at = mac[mac.length - 1] & 0xf;
+  return String((mac.readUInt32BE(at) & 0x7fffffff) % 1000000).padStart(6, '0');
+}
+
+// What a screen reader is told about a field: invalid or not, and the text
+// of every element its aria-describedby names.
+async function described(locator) {
+  return locator.evaluate((el) => ({
+    invalid: el.getAttribute('aria-invalid') === 'true',
+    text: (el.getAttribute('aria-describedby') ?? '').split(/\s+/).filter(Boolean).map((id) => document.getElementById(id)?.textContent ?? `(no #${id})`).join(' | '),
+  }));
+}
+
+async function heights(page) {
+  return page.evaluate(() => [...document.querySelectorAll('input, button')].map((el) => Math.round(el.getBoundingClientRect().height)));
+}
+
+async function noAxeViolations(page, where) {
+  const { violations } = await new AxeBuilder({ page }).analyze();
+  assert.deepEqual(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`), [], `axe, ${where}`);
 }
 
 async function start(binary, port, next) {
@@ -95,11 +134,84 @@ try {
   const emailField = page.getByLabel('Email');
   await emailField.waitFor();
   assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('type')), 'email', 'focus starts on the email field');
+  // The token heights, at a desktop and a phone width (spec 032, SC-001).
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    assert.deepEqual(await heights(page), [32, 32, 32], `email, password and Sign in are control.height tall at ${width}px`);
+  }
+  await page.setViewportSize({ width: 1200, height: 900 });
+  await noAxeViolations(page, 'sign-in, light');
+
   await emailField.fill(email);
-  await page.getByLabel('Password').fill('not the password');
+  const passwordField = page.getByLabel('Password');
+  await passwordField.fill('not the password');
   await page.keyboard.press('Enter');
-  await page.getByRole('alert').filter({ hasText: 'Wrong email or wrong password.' }).waitFor();
-  await page.getByLabel('Password').fill(password);
+  // A wrong password is about both fields, said once, under the password
+  // (research R5): each field is invalid and described by that message.
+  const wrong = 'Wrong email or wrong password.';
+  await page.getByText(wrong).waitFor();
+  assert.deepEqual(await described(passwordField), { invalid: true, text: wrong }, 'the password field carries the message');
+  assert.deepEqual(await described(emailField), { invalid: true, text: wrong }, 'the email field points at the same message');
+  await noAxeViolations(page, 'a refused sign-in');
+  // Typing again takes the mark away.
+  await passwordField.fill(password);
+  assert.deepEqual(await described(passwordField), { invalid: false, text: '' }, 'typing clears the password field');
+  assert.deepEqual(await described(emailField), { invalid: false, text: '' }, 'typing clears the email field');
+  await page.keyboard.press('Enter');
+  await page.getByText('Signed in as Next Tester').waitFor();
+  await noAxeViolations(page, 'signed in, light');
+
+  // A second factor: the code field appears, takes focus and carries the
+  // prompt; a wrong code marks it; the right one signs in.
+  const setup2fa = await (await context.request.post(`${base}/api/2fa/setup`)).json();
+  const enabled = await context.request.post(`${base}/api/2fa/enable`, { data: { code: totp(setup2fa.secret) } });
+  assert(enabled.ok(), `2fa enable: HTTP ${enabled.status()}`);
+  await page.getByRole('button', { name: 'Sign out', exact: true }).click();
+  await emailField.fill(email);
+  await passwordField.fill(password);
+  await page.keyboard.press('Enter');
+  const codeField = page.getByLabel('2FA code (6 digits)');
+  await codeField.waitFor();
+  await eventually(async () => (await page.evaluate(() => document.activeElement?.getAttribute('name'))) === 'code');
+  assert.deepEqual(await described(codeField), { invalid: true, text: 'Please enter the 6-digit code from your authenticator app.' }, 'the prompt is tied to the code field');
+  assert.equal((await described(passwordField)).invalid, false, 'the password is not marked when the code is asked for');
+  await codeField.fill('000000');
+  await page.keyboard.press('Enter');
+  await page.getByText('Wrong code. Try again.').waitFor();
+  assert.deepEqual(await described(codeField), { invalid: true, text: 'Wrong code. Try again.' }, 'a wrong code marks the code field');
+  await codeField.fill(totp(setup2fa.secret));
+  await page.keyboard.press('Enter');
+  await page.getByText('Signed in as Next Tester').waitFor();
+
+  // The theme chosen in the current frontend on this browser applies (R3):
+  // the page is drawn on the dark surface role, and axe passes there too.
+  const darkSurface = await page.evaluate(() => {
+    document.documentElement.dataset.theme = 'dark';
+    const v = getComputedStyle(document.documentElement).getPropertyValue('--color-surface-default').trim();
+    delete document.documentElement.dataset.theme;
+    return v;
+  });
+  await page.evaluate(() => localStorage.setItem('nigari-theme', 'dark'));
+  await page.reload();
+  await page.getByText('Signed in as Next Tester').waitFor();
+  assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'dark', 'the saved theme is applied');
+  const probe = await page.evaluate((colour) => {
+    const el = document.createElement('div');
+    el.style.color = colour;
+    document.body.append(el);
+    const want = getComputedStyle(el).color;
+    el.remove();
+    return { want, got: getComputedStyle(document.body).backgroundColor };
+  }, darkSurface);
+  assert.equal(probe.got, probe.want, 'the body is on the dark surface');
+  await noAxeViolations(page, 'signed in, dark');
+  await page.getByRole('button', { name: 'Sign out', exact: true }).click();
+  await emailField.waitFor();
+  await noAxeViolations(page, 'sign-in, dark');
+  await emailField.fill(email);
+  await passwordField.fill(password);
+  await page.keyboard.press('Enter');
+  await codeField.fill(totp(setup2fa.secret));
   await page.keyboard.press('Enter');
   await page.getByText('Signed in as Next Tester').waitFor();
 
@@ -113,7 +225,7 @@ try {
   await page.reload();
   await eventually(async () => (await page.evaluate(() => navigator.serviceWorker.getRegistrations().then(r => r.length))) === 1);
   assert.equal(await heading.count(), 0, 'the new frontend is gone without the setting');
-  console.log('next-frontend: served by the setting, sign-in and sign-out, worker handover both ways');
+  console.log('next-frontend: served by the setting, sign-in and sign-out, worker handover both ways; token heights, field errors, second factor, saved theme, axe in both themes');
 } finally {
   await browser?.close();
   await stop(server);

@@ -458,6 +458,29 @@
           "io.github.neatlittlemacapps.nigari.css": "--mono"
         }
       }
+    },
+    "leading": {
+      "$type": "number",
+      "$description": "Line heights (spec 032). web/ sets them as literals in styles.css; web-next/ reads these, so a control's text sits the same everywhere.",
+      "none": {
+        "$value": 1,
+        "$description": "A control's one-line label inside a fixed height: the box, not the line, centres it."
+      },
+      "body": {
+        "$value": 1.5,
+        "$description": "Running text."
+      }
+    },
+    "tracking": {
+      "$type": "dimension",
+      "$description": "Letter spacing (spec 032).",
+      "label": {
+        "$value": {
+          "value": 0.02,
+          "unit": "em"
+        },
+        "$description": "Labels and buttons in the mono face, as web/src/ui/Button.css spaces them."
+      }
     }
   },
   "radius": {
@@ -648,6 +671,35 @@
         }
       ],
       "$description": "The site's six stops. There is no second colour system."
+    }
+  },
+  "border": {
+    "$type": "dimension",
+    "$description": "Line widths (spec 032). web/ writes 1px and 2px as literals; web-next/ reads these.",
+    "width": {
+      "hairline": {
+        "$value": {
+          "value": 1,
+          "unit": "px"
+        },
+        "$description": "An input's edge, a divider."
+      }
+    }
+  },
+  "focus": {
+    "$type": "dimension",
+    "$description": "The keyboard focus ring's shape (spec 032); its colour is color.focus.",
+    "width": {
+      "$value": {
+        "value": 2,
+        "unit": "px"
+      }
+    },
+    "offset": {
+      "$value": {
+        "value": 2,
+        "unit": "px"
+      }
     }
   }
 }

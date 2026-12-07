@@ -1,12 +1,15 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { api, ApiError, type Me } from './api';
 import { t } from './i18n';
+import { Page } from './ui/Page';
+import { Field } from './ui/Field';
+import { Button } from './ui/Button';
+import { Alert } from './ui/Alert';
 
-// The step-1 shell of spec 031: it proves that the second frontend is served,
-// built and signed in to on a test instance, and nothing more. From step 2
-// (#1208) on, the interface is built here on the new design system and this
-// file is replaced. No styles beyond the browser's own (color-scheme in
-// index.html gives light and dark).
+// The new frontend's shell (spec 031), drawn from its design system since
+// spec 032: sign in, who is signed in, the release, sign out. Every control is
+// a component from ./ui, every class a token; the screens of the interface
+// come in later steps (#1211).
 
 declare const __NIGARI_VERSION__: string;
 
@@ -27,7 +30,13 @@ export function App({ initial }: { initial: Me }) {
 
   // With NIGARI_NEXT=1 the current frontend, and its setup screen, cannot be
   // reached on this address, so the sentence says how to get to it.
-  if (me.setupRequired) return <p>{t('This instance is not set up yet. Start it without NIGARI_NEXT, set it up, then start it with the setting again.')}</p>;
+  if (me.setupRequired) {
+    return (
+      <Page heading={t('New version')}>
+        <p>{t('This instance is not set up yet. Start it without NIGARI_NEXT, set it up, then start it with the setting again.')}</p>
+      </Page>
+    );
+  }
   if (!me.authenticated || !me.user) return <SignIn onDone={refresh} />;
 
   const signOut = async () => {
@@ -40,17 +49,30 @@ export function App({ initial }: { initial: Me }) {
     await refresh();
   };
   return (
-    <main>
-      <h1>{t('New version')}</h1>
+    <Page heading={t('New version')}>
       <p>{t('Signed in as {name}', { name: me.user.name || me.user.email })}</p>
       {/* The server's release and this build's: equal after any normal build. */}
-      <p>{t('Version {version}', { version: me.version || __NIGARI_VERSION__ })}</p>
-      <button type="button" onClick={signOut}>
-        {t('Sign out')}
-      </button>
-      {error && <p role="alert">{error}</p>}
-    </main>
+      <p className="text-sm text-text-muted">{t('Version {version}', { version: me.version || __NIGARI_VERSION__ })}</p>
+      <div>
+        <Button onClick={signOut}>{t('Sign out')}</Button>
+      </div>
+      {error && <Alert>{error}</Alert>}
+    </Page>
   );
+}
+
+// Which field a refused sign-in is about (research R5). The code decides, not
+// the sentence, which is translated. Anything not about a field (a disabled
+// account, too many attempts, no answer) is said for the whole form.
+type Refusal = { field: 'password' | 'code' | null; message: string };
+
+function refusal(err: unknown): Refusal {
+  const message = err instanceof Error ? err.message : t('Something went wrong. Try again.');
+  if (err instanceof ApiError) {
+    if (err.code === 'bad_credentials') return { field: 'password', message };
+    if (err.code === '2fa_required' || err.code === '2fa_invalid') return { field: 'code', message };
+  }
+  return { field: null, message };
 }
 
 function SignIn({ onDone }: { onDone: () => Promise<void> }) {
@@ -58,58 +80,77 @@ function SignIn({ onDone }: { onDone: () => Promise<void> }) {
   const [password, setPassword] = useState('');
   const [code, setCode] = useState('');
   const [needCode, setNeedCode] = useState(false);
-  const [error, setError] = useState('');
+  const [refused, setRefused] = useState<Refusal | null>(null);
   const [busy, setBusy] = useState(false);
   const codeField = useRef<HTMLInputElement>(null);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setBusy(true);
-    setError('');
+    setRefused(null);
     try {
       await api.login(email, password, needCode ? code : undefined);
       await onDone();
     } catch (err) {
-      // The code, not the sentence, decides: the sentence is translated.
       if (err instanceof ApiError && err.code === '2fa_required') {
         setNeedCode(true);
         setTimeout(() => codeField.current?.focus());
       }
-      setError(err instanceof Error ? err.message : t('Something went wrong. Try again.'));
+      setRefused(refusal(err));
     } finally {
       setBusy(false);
     }
   };
+  // Typing again takes the mark away: the message was about what was there.
+  const typed = (set: (v: string) => void) => (e: { target: { value: string } }) => {
+    set(e.target.value);
+    setRefused(null);
+  };
 
+  const on = (field: Refusal['field']) => (refused?.field === field ? refused.message : undefined);
   return (
-    <main>
-      <h1>{t('New version')}</h1>
-      <form onSubmit={submit}>
-        <p>
-          <label>
-            {t('Email')}{' '}
-            <input type="email" autoComplete="username" autoFocus required value={email} onChange={(e) => setEmail(e.target.value)} />
-          </label>
-        </p>
-        <p>
-          <label>
-            {t('Password')}{' '}
-            <input type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
-          </label>
-        </p>
+    <Page heading={t('New version')}>
+      <form onSubmit={submit} className="flex flex-col gap-300">
+        <Field
+          name="email"
+          label={t('Email')}
+          type="email"
+          autoComplete="username"
+          autoFocus
+          required
+          value={email}
+          onChange={typed(setEmail)}
+          errorFrom={refused?.field === 'password' ? 'password' : undefined}
+        />
+        <Field
+          name="password"
+          label={t('Password')}
+          type="password"
+          autoComplete="current-password"
+          required
+          value={password}
+          onChange={typed(setPassword)}
+          error={on('password')}
+        />
         {needCode && (
-          <p>
-            <label>
-              {t('2FA code (6 digits)')}{' '}
-              <input ref={codeField} inputMode="numeric" autoComplete="one-time-code" value={code} onChange={(e) => setCode(e.target.value)} />
-            </label>
-          </p>
+          <Field
+            ref={codeField}
+            name="code"
+            label={t('2FA code (6 digits)')}
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            value={code}
+            onChange={typed(setCode)}
+            error={on('code')}
+          />
         )}
-        <button type="submit" disabled={busy}>
-          {t('Sign in')}
-        </button>
-        {error && <p role="alert">{error}</p>}
+        {refused && refused.field === null && <Alert>{refused.message}</Alert>}
+        <div>
+          <Button type="submit" emphasis="high" disabled={busy}>
+            {t('Sign in')}
+          </Button>
+        </div>
       </form>
-    </main>
+    </Page>
   );
 }
