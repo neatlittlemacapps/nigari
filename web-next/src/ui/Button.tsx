@@ -25,10 +25,15 @@ export type ButtonTone = 'neutral' | 'primary' | 'destructive';
  *  Both are larger than the 24 px a pointer target needs at least. */
 export type ButtonSize = 'sm' | 'md';
 
+// Colours are set once per emphasis and tone, never as a default that a
+// variant overrides: with no tailwind-merge, two classes for one property both
+// reach the stylesheet, and Tailwind's order, not the variant, decides. A base
+// bg-transparent came after bg-primary there and every button lost its fill
+// (found by the ux-ui-audit; check-ui.mjs now refuses such a pair).
 const look = cva(
   [
     'inline-flex items-center justify-center gap-button-gap whitespace-nowrap cursor-pointer',
-    'border-(length:--button-border-width) border-transparent rounded-button bg-transparent text-text-default',
+    'border-(length:--button-border-width) rounded-button',
     // Labels in the mono face, as every button of the current frontend.
     'font-mono font-button tracking-label leading-none',
     'transition-colors duration-(--motion-duration-base)',
@@ -37,11 +42,7 @@ const look = cva(
   ],
   {
     variants: {
-      emphasis: {
-        high: '',
-        medium: 'border-border-default',
-        low: '',
-      },
+      emphasis: { high: '', medium: '', low: '' },
       tone: { neutral: '', primary: '', destructive: '' },
       size: {
         sm: 'h-button-height-sm px-button-padding-x-sm text-button-sm',
@@ -49,42 +50,55 @@ const look = cva(
       },
     },
     compoundVariants: [
-      // Neutral high is the ink pill: the loudest thing on a page of ink on paper.
+      // High: filled. Neutral is the ink pill, the loudest thing on a page of
+      // ink on paper.
       {
         emphasis: 'high',
         tone: 'neutral',
-        class: 'bg-pill-default text-pill-text hover:not-data-disabled:bg-pill-hover hover:not-data-disabled:shadow-glow active:not-data-disabled:bg-pill-default',
+        class:
+          'border-transparent bg-pill-default text-pill-text hover:not-data-disabled:bg-pill-hover hover:not-data-disabled:shadow-glow active:not-data-disabled:bg-pill-default',
       },
       {
         emphasis: 'high',
         tone: 'primary',
-        class: 'bg-primary text-on-primary hover:not-data-disabled:bg-primary-hover active:not-data-disabled:bg-primary-pressed',
+        class: 'border-transparent bg-primary text-on-primary hover:not-data-disabled:bg-primary-hover active:not-data-disabled:bg-primary-pressed',
       },
       {
         emphasis: 'high',
         tone: 'destructive',
-        class: 'bg-destructive text-on-destructive hover:not-data-disabled:bg-destructive-hover active:not-data-disabled:bg-destructive-pressed',
+        class:
+          'border-transparent bg-destructive text-on-destructive hover:not-data-disabled:bg-destructive-hover active:not-data-disabled:bg-destructive-pressed',
       },
+      // Medium: an outline. Low: nothing until hover.
       {
         emphasis: 'medium',
         tone: 'neutral',
-        class: 'hover:not-data-disabled:bg-hover hover:not-data-disabled:border-border-strong active:not-data-disabled:bg-active',
+        class:
+          'border-border-default bg-transparent text-text-default hover:not-data-disabled:bg-hover hover:not-data-disabled:border-border-strong active:not-data-disabled:bg-active',
       },
-      { emphasis: 'low', tone: 'neutral', class: 'hover:not-data-disabled:bg-hover active:not-data-disabled:bg-active' },
+      {
+        emphasis: 'low',
+        tone: 'neutral',
+        class: 'border-transparent bg-transparent text-text-default hover:not-data-disabled:bg-hover active:not-data-disabled:bg-active',
+      },
       // The tinted tones of medium and low: their own colour at rest, a wash of
       // it on hover with the text one step further (the hover role), the pair
       // the token build checks for contrast (spec 020, R5).
       { emphasis: 'medium', tone: 'primary', class: 'border-primary' },
+      { emphasis: 'low', tone: 'primary', class: 'border-transparent' },
       { emphasis: 'medium', tone: 'destructive', class: 'border-destructive' },
+      { emphasis: 'low', tone: 'destructive', class: 'border-transparent' },
       {
         emphasis: ['medium', 'low'],
         tone: 'primary',
-        class: 'text-primary hover:not-data-disabled:bg-primary-subtle hover:not-data-disabled:text-primary-hover active:not-data-disabled:bg-primary-subtle',
+        class:
+          'bg-transparent text-primary hover:not-data-disabled:bg-primary-subtle hover:not-data-disabled:text-primary-hover active:not-data-disabled:bg-primary-subtle',
       },
       {
         emphasis: ['medium', 'low'],
         tone: 'destructive',
-        class: 'text-destructive hover:not-data-disabled:bg-destructive-subtle hover:not-data-disabled:text-destructive-hover active:not-data-disabled:bg-destructive-subtle',
+        class:
+          'bg-transparent text-destructive hover:not-data-disabled:bg-destructive-subtle hover:not-data-disabled:text-destructive-hover active:not-data-disabled:bg-destructive-subtle',
       },
     ],
   },

@@ -144,7 +144,52 @@ function cvaStrings(call, sf) {
   return out;
 }
 
-function readTsx(file, rel, inUi, classes, findings) {
+// The class lists a cva() call can produce: one per combination of its
+// variants, each with its base, the value of every variant and the compound
+// variants whose conditions hold. Read so that two classes setting the same
+// property in one combination are seen (conflicts(), below).
+function cvaGroups(call, sf) {
+  const [base, config] = call.arguments;
+  const baseStrings = base ? strings(base, sf) : [];
+  const variants = []; // [name, [[value, strings]]]
+  const compounds = []; // [{ name: [values] }, strings]
+  const literals = (node) =>
+    ts.isStringLiteralLike(node) ? [node.text] : ts.isArrayLiteralExpression(node) ? node.elements.filter(ts.isStringLiteralLike).map((e) => e.text) : [];
+  if (config && ts.isObjectLiteralExpression(config)) {
+    for (const p of config.properties) {
+      if (!ts.isPropertyAssignment(p)) continue;
+      if (propName(p) === 'variants' && ts.isObjectLiteralExpression(p.initializer)) {
+        for (const v of p.initializer.properties) {
+          if (!ts.isPropertyAssignment(v) || !ts.isObjectLiteralExpression(v.initializer)) continue;
+          variants.push([propName(v), v.initializer.properties.filter(ts.isPropertyAssignment).map((value) => [propName(value), strings(value.initializer, sf)])]);
+        }
+      } else if (propName(p) === 'compoundVariants' && ts.isArrayLiteralExpression(p.initializer)) {
+        for (const c of p.initializer.elements) {
+          if (!ts.isObjectLiteralExpression(c)) continue;
+          const when = {};
+          let cls = [];
+          for (const q of c.properties) {
+            if (!ts.isPropertyAssignment(q)) continue;
+            const n = propName(q);
+            if (n === 'class' || n === 'className') cls = strings(q.initializer, sf);
+            else when[n] = literals(q.initializer);
+          }
+          compounds.push([when, cls]);
+        }
+      }
+    }
+  }
+  let combos = [{ picked: {}, strings: [...baseStrings] }];
+  for (const [name, values] of variants) {
+    combos = combos.flatMap((c) => values.map(([value, ss]) => ({ picked: { ...c.picked, [name]: value }, strings: [...c.strings, ...ss] })));
+  }
+  return combos.map((c) => {
+    const extra = compounds.filter(([when]) => Object.entries(when).every(([n, vs]) => vs.includes(c.picked[n]))).flatMap(([, ss]) => ss);
+    return { label: Object.entries(c.picked).map(([n, v]) => `${n}=${v}`).join(' '), strings: [...c.strings, ...extra] };
+  });
+}
+
+function readTsx(file, rel, inUi, classes, findings, groups = []) {
   const text = readFileSync(file, 'utf8');
   const sf = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, file.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
   const refuse = (node, why) => findings.push(`${rel}:${line(sf, node)}: ${why}`);
@@ -159,7 +204,9 @@ function readTsx(file, rel, inUi, classes, findings) {
         if (name === 'style') refuse(attr, `style on <${tag}>: a style is a literal; the look comes from token classes`);
         else if (name === 'className' && component && !inUi) refuse(attr, `className on <${tag}>: a component owns its look; a variation is a prop`);
         else if (name === 'className' && attr.initializer) {
-          for (const s of strings(attr.initializer, sf)) classes.push({ ...s, rel });
+          const ss = strings(attr.initializer, sf);
+          for (const s of ss) classes.push({ ...s, rel });
+          groups.push({ rel, label: 'className', strings: ss });
         } else if (name === 'role' && !inUi && attr.initializer && strings(attr.initializer, sf).some((s) => s.text === 'dialog')) {
           refuse(attr, 'a hand-made dialog (role="dialog"): use the component');
         }
@@ -167,6 +214,7 @@ function readTsx(file, rel, inUi, classes, findings) {
     }
     if (ts.isCallExpression(node) && node.expression.getText(sf) === 'cva') {
       for (const s of cvaStrings(node, sf)) classes.push({ ...s, rel });
+      for (const g of cvaGroups(node, sf)) groups.push({ rel, ...g });
     }
     ts.forEachChild(node, visit);
   };
@@ -234,12 +282,13 @@ function judge(ds, candidates) {
 async function scan(dirs, base) {
   const findings = [];
   const classes = [];
+  const groups = [];
   for (const dir of dirs) {
     for (const file of files(dir)) {
       const rel = relative(base, file).split(sep).join('/');
       if (GENERATED.has(rel)) continue;
       if (file.endsWith('.css')) readCss(file, rel, classes, findings);
-      else readTsx(file, rel, /(^|\/)src\/ui\//.test(rel), classes, findings);
+      else readTsx(file, rel, /(^|\/)src\/ui\//.test(rel), classes, findings, groups);
     }
   }
   const ds = await designSystem();
@@ -251,7 +300,44 @@ async function scan(dirs, base) {
       if (why) findings.push(`${rel}:${at}: \`${c}\`: ${why}`);
     }
   }
+  findings.push(...conflicts(ds, groups));
   return { findings: [...new Set(findings)], classes: unique.length };
+}
+
+// Two classes in one list that set the same property under the same variants.
+// Without tailwind-merge both reach the stylesheet, and the one Tailwind
+// happens to print later wins, whatever the code meant: a base bg-transparent
+// beat every tone's fill in Button (the ux-ui-audit, spec 032). A declaration
+// that reads a --tw-* variable is left out: it defers to the class that sets
+// the variable (transition-colors and duration-*), which is how Tailwind
+// composes utilities on purpose. Alternatives (a ternary in a className) count
+// as one list: write them with cva.
+function conflicts(ds, groups) {
+  const out = [];
+  const cache = new Map();
+  const props = (c) => {
+    if (!cache.has(c)) {
+      const css = ds.candidatesToCss([c])[0] ?? '';
+      const variant = c.replace(/\([^()]*\)/g, '').split(':').slice(0, -1).join(':');
+      cache.set(c, declarations(css).filter(([, v]) => !/var\(--tw-/.test(v)).map(([p]) => `${variant}|${p}`));
+    }
+    return cache.get(c);
+  };
+  for (const { rel, label, strings: ss } of groups) {
+    const owner = new Map();
+    for (const { text, line: at } of ss) {
+      for (const c of text.split(/\s+/).filter(Boolean)) {
+        for (const key of props(c)) {
+          const other = owner.get(key);
+          if (other && other.c !== c) {
+            const [variant, prop] = key.split('|');
+            out.push(`${rel}:${at}: \`${other.c}\` and \`${c}\` both set ${variant ? variant + ': ' : ''}${prop} (${label}): the later in Tailwind's order wins, not the variant; set it once`);
+          } else owner.set(key, { c });
+        }
+      }
+    }
+  }
+  return out;
 }
 
 // Each src/ui/<Name>.tsx needs an import in catalog/main.tsx and a `## Name`
@@ -301,14 +387,17 @@ const CASES = [
   ['src/ui/Thing.tsx', "import { cva } from 'class-variance-authority';\nexport const look = cva('bg-[red]');", /`bg-\[red\]`: an arbitrary value/],
   ['src/ui/Thing.tsx', "import { cva } from 'class-variance-authority';\nexport const look = cva('', { variants: { size: { md: 'h-7' } } });", /`h-7`: Tailwind makes nothing of it/],
   ['src/ui/Thing.tsx', "import { cva } from 'class-variance-authority';\nexport const look = cva('', { variants: { tone: { a: '' } }, compoundVariants: [{ tone: 'a', class: 'text-red-500' }] });", /`text-red-500`/],
+  ['src/ui/Thing.tsx', 'export const T = () => <span className="bg-primary bg-transparent" />;', /`bg-primary` and `bg-transparent` both set background-color/],
+  ['src/ui/Thing.tsx', "import { cva } from 'class-variance-authority';\nexport const look = cva('text-text-default', { variants: { tone: { a: 'text-primary', b: '' } } });", /both set color \(tone=a\)/],
+  ['src/ui/Thing.tsx', "import { cva } from 'class-variance-authority';\nexport const look = cva('', { variants: { e: { h: '' }, t: { p: '' } }, compoundVariants: [{ e: ['h'], t: 'p', class: 'bg-primary' }, { e: 'h', class: 'bg-transparent' }] });", /both set background-color \(e=h t=p\)/],
   ['src/extra.css', '.x {\n  @apply text-red-500;\n}', /`text-red-500`: Tailwind makes nothing of it/],
   ['src/extra.css', '.x {\n  color: #fff;\n}', /color: #fff holds #fff, not a token/],
   [
     'src/ui/Ok.tsx',
     [
       "import { cva } from 'class-variance-authority';",
-      "const look = cva(['inline-flex items-center rounded-button', 'focus-visible:outline-(length:--focus-width) data-disabled:opacity-(--button-disabled-opacity)'], {",
-      "  variants: { emphasis: { high: 'bg-primary text-on-primary', low: '' }, size: { md: 'h-control-height px-button-padding-x-md text-button-md' } },",
+      "const look = cva(['inline-flex items-center rounded-button transition-colors duration-(--motion-duration-base) bg-transparent hover:bg-hover', 'focus-visible:outline-(length:--focus-width) data-disabled:opacity-(--button-disabled-opacity)'], {",
+      "  variants: { emphasis: { high: 'text-on-primary', low: '' }, size: { md: 'h-control-height px-button-padding-x-md text-button-md' } },",
       "  compoundVariants: [{ emphasis: 'high', size: 'md', class: 'hover:not-data-disabled:bg-primary-hover' }],",
       '});',
       "export const Ok = () => <button type=\"button\" className={look({ emphasis: 'high', size: 'md' })} />;",

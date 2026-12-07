@@ -139,6 +139,18 @@ try {
     await page.setViewportSize({ width, height: 900 });
     assert.deepEqual(await heights(page), [32, 32, 32], `email, password and Sign in are control.height tall at ${width}px`);
   }
+  // Sign in is the high-emphasis button: filled with the pill role, not
+  // transparent. A base class once outranked every fill in the stylesheet and
+  // each button drew as bare text (ux-ui-audit, spec 032).
+  const fill = await page.getByRole('button', { name: 'Sign in' }).evaluate((el) => {
+    const probe = document.createElement('i');
+    probe.style.color = 'var(--color-pill-default)';
+    document.body.append(probe);
+    const want = getComputedStyle(probe).color;
+    probe.remove();
+    return { got: getComputedStyle(el).backgroundColor, want };
+  });
+  assert.equal(fill.got, fill.want, 'Sign in is not filled with the pill colour');
   await page.setViewportSize({ width: 1200, height: 900 });
   await noAxeViolations(page, 'sign-in, light');
 
