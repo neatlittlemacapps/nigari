@@ -1,6 +1,7 @@
 import { readdirSync, rmSync } from 'node:fs';
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
+import tailwindcss from '@tailwindcss/vite';
 
 // dist/.gitkeep is committed so a checkout that has not built this folder still
 // compiles (main.go embeds web-next/dist, and go:embed refuses a folder with
@@ -32,7 +33,10 @@ export default defineConfig({
     __NIGARI_VERSION__: JSON.stringify(version),
   },
   build: { emptyOutDir: false },
-  plugins: [react(), keepDist()],
+  // Tailwind (spec 032) runs here at build time only: its output is a plain
+  // stylesheet in dist/, embedded like the rest. Its theme is src/theme.css,
+  // written by web/scripts/build-tokens.mjs from the one set of tokens.
+  plugins: [react(), tailwindcss(), keepDist()],
   server: {
     proxy: {
       // xfwd: see web/vite.config.ts (the server's cross-origin check).

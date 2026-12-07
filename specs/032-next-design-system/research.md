@@ -65,14 +65,20 @@ would not line up).
 
 ## R3 — Theme and typeface before the first paint
 
-**Decision**: `web-next/src/main.tsx` reads `nigari-theme` and `nigari-font`
-from the browser before rendering and sets `data-theme` (only for `light` or
-`dark`; `auto` or nothing leaves it unset, so `tokens.css` follows the system)
-and `data-font` on `<html>`, the same keys and values the current frontend
-writes (FR-002). It only reads them; a control to change them comes with the
-screens (#1211). The two bundled faces come from the same
-`@fontsource-variable` packages as in `web/`. `color-scheme` leaves
-`index.html`: the tokens set it.
+**Decision**: `web-next/src/main.tsx` reads `nigari-theme` from the browser
+before rendering and sets `data-theme` on `<html>` (only for `light` or
+`dark`; `auto` or nothing leaves it unset, so `tokens.css` follows the
+system), the key and values the current frontend writes (FR-002). It only
+reads it; a control to change it comes with the screens (#1211). The two
+bundled faces come from the same `@fontsource-variable` packages as in
+`web/`. `color-scheme` (native widgets: date pickers, scroll bars) moves from
+`index.html` to `styles.css`, set per theme as `web/src/styles.css` does.
+
+The typeface choice (`nigari-font`, "system" or "brand") is not read in this
+step, found while building: in `web/` the system stack is a rule in
+`styles.css`, not a token, so honouring it here would mean a literal font
+list. The token's stack (Inter first) is used; the choice arrives with the
+screens, with a token for the system stack.
 
 **Rejected**: a script inside `index.html` (the module loads before any
 render anyway, and an inline script would be the only one in the app);

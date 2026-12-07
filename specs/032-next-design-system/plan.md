@@ -42,7 +42,7 @@ Decisions: [research.md](research.md), R1–R8.
 - `codegraph explore "web-next App.tsx sign-in form, i18n t, how design tokens are generated into CSS custom properties, check-tokens.mjs, contrast check script, ui/Button ui/Input"`: `App` and `SignIn` (`web-next/src/App.tsx`) are the only screens, bare HTML, the error a lone `role="alert"`; `SignIn` has one caller (`App`). `build-tokens.mjs` writes `web/src/tokens.css` and runs `contrast()` on the way (R1 adds an output, the check is untouched). `check-tokens.mjs` reads `web/src/` only, its rules regexes over CSS and TSX: they cannot see a Tailwind class (R4). `check-build-tokens.mjs` drives `check-tokens.mjs` through temporary folders: the pattern R4's self-tests copy.
 - Same query: `ui/Button` (`web/src/ui/Button.tsx`) has 148 callers, all in `web/`; it accepts `className` and appends it. Nothing in `web-next/` imports from `web/src/`, so the new components start clean and `web/`'s Button is not touched.
 - `codegraph callers SignIn`: `App` only. `codegraph callers ApiError`: the graph lists `web/`'s `throwApiError`/`toApiError`; `web-next/src/api.ts` has its own `ApiError` with the same codes, read by `SignIn` for `2fa_required` (R5 keys the field errors on these codes).
-- Text search (strings, not in the graph): `nigari-theme` and `nigari-font` are written in `web/src/App.tsx` (R3 reads the same keys); `tokens.css` switches dark on `[data-theme='dark']` and `prefers-color-scheme` (R1 needs nothing more); `check-bundle.mjs` already caps `web-next/` (R8); `scripts/licenses.mjs` reads only `web/package.json` (R7).
+- Text search (strings, not in the graph): `nigari-theme` and `nigari-font` are written in `web/src/App.tsx` (R3 reads the first; the second's system stack is a `styles.css` rule, not a token); `tokens.css` switches dark on `[data-theme='dark']` and `prefers-color-scheme` (R1 needs nothing more); `check-bundle.mjs` already caps `web-next/` (R8); `scripts/licenses.mjs` reads only `web/package.json` (R7).
 - Nothing the graph found reaches the server, the MCP tools or `web/src/`.
 
 ## Constitution Check
@@ -76,7 +76,7 @@ Decisions: [research.md](research.md), R1–R8.
 | Page containers | No change: no page is shown in `web-next/` yet. | ui |
 | Aggregation | No change: no property type. | backend |
 | Stored data | No change: nothing stored. | backend |
-| Outside names | No new name. `nigari-theme` and `nigari-font` (browser storage) are read with the current frontend's values, never renamed or written (R3). | backend |
+| Outside names | No new name. `nigari-theme` (browser storage) is read with the current frontend's values, never renamed or written (R3). | backend |
 | Menu icons | No change: no menu in this step. | ui |
 | View lock | No change: no path writes views. | backend |
 | Cross-origin requests | No change: no route. | backend |
