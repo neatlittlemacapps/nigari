@@ -1,0 +1,31 @@
+/* The second frontend's one stylesheet (spec 032).
+   1. Tailwind: its reset and the utilities the components use. Its default
+      theme is gone (theme.css, `--*: initial`): every class names a token.
+   2. The tokens, light and dark, the same file the current frontend reads
+      (web/src/tokens.css, generated): one change to a value reaches both.
+   3. Tailwind's names for those tokens (theme.css, generated beside it). */
+@import 'tailwindcss';
+@import '../../web/src/tokens.css';
+@import './theme.css';
+
+/* What the page itself is drawn on. Components set their own look; this is
+   only the canvas behind them, and the typeface everything inherits until a
+   component sets its own (components-own-representation). */
+@layer base {
+  /* Native widgets (date pickers, scroll bars) follow the theme, chosen the
+     way tokens.css chooses it: the saved choice on <html>, else the system. */
+  :root {
+    color-scheme: light;
+  }
+  [data-theme='dark'] {
+    color-scheme: dark;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme='light']) {
+      color-scheme: dark;
+    }
+  }
+  body {
+    @apply bg-surface-default font-sans text-md text-text-default antialiased;
+  }
+}

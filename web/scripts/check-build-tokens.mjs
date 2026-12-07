@@ -372,6 +372,34 @@ broken('a wash without a surface under it', 'semantic', (j) => {
   }
 }
 
+// web-next's Tailwind theme (spec 032, R1): a hand edit to it is caught like
+// one to tokens.css, it never names a palette step, and every var() in it is a
+// property tokens.css writes, so no class can point at nothing.
+{
+  const dir = mkdtempSync(join(tmpdir(), 'nigari-tokens-'));
+  try {
+    const out = join(dir, 'tokens.css');
+    const theme = join(dir, 'theme.css');
+    writeFileSync(out, readFileSync(join(web, 'src/tokens.css'), 'utf8'));
+    writeFileSync(theme, readFileSync(join(web, '../web-next/src/theme.css'), 'utf8').replace('--color-primary:', '--color-primary: #000; --x:'));
+    const r = run(['--check', '--out', out, '--tailwind', theme]);
+    if (r.code === 0 || !/theme\.css does not match the token files/.test(r.out)) failures.push(`a hand edit to web-next's theme.css: not caught\n${r.out}`);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+  const theme = readFileSync(join(web, '../web-next/src/theme.css'), 'utf8');
+  const defined = new Set([...readFileSync(join(web, 'src/tokens.css'), 'utf8').matchAll(/^\s*(--[\w-]+):/gm)].map((m) => m[1]));
+  const used = [...theme.matchAll(/var\((--[\w-]+)\)/g)].map((m) => m[1]);
+  if (!used.length) failures.push("web-next's theme.css: no token found in it");
+  for (const v of used) {
+    if (v.startsWith('--palette-')) failures.push(`web-next's theme.css names a palette step, ${v}: components use roles (spec 019)`);
+    else if (!defined.has(v)) failures.push(`web-next's theme.css names ${v}, which tokens.css does not write`);
+  }
+  for (const [, name, value] of theme.matchAll(/^\s*(--[\w*-]+):\s*([^;]+);/gm)) {
+    if (name === '--*' ? value !== 'initial' : !/^var\(--[\w-]+\)$/.test(value)) failures.push(`web-next's theme.css gives ${name} a value (${value}), not a token`);
+  }
+}
+
 // The committed files: they build into exactly the committed tokens.css.
 {
   const r = run(['--check']);
@@ -382,4 +410,4 @@ if (failures.length) {
   console.error(`build-tokens: ${failures.length} problem(s)\n` + failures.map((f) => '  ' + f).join('\n'));
   process.exit(1);
 }
-console.log('  build-tokens: refuses broken aliases, cycles, contrast below AA, bad types, foreign extensions, clashing names, hand-written palette steps, palette steps in components, text on a wash below AA and hand edits; palettes come from their bases, roles from their steps, a swap moves only its role; committed tokens up to date');
+console.log('  build-tokens: refuses broken aliases, cycles, contrast below AA, bad types, foreign extensions, clashing names, hand-written palette steps, palette steps in components, text on a wash below AA and hand edits; palettes come from their bases, roles from their steps, a swap moves only its role; the web-next theme names only tokens; committed tokens up to date');

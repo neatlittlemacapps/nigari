@@ -376,6 +376,9 @@
   --font-family-sans: 'Inter Variable', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
   --font-family-mono: 'JetBrains Mono Variable', ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace;
   --mono: var(--font-family-mono);
+  --font-leading-none: 1;
+  --font-leading-body: 1.5;
+  --font-tracking-label: 0.02em;
   --radius-scale-xs: 2px;
   --radius-scale-sm: 4px;
   --radius-scale-md: 6px;
@@ -403,6 +406,9 @@
   --motion-duration-slow: 300ms;
   --motion-easing-out: cubic-bezier(0.16, 1, 0.3, 1);
   --gradient-rainbow: linear-gradient(90deg, #ff2d60 0%, #ff8a2d 25%, #ffd12d 45%, #22c55e 62%, #3b82f6 80%, #9333ea 100%);
+  --border-width-hairline: 1px;
+  --focus-width: 2px;
+  --focus-offset: 2px;
   --color-primary: #b3123f;
   --accent-rgb: 179, 18, 63;
   --color-primary-hover: #92002f;

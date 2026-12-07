@@ -56,20 +56,61 @@ const goMods = [...goByPath.values()].sort((a, b) => a.name.localeCompare(b.name
 // ---- npm ----
 // Only what is actually shipped: dependencies, not devDependencies. Vite,
 // TypeScript and Playwright build the thing and are not part of it.
-const pkg = JSON.parse(readFileSync(join(repo, 'web/package.json'), 'utf8'));
-const npmPkgs = Object.keys(pkg.dependencies ?? {}).map((name) => {
-  const dir = join(repo, 'web/node_modules', name);
-  let version = '';
-  let id = '';
-  try {
-    const p = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'));
-    version = p.version ?? '';
-    id = typeof p.license === 'string' ? p.license : (p.license?.type ?? '');
-  } catch {
-    /* not installed — it shows up as a gap below rather than vanishing */
+//
+// Both frontends are embedded (web/ and web-next/, spec 031), so both are
+// read, each from its own node_modules; a package both ship at the same
+// version is listed once. One devDependency of web-next/ ships all the same:
+// Tailwind writes its base styles (preflight) into the CSS the build emits
+// (spec 032).
+const SHIPPED_DEV = { 'web-next': ['tailwindcss'] };
+const seen = new Set();
+const npmPkgs = [];
+for (const folder of ['web', 'web-next']) {
+  const pkg = JSON.parse(readFileSync(join(repo, folder, 'package.json'), 'utf8'));
+  for (const name of [...Object.keys(pkg.dependencies ?? {}), ...(SHIPPED_DEV[folder] ?? [])]) {
+    const dir = join(repo, folder, 'node_modules', name);
+    let version = '';
+    let id = '';
+    try {
+      const p = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'));
+      version = p.version ?? '';
+      id = typeof p.license === 'string' ? p.license : (p.license?.type ?? '');
+    } catch {
+      /* not installed — it shows up as a gap below rather than vanishing */
+    }
+    if (seen.has(`${name}@${version}`)) continue;
+    seen.add(`${name}@${version}`);
+    npmPkgs.push({ name, version, id, licence: licenceText(dir) });
   }
-  return { name, version, id, licence: licenceText(dir) };
-});
+}
+
+// ---- copied code ----
+// Code copied into the source rather than installed: no package.json to read,
+// so its notice is kept here. web-next/src/ui/ starts from shadcn's
+// components (spec 032, research R7); the text is the LICENSE.md of the
+// shadcn package at the version copied from.
+const SHADCN_MIT = `MIT License
+
+Copyright (c) 2023 shadcn
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.`;
+npmPkgs.push({ name: 'shadcn (components copied into web-next/src/ui/)', version: '4.24.1', id: 'MIT', licence: SHADCN_MIT });
 
 const all = [...npmPkgs, ...goMods];
 const missing = all.filter((d) => !d.licence);

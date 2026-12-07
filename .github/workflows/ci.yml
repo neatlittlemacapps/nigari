@@ -85,11 +85,13 @@ jobs:
           cache: npm
           cache-dependency-path: |
             head/web/package-lock.json
+            head/web-next/package-lock.json
             head/web/tests/package-lock.json
 
       - name: Install
         run: |
           npm ci --prefix head/web
+          npm ci --prefix head/web-next
           npm ci --prefix head/web/tests
           npx --prefix head/web/tests playwright install --with-deps chromium
 
@@ -110,6 +112,24 @@ jobs:
           CATALOG_BASELINES: ${{ runner.temp }}/catalog-reference
           CATALOG_ACTUAL: ${{ runner.temp }}/catalog-actual
         run: node head/web/tests/catalog.mjs
+
+      # The new frontend's catalogue (spec 032), through the same script; its
+      # shots go to a web-next folder of their own under the same reference.
+      - name: Draw the base branch's next catalogue
+        if: github.event_name == 'pull_request' && hashFiles('base/web-next/catalog.html') != ''
+        env:
+          CATALOG_BASELINES: ${{ runner.temp }}/catalog-reference
+          CATALOG_SHOTS_ONLY: "1"
+          UPDATE_BASELINES: "1"
+        run: |
+          npm ci --prefix base/web-next
+          node head/web/tests/catalog.mjs base/web-next
+
+      - name: Next catalogue
+        env:
+          CATALOG_BASELINES: ${{ runner.temp }}/catalog-reference
+          CATALOG_ACTUAL: ${{ runner.temp }}/catalog-actual/web-next
+        run: node head/web/tests/catalog.mjs head/web-next
 
       # The sections that look different from the base, to compare by eye.
       - uses: actions/upload-artifact@v4

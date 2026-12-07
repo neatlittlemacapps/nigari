@@ -42,9 +42,19 @@ import { eventually } from './fixture.mjs';
 // (CATALOG_WEB=<base>/web), then compares the pull request's against it.
 // CATALOG_BASELINES says where the reference lives (default: a temp dir).
 // CATALOG_SHOTS_ONLY=1 takes the shots and skips axe and the keyboard.
+//
+// The new frontend has a catalogue of its own (spec 032, research R6), drawn
+// and checked by this same script: `node catalog.mjs ../../web-next`, or
+// CATALOG_WEB=<path>/web-next. Its sections, shots and axe run as here; the
+// dialogs, panels and keyboard steps below are web/'s components, so for
+// web-next the keyboard part is its own (its Button and Field). Its reference
+// shots live in a folder of their own beside web/'s.
 
-const web = process.env.CATALOG_WEB ? resolve(process.env.CATALOG_WEB) : resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const baselines = process.env.CATALOG_BASELINES ?? join(tmpdir(), 'nigari-catalog-baselines');
+const folder = process.argv[2] ?? process.env.CATALOG_WEB;
+const web = folder ? resolve(folder) : resolve(dirname(fileURLToPath(import.meta.url)), '..');
+// Told by what the folder holds, not its name: a worktree may be called anything.
+const next = existsSync(join(web, 'src/theme.css'));
+const baselines = join(process.env.CATALOG_BASELINES ?? join(tmpdir(), 'nigari-catalog-baselines'), next ? 'web-next' : '');
 const update = process.env.UPDATE_BASELINES === '1';
 const shotsOnly = process.env.CATALOG_SHOTS_ONLY === '1';
 const changes = [];
@@ -178,6 +188,7 @@ try {
       await matches(`${id}-${theme}`, await section.screenshot({ animations: 'disabled' }));
     }
     if (!shotsOnly) await axe(theme);
+    if (next) continue; // web-next has no dialog or panel yet
 
     for (const open of ['dialog', 'alert']) {
       await page.goto(`${base}?theme=${theme}&open=${open}`);
@@ -244,6 +255,37 @@ try {
   if (shotsOnly) throw 'done';
   await page.goto(`${base}?theme=light`);
   const last = page.getByTestId('last');
+
+  if (next) {
+    // web-next's Button: Enter and Space press it, a disabled one ignores a
+    // click and is out of the tab order. Its Field: the label is tied to the
+    // input, and an error is tied to the field it concerns (spec 032, R5).
+    const primary = page.getByRole('button', { name: 'primary' }).first();
+    await primary.focus();
+    await page.keyboard.press('Enter');
+    await eventually(async () => (await last.textContent()) === 'high primary md').catch(() => {
+      assert.fail('Button: Enter did not press it');
+    });
+    await page.getByRole('button', { name: 'destructive' }).first().focus();
+    await page.keyboard.press('Space');
+    await eventually(async () => (await last.textContent()) === 'high destructive md').catch(() => {
+      assert.fail('Button: Space did not press it');
+    });
+    const disabled = page.getByRole('button', { name: 'Disabled high' });
+    await disabled.click({ force: true });
+    await page.waitForTimeout(100);
+    assert.equal(await last.textContent(), 'high destructive md', 'Button: a disabled button took a click');
+    await disabled.evaluate((el) => el.focus());
+    assert(await disabled.evaluate((el) => el !== document.activeElement), 'Button: a disabled button takes focus');
+    await page.getByText('With a placeholder').click();
+    assert(await page.getByLabel('With a placeholder').evaluate((el) => el === document.activeElement), 'Field: its label does not focus the input');
+    const wrong = page.getByLabel('With an error');
+    assert.equal(await wrong.getAttribute('aria-invalid'), 'true', 'Field: an error does not mark the field invalid');
+    assert.equal(await wrong.evaluate((el) => el.labels?.length), 1, 'Field: the input has no label');
+    const desc = await page.getByLabel('Shares the next field\'s error').getAttribute('aria-describedby');
+    assert.equal(desc && (await page.locator(`#${desc}`).textContent()), 'Wrong email or password', "Field: errorFrom does not describe the field by the other field's message");
+    throw 'done';
+  }
 
   // Select: open with the keyboard, arrows move, a letter jumps, Enter picks,
   // Escape closes and gives focus back to the trigger.
@@ -576,11 +618,11 @@ if (changes.length) {
   if (process.env.GITHUB_STEP_SUMMARY) {
     appendFileSync(
       process.env.GITHUB_STEP_SUMMARY,
-      `### Component catalogue: ${changes.length} section(s) look different from main\n\n` +
+      `### Component catalogue${next ? ' (web-next)' : ''}: ${changes.length} section(s) look different from main\n\n` +
         changes.map((c) => `- ${c.split(' (')[0]}`).join('\n') +
         '\n\nIf the pull request is meant to change them, this is expected. The shots are in the catalog-actual artifact.\n',
     );
-    for (const c of changes) console.log(`::warning title=Component catalogue::${c.split(' (')[0]}`);
+    for (const c of changes) console.log(`::warning title=Component catalogue${next ? ' (web-next)' : ''}::${c.split(' (')[0]}`);
   }
 }
 if (failures.length) {
