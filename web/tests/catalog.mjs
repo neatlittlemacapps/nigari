@@ -52,8 +52,10 @@ import { eventually } from './fixture.mjs';
 
 const folder = process.argv[2] ?? process.env.CATALOG_WEB;
 const web = folder ? resolve(folder) : resolve(dirname(fileURLToPath(import.meta.url)), '..');
-// Told by what the folder holds, not its name: a worktree may be called anything.
-const next = existsSync(join(web, 'src/theme.css'));
+// Told by the package the folder holds, not the folder's name (a worktree may
+// be called anything) nor a file both may have (web/src/theme.css exists too,
+// and once sent web/'s run down web-next's steps).
+const next = JSON.parse(readFileSync(join(web, 'package.json'), 'utf8')).name === 'nigari-web-next';
 const baselines = join(process.env.CATALOG_BASELINES ?? join(tmpdir(), 'nigari-catalog-baselines'), next ? 'web-next' : '');
 const update = process.env.UPDATE_BASELINES === '1';
 const shotsOnly = process.env.CATALOG_SHOTS_ONLY === '1';
