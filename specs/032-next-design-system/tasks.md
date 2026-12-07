@@ -84,7 +84,7 @@ on `web-next/catalog/`.
 
 - [x] T021 [ui] `.specify/memory/surfaces.md`: rewrite the Design system row to state the rules for `web/` (as today, `check-tokens.mjs`) and for `web-next/` (FR-005/006, `check-ui.mjs`, catalogue and README), and that `web/`'s set goes at the switch (#1214) (FR-011).
 - [x] T022 [ui] `scripts/licenses.mjs`: read `web-next/package.json`'s dependencies too (deduplicated with `web/`'s), and add shadcn's MIT notice as a fixed entry (copied code, no dependency; research R7); regenerate `THIRD-PARTY-NOTICES.md` with the script.
-- [ ] T023 [perf] Build both folders; `check-bundle.mjs` passes under `nextBundleGzip` (research R8); record the main chunk and the CSS file's gzip sizes in the pull request.
+- [x] T023 [perf] Build both folders; `check-bundle.mjs` passes under `nextBundleGzip` (research R8); record the main chunk and the CSS file's gzip sizes in the pull request.
 - [ ] T024 [test] Before the pull request: `scripts/agent-gate.sh`; each spec in `web/tests/` run on its own, failures re-run on `origin/main` (handoff lesson); `/code-review` on the branch diff; `ux-ui-audit` of the shell and catalogue in light and dark at 1280 and 390 px, with the screenshots in the pull request; `codegraph sync`, then `codegraph callers` on every exported component of `web-next/src/ui/`, for the pull request's CodeGraph section.
 
 ## Dependencies & order
