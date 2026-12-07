@@ -56,8 +56,13 @@ and the token checks, 2026-12-07) and the source:
 
 ### Session 2026-12-07
 
-- Q1: Which components does this step set up? → [NEEDS CLARIFICATION: see
-  the question asked with this spec]
+- Q1: Which components does this step set up? → Only what the sign-in screen
+  and the signed-in page use: button, field (label, input, error), alert and
+  a page layout (option A). Turned down: B, counterparts of all 16 of
+  `web/src/ui/` now (components built before a screen uses them, a larger
+  bundle and pull request); C, A plus menu, popover and dialog for the editor
+  step (three built ahead of use). Each later step adds the components it
+  needs, under the same rules and check.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -190,7 +195,8 @@ shows its states in both themes; it passes the accessibility scan.
   frontend: the saved `nigari-theme` on this browser, else the system.
 - **FR-003**: The contrast check MUST keep failing the gate when a role misses
   its ratio, for both frontends, from the one token build.
-- **FR-004**: The new frontend MUST have a component folder whose components
+- **FR-004**: The new frontend MUST have a component folder, holding in this
+  step only what the shell uses (button, field, alert, page layout; Q1), whose components
   are built on Base UI with shadcn's structure, styled only with token-named
   utility classes, with state as `data-*` attributes.
 - **FR-005**: A component MUST NOT accept `className` or `style` from where it
