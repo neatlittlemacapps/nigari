@@ -101,10 +101,13 @@ function SignIn({ onDone }: { onDone: () => Promise<void> }) {
       setBusy(false);
     }
   };
-  // Typing again takes the mark away: the message was about what was there.
-  const typed = (set: (v: string) => void) => (e: { target: { value: string } }) => {
+  // Typing in a field takes away the mark that field carries (research R5):
+  // the message was about what was there. A wrong password marks the email
+  // too, so either clears it; the code's mark stays until the code changes,
+  // and a form-level message until the next try.
+  const typed = (set: (v: string) => void, field: 'password' | 'code') => (e: { target: { value: string } }) => {
     set(e.target.value);
-    setRefused(null);
+    setRefused((r) => (r?.field === field ? null : r));
   };
 
   const on = (field: Refusal['field']) => (refused?.field === field ? refused.message : undefined);
@@ -119,7 +122,7 @@ function SignIn({ onDone }: { onDone: () => Promise<void> }) {
           autoFocus
           required
           value={email}
-          onChange={typed(setEmail)}
+          onChange={typed(setEmail, 'password')}
           errorFrom={refused?.field === 'password' ? 'password' : undefined}
         />
         <Field
@@ -129,7 +132,7 @@ function SignIn({ onDone }: { onDone: () => Promise<void> }) {
           autoComplete="current-password"
           required
           value={password}
-          onChange={typed(setPassword)}
+          onChange={typed(setPassword, 'password')}
           error={on('password')}
         />
         {needCode && (
@@ -140,7 +143,7 @@ function SignIn({ onDone }: { onDone: () => Promise<void> }) {
             inputMode="numeric"
             autoComplete="one-time-code"
             value={code}
-            onChange={typed(setCode)}
+            onChange={typed(setCode, 'code')}
             error={on('code')}
           />
         )}

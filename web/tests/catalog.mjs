@@ -4,7 +4,7 @@ import { once } from 'node:events';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { createServer } from 'node:net';
-import { basename, dirname, join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { AxeBuilder } from '@axe-core/playwright';
@@ -52,7 +52,8 @@ import { eventually } from './fixture.mjs';
 
 const folder = process.argv[2] ?? process.env.CATALOG_WEB;
 const web = folder ? resolve(folder) : resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const next = basename(web) === 'web-next';
+// Told by what the folder holds, not its name: a worktree may be called anything.
+const next = existsSync(join(web, 'src/theme.css'));
 const baselines = join(process.env.CATALOG_BASELINES ?? join(tmpdir(), 'nigari-catalog-baselines'), next ? 'web-next' : '');
 const update = process.env.UPDATE_BASELINES === '1';
 const shotsOnly = process.env.CATALOG_SHOTS_ONLY === '1';
@@ -617,11 +618,11 @@ if (changes.length) {
   if (process.env.GITHUB_STEP_SUMMARY) {
     appendFileSync(
       process.env.GITHUB_STEP_SUMMARY,
-      `### Component catalogue: ${changes.length} section(s) look different from main\n\n` +
+      `### Component catalogue${next ? ' (web-next)' : ''}: ${changes.length} section(s) look different from main\n\n` +
         changes.map((c) => `- ${c.split(' (')[0]}`).join('\n') +
         '\n\nIf the pull request is meant to change them, this is expected. The shots are in the catalog-actual artifact.\n',
     );
-    for (const c of changes) console.log(`::warning title=Component catalogue::${c.split(' (')[0]}`);
+    for (const c of changes) console.log(`::warning title=Component catalogue${next ? ' (web-next)' : ''}::${c.split(' (')[0]}`);
   }
 }
 if (failures.length) {

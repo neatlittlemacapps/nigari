@@ -265,7 +265,7 @@ function coverage(base) {
   const findings = [];
   for (const file of readdirSync(ui).filter((f) => f.endsWith('.tsx')).sort()) {
     const name = file.slice(0, -4);
-    if (!new RegExp(`from '\\.\\./src/ui/${name}'`).test(catalog)) {
+    if (!new RegExp(`from (['"])\\.\\./src/ui/${name}\\1`).test(catalog)) {
       findings.push(`src/ui/${file}: not in the catalogue: import it in catalog/main.tsx and show every state in a [data-section]`);
     }
     if (!new RegExp(`^## ${name}$`, 'm').test(readme)) findings.push(`src/ui/${file}: no entry in src/ui/README.md (a \`## ${name}\` heading)`);
@@ -342,6 +342,7 @@ async function selfTest() {
   const COVERAGE = [
     [{}, [/not in the catalogue/, /no entry in src\/ui\/README\.md/]],
     [{ 'catalog/main.tsx': listed }, [/no entry in src\/ui\/README\.md/]],
+    [{ 'catalog/main.tsx': listed.replaceAll("'", '"') }, [/no entry in src\/ui\/README\.md/]],
     [{ 'src/ui/README.md': '# ui\n\n## Thing\n' }, [/not in the catalogue/]],
     [{ 'catalog/main.tsx': listed, 'src/ui/README.md': '# ui\n\n## Thing\n' }, []],
   ];

@@ -15,7 +15,14 @@ import './styles.css';
 // 'dark' set it; 'auto' or nothing leaves <html> without data-theme, and
 // tokens.css then follows the system. Read once, before the first paint, and
 // never written: the control to change it comes with the screens (#1211).
-const savedTheme = localStorage.getItem('nigari-theme');
+// A browser that refuses storage throws here; the theme is then the system's,
+// rather than no page at all.
+let savedTheme: string | null = null;
+try {
+  savedTheme = localStorage.getItem('nigari-theme');
+} catch {
+  /* storage blocked: follow the system */
+}
 if (savedTheme === 'light' || savedTheme === 'dark') document.documentElement.dataset.theme = savedTheme;
 
 const root = createRoot(document.getElementById('root')!);

@@ -179,6 +179,11 @@ try {
   await page.keyboard.press('Enter');
   await page.getByText('Wrong code. Try again.').waitFor();
   assert.deepEqual(await described(codeField), { invalid: true, text: 'Wrong code. Try again.' }, 'a wrong code marks the code field');
+  // Typing in another field leaves the code's mark: it is about the code (R5).
+  // (A different value: React sees no change in the same one.)
+  await emailField.fill(email + 'x');
+  assert.equal((await described(codeField)).invalid, true, 'typing in the email took the mark off the code field');
+  await emailField.fill(email);
   await codeField.fill(totp(setup2fa.secret));
   await page.keyboard.press('Enter');
   await page.getByText('Signed in as Next Tester').waitFor();
