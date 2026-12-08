@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import type { PlateElementProps, PlateLeafProps, RenderNodeWrapper } from 'platejs/react';
+import { useReadOnly, type PlateElementProps, type PlateLeafProps, type RenderNodeWrapper } from 'platejs/react';
 import { useTodoListElement, useTodoListElementState } from '@platejs/list/react';
 import { useToggleButton, useToggleButtonState } from '@platejs/toggle/react';
 import { cva } from 'class-variance-authority';
@@ -9,6 +9,7 @@ import { IconButton } from '../ui/IconButton';
 import { Field } from '../ui/Field';
 import { Button } from '../ui/Button';
 import { ChevronDown, ChevronRight } from './icons';
+import { storedHref } from './href';
 
 // How each block of the new shape is drawn (spec 033, T034; data-model.md
 // names the types). Plain elements with token classes, as check-ui.mjs holds
@@ -90,9 +91,10 @@ export function Divider({ attributes, children }: El) {
 }
 
 export function Link({ attributes, children, element }: El) {
-  const url = typeof element.url === 'string' ? element.url : '';
+  // A refused address (javascript:, //host) is drawn as text with no href.
+  const href = storedHref(element.url);
   return (
-    <a {...attributes} href={url} className="text-accent-default underline">
+    <a {...attributes} href={href} className="text-accent-default underline">
       {children}
     </a>
   );
@@ -150,7 +152,7 @@ function MediaLink({ element, editor }: El) {
   const label = (MEDIA_LABELS[element.type] ?? MEDIA_LABELS.file)();
   const save = () => {
     const clean = url.trim();
-    if (!/^(https?:\/\/|\/)/.test(clean)) return;
+    if (!storedHref(clean) || clean.startsWith('mailto:')) return;
     editor.tf.setNodes({ url: clean }, { at: editor.api.findPath(element) });
   };
   return (
@@ -177,11 +179,16 @@ function MediaLink({ element, editor }: El) {
 
 export function Media(props: El) {
   const { attributes, children, element } = props;
-  const url = typeof element.url === 'string' ? element.url : '';
+  // Checked as a link is (href.ts): a file block is a link a reader clicks.
+  const stored = typeof element.url === 'string' ? element.url : '';
+  const url = storedHref(stored) ?? '';
+  const readOnly = useReadOnly();
   const caption = typeof element.caption === 'string' ? element.caption : '';
   const name = typeof element.name === 'string' ? element.name : '';
   let body: ReactNode;
-  if (!url) body = <MediaLink {...props} />;
+  if (!url && stored) body = <p className="text-sm text-text-muted">{t('This address cannot be shown.')}</p>;
+  else if (!url && readOnly) body = <p className="text-sm text-text-muted">{t('Nothing added yet.')}</p>;
+  else if (!url) body = <MediaLink {...props} />;
   else if (element.type === 'img') body = <img src={url} alt={caption || name} className="max-w-full rounded-lg" />;
   else if (element.type === 'video') body = <video src={url} controls className="max-w-full rounded-lg" />;
   else if (element.type === 'audio') body = <audio src={url} controls className="w-full" />;

@@ -9,7 +9,15 @@ export type Route = { name: 'list' } | { name: 'page'; id: string };
 
 export function parseRoute(path: string): Route {
   const m = /^\/p\/([^/]+)\/?$/.exec(path);
-  return m ? { name: 'page', id: decodeURIComponent(m[1]) } : { name: 'list' };
+  if (!m) return { name: 'list' };
+  // A broken escape (/p/%E0%A4) throws, during render, with nothing to catch
+  // it: a blank app. The raw segment is no page either, and the page screen
+  // says so.
+  try {
+    return { name: 'page', id: decodeURIComponent(m[1]) };
+  } catch {
+    return { name: 'page', id: m[1] };
+  }
 }
 
 export const pagePath = (id: string) => `/p/${encodeURIComponent(id)}`;

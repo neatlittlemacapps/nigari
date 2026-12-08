@@ -8,6 +8,7 @@ import { Toolbar, ToolbarButton, ToolbarSeparator, ToolbarSpacer, type ToolbarSi
 import { Field } from '../ui/Field';
 import { Button } from '../ui/Button';
 import * as I from './icons';
+import { safeHref } from './href';
 
 // The text toolbar (spec 033, T037). On a computer it floats over a
 // selection: the marks, and a link. On a phone (mockup frame 5, owner's C3)
@@ -29,16 +30,6 @@ function selectionRect(): DOMRect | null {
   const sel = window.getSelection();
   if (!sel || sel.rangeCount === 0 || sel.isCollapsed) return null;
   return sel.getRangeAt(0).getBoundingClientRect();
-}
-
-/** Only an address a reader can follow safely: a web page, mail, or a path
- *  on this instance. A `javascript:` link is refused here as the link
- *  renderer refuses it (nodes.tsx). */
-export function safeHref(raw: string): string | null {
-  const url = raw.trim();
-  if (/^(https?:\/\/|mailto:|\/)/i.test(url)) return url;
-  if (/^[\w-]+(\.[\w-]+)+(\/|$)/.test(url)) return `https://${url}`;
-  return null;
 }
 
 /** A link field for the selection it was opened on. The field takes focus

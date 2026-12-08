@@ -1,6 +1,7 @@
 // Checks the editor's decisions that need no browser (spec 033, slice 2):
 // how a stored body is read (src/editor/body.ts) and when the slash menu
-// opens (src/editor/slash.ts).
+// opens (src/editor/slash.ts), and which addresses a link may have
+// (src/editor/href.ts): a stored `javascript:` link runs when clicked.
 //
 //   node scripts/check-editor.mjs
 //
@@ -35,6 +36,7 @@ async function load(file) {
 try {
   const { readBody, writeBody, isEffectivelyEmpty } = await load('src/editor/body.ts');
   const { slashQuery } = await load('src/editor/slash.ts');
+  const { safeHref, storedHref } = await load('src/editor/href.ts');
 
   // ---- body.ts
   const blocks = [{ type: 'p', id: 'a', children: [{ text: 'Hello' }] }];
@@ -47,7 +49,10 @@ try {
   check('what the autosave sends', writeBody(blocks), { format: 'plate', blocks });
 
   check('one empty paragraph is empty', isEffectivelyEmpty([{ type: 'p', children: [{ text: '' }] }]), true);
-  check('spaces are empty', isEffectivelyEmpty([{ type: 'p', children: [{ text: '  ' }] }]), true);
+  check('no blocks are empty', isEffectivelyEmpty([]), true);
+  check('spaces are something, as in web/', isEffectivelyEmpty([{ type: 'p', children: [{ text: '  ' }] }]), false);
+  check('two empty paragraphs are something: a page emptied by hand', isEffectivelyEmpty([{ type: 'p', children: [{ text: '' }] }, { type: 'p', children: [{ text: '' }] }]), false);
+  check('an empty to-do is something', isEffectivelyEmpty([{ type: 'p', listStyleType: 'todo', children: [{ text: '' }] }]), false);
   check('text is not empty', isEffectivelyEmpty(blocks), false);
   check('text deep in a block is not empty', isEffectivelyEmpty([{ type: 'table', children: [{ type: 'tr', children: [{ type: 'td', children: [{ type: 'p', children: [{ text: 'x' }] }] }] }] }]), false);
   check('a divider is something', isEffectivelyEmpty([{ type: 'hr', children: [{ text: '' }] }]), false);
@@ -63,6 +68,18 @@ try {
   check('a space after the query closes it', slashQuery('/head '), null);
   check('a second slash closes it', slashQuery('/a/b'), null);
   check('no slash, no menu', slashQuery('plain text'), null);
+
+  // ---- href.ts
+  check('a web page is a link', safeHref(' https://example.org/a '), 'https://example.org/a');
+  check('a bare domain gets https', safeHref('example.org'), 'https://example.org');
+  check('a path on this instance is a link', safeHref('/p/abc'), '/p/abc');
+  check('mail is a link', safeHref('mailto:a@example.org'), 'mailto:a@example.org');
+  check('javascript: is refused', safeHref('javascript:alert(1)'), null);
+  check('a protocol-relative address is refused', safeHref('//evil.example/x'), null);
+  check('a stored javascript: link is drawn without href', storedHref('JavaScript:alert(1)'), undefined);
+  check('a stored //host link is drawn without href', storedHref('//evil.example'), undefined);
+  check('a stored web link is drawn', storedHref('https://example.org'), 'https://example.org');
+  check('a stored non-string is drawn without href', storedHref(42), undefined);
 } finally {
   rmSync(tmp, { recursive: true, force: true });
 }
@@ -73,4 +90,4 @@ if (failed.length) {
   console.error(`check-editor: ${failed.length} of ${out.length} failed`);
   process.exit(1);
 }
-console.log(`  check-editor: ${out.length} cases (stored body, slash menu)`);
+console.log(`  check-editor: ${out.length} cases (stored body, slash menu, link addresses)`);

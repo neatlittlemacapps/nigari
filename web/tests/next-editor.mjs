@@ -270,13 +270,26 @@ try {
   });
 
   // --- T042: an old generation is not written over an outside write.
+  // The tab's collab socket goes through a route, so the test can cut it for
+  // real. Offline mode alone leaves an open socket open, and the server, which
+  // finds a dead peer only after its 30 s ping timeout, still picks the tab
+  // to apply the write: then nothing is stale, and the write is merged.
+  let cut = false;
+  let socket = null;
+  await pageA.routeWebSocket(/\/collab/, (ws) => {
+    if (cut) return ws.close();
+    socket = ws;
+    ws.connectToServer();
+  });
   const guarded = await makePage('Outside write', [para('g1', 'Before the outside write.')]);
   await pageA.goto(`${base}/p/${guarded.id}`);
   await editorOf(pageA).waitFor();
   await eventually(async () => (await textOf(pageA)).includes('Before the outside write.'));
   // The tab loses its connection and goes on typing: its copy is of the
-  // document as it was.
+  // document as it was. Offline too, so its autosave cannot land either.
   await ctxA.setOffline(true);
+  cut = true;
+  await socket.close();
   await toEnd(pageA);
   await pageA.keyboard.press('Enter');
   await pageA.keyboard.type('Typed on the old document');
@@ -287,6 +300,7 @@ try {
     body: JSON.stringify({ content: { format: 'plate', blocks: [para('g2', 'Written from outside.')] } }),
   });
   assert(outside.ok, `outside write: HTTP ${outside.status}`);
+  cut = false;
   await ctxA.setOffline(false);
   // The tab comes back to the new document, and its old copy is not stored
   // over it (the server keeps that copy in the page's history instead).
@@ -295,6 +309,41 @@ try {
   const after = JSON.stringify(await stored(guarded.id));
   assert(after.includes('Written from outside.'), 'the outside write stays');
   assert(!after.includes('Typed on the old document'), 'the old copy was not written over it');
+  await pageA.unrouteAll();
+
+  // --- An outside write to a page open and connected is applied in place
+  // (spec 030 on the new editor): no reset, and text typed in another block
+  // stays. Before, nobody answered the server, which reset the page after 5 s.
+  const applied = await makePage('Applied in place', [para('o1', 'Kept block.'), para('o2', 'Old wording.')]);
+  await pageA.goto(`${base}/p/${applied.id}`);
+  await editorOf(pageA).waitFor();
+  await eventually(async () => (await textOf(pageA)).includes('Old wording.'));
+  await editorOf(pageA).focus();
+  await pageA.keyboard.press('Control+Home');
+  await pageA.keyboard.press('End');
+  await pageA.keyboard.type(' Typed here.');
+  // The write changes the second block of what is stored, whether or not the
+  // autosave has stored the typing yet: the first block is not its business.
+  const current = await stored(applied.id);
+  const t0 = Date.now();
+  const rewrite = await fetch(`${base}/api/pages/${applied.id}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', Origin: base, Cookie: (await ctxB.cookies()).map((c) => `${c.name}=${c.value}`).join('; ') },
+    body: JSON.stringify({ content: { format: 'plate', blocks: [current.blocks[0], para('o2', 'New wording.')] } }),
+  });
+  assert(rewrite.ok, `outside write: HTTP ${rewrite.status}`);
+  await eventually(async () => (await textOf(pageA)).includes('New wording.'));
+  assert(Date.now() - t0 < 4000, `applied in ${Date.now() - t0} ms, before the server's 5 s reset`);
+  assert((await textOf(pageA)).includes('Kept block. Typed here.'), 'text typed in another block stays');
+
+  // --- A stored javascript: link is drawn without an address.
+  const linked = await makePage('A bad link', [
+    { type: 'p', id: 'l1', children: [{ type: 'a', url: 'javascript:alert(1)', children: [{ text: 'click me' }] }] },
+  ]);
+  await pageA.goto(`${base}/p/${linked.id}`);
+  await editorOf(pageA).waitFor();
+  await eventually(async () => (await textOf(pageA)).includes('click me'));
+  assert.equal(await pageA.locator('a', { hasText: 'click me' }).getAttribute('href'), null, 'a javascript: link has no href');
 
   // --- T043: the editor by keyboard alone.
   const keys = await makePage('By keyboard', [para('k1', 'Select me'), para('k2', 'Second')]);
@@ -321,13 +370,13 @@ try {
   await pageA.keyboard.type(' /');
   await pageA.getByRole('listbox').waitFor();
   await pageA.keyboard.press('Escape');
-  assert.equal(await pageA.getByRole('listbox').count(), 0, 'Escape closes the slash menu');
+  await eventually(async () => (await pageA.getByRole('listbox').count()) === 0); // Escape closes the slash menu
   assert.equal(await active(), 'Page text', 'focus stays in the text');
   // Shift+Tab leaves an unindented text for the page's header: no trap.
   await pageA.keyboard.press('Shift+Tab');
   assert.notEqual(await active(), 'Page text', 'Shift+Tab leaves the text');
 
-  console.log('next-editor: two browsers converge, reload, offline, reader, every block, old generation refused, keyboard path');
+  console.log('next-editor: two browsers converge, reload, offline, reader, every block, old generation refused, outside write applied, bad link drawn inert, keyboard path');
 } finally {
   await browser?.close();
   await stop(server);

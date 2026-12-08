@@ -13,6 +13,7 @@ import { isEffectivelyEmpty, readBody, writeBody } from './body';
 import { useSlashMenu } from './SlashMenu';
 import { FloatingToolbar, PhoneBar } from './TextToolbar';
 import { renderLeaf, useRemoteCursors } from './cursors';
+import { useOutsideWrites } from './outside';
 
 // The new editor (spec 033, T034–T038): Plate on the live document nigari's
 // own socket carries, with the slash menu, the text toolbar, other people's
@@ -141,6 +142,7 @@ function Live({ provider, seedBlocks, hadContent, me, canEdit, phone, onSaveStat
   }, [editor]);
 
   const persist = useAutosave(editor, provider, page.id, hadContent, canEdit, onSaveState, onError);
+  useOutsideWrites(editor, provider, page.id, canEdit);
 
   if (!connected) return null;
   return (
@@ -220,8 +222,15 @@ function useAutosave(
   const shapeRefused = useRef(false);
   const timer = useRef<number | undefined>(undefined);
 
+  // 'live': the editor stays, and hears how the save went. 'leaving': it is
+  // going (back to the page list), so nobody hears; a plain request, which
+  // an in-app move does not cancel. 'closing': the tab is going, so the
+  // request must outlive it (keepalive). Keepalive only then: browsers refuse
+  // a keepalive body over 64 KiB, so a long page's last edit was lost on
+  // every move back to the list (found by the review of slice 2).
   const flush = useCallback(
-    (keepalive: boolean) => {
+    (mode: 'live' | 'leaving' | 'closing') => {
+      const keepalive = mode === 'closing';
       if (shapeRefused.current || !dirty.current) return;
       // A copy of a document replaced from outside, with no generation to
       // name it by, would be written over the new one (#79): dropped.
@@ -235,8 +244,8 @@ function useAutosave(
       dirty.current = false;
       const gen = provider.gen;
       const req = api.saveBody(pageId, writeBody(blocks), gen, provider.replacedDoc, keepalive);
-      if (keepalive) {
-        req.catch(() => undefined); // the page is closing: nobody to tell
+      if (mode !== 'live') {
+        req.catch(() => undefined); // the editor is going: nobody to tell
         return;
       }
       onSaveState('saving');
@@ -262,7 +271,7 @@ function useAutosave(
           if (code === 'doc_catching_up') {
             // An outside write is arriving (spec 030): save again once it has
             // (onGen), or now if it arrived while this request was out.
-            if (provider.gen !== null && gen !== null && provider.gen > gen) flush(false);
+            if (provider.gen !== null && gen !== null && provider.gen > gen) flush('live');
             return;
           }
           onSaveState('failed');
@@ -274,24 +283,24 @@ function useAutosave(
   const persist = useCallback(() => {
     dirty.current = true;
     window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => flush(false), 1500);
+    timer.current = window.setTimeout(() => flush('live'), 1500);
   }, [flush]);
 
   useEffect(() => {
     if (!canEdit) return;
     provider.onGen = () => {
-      if (dirty.current) flush(false);
+      if (dirty.current) flush('live');
     };
     // Closing the tab unmounts nothing, so an edit inside the debounce would
     // reach the stored body only with the next edit (the collab state has it
     // already). pagehide is the last moment a keepalive write still goes out.
-    const onHide = () => flush(true);
+    const onHide = () => flush('closing');
     window.addEventListener('pagehide', onHide);
     return () => {
       window.removeEventListener('pagehide', onHide);
       provider.onGen = null;
       window.clearTimeout(timer.current);
-      flush(true); // a pending edit goes before this editor unmounts
+      flush('leaving'); // a pending edit goes before this editor unmounts
     };
   }, [provider, canEdit, flush]);
 

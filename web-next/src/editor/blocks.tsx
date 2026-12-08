@@ -140,5 +140,9 @@ export function makeBlock(editor: SlateEditor, kind: BlockKind) {
     ],
     { at },
   );
-  editor.tf.select(editor.api.start([at[0] + 1])!);
+  // The text block's own path: `at` can be inside a table cell, where the
+  // top-level block after `at[0]` is past the whole table, or missing.
+  const after = [...at.slice(0, -1), at[at.length - 1] + 1];
+  const start = editor.api.start(after);
+  if (start) editor.tf.select(start);
 }

@@ -30,22 +30,18 @@ export function writeBody(blocks: Value): { format: 'plate'; blocks: Value } {
 
 type Node = { text?: unknown; children?: unknown; type?: unknown };
 
-/** True when the editor holds nothing a person typed: no text anywhere and
- *  no block that is something without text (a divider, an image, a table).
- *  The autosave never stores such a document over a page that had content
- *  (web/'s guard against a failed seed wiping a page). */
+/** True for what a failed seed leaves: no blocks, or one paragraph with no
+ *  text. The autosave never stores that over a page that had content (web/'s
+ *  guard against a failed seed wiping a page, with web/'s own rule). It was
+ *  broader at first (any number of empty paragraphs and list items), and
+ *  then a page a person had emptied on purpose was never saved: the review
+ *  of slice 2 found it. */
 export function isEffectivelyEmpty(blocks: Value): boolean {
-  const walk = (nodes: unknown): boolean => {
-    if (!Array.isArray(nodes)) return true;
-    for (const n of nodes as Node[]) {
-      if (typeof n.text === 'string') {
-        if (n.text.trim() !== '') return false;
-        continue;
-      }
-      if (n.type !== undefined && n.type !== 'p') return false;
-      if (!walk(n.children)) return false;
-    }
-    return true;
-  };
-  return walk(blocks);
+  if (!Array.isArray(blocks) || blocks.length === 0) return true;
+  if (blocks.length > 1) return false;
+  const b = blocks[0] as Node;
+  if (b.type !== 'p' || !Array.isArray(b.children)) return false;
+  // A list, to-do or indent field is something a person chose.
+  if (Object.keys(b).some((k) => k !== 'type' && k !== 'id' && k !== 'children')) return false;
+  return (b.children as Node[]).every((c) => c.text === '' && Object.keys(c).length === 1);
 }

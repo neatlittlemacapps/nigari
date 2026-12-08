@@ -30,6 +30,9 @@ export function PageScreen({ id, me }: { id: string; me: User }) {
 
   useEffect(() => {
     let alive = true;
+    // The tab's title is the page's while it is open, and the app's again
+    // after (the list set none, so it kept the last page's title).
+    const before = document.title;
     setPage(null);
     setError('');
     Promise.all([api.page(id), api.workspaces()])
@@ -44,6 +47,7 @@ export function PageScreen({ id, me }: { id: string; me: User }) {
       .catch(() => alive && setError(t('This page could not be loaded.')));
     return () => {
       alive = false;
+      document.title = before;
     };
   }, [id, nonce]);
 
@@ -97,7 +101,15 @@ export function PageScreen({ id, me }: { id: string; me: User }) {
               onReset={onReset}
               onPeers={setPeers}
               onSaveState={setSave}
-              onError={setSaveError}
+              onError={(message) => {
+                // The server refused the body's shape: an instance not
+                // converted, on a page that was empty, so no refusal showed
+                // before the editor opened. Stop typing here, or the text
+                // would go on into a live document the current editor never
+                // reads (what was refused is kept in the page's history).
+                setSaveError(message);
+                setCanEdit(false);
+              }}
             />
           </Suspense>
         )}
