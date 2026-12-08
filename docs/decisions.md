@@ -7,6 +7,28 @@ entries are not edited away.
 
 ---
 
+## 2026-12-08 — A converted instance refuses the current frontend; the reverse waits for the new editor
+
+Spec 033 (Q2) has a converted instance refuse the current frontend, and its
+task T023 also had `NIGARI_NEXT=1` refuse an instance whose pages are not
+converted. Slice 1 builds the first refusal only: the current frontend would
+open converted pages as empty, and its saves are refused anyway
+(`body_shape_mismatch`), so starting it helps nobody. The second waits for
+slice 2 (T034), when web-next first has an editor that opens pages. Before
+that it would guard against nothing, and it would break spec 031's own test
+(`web/tests/next-frontend.mjs`), which sets up an instance, so has a welcome
+page in BlockNote's shape, and turns the setting on and off on it. Turned
+down: refusing both now and changing that test to run `convert-blocks`
+first. The test's third start (the setting off again) would then be refused
+by the first refusal, so FR-006 of spec 031 could no longer be tested at all.
+
+`convert-blocks` needs a stopped instance, and there was no lock to check
+(`backup` takes none; `upgrade.lock` exists only while steps run). It opens
+the database in SQLite's exclusive locking mode without waiting: a running
+server's open connection makes its first write fail at once, and while it
+runs, a starting server cannot open the file. A pid file was turned down: a
+crash leaves it behind, and nigari has none today.
+
 ## 2026-12-05 — The new version is built beside the current one, on main, behind a setting
 
 The move to shadcn, Tailwind and Plate (next entry) is months of work, and the

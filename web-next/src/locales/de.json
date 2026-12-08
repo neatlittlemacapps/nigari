@@ -10,6 +10,7 @@
   "Something went wrong. Try again.": "Etwas ist schiefgelaufen. Versuch es noch einmal.",
   "This account has been deactivated. Talk to an admin.": "Dieses Konto wurde stillgelegt. Wende dich an einen Admin.",
   "This instance is not set up yet. Start it without NIGARI_NEXT, set it up, then start it with the setting again.": "Diese Instanz ist noch nicht eingerichtet. Starte sie ohne NIGARI_NEXT, richte sie ein und starte sie dann wieder mit der Einstellung.",
+  "This page was opened in the other version of nigari. Reload it to edit it here.": "Diese Seite wurde in der anderen Version von nigari geöffnet. Lade sie neu, um sie hier zu bearbeiten.",
   "Too many sign-in attempts. Wait a minute, then try again.": "Zu viele Anmeldeversuche. Warte eine Minute und versuch es dann noch einmal.",
   "Version {version}": "Version {version}",
   "Wrong code. Try again.": "Falscher Code. Nochmal versuchen.",
