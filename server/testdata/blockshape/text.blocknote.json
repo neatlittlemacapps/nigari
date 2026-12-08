@@ -1,0 +1,14 @@
+[
+ {"id":"t1","type":"paragraph","props":{"textColor":"default","backgroundColor":"default","textAlignment":"left"},"content":[
+   {"type":"text","text":"Plain, ","styles":{}},
+   {"type":"text","text":"bold","styles":{"bold":true}},
+   {"type":"text","text":" and ","styles":{}},
+   {"type":"text","text":"red code","styles":{"code":true,"textColor":"red"}},
+   {"type":"text","text":" with ","styles":{}},
+   {"type":"link","href":"https://example.com/a","content":[{"type":"text","text":"a link","styles":{"italic":true}}]},
+   {"type":"text","text":" to ","styles":{}},
+   {"type":"pageLink","props":{"pageId":"0123456789abcdef0123456789abcdef"}}
+ ],"children":[]},
+ {"id":"t2","type":"paragraph","props":{"textColor":"default","backgroundColor":"default","textAlignment":"left"},"content":[],"children":[]},
+ {"id":"t3","type":"quote","props":{"textColor":"default","backgroundColor":"default","textAlignment":"left"},"content":[{"type":"text","text":"Quoted.","styles":{"underline":true,"strike":true}}],"children":[]}
+]

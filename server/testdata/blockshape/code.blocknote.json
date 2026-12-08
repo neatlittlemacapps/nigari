@@ -1,0 +1,5 @@
+[
+ {"id":"c1","type":"codeBlock","props":{"language":"go"},"content":[{"type":"text","text":"func main() {\n}","styles":{}}],"children":[]},
+ {"id":"c2","type":"codeBlock","props":{"language":"text"},"content":[],"children":[]},
+ {"id":"c3","type":"divider","props":{},"children":[]}
+]

@@ -1139,7 +1139,7 @@ func (s *Server) mcpCallAsk(u *user, name string, rawArgs json.RawMessage, publi
 				return "", err
 			}
 			if _, err := s.db.Exec(`INSERT INTO pages (id, parent_id, title, icon, content, position, created_at, updated_at, workspace_id, owner_id, visibility) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'workspace')`,
-				id, parent, args.Title, args.Icon, content, pos, ts, ts, workspaceID, userID); err != nil {
+				id, parent, args.Title, args.Icon, s.storeBodyString(content), pos, ts, ts, workspaceID, userID); err != nil {
 				return "", err
 			}
 			// Cover, description and tags in the same call, for the same reason
@@ -1757,7 +1757,7 @@ func (s *Server) appendBlockJSON(pageID, blockJSON string) error {
 		return fmt.Errorf("page %q not found", pageID)
 	}
 	var blocks []json.RawMessage
-	if err := json.Unmarshal([]byte(content), &blocks); err != nil {
+	if err := json.Unmarshal([]byte(readBodyString(content)), &blocks); err != nil {
 		blocks = []json.RawMessage{}
 	}
 	blocks = append(blocks, json.RawMessage(blockJSON))
@@ -1765,7 +1765,7 @@ func (s *Server) appendBlockJSON(pageID, blockJSON string) error {
 	if err != nil {
 		return err
 	}
-	if _, err := tx.Exec(`UPDATE pages SET content = ?, updated_at = ?, `+bumpDocGen+` WHERE id = ?`, string(merged), now(), pageID); err != nil {
+	if _, err := tx.Exec(`UPDATE pages SET content = ?, updated_at = ?, `+bumpDocGen+` WHERE id = ?`, string(s.storeBody(merged)), now(), pageID); err != nil {
 		return err
 	}
 	change, err := outsideAfter(tx, pageID, content)

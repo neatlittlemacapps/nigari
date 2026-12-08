@@ -101,6 +101,7 @@ func inlineHTML(raw json.RawMessage) string {
 }
 
 func blocksToHTML(content []byte) string {
+	content = readBody(content) // either body shape (spec 033)
 	var blocks []mdBlock
 	if json.Unmarshal(content, &blocks) != nil {
 		return ""

@@ -122,7 +122,7 @@ func (s *Server) editPageContent(u *user, pageID string, req editRequest) ([]int
 
 	var blocks []json.RawMessage
 	if strings.TrimSpace(content) != "" {
-		if err := json.Unmarshal([]byte(content), &blocks); err != nil {
+		if err := json.Unmarshal([]byte(readBodyString(content)), &blocks); err != nil {
 			return nil, fmt.Errorf("page content is not a block list: %w", err)
 		}
 	}
@@ -150,7 +150,7 @@ func (s *Server) editPageContent(u *user, pageID string, req editRequest) ([]int
 	// the caller never read is the guess this feature exists to avoid.
 	res, err := s.db.Exec(`UPDATE pages SET content = ?, updated_at = ?, `+bumpDocGen+`
 		WHERE id = ? AND doc_gen = ? AND updated_at = ? AND trashed_at IS NULL`,
-		joinBlocks(blocks), now(), pageID, gen, updatedAt)
+		s.storeBodyString(joinBlocks(blocks)), now(), pageID, gen, updatedAt)
 	if err != nil {
 		return nil, err
 	}

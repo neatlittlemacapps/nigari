@@ -16,6 +16,7 @@ const snippetMax = 240 // runes
 // extractText, whose map iteration is fine for FTS but scrambles order) and
 // returns the leading plain text plus the first image URL.
 func extractSnippetAndThumb(raw []byte) (snippet, thumb string) {
+	raw = readBody(raw) // either body shape (spec 033)
 	var blocks []any
 	if json.Unmarshal(raw, &blocks) != nil {
 		return "", ""

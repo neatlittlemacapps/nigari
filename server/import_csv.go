@@ -127,6 +127,7 @@ func inferColumn(rows [][]string, j int) (typ string, options map[string]string,
 // or altered. Used to retro-clean rows imported before the importer stripped
 // this preamble at import time. Returns the new content and whether it changed.
 func stripRowPreambleBlocks(content []byte, propNames []string) ([]byte, bool) {
+	content = readBody(content) // either body shape (spec 033); the caller stores it back through storeBody
 	var blocks []json.RawMessage
 	if err := json.Unmarshal(content, &blocks); err != nil || len(blocks) == 0 {
 		return content, false
@@ -233,7 +234,7 @@ func (s *Server) cleanupNotionRowBodies() (int, error) {
 		r2.Close()
 		for _, r := range list {
 			if out, changed := stripRowPreambleBlocks([]byte(r.content), c.names); changed {
-				if _, err := s.db.Exec(`UPDATE pages SET content = ?, updated_at = ? WHERE id = ?`, string(out), now(), r.id); err == nil {
+				if _, err := s.db.Exec(`UPDATE pages SET content = ?, updated_at = ? WHERE id = ?`, string(s.storeBody(out)), now(), r.id); err == nil {
 					s.reindexPage(r.id)
 					n++
 				}
@@ -497,7 +498,7 @@ func (s *Server) importNotionCSV(data []byte, title, parentID, workspaceID, user
 		s.db.QueryRow(`SELECT COALESCE(MAX(position),0)+1 FROM pages WHERE parent_id IS ?`, colID).Scan(&rpos)
 		if _, err := s.db.Exec(`INSERT INTO pages (id, parent_id, title, icon, content, position, created_at, updated_at, workspace_id, owner_id, visibility)
 			VALUES (?, ?, ?, '', ?, ?, ?, ?, ?, ?, 'workspace')`,
-			rid, colID, rowTitle, body, rpos, rts, rts, workspaceID, userID); err != nil {
+			rid, colID, rowTitle, s.storeBodyString(body), rpos, rts, rts, workspaceID, userID); err != nil {
 			continue
 		}
 		propsJSON, _ := json.Marshal(props)

@@ -1,0 +1,6 @@
+[
+ {"id":"u1","type":"futureBlock","props":{"x":1},"content":[{"type":"text","text":"From a newer editor","styles":{}}],"children":[
+   {"id":"u2","type":"paragraph","props":{"textColor":"default","backgroundColor":"default","textAlignment":"left"},"content":[{"type":"text","text":"Its child","styles":{}}],"children":[]}
+ ]},
+ {"id":"u3","type":"paragraph","props":{"textColor":"default","backgroundColor":"default","textAlignment":"left"},"content":[{"type":"text","text":"Before ","styles":{}},{"type":"mention","props":{"user":"ada"}}],"children":[]}
+]

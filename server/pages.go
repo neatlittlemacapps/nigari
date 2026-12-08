@@ -668,6 +668,13 @@ func (s *Server) handleUpdatePage(w http.ResponseWriter, r *http.Request) {
 			httpError(w, 400, "content is not valid JSON")
 			return
 		}
+		// A body in the other shape than this instance's (spec 033): a tab of
+		// the current editor still open on a converted copy, or the reverse.
+		// Stored, it would be a page the other editor cannot open.
+		if !s.bodyFitsInstance(body.Content) {
+			httpErrorCode(w, 409, "body_shape_mismatch", "this page was opened in the other version of nigari: reload it to edit it here")
+			return
+		}
 		sets = append(sets, "content = ?")
 		args = append(args, string(body.Content))
 		// From outside the editor this replaces the document (see docgen.go);

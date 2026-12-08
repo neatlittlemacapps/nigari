@@ -41,6 +41,7 @@ type pageChunk struct {
 
 // chunkContent breaks BlockNote JSON into passages.
 func chunkContent(raw []byte) []pageChunk {
+	raw = readBody(raw) // either body shape (spec 033)
 	var blocks []mdBlock
 	if json.Unmarshal(raw, &blocks) != nil {
 		return nil

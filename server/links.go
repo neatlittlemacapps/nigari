@@ -11,6 +11,7 @@ import (
 // backlinks ("linked references") can be queried cheaply.
 
 func extractLinks(content []byte) []string {
+	content = readBody(content) // either body shape (spec 033)
 	var v any
 	if json.Unmarshal(content, &v) != nil {
 		return nil

@@ -466,7 +466,7 @@ func (s *Server) seed() error {
 	id := newID()
 	_, err = s.db.Exec(
 		`INSERT INTO pages (id, parent_id, title, icon, content, position, created_at, updated_at) VALUES (?, NULL, ?, ?, ?, 1, ?, ?)`,
-		id, "Welcome to nigari", welcomeIcon, welcomeContent, ts, ts,
+		id, "Welcome to nigari", welcomeIcon, s.storeBodyString(welcomeContent), ts, ts,
 	)
 	if err != nil {
 		return err

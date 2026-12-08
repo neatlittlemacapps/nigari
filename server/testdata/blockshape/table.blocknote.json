@@ -1,0 +1,9 @@
+[
+ {"id":"tb","type":"table","props":{"textColor":"default"},"content":{"type":"tableContent","columnWidths":[120,null],"headerRows":1,"rows":[
+   {"cells":[[{"type":"text","text":"Name","styles":{"bold":true}}],[{"type":"text","text":"Age","styles":{}}]]},
+   {"cells":[
+     {"type":"tableCell","props":{"backgroundColor":"yellow","textColor":"default","textAlignment":"left","colspan":1,"rowspan":1},"content":[{"type":"text","text":"Ada","styles":{}}]},
+     []
+   ]}
+ ]},"children":[]}
+]

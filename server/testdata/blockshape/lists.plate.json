@@ -1,0 +1,11 @@
+{"format":"plate","blocks":[
+ {"id":"l1","type":"p","textColor":"default","backgroundColor":"default","textAlignment":"left","listStyleType":"disc","indent":1,"children":[{"text":"One"}]},
+ {"id":"l1a","type":"p","textColor":"default","backgroundColor":"default","textAlignment":"left","listStyleType":"disc","indent":2,"children":[{"text":"One a"}]},
+ {"id":"l1a1","type":"p","textColor":"default","backgroundColor":"default","textAlignment":"left","indent":2,"children":[{"text":"Three deep"}]},
+ {"id":"l2","type":"p","textColor":"default","backgroundColor":"default","textAlignment":"left","start":3,"listStyleType":"decimal","indent":1,"children":[{"text":"Third"}]},
+ {"id":"l3","type":"p","textColor":"default","backgroundColor":"default","textAlignment":"left","listStyleType":"decimal","indent":1,"children":[{"text":"Fourth"}]},
+ {"id":"l4","type":"p","textColor":"default","backgroundColor":"default","textAlignment":"left","checked":true,"listStyleType":"todo","indent":1,"children":[{"text":"Done"}]},
+ {"id":"l5","type":"p","textColor":"default","backgroundColor":"default","textAlignment":"left","checked":false,"listStyleType":"todo","indent":1,"children":[{"text":"Open"}]},
+ {"id":"l6","type":"toggle","textColor":"default","backgroundColor":"default","textAlignment":"left","children":[{"text":"More"}]},
+ {"id":"l6a","type":"p","textColor":"default","backgroundColor":"default","textAlignment":"left","indent":1,"children":[{"text":"Hidden until opened"}]}
+]}

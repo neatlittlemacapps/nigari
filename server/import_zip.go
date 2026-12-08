@@ -176,7 +176,7 @@ func (s *Server) importZipFiles(entries []importFile, rootParent *string, worksp
 		s.db.QueryRow(`SELECT COALESCE(MAX(position),0)+1 FROM pages WHERE parent_id IS ?`, parent).Scan(&pos)
 		if _, err := s.db.Exec(`INSERT INTO pages (id, parent_id, title, icon, content, position, created_at, updated_at, workspace_id, owner_id, visibility)
 			VALUES (?, ?, ?, '', ?, ?, ?, ?, ?, ?, 'workspace')`,
-			id, parent, title, content, pos, ts, ts, workspaceID, userID); err != nil {
+			id, parent, title, s.storeBodyString(content), pos, ts, ts, workspaceID, userID); err != nil {
 			return "", false
 		}
 		s.reindexPage(id)
@@ -364,7 +364,7 @@ func (s *Server) importZipFiles(entries []importFile, rootParent *string, worksp
 		if dirSet[rawNoExt] {
 			key := ensureDir(append(append([]string{}, parts...), path.Base(rawNoExt)))
 			if id, ok := dirPage[key]; ok {
-				s.db.Exec(`UPDATE pages SET content = ?, updated_at = ? WHERE id = ?`, content, now(), id)
+				s.db.Exec(`UPDATE pages SET content = ?, updated_at = ? WHERE id = ?`, s.storeBodyString(content), now(), id)
 				s.reindexPage(id)
 				continue
 			}

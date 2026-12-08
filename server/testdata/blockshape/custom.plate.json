@@ -1,0 +1,8 @@
+{"format":"plate","blocks":[
+ {"id":"k1","type":"callout","tone":"warning","emoji":"⚠️","children":[{"text":"Mind the gap."}]},
+ {"id":"k2","type":"toc","children":[{"text":""}]},
+ {"id":"k3","type":"subpages","children":[{"text":""}]},
+ {"id":"k4","type":"bookmark","url":"https://example.com/post","title":"A post","description":"About things","image":"https://example.com/i.png","favicon":"","site":"example.com","children":[{"text":""}]},
+ {"id":"k5","type":"database","collectionId":"fedcba9876543210fedcba9876543210","local":"{\"open\":\"v1\",\"views\":[{\"id\":\"v1\",\"type\":\"table\"}]}","chartKind":"","children":[{"text":""}]},
+ {"id":"k6","type":"mermaid","code":"graph TD\n  A-->B","svg":"<svg xmlns=\"http://www.w3.org/2000/svg\"></svg>","rev":2,"children":[{"text":""}]}
+]}

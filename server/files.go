@@ -56,6 +56,7 @@ type fileRef struct {
 // cover is a bare string field. Types will keep being added; a url that
 // points into /files/ is the stable signal.
 func scanBlocksForFiles(content string) []fileRef {
+	content = readBodyString(content) // either body shape (spec 033)
 	var blocks []any
 	if err := json.Unmarshal([]byte(content), &blocks); err != nil {
 		return nil
