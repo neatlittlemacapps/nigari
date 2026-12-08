@@ -4,9 +4,9 @@ import { useEditorRef, useEditorSelector } from 'platejs/react';
 import { upsertLink, unwrapLink } from '@platejs/link';
 import { t } from '../i18n';
 import { Floating } from '../ui/Floating';
-import { Toolbar, ToolbarButton, ToolbarSeparator, ToolbarSpacer, type ToolbarSize } from '../ui/Toolbar';
+import { Toolbar, ToolbarSeparator, ToolbarSpacer } from '../ui/Toolbar';
 import { Field } from '../ui/Field';
-import { Button } from '../ui/Button';
+import { Button, type ButtonSize } from '../ui/Button';
 import * as I from './icons';
 import { safeHref } from './href';
 
@@ -95,21 +95,23 @@ function LinkForm({ editor, at, onDone }: { editor: SlateEditor; at: TRange; onD
   );
 }
 
-function MarkButtons({ editor, size, only }: { editor: SlateEditor; size: ToolbarSize; only?: Set<string> }) {
+function MarkButtons({ editor, size, only }: { editor: SlateEditor; size: ButtonSize; only?: Set<string> }) {
   // Read on every selection change, so pressed follows the caret.
   const marks = useEditorSelector((e) => e.api.marks() ?? {}, []);
   return (
     <>
       {MARKS.filter((m) => !only || only.has(m.key)).map((m) => (
-        <ToolbarButton
+        <Button
           key={m.key}
-          label={m.label()}
+          inToolbar
+          keepFocus
+          emphasis="low"
           size={size}
+          icon={m.icon}
+          label={m.label()}
           pressed={!!(marks as Record<string, unknown>)[m.key]}
-          onPress={() => editor.tf.toggleMark(m.key)}
-        >
-          {m.icon}
-        </ToolbarButton>
+          onClick={() => editor.tf.toggleMark(m.key)}
+        />
       ))}
     </>
   );
@@ -173,9 +175,7 @@ export function FloatingToolbar({ focused }: { focused: boolean }) {
         <Toolbar id={TOOLBAR_ID} label={t('Text')} surface="floating">
           <MarkButtons editor={editor} size="sm" />
           <ToolbarSeparator />
-          <ToolbarButton label={t('Link')} onPress={() => editor.selection && setLinkAt(editor.selection)}>
-            <I.LinkIcon />
-          </ToolbarButton>
+          <Button inToolbar keepFocus emphasis="low" size="sm" icon={<I.LinkIcon />} label={t('Link')} onClick={() => editor.selection && setLinkAt(editor.selection)} />
         </Toolbar>
       )}
     </Floating>
@@ -190,22 +190,20 @@ export function PhoneBar({ shown, onAddBlock }: { shown: boolean; onAddBlock: ()
   if (linkAt) return <LinkForm editor={editor} at={linkAt} onDone={() => setLinkAt(null)} />;
   return (
     <Toolbar label={t('Text')} surface="bar">
-      <ToolbarButton label={t('Add a block')} size="touch" onPress={onAddBlock}>
-        <I.Plus />
-      </ToolbarButton>
+      <Button inToolbar keepFocus emphasis="low" size="touch" icon={<I.Plus />} label={t('Add a block')} onClick={onAddBlock} />
       <ToolbarSeparator />
       <MarkButtons editor={editor} size="touch" only={PHONE_MARKS} />
-      <ToolbarButton
-        label={t('Link')}
+      <Button
+        inToolbar
+        keepFocus
+        emphasis="low"
         size="touch"
-        onPress={() => editor.selection && editor.api.isExpanded() && setLinkAt(editor.selection)}
-      >
-        <I.LinkIcon />
-      </ToolbarButton>
+        icon={<I.LinkIcon />}
+        label={t('Link')}
+        onClick={() => editor.selection && editor.api.isExpanded() && setLinkAt(editor.selection)}
+      />
       <ToolbarSpacer />
-      <ToolbarButton label={t('Close the keyboard')} size="touch" onPress={() => editor.tf.blur()}>
-        <I.KeyboardDown />
-      </ToolbarButton>
+      <Button inToolbar keepFocus emphasis="low" size="touch" icon={<I.KeyboardDown />} label={t('Close the keyboard')} onClick={() => editor.tf.blur()} />
     </Toolbar>
   );
 }

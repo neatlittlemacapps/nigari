@@ -55,8 +55,18 @@ order. `emphasis` is how much it stands out: `high` filled (the one main
 action of a screen), `medium` an outline (the default), `low` a background
 on hover only. `tone` is what it does: `neutral`, `primary`, or
 `destructive` for what cannot simply be undone. `size` is `md`, the height
-of a field (`button.height.md`), or `sm` for toolbars and dense rows. `type`
+of a field (`button.height.md`), `sm` for toolbars and dense rows, `xs` for an
+icon inside a line of text (a toggle's arrow), or `touch` for a finger. `type`
 is `button` unless given, so a button in a form submits only when asked.
+
+It is the only button (owner, 2026-12-08): what other interfaces make a
+separate icon button or toolbar button is a prop here. `icon` is shown before
+the label; with no children it is an icon button, square, and `label` (read
+out, and its tooltip) is then required. `pressed` makes an on/off command
+(bold): read out as pressed, drawn with the active background when on.
+`aria-expanded` makes a disclosure. `inToolbar` makes it one of a `Toolbar`'s
+buttons (the arrow keys move between them). `keepFocus` keeps focus where it
+was on a press: the editor's buttons act on its selection.
 
 ## Field
 
@@ -91,10 +101,8 @@ its selection when the box is pressed (spec 033).
 A row of commands, from Base UI's toolbar: one Tab stop, the arrow keys move
 between its buttons. `surface` is `floating` inside a `Floating` (the text
 toolbar over a selection) or `bar`, a band across the screen (on a phone,
-above the keyboard). `ToolbarButton` takes a `label` (read out, and its
-tooltip), `pressed` for an on/off command such as bold, and `size`: `sm` for a
-pointer, `touch` (44 px) for a finger. A press does not take focus from the
-editor. `ToolbarSeparator` parts groups; `ToolbarSpacer` sends what follows
+above the keyboard). Its buttons are `Button` with `inToolbar` (`size="sm"`
+for a pointer, `touch` for a finger). `ToolbarSeparator` parts groups; `ToolbarSpacer` sends what follows
 to the far end of a `bar`.
 
 ## Floating
@@ -114,12 +122,6 @@ with an icon and an optional muted hint (the Markdown shortcut). A press
 picks; hovering makes an option active. `empty` is shown when the filter
 leaves nothing. Not a `Menu`: a menu takes focus, and the text being typed
 would go to it.
-
-## IconButton
-
-A button that is only an icon: `label` is read out and is its tooltip.
-`expanded` makes it a disclosure (a toggle block's arrow), read out as open or
-closed; the caller shows the icon for each state. Low emphasis, square.
 
 ## Avatar
 

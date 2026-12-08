@@ -48,8 +48,19 @@ const option = cva(
 export function OptionList({ id, label, groups, active, onActivate, onPick, empty }: OptionListProps) {
   const shown = groups.filter((g) => g.options.length > 0);
   return (
-    <div id={id} role="listbox" aria-label={label} className="flex w-popover-width flex-col gap-50 p-100">
-      {shown.length === 0 && <p className="px-150 py-100 text-sm text-text-muted">{empty}</p>}
+    // A listbox must hold options (axe, aria-required-children): with none
+    // left, the same box is a status that says so, read out as it changes.
+    <div
+      id={id}
+      role={shown.length > 0 ? 'listbox' : undefined}
+      aria-label={shown.length > 0 ? label : undefined}
+      className="flex w-popover-width flex-col gap-50 p-100"
+    >
+      {shown.length === 0 && (
+        <p role="status" className="px-150 py-100 text-sm text-text-muted">
+          {empty}
+        </p>
+      )}
       {shown.map((group) => (
         <div key={group.label} role="group" aria-label={group.label} className="flex flex-col">
           <span aria-hidden="true" className="px-150 pt-100 pb-50 font-mono text-2xs tracking-label text-text-muted uppercase">

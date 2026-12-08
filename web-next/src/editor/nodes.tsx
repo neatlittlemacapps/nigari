@@ -5,7 +5,6 @@ import { useToggleButton, useToggleButtonState } from '@platejs/toggle/react';
 import { cva } from 'class-variance-authority';
 import { t } from '../i18n';
 import { Checkbox } from '../ui/Checkbox';
-import { IconButton } from '../ui/IconButton';
 import { Field } from '../ui/Field';
 import { Button } from '../ui/Button';
 import { ChevronDown, ChevronRight } from './icons';
@@ -284,9 +283,15 @@ export function Toggle({ attributes, children, element }: El) {
   return (
     <div {...attributes} className="my-50 flex gap-100 text-lg leading-body">
       <span contentEditable={false} className="flex">
-        <IconButton label={open ? t('Close the toggle') : t('Open the toggle')} expanded={open} onPress={() => buttonProps.onClick({ preventDefault() {} } as never)} onMouseDown={buttonProps.onMouseDown}>
-          {open ? <ChevronDown /> : <ChevronRight />}
-        </IconButton>
+        <Button
+          emphasis="low"
+          size="xs"
+          keepFocus
+          icon={open ? <ChevronDown /> : <ChevronRight />}
+          label={open ? t('Close the toggle') : t('Open the toggle')}
+          aria-expanded={open}
+          onClick={() => buttonProps.onClick({ preventDefault() {} } as never)}
+        />
       </span>
       {children}
     </div>

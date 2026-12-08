@@ -8,10 +8,9 @@ import { Button, type ButtonEmphasis, type ButtonSize, type ButtonTone } from '.
 import { Field } from '../src/ui/Field';
 import { Page } from '../src/ui/Page';
 import { Checkbox } from '../src/ui/Checkbox';
-import { Toolbar, ToolbarButton, ToolbarSeparator, ToolbarSpacer } from '../src/ui/Toolbar';
+import { Toolbar, ToolbarSeparator, ToolbarSpacer } from '../src/ui/Toolbar';
 import { Floating } from '../src/ui/Floating';
 import { OptionList, type OptionGroup } from '../src/ui/OptionList';
-import { IconButton } from '../src/ui/IconButton';
 import { Avatar, AvatarStack, TONES as AVATAR_TONES } from '../src/ui/Avatar';
 import { RemoteCaret, RemoteSelection } from '../src/ui/RemoteCursor';
 import { TextSurface } from '../src/ui/TextSurface';
@@ -109,6 +108,18 @@ function Catalog() {
             </Row>
           )),
         )}
+        <Row label="with an icon; icon only, xs to touch">
+          <Button emphasis="medium" icon={DOT} onClick={() => setLast('icon and label')}>
+            With an icon
+          </Button>
+          {(['xs', 'sm', 'md', 'touch'] as const).map((size) => (
+            <Button key={size} emphasis="low" size={size} icon={DOT} label={`More (${size})`} onClick={() => setLast(`icon ${size}`)} />
+          ))}
+        </Row>
+        <Row label="pressed off and on; disclosure">
+          <Button emphasis="low" size="sm" icon="B" label="Bold" pressed={bold} onClick={() => setBold(!bold)} />
+          <Button emphasis="low" size="xs" icon={open ? CHEVRON_DOWN : CHEVRON} label={open ? 'Close' : 'Open'} aria-expanded={open} onClick={() => setOpen(!open)} />
+        </Row>
         <Row label="disabled">
           {EMPHASES.map((emphasis) => (
             <Button key={emphasis} emphasis={emphasis} disabled onClick={() => setLast(`disabled ${emphasis}`)}>
@@ -139,30 +150,20 @@ function Catalog() {
       <Section id="toolbar" title="Toolbar">
         <Row label="floating, sm (one pressed)">
           <Toolbar label="Text" surface="floating">
-            <ToolbarButton label="Bold" pressed={bold} onPress={() => setBold(!bold)}>
-              B
-            </ToolbarButton>
-            <ToolbarButton label="Italic" pressed={false} onPress={() => setLast('italic')}>
-              I
-            </ToolbarButton>
+            <Button inToolbar keepFocus emphasis="low" size="sm" pressed={bold} icon="B" label="Bold" onClick={() => setBold(!bold)} />
+            <Button inToolbar keepFocus emphasis="low" size="sm" pressed={false} icon="I" label="Italic" onClick={() => setLast('italic')} />
             <ToolbarSeparator />
-            <ToolbarButton label="Link" text="Link" onPress={() => setLast('link')}>
-              {DOT}
-            </ToolbarButton>
+            <Button inToolbar keepFocus emphasis="low" size="sm" icon={DOT} onClick={() => setLast('link')}>
+              Link
+            </Button>
           </Toolbar>
         </Row>
         <Row label="bar, touch">
           <Toolbar label="Text on a phone" surface="bar">
-            <ToolbarButton label="Add a block" size="touch" onPress={() => setLast('add')}>
-              {DOT}
-            </ToolbarButton>
-            <ToolbarButton label="Bold" size="touch" pressed={false} onPress={() => setLast('bold touch')}>
-              B
-            </ToolbarButton>
+            <Button inToolbar keepFocus emphasis="low" size="touch" icon={DOT} label="Add a block" onClick={() => setLast('add')} />
+            <Button inToolbar keepFocus emphasis="low" size="touch" pressed={false} icon="B" label="Bold" onClick={() => setLast('bold touch')} />
             <ToolbarSpacer />
-            <ToolbarButton label="Close the keyboard" size="touch" onPress={() => setLast('close')}>
-              {CHEVRON_DOWN}
-            </ToolbarButton>
+            <Button inToolbar keepFocus emphasis="low" size="touch" icon={CHEVRON_DOWN} label="Close the keyboard" onClick={() => setLast('close')} />
           </Toolbar>
         </Row>
       </Section>
@@ -187,22 +188,9 @@ function Catalog() {
           </span>
           <Floating open={floating} side="bottom" anchor={() => anchor?.getBoundingClientRect() ?? null} onDismiss={() => setFloating(false)}>
             <Toolbar label="In a floating panel" surface="floating">
-              <ToolbarButton label="Bold" pressed={false} onPress={() => setLast('floating bold')}>
-                B
-              </ToolbarButton>
+              <Button inToolbar keepFocus emphasis="low" size="sm" pressed={false} icon="B" label="Bold" onClick={() => setLast('floating bold')} />
             </Toolbar>
           </Floating>
-        </Row>
-      </Section>
-
-      <Section id="icon-button" title="IconButton">
-        <Row label="plain, disclosure closed and open">
-          <IconButton label="More" onPress={() => setLast('icon')}>
-            {DOT}
-          </IconButton>
-          <IconButton label={open ? 'Close' : 'Open'} expanded={open} onPress={() => setOpen(!open)}>
-            {open ? CHEVRON_DOWN : CHEVRON}
-          </IconButton>
         </Row>
       </Section>
 
