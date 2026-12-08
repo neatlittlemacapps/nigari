@@ -78,3 +78,62 @@ reach. A message about one field is that `Field`'s `error` instead.
 The shell's page: one centred column with the page's one heading and its
 content, spaced from the tokens, so a screen needs no layout classes yet.
 Later screens bring their own layouts (#1211).
+
+## Checkbox
+
+A box to tick, from Base UI's checkbox: Space toggles it, `data-checked`
+draws the tick. It has no visible label, so `label` names it for a screen
+reader. In the editor it is a to-do's box; `onMouseDown` lets the editor keep
+its selection when the box is pressed (spec 033).
+
+## Toolbar
+
+A row of commands, from Base UI's toolbar: one Tab stop, the arrow keys move
+between its buttons. `surface` is `floating` inside a `Floating` (the text
+toolbar over a selection) or `bar`, a band across the screen (on a phone,
+above the keyboard). `ToolbarButton` takes a `label` (read out, and its
+tooltip), `pressed` for an on/off command such as bold, and `size`: `sm` for a
+pointer, `touch` (44 px) for a finger. A press does not take focus from the
+editor. `ToolbarSeparator` parts groups; `ToolbarSpacer` sends what follows
+to the far end of a `bar`.
+
+## Floating
+
+A raised panel held to a point on the screen, from Base UI's popover: the
+text toolbar over a selection, the slash menu under the caret. It never takes
+focus, opening or closing, because the person keeps typing in the editor that
+drives it. `anchor` returns the rectangle it hangs from; `side` is `top` or
+`bottom`; Escape or a press outside calls `onDismiss`.
+
+## OptionList
+
+A list of choices driven from elsewhere: the slash menu. Focus stays in the
+editor, which moves the `active` option with the arrow keys and names it with
+`aria-activedescendant` (`optionId`). Options come in labelled groups, each
+with an icon and an optional muted hint (the Markdown shortcut). A press
+picks; hovering makes an option active. `empty` is shown when the filter
+leaves nothing. Not a `Menu`: a menu takes focus, and the text being typed
+would go to it.
+
+## IconButton
+
+A button that is only an icon: `label` is read out and is its tooltip.
+`expanded` makes it a disclosure (a toggle block's arrow), read out as open or
+closed; the caller shows the icon for each state. Low emphasis, square.
+
+## Avatar
+
+A person's picture, or the first letter of their name until it loads or if
+there is none, on a `tone` from the data colour roles. `toneFor(id)` gives a
+person the same tone on every screen. `AvatarStack` lines up who is on a
+page now, with one `label` for the whole row ("2 people here"). A person's
+own colour setting is a hex value no class can name; it comes back with the
+screens (#1211).
+
+## RemoteCursor
+
+Where someone else is in the text you are editing. `RemoteCaret` is their
+caret: a line in their `tone` with their name above it. `RemoteSelection`
+underlines what they have selected in the same tone. The editor draws both
+inline in the text (slate-yjs decorations), so they move with it. The tone is
+`toneFor(their id)`, the same as their avatar's.

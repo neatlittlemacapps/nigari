@@ -1,0 +1,151 @@
+// The editor's icons: stroke drawings in currentColor, so they take the text
+// colour of where they stand, at the menu icon size. One icon per function
+// (the menu-icons rule of web/, spec 010): no two commands share one.
+
+type P = { children: React.ReactNode };
+
+function Icon({ children }: P) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="size-button-icon-size-md">
+      {children}
+    </svg>
+  );
+}
+
+function Letters({ text }: { text: string }) {
+  return (
+    <span aria-hidden="true" className="font-mono text-xs font-button">
+      {text}
+    </span>
+  );
+}
+
+export const ChevronRight = () => (
+  <Icon>
+    <path d="M9 6l6 6-6 6" />
+  </Icon>
+);
+export const ChevronDown = () => (
+  <Icon>
+    <path d="M6 9l6 6 6-6" />
+  </Icon>
+);
+export const ChevronLeft = () => (
+  <Icon>
+    <path d="M15 18l-6-6 6-6" />
+  </Icon>
+);
+export const Plus = () => (
+  <Icon>
+    <path d="M12 5v14M5 12h14" />
+  </Icon>
+);
+export const Text = () => (
+  <Icon>
+    <path d="M4 7V5h16v2M9 19h6M12 5v14" />
+  </Icon>
+);
+export const Heading1 = () => <Letters text="H1" />;
+export const Heading2 = () => <Letters text="H2" />;
+export const Heading3 = () => <Letters text="H3" />;
+export const Bullets = () => (
+  <Icon>
+    <path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01" />
+  </Icon>
+);
+export const Numbers = () => (
+  <Icon>
+    <path d="M10 6h10M10 12h10M10 18h10M4 4v4M3 18h3l-3 2h3" />
+  </Icon>
+);
+export const Todo = () => (
+  <Icon>
+    <rect x="3" y="5" width="6" height="6" rx="1" />
+    <path d="M4 16l2 2 3-4M13 8h8M13 16h8" />
+  </Icon>
+);
+export const ToggleIcon = () => (
+  <Icon>
+    <path d="M4 6l4 3-4 3zM12 9h8M8 17h12" />
+  </Icon>
+);
+export const Quote = () => (
+  <Icon>
+    <path d="M6 7h4v4c0 3-2 5-4 6M14 7h4v4c0 3-2 5-4 6" />
+  </Icon>
+);
+export const Code = () => (
+  <Icon>
+    <path d="M8 8l-4 4 4 4M16 8l4 4-4 4" />
+  </Icon>
+);
+export const TableIcon = () => (
+  <Icon>
+    <rect x="3" y="4" width="18" height="16" rx="2" />
+    <path d="M3 10h18M3 15h18M9 4v16" />
+  </Icon>
+);
+export const DividerIcon = () => (
+  <Icon>
+    <path d="M3 12h18" />
+  </Icon>
+);
+export const ImageIcon = () => (
+  <Icon>
+    <rect x="3" y="4" width="18" height="16" rx="2" />
+    <circle cx="9" cy="10" r="2" />
+    <path d="M21 16l-5-5-9 9" />
+  </Icon>
+);
+export const VideoIcon = () => (
+  <Icon>
+    <rect x="3" y="6" width="13" height="12" rx="2" />
+    <path d="M16 10l5-3v10l-5-3" />
+  </Icon>
+);
+export const AudioIcon = () => (
+  <Icon>
+    <path d="M9 18V6l11-2v12" />
+    <circle cx="6" cy="18" r="3" />
+    <circle cx="17" cy="16" r="3" />
+  </Icon>
+);
+export const FileIcon = () => (
+  <Icon>
+    <path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z" />
+    <path d="M14 3v6h6" />
+  </Icon>
+);
+export const LinkIcon = () => (
+  <Icon>
+    <path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1" />
+    <path d="M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1" />
+  </Icon>
+);
+export const BoldIcon = () => <Letters text="B" />;
+export const ItalicIcon = () => (
+  <span aria-hidden="true" className="font-sans text-sm italic">
+    I
+  </span>
+);
+export const UnderlineIcon = () => (
+  <span aria-hidden="true" className="font-sans text-sm underline">
+    U
+  </span>
+);
+export const StrikeIcon = () => (
+  <span aria-hidden="true" className="font-sans text-sm line-through">
+    S
+  </span>
+);
+export const InlineCodeIcon = () => (
+  <Icon>
+    <path d="M7 8l-4 4 4 4M17 8l4 4-4 4M14 5l-4 14" />
+  </Icon>
+);
+export const KeyboardDown = () => (
+  <Icon>
+    <rect x="3" y="4" width="18" height="11" rx="2" />
+    <path d="M7 8h.01M11 8h.01M15 8h.01M8 12h8M9 19l3 2 3-2" />
+  </Icon>
+);

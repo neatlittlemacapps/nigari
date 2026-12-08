@@ -1,0 +1,80 @@
+import type { ReactNode } from 'react';
+import { cva } from 'class-variance-authority';
+import type { Tone } from './Avatar';
+
+// Where someone else is in the text you are editing (spec 033, T038): their
+// selection, underlined, and their caret, a line in their tone with their name
+// above it. Drawn inline in the text by the editor (slate-yjs decorations),
+// so nothing is positioned by hand and it moves with the text.
+//
+// The tone is the person's tone from Avatar's toneFor(), so their cursor and
+// their avatar in the header match. Owns its look: no className or style
+// from where it is used.
+
+// An inline span's border is as tall as the line's text, so the caret is
+// that border, on an empty span; nothing is placed by hand.
+const caretLine = cva('pointer-events-none relative border-l-(length:--focus-width)', {
+  variants: {
+    tone: {
+      blue: 'border-data-blue-strong',
+      red: 'border-data-red-strong',
+      green: 'border-data-green-strong',
+      purple: 'border-data-purple-strong',
+      teal: 'border-data-teal-strong',
+      orange: 'border-data-orange-strong',
+      pink: 'border-data-pink-strong',
+      yellow: 'border-data-yellow-strong',
+    },
+  },
+});
+
+const caretName = cva(
+  'pointer-events-none absolute bottom-full rounded-sm px-50 font-sans text-2xs font-button leading-body whitespace-nowrap text-surface-default select-none',
+  {
+    variants: {
+      tone: {
+        blue: 'bg-data-blue-strong',
+        red: 'bg-data-red-strong',
+        green: 'bg-data-green-strong',
+        purple: 'bg-data-purple-strong',
+        teal: 'bg-data-teal-strong',
+        orange: 'bg-data-orange-strong',
+        pink: 'bg-data-pink-strong',
+        yellow: 'bg-data-yellow-strong',
+      },
+    },
+  },
+);
+
+// Underlined in their tone rather than tinted: a tint would need an opacity
+// on a data colour, which no token gives, and the person's own selection
+// keeps the browser's highlight to itself.
+const tint = cva('border-b-(length:--focus-width)', {
+  variants: {
+    tone: {
+      blue: 'border-data-blue-soft',
+      red: 'border-data-red-soft',
+      green: 'border-data-green-soft',
+      purple: 'border-data-purple-soft',
+      teal: 'border-data-teal-soft',
+      orange: 'border-data-orange-soft',
+      pink: 'border-data-pink-soft',
+      yellow: 'border-data-yellow-soft',
+    },
+  },
+});
+
+/** Someone's caret, at the end of the text it follows. */
+export function RemoteCaret({ name, tone }: { name: string; tone: Tone }) {
+  return (
+    <span contentEditable={false} aria-hidden="true" className={caretLine({ tone })}>
+      <span className={caretName({ tone })}>{name}</span>
+      {'\u2060'}
+    </span>
+  );
+}
+
+/** Text someone else has selected. */
+export function RemoteSelection({ tone, children }: { tone: Tone; children: ReactNode }) {
+  return <span className={tint({ tone })}>{children}</span>;
+}
