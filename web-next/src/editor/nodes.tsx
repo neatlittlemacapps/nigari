@@ -208,7 +208,10 @@ export function Media(props: El) {
 // (data-model.md); the marker is drawn around it here. disc and decimal are
 // BlockNote's two; any other style the stored blocks carry keeps its field and
 // is drawn as the nearest of those until the block menu offers more (slice 4).
-const listLook = cva('pl-300', {
+// The marker's gutter is the same for all three, 24px: a bullet's or a
+// number's padding, and a to-do's 16px box with its 8px gap, so the texts of
+// a mixed list start in one line (they were 10px apart).
+const listLook = cva('pl-600', {
   variants: { ordered: { true: 'list-decimal', false: 'list-disc' } },
 });
 
@@ -235,7 +238,7 @@ function ListItem(props: El & { children: ReactNode }) {
   if (type === 'todo') {
     const done = element.checked === true;
     return (
-      <div className="flex gap-150">
+      <div className="flex gap-200">
         <TodoMarker {...props} />
         <div className={done ? 'text-text-muted line-through' : ''}>{children}</div>
       </div>

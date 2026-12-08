@@ -282,7 +282,13 @@ function useAutosave(
     provider.onGen = () => {
       if (dirty.current) flush(false);
     };
+    // Closing the tab unmounts nothing, so an edit inside the debounce would
+    // reach the stored body only with the next edit (the collab state has it
+    // already). pagehide is the last moment a keepalive write still goes out.
+    const onHide = () => flush(true);
+    window.addEventListener('pagehide', onHide);
     return () => {
+      window.removeEventListener('pagehide', onHide);
       provider.onGen = null;
       window.clearTimeout(timer.current);
       flush(true); // a pending edit goes before this editor unmounts
