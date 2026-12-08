@@ -98,8 +98,10 @@ export function makeBlock(editor: SlateEditor, kind: BlockKind) {
   const textType = TEXT_TYPE[kind];
   if (textType) {
     // Out of a list first: a heading made from the slash menu is a heading,
-    // not a list item. Other fields stay on the block (research R7).
-    if (node.listStyleType) editor.tf.unsetNodes(['listStyleType', 'listStart'], { at: path });
+    // not a list item, so the list's own fields go with it (its indent and
+    // a to-do's tick too, or the heading is drawn indented). Fields that are
+    // not the list's stay on the block (research R7).
+    if (node.listStyleType) editor.tf.unsetNodes(['listStyleType', 'listStart', 'indent', 'checked'], { at: path });
     editor.tf.setNodes({ type: textType }, { at: path });
     return;
   }

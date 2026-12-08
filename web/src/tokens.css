@@ -385,6 +385,7 @@
   --radius-scale-lg: 8px;
   --radius-scale-xl: 12px;
   --radius-scale-full: 999px;
+  --space-0: 0;
   --space-50: 2px;
   --space-100: 4px;
   --space-150: 6px;
@@ -619,6 +620,7 @@
   --chart-height-medium: 320px;
   --chart-height-large: 440px;
   --chart-height-xlarge: 600px;
+  --page-width: 940px;
   --popover-width: 320px;
   --popover-layer: 150;
   --menu-icon-size: 16px;

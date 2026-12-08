@@ -14,6 +14,8 @@ import { OptionList, type OptionGroup } from '../src/ui/OptionList';
 import { IconButton } from '../src/ui/IconButton';
 import { Avatar, AvatarStack, TONES as AVATAR_TONES } from '../src/ui/Avatar';
 import { RemoteCaret, RemoteSelection } from '../src/ui/RemoteCursor';
+import { TextSurface } from '../src/ui/TextSurface';
+import { Plate, usePlateEditor } from 'platejs/react';
 
 // The component catalogue of web-next/ (spec 032, R6). Every component in
 // src/ui/, every state its props allow, on nothing but styles.css: the tokens,
@@ -215,6 +217,12 @@ function Catalog() {
         </Row>
       </Section>
 
+      <Section id="text-surface" title="TextSurface">
+        <Row label="a short text, editable">
+          <SurfaceDemo />
+        </Row>
+      </Section>
+
       <Section id="remote-cursor" title="RemoteCursor">
         <Row label="a caret in every tone">
           {AVATAR_TONES.map((tone) => (
@@ -252,3 +260,16 @@ createRoot(document.getElementById('root')!).render(
     <Catalog />
   </StrictMode>,
 );
+
+// A plain Plate editor (paragraphs only) in the text surface: the surface's
+// look, not the page editor's blocks.
+function SurfaceDemo() {
+  const editor = usePlateEditor({
+    value: [{ type: 'p', children: [{ text: 'The three goals for the quarter, and what we turned down.' }] }],
+  });
+  return (
+    <Plate editor={editor}>
+      <TextSurface aria-label="Sample text" />
+    </Plate>
+  );
+}

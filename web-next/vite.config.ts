@@ -41,6 +41,8 @@ export default defineConfig({
     proxy: {
       // xfwd: see web/vite.config.ts (the server's cross-origin check).
       '/api': { target: backend, changeOrigin: true, xfwd: true },
+      // The editor's live document (spec 033): nigari's own socket.
+      '/collab': { target: backend, changeOrigin: true, xfwd: true, ws: true },
     },
   },
 });

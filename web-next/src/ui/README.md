@@ -137,3 +137,10 @@ caret: a line in their `tone` with their name above it. `RemoteSelection`
 underlines what they have selected in the same tone. The editor draws both
 inline in the text (slate-yjs decorations), so they move with it. The tone is
 `toneFor(their id)`, the same as their avatar's.
+
+## TextSurface
+
+The area a page's text is written in: Plate's editable content with the
+page's text look, inside a `<Plate>`. It shows no focus ring (the caret is the
+focus) and keeps room below the last line. The blocks inside are drawn by the
+editor's renderers, not by this component. Use it once per editor.

@@ -133,11 +133,13 @@ export function TableHeaderCell({ attributes, children }: El) {
 // ---- media -----------------------------------------------------------------
 
 /** What a media block is called, for its empty state. */
-const MEDIA_NAMES: Record<string, () => string> = {
-  img: () => t('image'),
-  video: () => t('video'),
-  audio: () => t('audio'),
-  file: () => t('file'),
+// Whole sentences, not "Link to the {name}": the article changes with the
+// noun in German, Spanish and Dutch.
+const MEDIA_LABELS: Record<string, () => string> = {
+  img: () => t('Link to the image'),
+  video: () => t('Link to the video'),
+  audio: () => t('Link to the audio'),
+  file: () => t('Link to the file'),
 };
 
 /** A media block without an address yet asks for one, in the block. Upload
@@ -145,7 +147,7 @@ const MEDIA_NAMES: Record<string, () => string> = {
  *  `url` is a link either way. */
 function MediaLink({ element, editor }: El) {
   const [url, setUrl] = useState('');
-  const name = (MEDIA_NAMES[element.type] ?? MEDIA_NAMES.file)();
+  const label = (MEDIA_LABELS[element.type] ?? MEDIA_LABELS.file)();
   const save = () => {
     const clean = url.trim();
     if (!/^(https?:\/\/|\/)/.test(clean)) return;
@@ -156,7 +158,7 @@ function MediaLink({ element, editor }: El) {
       <div className="w-popover-width">
         <Field
           name={`media-${element.id as string}`}
-          label={t('Link to the {name}', { name })}
+          label={label}
           placeholder="https://"
           value={url}
           onChange={(e) => setUrl(e.target.value)}

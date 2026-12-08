@@ -19,8 +19,12 @@ export function sharedRoot(doc: Y.Doc): Y.XmlText {
   return doc.get('content', Y.XmlText);
 }
 
-/** Who this browser is, as other people's editors draw its cursor. */
-export type CursorData = { name: string; color: string };
+/** Who this browser is, as other people's editors draw its cursor and its
+ *  avatar in the header: the presence and the cursor are one awareness entry
+ *  (field `data`), so the two cannot disagree. The tone comes from the id
+ *  (Avatar's toneFor), not from the account's own colour, which no token can
+ *  name. */
+export type CursorData = { id: string; name: string; avatar: string };
 
 /** A plugin binding the editor to one provider's document. A new provider (a
  *  remount after the document was replaced) gets a new editor and plugin. */

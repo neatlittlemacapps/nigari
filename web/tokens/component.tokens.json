@@ -428,6 +428,16 @@
       }
     }
   },
+  "page": {
+    "width": {
+      "$type": "dimension",
+      "$value": {
+        "value": 940,
+        "unit": "px"
+      },
+      "$description": "The page screen's column (spec 033): the text, the page list, and the top bar's content, as wide as web/'s --doc-width so a page reads the same in both frontends. Narrower windows take their own width."
+    }
+  },
   "popover": {
     "width": {
       "$type": "dimension",
