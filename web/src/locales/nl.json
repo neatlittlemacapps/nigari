@@ -1469,5 +1469,6 @@
   "Add a tag": "Tag toevoegen",
   "Restore “{title}” first: this page belongs inside it, and it is still in the trash.": "Herstel eerst “{title}”: deze pagina hoort daarin, en die staat nog in de prullenbak.",
   "restored from trash": "uit de prullenbak hersteld",
-  "{name}: {date}": "{name}: {date}"
+  "{name}: {date}": "{name}: {date}",
+  "This page was opened in the other version of nigari. Reload it to edit it here.": "Deze pagina is geopend in de andere versie van nigari. Laad haar opnieuw om haar hier te bewerken."
 }

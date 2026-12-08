@@ -234,7 +234,7 @@ func (s *Server) cleanupNotionRowBodies() (int, error) {
 		r2.Close()
 		for _, r := range list {
 			if out, changed := stripRowPreambleBlocks([]byte(r.content), c.names); changed {
-				if _, err := s.db.Exec(`UPDATE pages SET content = ?, updated_at = ? WHERE id = ?`, string(s.storeBody(out)), now(), r.id); err == nil {
+				if _, err := s.db.Exec(`UPDATE pages SET content = ?, updated_at = ? WHERE id = ?`, string(s.storeEdited([]byte(r.content), out)), now(), r.id); err == nil {
 					s.reindexPage(r.id)
 					n++
 				}

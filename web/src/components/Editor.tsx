@@ -2122,6 +2122,12 @@ function BlockContent({
             provider.replaced();
             return;
           }
+          if (e instanceof ApiError && e.code === 'body_shape_mismatch') {
+            // A copy converted for the new editor (spec 033): no save from
+            // here can succeed, so say why once instead of retrying.
+            toastError(e.message);
+            return;
+          }
           if (e instanceof ApiError && e.code === 'doc_catching_up') {
             // An outside write is on its way into this live document (spec
             // 030). Nothing is lost: save again once it has arrived (onGen).

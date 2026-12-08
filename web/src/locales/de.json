@@ -1469,5 +1469,6 @@
   "Add a tag": "Tag hinzufügen",
   "Restore “{title}” first: this page belongs inside it, and it is still in the trash.": "Stelle zuerst „{title}“ wieder her: Diese Seite gehört dort hinein, und sie liegt noch im Papierkorb.",
   "restored from trash": "hat aus dem Papierkorb wiederhergestellt",
-  "{name}: {date}": "{name}: {date}"
+  "{name}: {date}": "{name}: {date}",
+  "This page was opened in the other version of nigari. Reload it to edit it here.": "Diese Seite wurde in der anderen Version von nigari geöffnet. Lade sie neu, um sie hier zu bearbeiten."
 }

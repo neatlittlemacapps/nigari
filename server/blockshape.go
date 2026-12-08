@@ -66,19 +66,41 @@ func bodyShape(content []byte) bodyKind {
 	}
 	switch t[0] {
 	case '[':
-		if bytes.Equal(bytes.ReplaceAll(t, []byte(" "), nil), []byte("[]")) {
+		if len(t) >= 2 && t[len(t)-1] == ']' && len(bytes.TrimSpace(t[1:len(t)-1])) == 0 {
 			return bodyEmpty
 		}
 		return bodyBlockNote
 	case '{':
-		var head struct {
-			Format string `json:"format"`
-		}
-		if json.Unmarshal(t, &head) == nil && head.Format == plateFormat {
+		if plateMarker(t) {
 			return bodyPlate
 		}
 	}
 	return bodyUnknown
+}
+
+// plateMarker reads an object's keys in order until "format", skipping the
+// values before it, so the blocks are not parsed just to tell the shape (the
+// server writes the marker first: plateDoc).
+func plateMarker(t []byte) bool {
+	d := json.NewDecoder(bytes.NewReader(t))
+	if tok, err := d.Token(); err != nil || tok != json.Delim('{') {
+		return false
+	}
+	for d.More() {
+		key, err := d.Token()
+		if err != nil {
+			return false
+		}
+		if key == "format" {
+			var f string
+			return d.Decode(&f) == nil && f == plateFormat
+		}
+		var skip json.RawMessage
+		if d.Decode(&skip) != nil {
+			return false
+		}
+	}
+	return false
 }
 
 // readBody returns the body as the BlockNote array every server reader walks.
@@ -151,6 +173,104 @@ func (s *Server) bodyFitsInstance(content []byte) bool {
 		return s.isPlateInstance()
 	}
 	return true
+}
+
+// plateDoc is a body in the new shape as the server writes it: the marker
+// first, so bodyShape reads it without parsing the blocks.
+type plateDoc struct {
+	Format string `json:"format"`
+	Blocks any    `json:"blocks"`
+}
+
+// storeEdited stores a body a server writer derived from existing: an
+// append, a prepend, an edit, an embed's views. On a body in the new shape,
+// every top-level block the writer left as readBody gave it keeps the elements
+// it is stored as, byte for byte; only the blocks it added or changed are
+// converted. A round trip through BlockNote's shape cannot carry everything
+// the new editor writes (a table cell's span, a column's width, a field of a
+// type the mapping does not know), so a write converts only what it wrote
+// (T012). Anywhere else it is storeBody.
+func (s *Server) storeEdited(existing, merged []byte) []byte {
+	if !s.isPlateInstance() || bodyShape(existing) != bodyPlate {
+		return s.storeBody(merged)
+	}
+	groups, read, ok := plateGroups(existing)
+	var out []json.RawMessage
+	if !ok || json.Unmarshal(merged, &out) != nil { // body-ok: merged is what the writer built from readBody's array
+		return s.storeBody(merged)
+	}
+	unchanged := map[string][]int{}
+	for i, r := range read {
+		k := canonJSON(r)
+		unchanged[k] = append(unchanged[k], i)
+	}
+	els := []json.RawMessage{}
+	for _, r := range out {
+		k := canonJSON(r)
+		if q := unchanged[k]; len(q) > 0 {
+			els = append(els, groups[q[0]]...)
+			unchanged[k] = q[1:]
+			continue
+		}
+		conv, _, err := toPlate([]byte("[" + string(r) + "]"))
+		var doc struct {
+			Blocks []json.RawMessage `json:"blocks"`
+		}
+		if err != nil || json.Unmarshal(conv, &doc) != nil {
+			return s.storeBody(merged)
+		}
+		els = append(els, doc.Blocks...)
+	}
+	body, err := json.Marshal(plateDoc{plateFormat, els})
+	if err != nil {
+		return s.storeBody(merged)
+	}
+	return body
+}
+
+// plateGroups splits a new-shape body into the elements of each top-level
+// block readBody gives back (a block and the deeper elements after it, which
+// become its children), beside those blocks. ok is false when the two do not
+// line up, and the caller converts the whole body instead.
+func plateGroups(content []byte) (groups [][]json.RawMessage, read []json.RawMessage, ok bool) {
+	var doc struct {
+		Blocks []json.RawMessage `json:"blocks"`
+	}
+	if json.Unmarshal(content, &doc) != nil {
+		return nil, nil, false
+	}
+	head := 0
+	for _, raw := range doc.Blocks {
+		var el map[string]any
+		if decodeNumbers(raw, &el) != nil || el == nil {
+			return nil, nil, false // fromElements skips it: the groups would not line up
+		}
+		d := elementDepth(el)
+		if len(groups) == 0 || d <= head {
+			groups = append(groups, nil)
+			head = d
+		}
+		groups[len(groups)-1] = append(groups[len(groups)-1], raw)
+	}
+	if json.Unmarshal(readBody(content), &read) != nil || len(read) != len(groups) { // body-ok: readBody's own output
+		return nil, nil, false
+	}
+	return groups, read, true
+}
+
+// canonJSON is a block's JSON with its keys in one order and numbers as
+// written, so a block the writer decoded and encoded again compares equal to
+// the one readBody gave.
+func canonJSON(raw []byte) string {
+	var v any
+	if decodeNumbers(raw, &v) != nil {
+		return string(raw)
+	}
+	out, err := json.Marshal(v)
+	if err != nil {
+		return string(raw)
+	}
+	return string(out)
 }
 
 // storeBodyString is storeBody for callers that hold the body as text.
@@ -238,7 +358,7 @@ func toPlate(content []byte) ([]byte, []convertNote, error) {
 	}
 	c := &plateConverter{seen: map[string]bool{}}
 	els := c.blocks(blocks, 0)
-	out, err := json.Marshal(map[string]any{"format": plateFormat, "blocks": els})
+	out, err := json.Marshal(plateDoc{plateFormat, els})
 	return out, c.notes, err
 }
 
@@ -290,7 +410,9 @@ func (c *plateConverter) block(b map[string]any, depth int) []any {
 		}
 	}
 	for k := range props {
-		if plateStructural[k] {
+		// A list item may carry the list style the editor gave it, when it is
+		// none of the three BlockNote has (fromElement): it is the field itself.
+		if plateStructural[k] && !(k == "listStyleType" && bnListStyles[typ] != "") {
 			return keep("prop " + strconv.Quote(k) + " has a name the new shape uses itself")
 		}
 	}
@@ -373,7 +495,9 @@ func (c *plateConverter) block(b map[string]any, depth int) []any {
 		el["children"] = leaves
 	case bnListStyles[typ] != "":
 		el["type"] = "p"
-		el["listStyleType"] = bnListStyles[typ]
+		if style := str(props["listStyleType"]); style == "" {
+			el["listStyleType"] = bnListStyles[typ]
+		}
 		leaves, err := c.inline(content, hasContent)
 		if err != "" {
 			return keep(err)
@@ -521,6 +645,13 @@ func (c *plateConverter) inline(content any, has bool) ([]any, string) {
 				leaves = emptyText()
 			}
 			out = append(out, map[string]any{"type": "a", "url": it["href"], "children": leaves})
+		case "plate_inline":
+			props, _ := it["props"].(map[string]any)
+			if el, ok := props["plate"].(map[string]any); ok {
+				out = append(out, el)
+				continue
+			}
+			out = append(out, c.keepInline(it))
 		case "pageLink":
 			props, _ := it["props"].(map[string]any)
 			_, hasContent := it["content"]
@@ -648,8 +779,8 @@ func fromElements(els []any) []any {
 
 func elementDepth(el map[string]any) int {
 	n := numProp(el, "indent", 0)
-	if el["type"] == "p" && plateListTypes[str(el["listStyleType"])] != "" {
-		n--
+	if el["type"] == "p" && str(el["listStyleType"]) != "" {
+		n-- // any list style, the editor's own too: a list's nesting starts at 1
 	}
 	if n < 0 {
 		n = 0
@@ -743,8 +874,14 @@ func fromElement(el map[string]any) map[string]any {
 		b["type"] = "heading"
 		props["level"] = json.Number(typ[1:])
 		b["content"] = toInline(kids)
-	case typ == "p" && plateListTypes[str(el["listStyleType"])] != "":
-		b["type"] = plateListTypes[str(el["listStyleType"])]
+	case typ == "p" && str(el["listStyleType"]) != "":
+		style := str(el["listStyleType"])
+		if b["type"] = plateListTypes[style]; b["type"] == "" {
+			// A style BlockNote has no type for (lower-alpha, circle…): a
+			// bullet to the readers, and the style kept for the way back.
+			b["type"] = "bulletListItem"
+			props["listStyleType"] = style
+		}
 		b["content"] = toInline(kids)
 	case typ == "code_block":
 		b["type"] = "codeBlock"
@@ -816,6 +953,11 @@ func toInline(kids []any) []any {
 			if kept, ok := m["bn"].(map[string]any); ok {
 				out = append(out, kept)
 			}
+		default:
+			// An inline element of the new editor the server does not know (a
+			// mention, a date): kept whole, so a write through the server
+			// gives it back (inline, above).
+			out = append(out, map[string]any{"type": "plate_inline", "props": map[string]any{"plate": m}})
 		}
 	}
 	return out

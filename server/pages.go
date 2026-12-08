@@ -668,12 +668,19 @@ func (s *Server) handleUpdatePage(w http.ResponseWriter, r *http.Request) {
 			httpError(w, 400, "content is not valid JSON")
 			return
 		}
-		// A body in the other shape than this instance's (spec 033): a tab of
-		// the current editor still open on a converted copy, or the reverse.
-		// Stored, it would be a page the other editor cannot open.
+		// A body in the other shape than this instance's (spec 033). From an
+		// editor's autosave, it is a tab of the other editor still open on
+		// this copy: stored, the page would be one this copy's editor cannot
+		// open, so it is refused, and what was typed is kept in the history,
+		// as a save refused for doc_replaced is. From a script or an agent
+		// over REST, it is converted, as the MCP writers do (agent parity).
 		if !s.bodyFitsInstance(body.Content) {
-			httpErrorCode(w, 409, "body_shape_mismatch", "this page was opened in the other version of nigari: reload it to edit it here")
-			return
+			if materialize {
+				s.keepRefusedCopy(id, requestUser(r), string(body.Content))
+				httpErrorCode(w, 409, "body_shape_mismatch", "this page was opened in the other version of nigari: reload it to edit it here")
+				return
+			}
+			body.Content = s.storeBody(body.Content)
 		}
 		sets = append(sets, "content = ?")
 		args = append(args, string(body.Content))

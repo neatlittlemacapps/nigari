@@ -20,7 +20,7 @@ read as an empty page, as an unparsable body is today.
 | `id` | The block id, copied from BlockNote unchanged (comments, links and embeds point at it). Unique in a body; the converter gives a repeated id a new one and reports it. |
 | `type` | The block type (table below). |
 | `children` | Text leaves (`{"text": "…", "bold": true, …}`) and inline elements; or, for container types, elements. |
-| `indent` | Nesting depth, 1 and up, for a block that was a child of another block in BlockNote. Absent at the top level. |
+| `indent` | Nesting depth, 1 and up, for a block that was a child of another block in BlockNote; absent (0) at the top level. A list item (any `listStyleType`) counts from 1: a top-level item has `indent` 1, its child 2, which is how the editor's list plugin reads it. |
 | every other field | A BlockNote prop, under its BlockNote name, kept as it was (R7). Fields a type does not read stay on the element. |
 
 **Nesting.** BlockNote nests blocks under a block that also has text; a Slate
@@ -29,17 +29,23 @@ on a flat list, in document order, and the reader rebuilds BlockNote's tree
 from it for the readers that walk children. Columns and tables are true
 containers and stay nested.
 
+**Server writes.** A writer works on BlockNote's array (readBody) and stores
+through `storeEdited`: every top-level block it left as it read it keeps the
+elements it was stored as, byte for byte, and only what it added or changed is
+converted. So a field the mapping cannot carry survives any write that does
+not touch its block.
+
 ## Types
 
 | BlockNote | New | Notes |
 |-----------|-----|-------|
 | paragraph | `p` | |
 | heading (`level`, `isToggleable`) | `h1`–`h3` | `level` kept as a field too, so a heading turned into a paragraph and back keeps its level |
-| bulletListItem / numberedListItem (`start`) / checkListItem (`checked`) | `p` with `listStyleType` `disc` / `decimal` / `todo` | `checked`, `start` kept as fields (the Notion test) |
+| bulletListItem / numberedListItem (`start`) / checkListItem (`checked`) | `p` with `listStyleType` `disc` / `decimal` / `todo` | `checked`, `start` kept as fields (the Notion test). Any other style the editor writes (`lower-alpha`, `circle`…) reads as a bulletListItem with the style in `props.listStyleType`, and comes back as it was |
 | toggleListItem | `toggle` | children follow with `indent` |
 | quote | `blockquote` | |
 | codeBlock (`language`) | `code_block` with `code_line` children | |
-| table | `table` > `tr` > `td`/`th` | column widths and header rows kept as fields |
+| table | `table` > `tr` > `td` > `p` | column widths and header rows kept as fields; a cell in BlockNote's object form (`tableCell`, with props) is marked `tableCell: true`. `th`, spans and several paragraphs in a cell are not mapped yet (#1355): a block a server write does not touch keeps them, as stored |
 | image, video, audio, file | `img`, `video`, `audio`, `file` | `url`, `caption`, `name`, `showPreview`, `previewWidth` kept |
 | divider | `hr` | |
 | callout | `callout` | tone, emoji kept |
@@ -49,7 +55,8 @@ containers and stay nested.
 | database | `database` | `collectionId`, `local` (the embed's own views, spec 014), `chartKind` kept |
 | columns (`count`, `widths`) > column | `column_group` > `column` | `count`, `widths` kept on the group; columns' blocks nested |
 | mermaid | `mermaid` | `code`, `svg`, `rev` kept (the print view needs `svg`) |
-| any other type | same `type`, every prop kept, children kept | reported as not carried (US5, 3) |
+| any other type, or a block a prop of which clashes with a field name above | `bn_block`, holding the BlockNote block whole (children included) under `bn`, with one empty text child | reported as kept whole (US5, 3); the editor shows it as a block it cannot edit, and it comes back exactly |
+| (way back) an element the server does not know | `plate_unknown` for the readers, the element whole under `props.plate` | comes back exactly through any server write |
 
 ## Inline
 
@@ -58,8 +65,11 @@ containers and stay nested.
 | text with styles (bold, italic, underline, strike, code, textColor, backgroundColor) | a text leaf with the same names as marks |
 | link (`href`) | `a` element with `url`, its text as children |
 | pageLink (`pageId`) | `page_link` inline void element with `pageId` |
+| any other inline item | `bn_inline`, the item whole under `bn`, with one empty text child |
+| (way back) an inline element the server does not know (a mention, a date) | `plate_inline` for the readers, the element whole under `props.plate` |
 
 ## Instance marker
 
 `app_settings.block_format`: absent (BlockNote, today) or `plate`, written by
-the run (R4) after the last page converts. The server reads it at start.
+the run (R4) before the first page converts, so a run stopped half-way leaves
+an instance the current frontend does not start on; the next run finishes it. The server reads it at start.

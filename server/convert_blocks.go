@@ -133,6 +133,9 @@ func exclusiveDSN(path string) string {
 	return fmt.Sprintf("file:%s?_pragma=journal_mode(WAL)&_pragma=foreign_keys(1)&_pragma=busy_timeout(0)&_pragma=locking_mode(EXCLUSIVE)", path)
 }
 
+// convertBeforePage lets a test stop a run half-way.
+var convertBeforePage func(pageID string) error
+
 // ConvertBlocks converts the instance in dataDir (see the top of this file).
 // Run again, it converts only bodies still in BlockNote's shape.
 func ConvertBlocks(dataDir string) (*ConvertReport, error) {
@@ -165,6 +168,14 @@ func ConvertBlocks(dataDir string) (*ConvertReport, error) {
 		return nil, fmt.Errorf("this database is at upgrade step %d, this nigari at %d: start this nigari once (it upgrades the database), stop it, then run convert-blocks", step, NewestStep())
 	}
 
+	// First, before any page: a run stopped half-way (a disk error, a body
+	// it cannot read) leaves pages in the new shape, which the current
+	// frontend cannot open, so from here on the instance starts only with the
+	// new one (RefuseBlockFormat). The next run finishes the pages that are left.
+	if _, err := db.Exec(`INSERT INTO app_settings (key, value) VALUES (?, ?)
+		ON CONFLICT(key) DO UPDATE SET value = excluded.value`, blockFormatKey, plateFormat); err != nil {
+		return nil, err
+	}
 	r := &ConvertReport{Started: time.Now()}
 	type stored struct{ id, title, content string }
 	var pages []stored
@@ -194,11 +205,19 @@ func ConvertBlocks(dataDir string) (*ConvertReport, error) {
 		default:
 			continue // empty or unreadable: the same in both shapes
 		}
+		ref := pageRef{p.id, p.title}
+		if convertBeforePage != nil {
+			if err := convertBeforePage(p.id); err != nil {
+				return r, err
+			}
+		}
 		out, notes, err := toPlate([]byte(p.content))
 		if err != nil {
-			return r, fmt.Errorf("page %s %q: %w", p.id, p.title, err)
+			// Not JSON: every reader shows it as an empty page today, and so
+			// does the new editor. Left as it is, named in the report.
+			r.Notes = append(r.Notes, pageConvertNote{ref, convertNote{Type: "page", Reason: "body is not valid JSON, left as it was: " + err.Error()}})
+			continue
 		}
-		ref := pageRef{p.id, p.title}
 		before, after := blocksToMarkdown([]byte(p.content)), blocksToMarkdown(out)
 		if before != after {
 			r.Differences = append(r.Differences, markdownDiff{ref, before, after})
@@ -215,12 +234,6 @@ func ConvertBlocks(dataDir string) (*ConvertReport, error) {
 		}
 		r.Pages++
 		r.Blocks += countBlocks([]byte(p.content))
-	}
-	// Last, so an interrupted run leaves an instance that still starts with
-	// today's frontend; the next run finishes the pages that are left.
-	if _, err := db.Exec(`INSERT INTO app_settings (key, value) VALUES (?, ?)
-		ON CONFLICT(key) DO UPDATE SET value = excluded.value`, blockFormatKey, plateFormat); err != nil {
-		return r, err
 	}
 	sort.SliceStable(r.Notes, func(i, j int) bool { return r.Notes[i].ID < r.Notes[j].ID })
 

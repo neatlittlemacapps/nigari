@@ -124,7 +124,7 @@ func TestConvertBlocksConvertsAnInstanceOnce(t *testing.T) {
 
 	// T025: an old tab's autosave is refused, and a restore of a revision
 	// saved before the conversion stores the new shape.
-	rec := requestAs(t, s2, cookie, "PATCH", "/api/pages/"+corpus["text"], `{"content":`+string(corpusFile(t, "text", "blocknote"))+`}`)
+	rec := requestAs(t, s2, cookie, "PATCH", "/api/pages/"+corpus["text"]+"?materialize=1", `{"content":`+string(corpusFile(t, "text", "blocknote"))+`}`)
 	if rec.Code != 409 {
 		t.Errorf("an old tab's save after conversion: %d %s, want 409", rec.Code, rec.Body)
 	}
@@ -223,4 +223,47 @@ func elementIDs(body []byte) map[string]bool {
 	json.Unmarshal(body, &v)
 	walk(v)
 	return ids
+}
+
+// Code review of slice 1: a run stopped half-way left converted pages on an
+// instance that still started with the current frontend, which opens them as
+// empty. The instance is marked converted before the first page now; a body
+// that is not JSON no longer stops the run.
+func TestARunStoppedHalfWayLeavesAConvertedInstance(t *testing.T) {
+	dir := t.TempDir()
+	s := reopen(t, dir)
+	uid, _ := signedIn(t, s, "halfway@example.test")
+	ws := s.firstWorkspaceOf(t, uid)
+	broken := s.makePage(t, ws, uid, "", "Broken", `{}`)
+	s.db.Exec(`UPDATE pages SET content = '[{"id":' WHERE id = ?`, broken)
+	s.Close()
+
+	calls := 0
+	convertBeforePage = func(string) error {
+		if calls++; calls == 2 {
+			return errors.New("disk full")
+		}
+		return nil
+	}
+	_, err := ConvertBlocks(dir)
+	convertBeforePage = nil
+	if err == nil {
+		t.Fatal("the run did not stop")
+	}
+	if s2 := reopen(t, dir); s2.RefuseBlockFormat(false) == nil {
+		t.Error("after a run stopped half-way, the current frontend may still start")
+	} else {
+		s2.Close()
+	}
+	r, err := ConvertBlocks(dir)
+	if err != nil {
+		t.Fatalf("a body that is not JSON stopped the run: %v", err)
+	}
+	named := false
+	for _, n := range r.Notes {
+		named = named || (n.ID == broken && strings.Contains(n.Reason, "not valid JSON"))
+	}
+	if !named {
+		t.Errorf("the report does not name the unreadable body:\n%s", r)
+	}
 }

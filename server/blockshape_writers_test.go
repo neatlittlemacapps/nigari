@@ -106,32 +106,43 @@ func TestWritersStoreTheNewShapeOnAConvertedInstance(t *testing.T) {
 	}
 }
 
-// T014: an editor's save in the other shape is refused, nothing written: a
-// tab of the current editor left open on a converted copy must not turn a
-// page back into BlockNote's shape, and the reverse.
-func TestTheSaveRouteRefusesABodyInTheOtherShape(t *testing.T) {
+// T014: an editor's autosave in the other shape is refused, nothing written,
+// and what was typed is kept in the history: a tab of the current editor left
+// open on a converted copy must not turn a page back into BlockNote's shape,
+// nor lose the text. A script's body over REST is converted instead, as MCP
+// converts an agent's (review of slice 1: the two disagreed).
+func TestTheSaveRouteRefusesAnEditorsBodyInTheOtherShape(t *testing.T) {
 	s := testServer(t)
 	uid, cookie := signedIn(t, s, "saveshape@example.test")
 	ws := s.firstWorkspaceOf(t, uid)
 	page := s.makePage(t, ws, uid, "", "Save", `{}`)
-	bn := `[{"id":"a","type":"paragraph","props":{},"content":[],"children":[]}]`
-	plate := `{"format":"plate","blocks":[{"id":"a","type":"p","children":[{"text":""}]}]}`
+	bn := `[{"id":"a","type":"paragraph","props":{},"content":[{"type":"text","text":"typed in an old tab","styles":{}}],"children":[]}]`
+	plate := `{"format":"plate","blocks":[{"id":"a","type":"p","children":[{"text":"typed in a new tab"}]}]}`
+	autosave := "/api/pages/" + page + "?materialize=1"
 
-	if rec := requestAs(t, s, cookie, "PATCH", "/api/pages/"+page, `{"content":`+plate+`}`); rec.Code != 409 || !strings.Contains(rec.Body.String(), "body_shape_mismatch") {
-		t.Errorf("new shape on a BlockNote instance: %d %s, want 409 body_shape_mismatch", rec.Code, rec.Body)
-	}
-	if rec := requestAs(t, s, cookie, "PATCH", "/api/pages/"+page, `{"content":`+bn+`}`); rec.Code != 200 {
-		t.Errorf("BlockNote body on a BlockNote instance: %d %s", rec.Code, rec.Body)
+	if rec := requestAs(t, s, cookie, "PATCH", autosave, `{"content":`+plate+`}`); rec.Code != 409 || !strings.Contains(rec.Body.String(), "body_shape_mismatch") {
+		t.Errorf("a new editor's autosave on a BlockNote instance: %d %s, want 409 body_shape_mismatch", rec.Code, rec.Body)
 	}
 	plateInstance(s)
-	if rec := requestAs(t, s, cookie, "PATCH", "/api/pages/"+page, `{"content":`+bn+`}`); rec.Code != 409 {
-		t.Errorf("BlockNote body on a converted instance: %d, want 409", rec.Code)
+	before := pageBody(t, s, page)
+	if rec := requestAs(t, s, cookie, "PATCH", autosave, `{"content":`+bn+`}`); rec.Code != 409 {
+		t.Errorf("an old editor's autosave on a converted instance: %d, want 409", rec.Code)
 	}
-	if got := pageBody(t, s, page); got != bn {
+	if got := pageBody(t, s, page); got != before {
 		t.Errorf("a refused save wrote %q", got)
 	}
-	if rec := requestAs(t, s, cookie, "PATCH", "/api/pages/"+page, `{"content":`+plate+`}`); rec.Code != 200 {
-		t.Errorf("new shape on a converted instance: %d %s", rec.Code, rec.Body)
+	var kept int
+	s.db.QueryRow(`SELECT COUNT(*) FROM page_revisions WHERE page_id = ? AND content LIKE '%typed in an old tab%'`, page).Scan(&kept)
+	if kept != 1 {
+		t.Errorf("the refused autosave's text is in %d revisions, want 1", kept)
+	}
+
+	// Over REST, without materialize: converted to the instance's shape.
+	if rec := requestAs(t, s, cookie, "PATCH", "/api/pages/"+page, `{"content":`+bn+`}`); rec.Code != 200 {
+		t.Fatalf("a script's BlockNote body on a converted instance: %d %s", rec.Code, rec.Body)
+	}
+	if got := pageBody(t, s, page); bodyShape([]byte(got)) != bodyPlate || !strings.Contains(blocksToMarkdown([]byte(got)), "typed in an old tab") {
+		t.Errorf("a script's body was stored as %.100s, want it converted", got)
 	}
 	if rec := requestAs(t, s, cookie, "PATCH", "/api/pages/"+page, `{"content":[]}`); rec.Code != 200 {
 		t.Errorf("an empty body is valid in both shapes: %d %s", rec.Code, rec.Body)
@@ -181,5 +192,74 @@ func TestFixNotionRowsKeepsAConvertedInstancesShape(t *testing.T) {
 	}
 	if md := blocksToMarkdown([]byte(body)); strings.Contains(md, "Status: Done") || !strings.Contains(md, "Real text") {
 		t.Errorf("the preamble was not stripped: %q", md)
+	}
+}
+
+// Code review of slice 1: a server write round-tripped the whole page through
+// BlockNote's shape, which cannot carry everything the new editor writes. A
+// table's header cells and spans, a column's width, an empty column, a
+// mention and a lower-alpha list item came back changed or gone after an
+// agent appended a line. Untouched blocks now keep their stored elements.
+func TestAServerWriteKeepsTheElementsItDidNotTouch(t *testing.T) {
+	s := testServer(t)
+	uid, _ := signedIn(t, s, "keepel@example.test")
+	u := &user{ID: uid, Name: "Test"}
+	ws := s.firstWorkspaceOf(t, uid)
+	plateInstance(s)
+	kept := []string{
+		`{"children":[{"children":[{"children":[{"children":[{"text":"Head"}],"type":"p"}],"type":"th"},{"children":[{"children":[{"text":"Wide"}],"type":"p"},{"children":[{"text":"Second para"}],"type":"p"}],"colSpan":2,"type":"td"}],"type":"tr"}],"id":"tbl","type":"table"}`,
+		`{"children":[{"children":[{"children":[{"text":"Left"}],"id":"l1","type":"p"}],"type":"column","width":"30%"},{"children":[],"type":"column","width":"70%"}],"id":"cols","type":"column_group"}`,
+		`{"children":[{"text":"see "},{"children":[{"text":""}],"type":"mention","value":"Ann"},{"text":" today"}],"id":"men","type":"p"}`,
+		`{"children":[{"text":"alpha item"}],"id":"alp","indent":1,"listStyleType":"lower-alpha","type":"p"}`,
+		`{"children":[{"text":"nested under alpha"}],"id":"nst","indent":2,"listStyleType":"lower-alpha","type":"p"}`,
+	}
+	edit := `{"children":[{"text":"Change this word"}],"id":"chg","type":"p"}`
+	body := `{"format":"plate","blocks":[` + strings.Join(kept, ",") + `,` + edit + `]}`
+	page := s.makePage(t, ws, uid, "", "Kept", `{}`)
+	s.db.Exec(`UPDATE pages SET content = ? WHERE id = ?`, body, page)
+
+	check := func(step string) {
+		t.Helper()
+		got := pageBody(t, s, page)
+		for _, k := range kept {
+			if !strings.Contains(got, canonJSON([]byte(k))) {
+				t.Errorf("%s changed or dropped %s\nstored: %s", step, k, got)
+			}
+		}
+	}
+	for _, c := range []struct{ step, args string }{
+		{"append", `{"page_id":"` + page + `","mode":"append","markdown":"Appended."}`},
+		{"prepend", `{"page_id":"` + page + `","mode":"prepend","markdown":"Prepended."}`},
+		{"an edit of another block", `{"page_id":"` + page + `","mode":"edit","edits":[{"old":"this word","new":"that word"}]}`},
+	} {
+		if out, err := callTool(t, s, u, "write_content", c.args); err != nil {
+			t.Fatalf("%s: %v %s", c.step, err, out)
+		}
+		check(c.step)
+	}
+	if md := blocksToMarkdown([]byte(pageBody(t, s, page))); !strings.Contains(md, "Change that word") || !strings.Contains(md, "Appended.") || !strings.Contains(md, "Prepended.") {
+		t.Errorf("the writes did not land: %s", md)
+	}
+}
+
+// The way back keeps what it cannot map, for a block a write does touch, and
+// for the readers: an unknown inline element and a list style BlockNote has no
+// type for survive a round trip, and the style keeps the item's nesting.
+func TestUnknownInlinesAndListStylesSurviveTheRoundTrip(t *testing.T) {
+	body := []byte(`{"format":"plate","blocks":[` +
+		`{"children":[{"text":"see "},{"children":[{"text":""}],"type":"mention","value":"Ann"}],"id":"men","type":"p"},` +
+		`{"children":[{"text":"a"}],"id":"alp","indent":1,"listStyleType":"lower-alpha","type":"p"},` +
+		`{"children":[{"text":"b"}],"id":"nst","indent":2,"listStyleType":"lower-alpha","type":"p"}]}`)
+	back, _, err := toPlate(readBody(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if canonJSON(back) != canonJSON(body) {
+		t.Errorf("round trip changed the body\n in:  %s\n out: %s", body, back)
+	}
+	var top []map[string]any
+	json.Unmarshal(readBody(body), &top)
+	if len(top) != 2 {
+		t.Errorf("the lower-alpha item at indent 1 should be top level, its child nested: %d top-level blocks", len(top))
 	}
 }
