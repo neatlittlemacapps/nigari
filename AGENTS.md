@@ -191,6 +191,9 @@ added on the REST side and missing on the MCP side, found later one by one.
   of the epic"). It still gets its issue at once, as a sub-issue of the
   epic's issue, and it is fixed within the epic's work: in the pull request
   that found it, or in the epic's next one, not left in the general queue.
+  An epic labelled `p1-bugs` makes its bugs P1 (owner, 2026-12-08, for
+  #1215): add the bug as a sub-issue of the epic or one of its steps first,
+  then label it `bug`, and the board sync sets its Priority.
   Such a fix counts toward "one bug for each feature". A bug found outside
   any epic keeps the rule above.
 
