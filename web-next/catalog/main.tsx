@@ -14,6 +14,8 @@ import { OptionList, type OptionGroup } from '../src/ui/OptionList';
 import { Avatar, AvatarStack, TONES as AVATAR_TONES } from '../src/ui/Avatar';
 import { RemoteCaret, RemoteSelection } from '../src/ui/RemoteCursor';
 import { TextSurface } from '../src/ui/TextSurface';
+import { IconPicker, SymbolGlyph, type IconPickerLabels } from '../src/ui/IconPicker';
+import type { Hue } from '../src/ui/hues';
 import { Plate, usePlateEditor } from 'platejs/react';
 
 // The component catalogue of web-next/ (spec 032, R6). Every component in
@@ -60,6 +62,19 @@ const OPTION_GROUPS: OptionGroup[] = [
   { label: 'Media', options: [{ key: 'img', label: 'Image', icon: DOT }] },
 ];
 
+const PICKER_LABELS: IconPickerLabels = {
+  open: 'Change the symbol',
+  panel: 'Symbol and colour',
+  emoji: 'Emoji',
+  icons: 'Icons',
+  search: 'Search',
+  none: 'Nothing found',
+  iconColour: 'Icon colour',
+  noColour: 'No colour',
+  remove: 'Remove symbol',
+  hues: { gray: 'Grey', red: 'Red', orange: 'Orange', yellow: 'Yellow', green: 'Green', teal: 'Teal', blue: 'Blue', purple: 'Purple', pink: 'Pink' },
+};
+
 function Section({ id, title, children }: { id: string; title: string; children: ReactNode }) {
   return (
     <section data-section={id} aria-labelledby={`cat-${id}`} className="flex flex-col gap-300 py-400">
@@ -89,6 +104,8 @@ function Catalog() {
   const [open, setOpen] = useState(false);
   const [floating, setFloating] = useState(false);
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+  const [symbol, setSymbol] = useState('lucide:TriangleAlert:yellow');
+  const [tint, setTint] = useState<Hue | undefined>('yellow');
   return (
     <div className="mx-auto flex max-w-dialog-width-lg flex-col px-400 py-600">
       <h1 className="text-xl font-button text-text-default">nigari components (next)</h1>
@@ -191,6 +208,26 @@ function Catalog() {
               <Button inToolbar keepFocus emphasis="low" size="sm" pressed={false} icon="B" label="Bold" onClick={() => setLast('floating bold')} />
             </Toolbar>
           </Floating>
+        </Row>
+      </Section>
+
+      <Section id="icon-picker" title="IconPicker">
+        <Row label="an icon with a colour and a background; an emoji; none; read only">
+          <IconPicker
+            value={symbol}
+            onPick={setSymbol}
+            onRemove={() => setSymbol('')}
+            background={{ label: 'Background', value: tint, onPick: setTint }}
+            labels={PICKER_LABELS}
+          />
+          <IconPicker value="💡" onPick={() => setLast('picked emoji')} labels={PICKER_LABELS} />
+          <IconPicker value="" onPick={() => setLast('picked first')} labels={PICKER_LABELS} />
+          <IconPicker value="lucide:Info:blue" onPick={() => {}} readOnly labels={PICKER_LABELS} />
+        </Row>
+        <Row label="SymbolGlyph: every hue">
+          {(['gray', 'red', 'orange', 'yellow', 'green', 'teal', 'blue', 'purple', 'pink'] as Hue[]).map((h) => (
+            <SymbolGlyph key={h} value={`lucide:Star:${h}`} />
+          ))}
         </Row>
       </Section>
 

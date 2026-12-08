@@ -113,6 +113,19 @@ focus, opening or closing, because the person keeps typing in the editor that
 drives it. `anchor` returns the rectangle it hangs from; `side` is `top` or
 `bottom`; Escape or a press outside calls `onDismiss`.
 
+## IconPicker
+
+A symbol picker (spec 033, callouts; the owner's mockup of 2026-12-08). A
+button shows the symbol; it opens a panel with an Emoji and an Icons tab, a
+search, a grid of choices (one Tab stop, the arrow keys move in it), the
+icon's colour and, with `background`, a background colour, both as radio
+groups of the nine hues (`hues.ts`: a wash and an ink per hue, from tokens).
+`onRemove` adds Remove. `readOnly` shows the symbol alone. The value is
+stored as `symbol.ts` reads it: an emoji or `lucide:Name[:hue]`, the page
+icon's form. Icons are web/'s curated Lucide set and emoji web/'s list, each
+loaded the first time it is needed (`lucide.ts`). `SymbolGlyph` draws a
+stored symbol at the size of a line of text. Every word comes in `labels`.
+
 ## OptionList
 
 A list of choices driven from elsewhere: the slash menu. Focus stays in the

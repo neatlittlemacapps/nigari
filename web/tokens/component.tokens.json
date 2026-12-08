@@ -451,6 +451,14 @@
       "$type": "number",
       "$value": 150,
       "$description": "Above dialogs (dialog.layer 100) and the peeks (side-panel.layer 90), so a chart's settings open over a chart shown in a peek; below menus (layer.dropdown 200), because a Select inside the popover opens its list over it."
+    },
+    "list-height": {
+      "$type": "dimension",
+      "$value": {
+        "value": 240,
+        "unit": "px"
+      },
+      "$description": "A scrolling list inside a popover (spec 033, T046: the icon picker's grid of emoji and icons): six rows of 32 px choices and part of a seventh, so the list shows that it scrolls."
     }
   },
   "menu": {

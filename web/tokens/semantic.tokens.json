@@ -157,6 +157,99 @@
       },
       "$description": "A wash of destructive behind a warning."
     },
+    "tint": {
+      "$description": "A wash of each hue behind a block a person colours: a callout's background (spec 033, T046). The hues are the data palette's, so a callout and a tag of one colour match; the icon on it uses color.data.<hue>.strong.",
+      "gray": {
+        "$value": "{palette.gray.500}",
+        "$extensions": {
+          "io.github.neatlittlemacapps.nigari.dark": "{palette.gray.400}",
+          "io.github.neatlittlemacapps.nigari.alpha": {
+            "light": 0.12,
+            "dark": 0.18
+          }
+        }
+      },
+      "red": {
+        "$value": "{palette.red.500}",
+        "$extensions": {
+          "io.github.neatlittlemacapps.nigari.dark": "{palette.red.400}",
+          "io.github.neatlittlemacapps.nigari.alpha": {
+            "light": 0.12,
+            "dark": 0.18
+          }
+        }
+      },
+      "orange": {
+        "$value": "{palette.orange.500}",
+        "$extensions": {
+          "io.github.neatlittlemacapps.nigari.dark": "{palette.orange.400}",
+          "io.github.neatlittlemacapps.nigari.alpha": {
+            "light": 0.12,
+            "dark": 0.18
+          }
+        }
+      },
+      "yellow": {
+        "$value": "{palette.yellow.500}",
+        "$extensions": {
+          "io.github.neatlittlemacapps.nigari.dark": "{palette.yellow.400}",
+          "io.github.neatlittlemacapps.nigari.alpha": {
+            "light": 0.12,
+            "dark": 0.18
+          }
+        }
+      },
+      "green": {
+        "$value": "{palette.green.500}",
+        "$extensions": {
+          "io.github.neatlittlemacapps.nigari.dark": "{palette.green.400}",
+          "io.github.neatlittlemacapps.nigari.alpha": {
+            "light": 0.12,
+            "dark": 0.18
+          }
+        }
+      },
+      "teal": {
+        "$value": "{palette.teal.500}",
+        "$extensions": {
+          "io.github.neatlittlemacapps.nigari.dark": "{palette.teal.400}",
+          "io.github.neatlittlemacapps.nigari.alpha": {
+            "light": 0.12,
+            "dark": 0.18
+          }
+        }
+      },
+      "blue": {
+        "$value": "{palette.blue.500}",
+        "$extensions": {
+          "io.github.neatlittlemacapps.nigari.dark": "{palette.blue.400}",
+          "io.github.neatlittlemacapps.nigari.alpha": {
+            "light": 0.12,
+            "dark": 0.18
+          }
+        }
+      },
+      "purple": {
+        "$value": "{palette.purple.500}",
+        "$extensions": {
+          "io.github.neatlittlemacapps.nigari.dark": "{palette.purple.400}",
+          "io.github.neatlittlemacapps.nigari.alpha": {
+            "light": 0.12,
+            "dark": 0.18
+          }
+        }
+      },
+      "pink": {
+        "$value": "{palette.pink.500}",
+        "$extensions": {
+          "io.github.neatlittlemacapps.nigari.dark": "{palette.pink.400}",
+          "io.github.neatlittlemacapps.nigari.alpha": {
+            "light": 0.12,
+            "dark": 0.18
+          }
+        }
+      }
+    },
     "on-destructive": {
       "$value": "{palette.stone.0}",
       "$extensions": {
