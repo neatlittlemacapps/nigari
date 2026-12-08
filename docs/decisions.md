@@ -7,6 +7,31 @@ entries are not edited away.
 
 ---
 
+## 2026-12-08 — Server writes keep untouched blocks as stored; REST converts; a half-done run blocks every start
+
+Changes three points of the entry below, after `/code-review` of slice 1.
+
+- **A server write converts only what it wrote** (`storeEdited`). The way
+  back from the new shape to BlockNote's cannot carry everything the new
+  editor writes (a header cell, a column's width, a mention). An agent's
+  append round-tripped the whole page and lost those. Now every top-level
+  block a writer leaves as it read it keeps its stored elements. Turned
+  down: making the mapping complete first. The editor's table and column
+  elements are not settled until slice 3, and #1355 holds that.
+- **A body in the other shape over REST is converted, not refused, unless
+  it is an editor's autosave** (`?materialize=1`). MCP converts an agent's
+  body, so refusing a script's was a parity gap. An old editor's autosave is
+  still refused. What it typed is kept as one revision, replaced on each
+  refusal, because a copy for every refusal would push the page's real history out
+  of the 50 kept. That editor stops saving after the first refusal.
+- **`convert-blocks` writes `converting` first and `plate` last; while it
+  reads `converting`, nigari does not start with either frontend.** The entry
+  below wrote the marker last: a run stopped half-way then left converted
+  pages on an instance the current frontend started on, and opened as
+  empty. Writing `plate` first fixed that but let server writes convert
+  pages whose BlockNote live documents stayed behind. Turned down: a scan of
+  every page at each start.
+
 ## 2026-12-08 — A converted instance refuses the current frontend; the reverse waits for the new editor
 
 Spec 033 (Q2) has a converted instance refuse the current frontend, and its

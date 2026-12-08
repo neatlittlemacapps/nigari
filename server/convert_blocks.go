@@ -168,12 +168,12 @@ func ConvertBlocks(dataDir string) (*ConvertReport, error) {
 		return nil, fmt.Errorf("this database is at upgrade step %d, this nigari at %d: start this nigari once (it upgrades the database), stop it, then run convert-blocks", step, NewestStep())
 	}
 
-	// First, before any page: a run stopped half-way (a disk error, a body
-	// it cannot read) leaves pages in the new shape, which the current
-	// frontend cannot open, so from here on the instance starts only with the
-	// new one (RefuseBlockFormat). The next run finishes the pages that are left.
-	if _, err := db.Exec(`INSERT INTO app_settings (key, value) VALUES (?, ?)
-		ON CONFLICT(key) DO UPDATE SET value = excluded.value`, blockFormatKey, plateFormat); err != nil {
+	// First, before any page: "converting". A run stopped half-way (a disk
+	// error) leaves pages in both shapes; neither frontend may start on that,
+	// nor may a server write convert a page while its BlockNote live document
+	// stays behind, so every start is refused (RefuseBlockFormat) until a
+	// run finishes and writes "plate".
+	if err := setBlockFormat(db, blockFormatConverting); err != nil {
 		return nil, err
 	}
 	r := &ConvertReport{Started: time.Now()}
@@ -235,6 +235,13 @@ func ConvertBlocks(dataDir string) (*ConvertReport, error) {
 		r.Pages++
 		r.Blocks += countBlocks([]byte(p.content))
 	}
+	if _, err := db.Exec(`INSERT INTO app_settings (key, value) VALUES (?, ?)
+		ON CONFLICT(key) DO UPDATE SET value = excluded.value`, blockFormatAtKey, now()); err != nil {
+		return r, err
+	}
+	if err := setBlockFormat(db, plateFormat); err != nil {
+		return r, err
+	}
 	sort.SliceStable(r.Notes, func(i, j int) bool { return r.Notes[i].ID < r.Notes[j].ID })
 
 	r.ReportPath = filepath.Join(dataDir, "convert-blocks-"+r.Started.UTC().Format("20060102-150405")+".txt")
@@ -242,6 +249,16 @@ func ConvertBlocks(dataDir string) (*ConvertReport, error) {
 		return r, fmt.Errorf("write the report: %w", err)
 	}
 	return r, nil
+}
+
+// blockFormatConverting marks an instance a run has started on and not
+// finished.
+const blockFormatConverting = "converting"
+
+func setBlockFormat(db *sql.DB, v string) error {
+	_, err := db.Exec(`INSERT INTO app_settings (key, value) VALUES (?, ?)
+		ON CONFLICT(key) DO UPDATE SET value = excluded.value`, blockFormatKey, v)
+	return err
 }
 
 // convertPage stores one converted body, drops its live document and moves
@@ -295,6 +312,9 @@ func countBlocks(content []byte) int {
 // yet: web-next has no editor before slice 2, and spec 031's own test turns
 // the setting on and off on one instance. It comes with the editor (T034).
 func (s *Server) RefuseBlockFormat(nextFrontend bool) error {
+	if s.setting(blockFormatKey, "") == blockFormatConverting {
+		return fmt.Errorf("a convert-blocks run on this instance did not finish (app_settings %s = %s): run nigari convert-blocks again to finish it, then start nigari", blockFormatKey, blockFormatConverting)
+	}
 	if s.isPlateInstance() && !nextFrontend {
 		return fmt.Errorf("this instance's pages were converted for the new editor (app_settings %s = %s): start it with NIGARI_NEXT=1. The current frontend cannot open them", blockFormatKey, plateFormat)
 	}

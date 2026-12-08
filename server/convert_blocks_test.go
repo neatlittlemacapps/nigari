@@ -113,7 +113,7 @@ func TestConvertBlocksConvertsAnInstanceOnce(t *testing.T) {
 		var bid, content string
 		crow.Scan(&bid, &content)
 		comments++
-		if !elementIDs([]byte(content))[bid] {
+		if !bodyElementIDs([]byte(content))[bid] {
 			t.Errorf("a comment names block %s, which the converted body does not hold", bid)
 		}
 	}
@@ -200,8 +200,8 @@ func blockIDs(body []byte) []string {
 	return out
 }
 
-// elementIDs collects every id in a new-shape body, at any depth.
-func elementIDs(body []byte) map[string]bool {
+// bodyElementIDs collects every id in a new-shape body, at any depth.
+func bodyElementIDs(body []byte) map[string]bool {
 	ids := map[string]bool{}
 	var walk func(v any)
 	walk = func(v any) {
@@ -227,8 +227,9 @@ func elementIDs(body []byte) map[string]bool {
 
 // Code review of slice 1: a run stopped half-way left converted pages on an
 // instance that still started with the current frontend, which opens them as
-// empty. The instance is marked converted before the first page now; a body
-// that is not JSON no longer stops the run.
+// empty. The instance is marked "converting" before the first page now, and
+// no frontend starts on it until a run finishes; a body that is not JSON no
+// longer stops the run.
 func TestARunStoppedHalfWayLeavesAConvertedInstance(t *testing.T) {
 	dir := t.TempDir()
 	s := reopen(t, dir)
@@ -250,11 +251,13 @@ func TestARunStoppedHalfWayLeavesAConvertedInstance(t *testing.T) {
 	if err == nil {
 		t.Fatal("the run did not stop")
 	}
-	if s2 := reopen(t, dir); s2.RefuseBlockFormat(false) == nil {
-		t.Error("after a run stopped half-way, the current frontend may still start")
-	} else {
-		s2.Close()
+	s2 := reopen(t, dir)
+	for _, next := range []bool{false, true} {
+		if err := s2.RefuseBlockFormat(next); err == nil || !strings.Contains(err.Error(), "convert-blocks again") {
+			t.Errorf("after a run stopped half-way, a start (new frontend %v): %v, want a refusal naming convert-blocks", next, err)
+		}
 	}
+	s2.Close()
 	r, err := ConvertBlocks(dir)
 	if err != nil {
 		t.Fatalf("a body that is not JSON stopped the run: %v", err)

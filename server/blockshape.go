@@ -134,8 +134,12 @@ func (s *Server) isPlateInstance() bool {
 	return s.plateBodies.Load()
 }
 
-// The app_settings key convert-blocks writes when the last page is converted.
-const blockFormatKey = "block_format"
+// The app_settings keys convert-blocks writes: the shape (plate when it
+// finished) and when it finished.
+const (
+	blockFormatKey   = "block_format"
+	blockFormatAtKey = "block_format_at"
+)
 
 // storeBody puts a body a writer produced into the instance's shape: on a
 // converted instance a BlockNote array is converted, on any other a body in
@@ -204,22 +208,39 @@ func (s *Server) storeEdited(existing, merged []byte) []byte {
 		k := canonJSON(r)
 		unchanged[k] = append(unchanged[k], i)
 	}
-	els := []json.RawMessage{}
-	for _, r := range out {
+	// First which blocks are kept, so the ids they hold are known before any
+	// block is converted: a written block that reuses one is renumbered, as a
+	// whole-body conversion would.
+	keep := make([]int, len(out))
+	c := &plateConverter{seen: map[string]bool{}}
+	for j, r := range out {
+		keep[j] = -1
 		k := canonJSON(r)
 		if q := unchanged[k]; len(q) > 0 {
-			els = append(els, groups[q[0]]...)
+			keep[j] = q[0]
 			unchanged[k] = q[1:]
+			for id := range elementIDs(groups[q[0]]) {
+				c.seen[id] = true
+			}
+		}
+	}
+	els := []json.RawMessage{}
+	for j, r := range out {
+		if keep[j] >= 0 {
+			els = append(els, groups[keep[j]]...)
 			continue
 		}
-		conv, _, err := toPlate([]byte("[" + string(r) + "]"))
-		var doc struct {
-			Blocks []json.RawMessage `json:"blocks"`
-		}
-		if err != nil || json.Unmarshal(conv, &doc) != nil {
+		var b map[string]any
+		if decodeNumbers(r, &b) != nil || b == nil {
 			return s.storeBody(merged)
 		}
-		els = append(els, doc.Blocks...)
+		for _, el := range c.blocks([]any{b}, 0) {
+			raw, err := json.Marshal(el)
+			if err != nil {
+				return s.storeBody(merged)
+			}
+			els = append(els, raw)
+		}
 	}
 	body, err := json.Marshal(plateDoc{plateFormat, els})
 	if err != nil {
@@ -255,7 +276,74 @@ func plateGroups(content []byte) (groups [][]json.RawMessage, read []json.RawMes
 	if json.Unmarshal(readBody(content), &read) != nil || len(read) != len(groups) { // body-ok: readBody's own output
 		return nil, nil, false
 	}
+	for i, g := range groups {
+		if groups[i], ok = rebase(g); !ok {
+			return nil, nil, false
+		}
+	}
 	return groups, read, true
+}
+
+// rebase moves a group whose head is indented (a block at the top of a page
+// that the editor indented) to the top level. Indent is relative to the
+// element before it: kept as stored, such a group would become a child of a
+// block a write puts in front of it. Every other group comes back unchanged.
+func rebase(g []json.RawMessage) ([]json.RawMessage, bool) {
+	var head map[string]any
+	if decodeNumbers(g[0], &head) != nil {
+		return nil, false
+	}
+	shift := elementDepth(head)
+	if shift == 0 {
+		return g, true
+	}
+	out := make([]json.RawMessage, len(g))
+	for i, raw := range g {
+		var el map[string]any
+		if decodeNumbers(raw, &el) != nil {
+			return nil, false
+		}
+		if n := numProp(el, "indent", 0) - shift; n > 0 {
+			el["indent"] = n
+		} else {
+			delete(el, "indent")
+		}
+		b, err := json.Marshal(el)
+		if err != nil {
+			return nil, false
+		}
+		out[i] = b
+	}
+	return out, true
+}
+
+// elementIDs collects the ids in a group of elements, at any depth (a
+// column's blocks, a table's cells).
+func elementIDs(g []json.RawMessage) map[string]bool {
+	ids := map[string]bool{}
+	var walk func(v any)
+	walk = func(v any) {
+		switch t := v.(type) {
+		case map[string]any:
+			if id, ok := t["id"].(string); ok && id != "" {
+				ids[id] = true
+			}
+			for _, x := range t {
+				walk(x)
+			}
+		case []any:
+			for _, x := range t {
+				walk(x)
+			}
+		}
+	}
+	for _, raw := range g {
+		var v any
+		if json.Unmarshal(raw, &v) == nil {
+			walk(v)
+		}
+	}
+	return ids
 }
 
 // canonJSON is a block's JSON with its keys in one order and numbers as
@@ -271,6 +359,28 @@ func canonJSON(raw []byte) string {
 		return string(raw)
 	}
 	return string(out)
+}
+
+// keepRefusedShapeCopy keeps what an editor of the other version typed, when
+// its save is refused for its shape, as one revision: the newest revision if
+// that is already such a copy (replaced), else a new one. An open tab of the
+// old editor saves after every change; as keepRefusedCopy does, a copy each
+// time would push the page's real history out of the revisions kept.
+func (s *Server) keepRefusedShapeCopy(pageID string, u *user, content string) {
+	if bodyShape([]byte(content)) == bodyEmpty {
+		return
+	}
+	// Only a revision written since the run finished can be such a copy: the
+	// revisions from before it are in BlockNote's shape too, and real history.
+	converted := s.setting(blockFormatAtKey, "")
+	var revID, newest, created string
+	s.db.QueryRow(`SELECT id, content, created_at FROM page_revisions WHERE page_id = ? ORDER BY created_at DESC LIMIT 1`, pageID).Scan(&revID, &newest, &created)
+	if revID != "" && converted != "" && created > converted && !s.bodyFitsInstance([]byte(newest)) {
+		s.db.Exec(`UPDATE page_revisions SET content = ?, created_at = ?, author_id = ?, author_name = ? WHERE id = ?`,
+			content, now(), u.ID, u.Name, revID)
+		return
+	}
+	s.keepRefusedCopy(pageID, u, content)
 }
 
 // storeBodyString is storeBody for callers that hold the body as text.
@@ -379,6 +489,12 @@ func (c *plateConverter) blocks(list []any, depth int) []any {
 // block converts one BlockNote block and returns it followed by its children.
 func (c *plateConverter) block(b map[string]any, depth int) []any {
 	id, _ := b["id"].(string)
+	if id == "" {
+		// A block made by the server (from an agent's Markdown) has none;
+		// BlockNote's editor gave it one on load, the new editor needs it
+		// stored, as comments and links point at it.
+		id = newID()
+	}
 	if id != "" {
 		if c.seen[id] {
 			// The same id twice (an old paste). Comments and links point at the

@@ -676,11 +676,15 @@ func (s *Server) handleUpdatePage(w http.ResponseWriter, r *http.Request) {
 		// over REST, it is converted, as the MCP writers do (agent parity).
 		if !s.bodyFitsInstance(body.Content) {
 			if materialize {
-				s.keepRefusedCopy(id, requestUser(r), string(body.Content))
+				s.keepRefusedShapeCopy(id, requestUser(r), string(body.Content))
 				httpErrorCode(w, 409, "body_shape_mismatch", "this page was opened in the other version of nigari: reload it to edit it here")
 				return
 			}
-			body.Content = s.storeBody(body.Content)
+			// Against what is stored, so the blocks the script left as it
+			// read them keep everything they hold (storeEdited).
+			var stored string
+			s.db.QueryRow(`SELECT content FROM pages WHERE id = ?`, id).Scan(&stored)
+			body.Content = s.storeEdited([]byte(stored), body.Content)
 		}
 		sets = append(sets, "content = ?")
 		args = append(args, string(body.Content))

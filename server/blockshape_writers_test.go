@@ -11,6 +11,7 @@ import (
 // leaves it.
 func plateInstance(s *Server) {
 	s.setSetting(blockFormatKey, plateFormat)
+	s.setSetting(blockFormatAtKey, now())
 	s.plateBodies.Store(true)
 }
 
@@ -123,18 +124,31 @@ func TestTheSaveRouteRefusesAnEditorsBodyInTheOtherShape(t *testing.T) {
 	if rec := requestAs(t, s, cookie, "PATCH", autosave, `{"content":`+plate+`}`); rec.Code != 409 || !strings.Contains(rec.Body.String(), "body_shape_mismatch") {
 		t.Errorf("a new editor's autosave on a BlockNote instance: %d %s, want 409 body_shape_mismatch", rec.Code, rec.Body)
 	}
+	// A revision from before the conversion: BlockNote's shape, real history.
+	// It is the newest revision when the first refused save comes, so it is
+	// the one a careless replace would overwrite.
+	s.db.Exec(`INSERT INTO page_revisions (id, page_id, created_at, title, content) VALUES (?, ?, ?, 'Save', ?)`,
+		newID(), page, now(), strings.Replace(bn, "typed in an old tab", "from before the conversion", 1))
 	plateInstance(s)
 	before := pageBody(t, s, page)
-	if rec := requestAs(t, s, cookie, "PATCH", autosave, `{"content":`+bn+`}`); rec.Code != 409 {
+	if rec := requestAs(t, s, cookie, "PATCH", autosave, `{"content":`+strings.Replace(bn, "old tab", "old tab, first", 1)+`}`); rec.Code != 409 {
 		t.Errorf("an old editor's autosave on a converted instance: %d, want 409", rec.Code)
+	}
+	if rec := requestAs(t, s, cookie, "PATCH", autosave, `{"content":`+bn+`}`); rec.Code != 409 {
+		t.Errorf("its next autosave: %d, want 409", rec.Code)
 	}
 	if got := pageBody(t, s, page); got != before {
 		t.Errorf("a refused save wrote %q", got)
 	}
-	var kept int
+	// One revision holds what the tab typed last, however often it saved
+	// (review: each refused save added one, pushing real history out), and
+	// the revision from before the conversion is still there.
+	var kept, last, old int
 	s.db.QueryRow(`SELECT COUNT(*) FROM page_revisions WHERE page_id = ? AND content LIKE '%typed in an old tab%'`, page).Scan(&kept)
-	if kept != 1 {
-		t.Errorf("the refused autosave's text is in %d revisions, want 1", kept)
+	s.db.QueryRow(`SELECT COUNT(*) FROM page_revisions WHERE page_id = ? AND content LIKE '%typed in an old tab"%'`, page).Scan(&last)
+	s.db.QueryRow(`SELECT COUNT(*) FROM page_revisions WHERE page_id = ? AND content LIKE '%from before the conversion%'`, page).Scan(&old)
+	if kept != 1 || last != 1 || old != 1 {
+		t.Errorf("refused copies in %d revisions (the last one %d), the pre-conversion revision %d; want 1, 1, 1", kept, last, old)
 	}
 
 	// Over REST, without materialize: converted to the instance's shape.
@@ -202,7 +216,7 @@ func TestFixNotionRowsKeepsAConvertedInstancesShape(t *testing.T) {
 // agent appended a line. Untouched blocks now keep their stored elements.
 func TestAServerWriteKeepsTheElementsItDidNotTouch(t *testing.T) {
 	s := testServer(t)
-	uid, _ := signedIn(t, s, "keepel@example.test")
+	uid, cookie := signedIn(t, s, "keepel@example.test")
 	u := &user{ID: uid, Name: "Test"}
 	ws := s.firstWorkspaceOf(t, uid)
 	plateInstance(s)
@@ -237,8 +251,20 @@ func TestAServerWriteKeepsTheElementsItDidNotTouch(t *testing.T) {
 		}
 		check(c.step)
 	}
-	if md := blocksToMarkdown([]byte(pageBody(t, s, page))); !strings.Contains(md, "Change that word") || !strings.Contains(md, "Appended.") || !strings.Contains(md, "Prepended.") {
+	// A script over REST sends back what it read with one block changed: the
+	// rest keeps what it holds too (review: REST converted the whole body).
+	sent := strings.Replace(string(readBody([]byte(pageBody(t, s, page)))), "Appended.", "Appended, by a script.", 1)
+	if rec := requestAs(t, s, cookie, "PATCH", "/api/pages/"+page, `{"content":`+sent+`}`); rec.Code != 200 {
+		t.Fatalf("a script's save: %d %s", rec.Code, rec.Body)
+	}
+	check("a script's save over REST")
+	if md := blocksToMarkdown([]byte(pageBody(t, s, page))); !strings.Contains(md, "Change that word") || !strings.Contains(md, "Appended, by a script.") || !strings.Contains(md, "Prepended.") {
 		t.Errorf("the writes did not land: %s", md)
+	}
+	// Blocks made from an agent's Markdown come without an id; the new
+	// editor needs one on every block (comments and links point at it).
+	if strings.Contains(pageBody(t, s, page), `"id":""`) {
+		t.Errorf("a written block was stored without an id: %s", pageBody(t, s, page))
 	}
 }
 
@@ -261,5 +287,32 @@ func TestUnknownInlinesAndListStylesSurviveTheRoundTrip(t *testing.T) {
 	json.Unmarshal(readBody(body), &top)
 	if len(top) != 2 {
 		t.Errorf("the lower-alpha item at indent 1 should be top level, its child nested: %d top-level blocks", len(top))
+	}
+}
+
+// Review of slice 1: storeEdited kept a group's indent as stored. Indent is
+// relative to the element before it, so a page whose first block the editor
+// had indented made that block a child of whatever was prepended. And a block
+// a write adds with the id of a kept one is renumbered, as a whole-body
+// conversion renumbers it.
+func TestStoreEditedRebasesAnIndentedHeadAndRenumbersAClash(t *testing.T) {
+	s := testServer(t)
+	plateInstance(s)
+	existing := []byte(`{"format":"plate","blocks":[{"children":[{"text":"indented first"}],"id":"a","indent":1,"type":"p"},{"children":[{"text":"its child"}],"id":"b","indent":2,"type":"p"}]}`)
+	var read []json.RawMessage
+	json.Unmarshal(readBody(existing), &read)
+	intro := `{"id":"n","type":"paragraph","props":{},"content":[{"type":"text","text":"Intro","styles":{}}],"children":[]}`
+	clash := `{"id":"a","type":"paragraph","props":{},"content":[{"type":"text","text":"same id","styles":{}}],"children":[]}`
+	stored := s.storeEdited(existing, []byte("["+intro+","+string(read[0])+","+clash+"]"))
+	var top []map[string]any
+	json.Unmarshal(readBody(stored), &top)
+	if len(top) != 3 {
+		t.Fatalf("prepending made the indented first block a child of the new one: %d top-level blocks in %s", len(top), stored)
+	}
+	if kids, _ := top[1]["children"].([]any); len(kids) != 1 {
+		t.Errorf("the indented block lost its child: %s", stored)
+	}
+	if top[2]["id"] == "a" {
+		t.Errorf("a written block kept the id of a kept one: %s", stored)
 	}
 }
