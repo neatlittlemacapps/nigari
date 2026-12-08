@@ -6,6 +6,7 @@ import '../src/styles.css';
 import { Alert } from '../src/ui/Alert';
 import { Button, type ButtonEmphasis, type ButtonSize, type ButtonTone } from '../src/ui/Button';
 import { Field } from '../src/ui/Field';
+import { CodeField } from '../src/ui/CodeField';
 import { Page } from '../src/ui/Page';
 import { Checkbox } from '../src/ui/Checkbox';
 import { Toolbar, ToolbarSeparator, ToolbarSpacer } from '../src/ui/Toolbar';
@@ -154,6 +155,12 @@ function Catalog() {
         <Field name="cat-shared-email" label="Shares the next field's error" defaultValue="ada@example.com" errorFrom="cat-shared-password" />
         <Field name="cat-shared-password" label="Password" type="password" defaultValue="secret" error="Wrong email or password" />
         <Field name="cat-disabled" label="Disabled" defaultValue="Read only here" disabled />
+      </Section>
+
+      <Section id="code-field" title="CodeField">
+        <CodeField name="cat-code-empty" label="Empty" placeholder={'graph TD\n  A[Start] --> B[Done]'} />
+        <CodeField name="cat-code-filled" label="With a hint" defaultValue={'graph LR\n  Draft --> Review --> Published'} hint="Leave the box to draw it." />
+        <CodeField name="cat-code-error" label="With an error" defaultValue={'graph LR\n  A -->'} error="Parse error on line 2" />
       </Section>
 
       <Section id="checkbox" title="Checkbox">

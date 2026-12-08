@@ -34,7 +34,8 @@ export type BlockKind =
   | 'video'
   | 'audio'
   | 'file'
-  | 'bookmark';
+  | 'bookmark'
+  | 'mermaid';
 
 type Entry = { kind: BlockKind; label: () => string; icon: ReactNode; hint?: string; words: string };
 
@@ -63,6 +64,7 @@ const MEDIA: Entry[] = [
   { kind: 'audio', label: () => t('Audio'), icon: <I.AudioIcon />, words: 'audio sound music' },
   { kind: 'file', label: () => t('File'), icon: <I.FileIcon />, words: 'file attachment' },
   { kind: 'bookmark', label: () => t('Bookmark'), icon: <I.BookmarkIcon />, words: 'bookmark link embed youtube vimeo web' },
+  { kind: 'mermaid', label: () => t('Diagram'), icon: <I.DiagramIcon />, words: 'diagram mermaid flow flowchart graph chart' },
 ];
 
 /** The menu's groups for what has been typed after the slash. */
@@ -88,7 +90,10 @@ export function blockOrder(groups: OptionGroup[]): string[] {
 }
 
 const LIST_STYLE: Partial<Record<BlockKind, string>> = { bullets: 'disc', numbers: 'decimal', todo: 'todo' };
-const VOID: Partial<Record<BlockKind, string>> = { toc: 'toc', subpages: 'subpages', bookmark: 'bookmark', hr: KEYS.hr, img: KEYS.img, video: KEYS.video, audio: KEYS.audio, file: KEYS.file };
+const VOID: Partial<Record<BlockKind, string>> = { toc: 'toc', subpages: 'subpages', bookmark: 'bookmark', mermaid: 'mermaid', hr: KEYS.hr, img: KEYS.img, video: KEYS.video, audio: KEYS.audio, file: KEYS.file };
+/** A new diagram's source, as web/ starts one: it draws at once, and shows
+ *  what the text looks like. */
+const STARTER_DIAGRAM = 'graph TD\n  A[Start] --> B[Done]'; // i18n-ok: Mermaid source, not prose
 const MEDIA_TYPES = new Set<string>([KEYS.img, KEYS.video, KEYS.audio, KEYS.file, 'bookmark']);
 const TEXT_TYPE: Partial<Record<BlockKind, string>> = { p: KEYS.p, h1: 'h1', h2: 'h2', h3: 'h3', quote: KEYS.blockquote, toggle: KEYS.toggle, callout: 'callout' };
 
@@ -143,7 +148,7 @@ export function makeBlock(editor: SlateEditor, kind: BlockKind) {
   if (empty) editor.tf.removeNodes({ at: path });
   editor.tf.insertNodes(
     [
-      { type, id: newId(), ...(MEDIA_TYPES.has(type) ? { url: '' } : {}), children: [{ text: '' }] },
+      { type, id: newId(), ...(MEDIA_TYPES.has(type) ? { url: '' } : {}), ...(type === 'mermaid' ? { code: STARTER_DIAGRAM } : {}), children: [{ text: '' }] },
       // A text block after it, so the person can type on.
       { type: KEYS.p, id: newId(), children: [{ text: '' }] },
     ],

@@ -633,6 +633,8 @@
   --popover-width: 320px;
   --popover-layer: 150;
   --popover-list-height: 240px;
+  --diagram-screen-invert: 0;
+  --diagram-screen-turn: 0;
   --embed-height: 360px;
   --menu-icon-size: 16px;
   --cell-action-inset: 6px;
@@ -728,6 +730,8 @@
   --color-data-background-4: #2a1f08;
   --shadow-overlay: inset 0 0 0 1px rgba(255, 255, 255, 0.07), 0 24px 56px -28px rgba(0, 0, 0, 0.9);
   --gradient-accent: linear-gradient(120deg, #fb6178 0%, #d73e5b 100%);
+  --diagram-screen-invert: 0.9;
+  --diagram-screen-turn: 180deg;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -815,6 +819,8 @@
     --color-data-background-4: #2a1f08;
     --shadow-overlay: inset 0 0 0 1px rgba(255, 255, 255, 0.07), 0 24px 56px -28px rgba(0, 0, 0, 0.9);
     --gradient-accent: linear-gradient(120deg, #fb6178 0%, #d73e5b 100%);
+    --diagram-screen-invert: 0.9;
+    --diagram-screen-turn: 180deg;
   }
 }
 

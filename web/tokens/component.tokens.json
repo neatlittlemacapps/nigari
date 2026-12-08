@@ -461,6 +461,30 @@
       "$description": "A scrolling list inside a popover (spec 033, T046: the icon picker's grid of emoji and icons): six rows of 32 px choices and part of a seventh, so the list shows that it scrolls."
     }
   },
+  "diagram": {
+    "$description": "A Mermaid diagram on screen (spec 033, T052; web/src/theme.css did the same for web/). The picture is stored drawn light, because the print view is built by the server from it and a printed page is white; a dark screen turns it over. invert then a half turn of hue gives ink on graphite and keeps a coloured node's hue. Light: no change.",
+    "screen-invert": {
+      "$type": "number",
+      "$value": 0,
+      "$extensions": {
+        "io.github.neatlittlemacapps.nigari.dark": 0.9
+      }
+    },
+    "screen-turn": {
+      "$type": "dimension",
+      "$value": {
+        "value": 0,
+        "unit": "deg"
+      },
+      "$description": "An angle: DTCG's dimension names px and rem only, and has no angle type; the builder writes value and unit as they are.",
+      "$extensions": {
+        "io.github.neatlittlemacapps.nigari.dark": {
+          "value": 180,
+          "unit": "deg"
+        }
+      }
+    }
+  },
   "embed": {
     "height": {
       "$type": "dimension",

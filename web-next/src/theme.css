@@ -224,6 +224,7 @@
   --spacing-page-width: var(--page-width);
   --spacing-popover-width: var(--popover-width);
   --spacing-popover-list-height: var(--popover-list-height);
+  --spacing-diagram-screen-turn: var(--diagram-screen-turn);
   --spacing-embed-height: var(--embed-height);
   --spacing-menu-icon-size: var(--menu-icon-size);
   --spacing-cell-action-inset: var(--cell-action-inset);

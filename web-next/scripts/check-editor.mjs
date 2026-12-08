@@ -37,6 +37,7 @@ try {
   const { readBody, writeBody, isEffectivelyEmpty } = await load('src/editor/body.ts');
   const { slashQuery } = await load('src/editor/slash.ts');
   const { linkQuery } = await load('src/editor/linkQuery.ts');
+  const { svgSize, svgDataURI } = await load('src/editor/blocks/mermaid.ts');
   const { safeHref, storedHref } = await load('src/editor/href.ts');
 
   // ---- body.ts
@@ -77,6 +78,13 @@ try {
   check('"]]" closes it', linkQuery('[[Road]]'), null);
   check('one bracket is not a link', linkQuery('[Road'), null);
   check('a third bracket closes it', linkQuery('[[a[b'), null);
+
+  // ---- blocks/mermaid.ts (T052): a diagram is drawn at its own size.
+  check('the size comes from the viewBox', svgSize('<svg viewBox="0 0 320.5 180" xmlns="x">'), { width: 321, height: 180 });
+  check('a viewBox with a negative origin', svgSize('<svg viewBox="-8 -8 100 50">'), { width: 100, height: 50 });
+  check('no viewBox, no size', svgSize('<svg>'), null);
+  check('a zero size is no size', svgSize('<svg viewBox="0 0 0 10">'), null);
+  check('the picture is a data address of the markup', svgDataURI('<svg/>'), 'data:image/svg+xml;charset=utf-8,%3Csvg%2F%3E');
 
   // ---- href.ts
   check('a web page is a link', safeHref(' https://example.org/a '), 'https://example.org/a');

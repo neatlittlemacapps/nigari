@@ -36,7 +36,7 @@ export default defineConfig({
   // web/src/lucideSet.ts (the icon picker's icons) imports lucide-react from
   // web/'s folder; this resolves it from here, so the build takes web-next's
   // own copy, the one its package.json and lockfile name.
-  resolve: { dedupe: ['lucide-react'] },
+  resolve: { dedupe: ['lucide-react', 'mermaid'] },
   // Tailwind (spec 032) runs here at build time only: its output is a plain
   // stylesheet in dist/, embedded like the rest. Its theme is src/theme.css,
   // written by web/scripts/build-tokens.mjs from the one set of tokens.

@@ -77,6 +77,13 @@ message in its `aria-describedby`; one does not come without the other.
 this one: a wrong password is about the email too, and is said once.
 `errorId(name)` gives the id of a field's message.
 
+## CodeField
+
+A labelled box for source text: several lines, monospace, no spell check,
+taller by dragging its corner (a diagram's Mermaid code). `hint` is a muted
+line under it, tied as its description; `error` marks it invalid as Field's
+does. Field's sibling: the same label, edge and focus.
+
 ## Alert
 
 A message about a whole form or screen, read out as it appears
