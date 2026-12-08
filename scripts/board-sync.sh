@@ -16,8 +16,8 @@
 #   GITHUB_REPOSITORY  owner/repo (set by Actions)
 #
 # It also copies the board's Priority field onto a priority:N label, and sets
-# Priority to P1 on an open issue labelled `bug` and `breaking` (see the Priority block
-# in sync_one).
+# Priority to P1 on an open issue labelled `bug` and `breaking`, and on an open
+# `bug` under an epic labelled `p1-bugs` (see the Priority block in sync_one).
 #
 # Why Surface: the surface lives on the issue as a label, because labels are
 # what /speckit-github-taskstoissues can set and what shows on the issue
@@ -130,7 +130,8 @@ sync_one() {
     query($owner: String!, $name: String!, $number: Int!) {
       repository(owner: $owner, name: $name) { issue(number: $number) { id state
         labels(first: 50) { nodes { name } }
-        parent { number }
+        parent { number labels(first: 50) { nodes { name } }
+          parent { labels(first: 50) { nodes { name } } } }
         subIssues(first: 100) { nodes { state labels(first: 20) { nodes { name } } } }
         closedByPullRequestsReferences(first: 10, includeClosedPrs: false) { nodes { state } }
         projectItems(first: 20) { nodes { id project { id }
@@ -204,17 +205,34 @@ sync_one() {
   # the issue has no Priority yet (the nightly run catches a missed event).
   # So the owner can still lower a breaking bug's Priority by hand and the
   # next run leaves it (until one of the two labels is added again); a sync that forced P1 on every run would overwrite that silently.
+  #
+  # A bug under an epic labelled `p1-bugs` is P1 too (owner, 2026-12-08, for
+  # the block-model epic #1215: "Add p1 to bugs belonging to this big epic").
+  # Under means the epic is the bug's parent, or its parent's parent (a bug
+  # filed under one of the epic's steps). The epic carries the label, not the
+  # script, so the next epic that wants it needs no change here. Same
+  # one-way, same moments as the breaking rule, so a lowered Priority stays.
+  # An agent filing such a bug adds it as a sub-issue first and labels it
+  # `bug` last, so the `labeled` event finds the parent already there.
+  local why=""
+  if jq -e 'index("bug") != null and index("breaking") != null' <<<"$labels" >/dev/null; then
+    why="breaking"
+  elif jq -e 'index("bug") != null' <<<"$labels" >/dev/null \
+     && jq -e '[.parent // {} | (.labels.nodes // []), (.parent // {} | .labels.nodes // []) | .[].name | ascii_downcase]
+               | index("p1-bugs") != null' <<<"$issue" >/dev/null; then
+    why="bug under a p1-bugs epic"
+  fi
   if jq -e '.state == "OPEN"' <<<"$issue" >/dev/null \
-     && jq -e 'index("bug") != null and index("breaking") != null' <<<"$labels" >/dev/null \
+     && [[ -n "$why" ]] \
      && [[ "$label_added" == "breaking" || "$label_added" == "bug" || "$priority" == "—" ]]; then
     if [[ -z "$priority_one" ]]; then
-      echo "::warning::board-sync: #$number is labelled bug and breaking, but the Priority field has no P1 option"
+      echo "::warning::board-sync: #$number is a $why, but the Priority field has no P1 option"
     elif [[ "$priority" != "$priority_one_name" ]]; then
       # A failed write is a warning, like the label calls below: one issue
       # must not stop an --all run for every issue after it.
       if set_field "$item_id" "$priority_field" "$priority_one"; then
         priority="$priority_one_name"
-        report+=" (breaking → $priority_one_name)"
+        report+=" ($why → $priority_one_name)"
       else
         echo "::warning::board-sync: #$number: could not set Priority to $priority_one_name"
       fi
