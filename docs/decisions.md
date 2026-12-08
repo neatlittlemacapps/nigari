@@ -7,6 +7,19 @@ entries are not edited away.
 
 ---
 
+## 2026-12-08 — The outside-write planner's time is the median of five warm runs, still under 50 ms
+
+`web/scripts/check-outside-write.mjs` timed one cold run of `planOutsideWrite`
+on 3,000 blocks against 50 ms. A cold run times the JIT's warm-up as much as
+the planner: on a 4-core container it failed in 2 of 5 runs on `main`
+(50.7 and 64.7 ms) with the planner unchanged (#1358), and a red Stop hook
+pushes an agent to weaken the check. Now one warm-up run, then the median of
+five; measured 15–20 ms. The bar stays at 50 ms (owner). Turned down: a
+margin above 50 ms (loosens the check), and a benchmark that only reports
+(takes the gate away).
+
+---
+
 ## 2026-12-08 — The new editor binds slate-yjs itself; the reverse start refusal stays off; a quote stays a text block
 
 Spec 033 slice 2 (the editor in web-next/). Three choices the plan and the

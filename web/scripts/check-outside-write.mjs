@@ -163,10 +163,19 @@ try {
   {
     const before = Array.from({ length: 3000 }, (_, i) => p('b' + i, 'paragraph ' + i));
     const after = before.map((b, i) => (i === 1500 ? p(b.id, 'changed') : noId('paragraph ' + i)));
-    const t0 = performance.now();
-    const plan = planOutsideWrite(before, after, before, newId);
-    const ms = performance.now() - t0;
-    check('a 3,000-block rewrite plans in under 50 ms', ms < 50 ? 'yes' : `no (${ms.toFixed(1)} ms)`, 'yes');
+    // One warm-up run, then the median of five. A single cold run timed the
+    // JIT's warm-up as much as the planner and failed at random on a busy
+    // machine (51–65 ms with the planner unchanged, #1358). The bar stays at
+    // 50 ms (owner, 2026-12-08); only the measurement is steadier.
+    let plan = planOutsideWrite(before, after, before, newId);
+    const runs = [];
+    for (let i = 0; i < 5; i++) {
+      const t0 = performance.now();
+      plan = planOutsideWrite(before, after, before, newId);
+      runs.push(performance.now() - t0);
+    }
+    const ms = runs.sort((a, b) => a - b)[2];
+    check('a 3,000-block rewrite plans in under 50 ms (median of 5)', ms < 50 ? 'yes' : `no (${ms.toFixed(1)} ms)`, 'yes');
     check('a 3,000-block rewrite changes one block', plan.steps.length, 1);
   }
 } finally {
