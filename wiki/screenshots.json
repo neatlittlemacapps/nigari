@@ -89,7 +89,7 @@
       ],
       "takenAt": {
         "web/src/components/Sidebar.tsx": "85f70bf8bd09",
-        "web/src/components/Editor.tsx": "a760a9eeb3c8",
+        "web/src/components/Editor.tsx": "c6aa24c80170",
         "web/src/App.tsx": "7dc62800c3f9",
         "web/src/tokens.css": "2e34506be5e3",
         "web/src/theme.css": "3feaedbcede5"
@@ -154,7 +154,7 @@
         }
       ],
       "takenAt": {
-        "web/src/components/Editor.tsx": "a760a9eeb3c8",
+        "web/src/components/Editor.tsx": "c6aa24c80170",
         "web/src/tokens.css": "2e34506be5e3",
         "web/src/theme.css": "3feaedbcede5"
       }
@@ -700,7 +700,7 @@
       ],
       "takenAt": {
         "server/public.go": "cbfeead97f66",
-        "web/src/components/Editor.tsx": "a760a9eeb3c8",
+        "web/src/components/Editor.tsx": "c6aa24c80170",
         "web/src/tokens.css": "2e34506be5e3",
         "web/src/theme.css": "3feaedbcede5"
       }
@@ -839,7 +839,7 @@
       ],
       "takenAt": {
         "web/src/components/AgentConnect.tsx": "f782d67997ca",
-        "server/mcp.go": "ca424b04fdff",
+        "server/mcp.go": "a8450a670bc5",
         "web/src/tokens.css": "2e34506be5e3",
         "web/src/theme.css": "3feaedbcede5"
       },
@@ -1174,7 +1174,7 @@
       "element": ".ui-dialog",
       "takenAt": {
         "web/src/components/AdminSettings.tsx": "e508a8dd5896",
-        "server/export_html.go": "9b3d32f398e3",
+        "server/export_html.go": "dd695e34d03c",
         "web/src/tokens.css": "2e34506be5e3",
         "web/src/theme.css": "3feaedbcede5",
         "web/src/ui/Dialog.tsx": "cf65d6c96beb",

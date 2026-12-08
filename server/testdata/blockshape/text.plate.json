@@ -1,0 +1,14 @@
+{"format":"plate","blocks":[
+ {"id":"t1","type":"p","textColor":"default","backgroundColor":"default","textAlignment":"left","children":[
+   {"text":"Plain, "},
+   {"text":"bold","bold":true},
+   {"text":" and "},
+   {"text":"red code","code":true,"textColor":"red"},
+   {"text":" with "},
+   {"type":"a","url":"https://example.com/a","children":[{"text":"a link","italic":true}]},
+   {"text":" to "},
+   {"type":"page_link","pageId":"0123456789abcdef0123456789abcdef","children":[{"text":""}]}
+ ]},
+ {"id":"t2","type":"p","textColor":"default","backgroundColor":"default","textAlignment":"left","children":[{"text":""}]},
+ {"id":"t3","type":"blockquote","textColor":"default","backgroundColor":"default","textAlignment":"left","children":[{"text":"Quoted.","underline":true,"strike":true}]}
+]}

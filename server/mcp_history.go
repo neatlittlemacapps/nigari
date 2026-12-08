@@ -116,7 +116,7 @@ func (s *Server) mcpRestoreRevision(u *user, pageID, revID string) (string, erro
 		return "", err
 	}
 	change, _, err := s.replaceOutside(pageID, `UPDATE pages SET title = ?, content = ?, updated_at = ?, `+bumpDocGen+` WHERE id = ?`,
-		title, content, now(), pageID)
+		title, s.storeBodyString(content), now(), pageID)
 	if err != nil {
 		return "", err
 	}

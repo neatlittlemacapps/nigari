@@ -509,7 +509,7 @@ func (s *Server) appendMarkdownToPage(pageID, md string) error {
 		return err
 	}
 	var existing []json.RawMessage
-	if err := json.Unmarshal([]byte(content), &existing); err != nil {
+	if err := json.Unmarshal([]byte(readBodyString(content)), &existing); err != nil {
 		existing = []json.RawMessage{}
 	}
 	for _, b := range blocks {
@@ -523,7 +523,7 @@ func (s *Server) appendMarkdownToPage(pageID, md string) error {
 	if err != nil {
 		return err
 	}
-	if _, err := tx.Exec(`UPDATE pages SET content = ?, updated_at = ?, `+bumpDocGen+` WHERE id = ?`, string(merged), now(), pageID); err != nil {
+	if _, err := tx.Exec(`UPDATE pages SET content = ?, updated_at = ?, `+bumpDocGen+` WHERE id = ?`, string(s.storeEdited([]byte(content), merged)), now(), pageID); err != nil {
 		return err
 	}
 	change, err := outsideAfter(tx, pageID, content)

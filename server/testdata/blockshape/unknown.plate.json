@@ -1,0 +1,6 @@
+{"format":"plate","blocks":[
+ {"id":"u1","type":"bn_block","bn":{"id":"u1","type":"futureBlock","props":{"x":1},"content":[{"type":"text","text":"From a newer editor","styles":{}}],"children":[
+   {"id":"u2","type":"paragraph","props":{"textColor":"default","backgroundColor":"default","textAlignment":"left"},"content":[{"type":"text","text":"Its child","styles":{}}],"children":[]}
+ ]},"children":[{"text":""}]},
+ {"id":"u3","type":"p","textColor":"default","backgroundColor":"default","textAlignment":"left","children":[{"text":"Before "},{"type":"bn_inline","bn":{"type":"mention","props":{"user":"ada"}},"children":[{"text":""}]}]}
+]}

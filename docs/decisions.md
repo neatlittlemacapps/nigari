@@ -7,6 +7,53 @@ entries are not edited away.
 
 ---
 
+## 2026-12-08 — Server writes keep untouched blocks as stored; REST converts; a half-done run blocks every start
+
+Changes three points of the entry below, after `/code-review` of slice 1.
+
+- **A server write converts only what it wrote** (`storeEdited`). The way
+  back from the new shape to BlockNote's cannot carry everything the new
+  editor writes (a header cell, a column's width, a mention). An agent's
+  append round-tripped the whole page and lost those. Now every top-level
+  block a writer leaves as it read it keeps its stored elements. Turned
+  down: making the mapping complete first. The editor's table and column
+  elements are not settled until slice 3, and #1355 holds that.
+- **A body in the other shape over REST is converted, not refused, unless
+  it is an editor's autosave** (`?materialize=1`). MCP converts an agent's
+  body, so refusing a script's was a parity gap. An old editor's autosave is
+  still refused. What it typed is kept as one revision, replaced on each
+  refusal, because a copy for every refusal would push the page's real history out
+  of the 50 kept. That editor stops saving after the first refusal.
+- **`convert-blocks` writes `converting` first and `plate` last; while it
+  reads `converting`, nigari does not start with either frontend.** The entry
+  below wrote the marker last: a run stopped half-way then left converted
+  pages on an instance the current frontend started on, and opened as
+  empty. Writing `plate` first fixed that but let server writes convert
+  pages whose BlockNote live documents stayed behind. Turned down: a scan of
+  every page at each start.
+
+## 2026-12-08 — A converted instance refuses the current frontend; the reverse waits for the new editor
+
+Spec 033 (Q2) has a converted instance refuse the current frontend, and its
+task T023 also had `NIGARI_NEXT=1` refuse an instance whose pages are not
+converted. Slice 1 builds the first refusal only: the current frontend would
+open converted pages as empty, and its saves are refused anyway
+(`body_shape_mismatch`), so starting it helps nobody. The second waits for
+slice 2 (T034), when web-next first has an editor that opens pages. Before
+that it would guard against nothing, and it would break spec 031's own test
+(`web/tests/next-frontend.mjs`), which sets up an instance, so has a welcome
+page in BlockNote's shape, and turns the setting on and off on it. Turned
+down: refusing both now and changing that test to run `convert-blocks`
+first. The test's third start (the setting off again) would then be refused
+by the first refusal, so FR-006 of spec 031 could no longer be tested at all.
+
+`convert-blocks` needs a stopped instance, and there was no lock to check
+(`backup` takes none; `upgrade.lock` exists only while steps run). It opens
+the database in SQLite's exclusive locking mode without waiting: a running
+server's open connection makes its first write fail at once, and while it
+runs, a starting server cannot open the file. A pid file was turned down: a
+crash leaves it behind, and nigari has none today.
+
 ## 2026-12-05 — The new version is built beside the current one, on main, behind a setting
 
 The move to shadcn, Tailwind and Plate (next entry) is months of work, and the

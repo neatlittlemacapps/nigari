@@ -1,0 +1,6 @@
+{"format":"plate","blocks":[
+ {"id":"h1","type":"h1","textColor":"default","backgroundColor":"default","textAlignment":"left","level":1,"isToggleable":false,"children":[{"text":"Title"}]},
+ {"id":"h2","type":"h2","textColor":"default","backgroundColor":"default","textAlignment":"left","level":2,"isToggleable":true,"children":[{"text":"Folding"}]},
+ {"id":"h2c","type":"p","textColor":"default","backgroundColor":"default","textAlignment":"left","indent":1,"children":[{"text":"Inside the heading."}]},
+ {"id":"h3","type":"h3","textColor":"default","backgroundColor":"default","textAlignment":"left","level":3,"isToggleable":false,"children":[{"text":"Small"}]}
+]}

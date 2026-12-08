@@ -1,0 +1,8 @@
+{"format":"plate","blocks":[
+ {"id":"c1","type":"code_block","language":"go","children":[
+   {"type":"code_line","children":[{"text":"func main() {"}]},
+   {"type":"code_line","children":[{"text":"}"}]}
+ ]},
+ {"id":"c2","type":"code_block","language":"text","children":[{"type":"code_line","children":[{"text":""}]}]},
+ {"id":"c3","type":"hr","children":[{"text":""}]}
+]}

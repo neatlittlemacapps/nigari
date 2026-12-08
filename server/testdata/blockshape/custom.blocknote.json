@@ -1,0 +1,8 @@
+[
+ {"id":"k1","type":"callout","props":{"tone":"warning","emoji":"⚠️"},"content":[{"type":"text","text":"Mind the gap.","styles":{}}],"children":[]},
+ {"id":"k2","type":"toc","props":{},"children":[]},
+ {"id":"k3","type":"subpages","props":{},"children":[]},
+ {"id":"k4","type":"bookmark","props":{"url":"https://example.com/post","title":"A post","description":"About things","image":"https://example.com/i.png","favicon":"","site":"example.com"},"children":[]},
+ {"id":"k5","type":"database","props":{"collectionId":"fedcba9876543210fedcba9876543210","local":"{\"open\":\"v1\",\"views\":[{\"id\":\"v1\",\"type\":\"table\"}]}","chartKind":""},"children":[]},
+ {"id":"k6","type":"mermaid","props":{"code":"graph TD\n  A-->B","svg":"<svg xmlns=\"http://www.w3.org/2000/svg\"></svg>","rev":2},"children":[]}
+]

@@ -69,6 +69,7 @@ func publicInline(raw json.RawMessage) string {
 	return out.String()
 }
 func publicBlocksHTML(content []byte) string {
+	content = readBody(content) // either body shape (spec 033)
 	var blocks []publicBlock
 	if json.Unmarshal(content, &blocks) != nil {
 		return ""

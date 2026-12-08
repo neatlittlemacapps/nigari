@@ -603,7 +603,7 @@ func (s *Server) runIngest(job *ingestJob, owner taskOwner, parentID, workspaceI
 		ts := now()
 		_, err := s.db.Exec(`INSERT INTO pages (id, parent_id, title, content, position, created_at, updated_at, workspace_id, owner_id, visibility)
 			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'workspace')`,
-			id, parent, it.title, content, pos, ts, ts, workspaceID, userID)
+			id, parent, it.title, s.storeBodyString(content), pos, ts, ts, workspaceID, userID)
 		if err != nil {
 			job.Failed++
 			if len(job.Errors) < 10 {

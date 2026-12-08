@@ -440,3 +440,75 @@ func BenchmarkMCPGetPageByEra(b *testing.B) {
 		})
 	}
 }
+
+// Spec 033 (T018): what reading a body costs in each shape. The same seeded
+// workspace twice, once as built and once converted by convert-blocks, and
+// the reads that walk a body: get_page over MCP (Markdown), a page's export,
+// and a reindex (search text and chunks). A converted body is mapped back to
+// BlockNote's array on every read (readBody), so the new shape pays that on
+// top; the budgets are spec 002's.
+func BenchmarkBodyShapeReads(b *testing.B) {
+	for _, shape := range []string{"blocknote", "plate"} {
+		dir := b.TempDir()
+		w := buildBenchWorld(b, dir, benchSeed(), 1000, 0)
+		var withText []string
+		rows, _ := w.s.db.Query(`SELECT id FROM pages WHERE workspace_id = ? AND length(content) > 2 ORDER BY id`, w.ws)
+		for rows.Next() {
+			var id string
+			rows.Scan(&id)
+			withText = append(withText, id)
+		}
+		rows.Close()
+		if shape == "plate" {
+			w.s.Close()
+			if _, err := ConvertBlocks(dir); err != nil {
+				b.Fatal(err)
+			}
+			s, err := New(dir, fstest.MapFS{"index.html": {Data: []byte("<html></html>")}})
+			if err != nil {
+				b.Fatal(err)
+			}
+			w.s = s
+		}
+		b.Cleanup(func() { w.s.Close() })
+		tok := mcpToken(b, w.s, w.accounts[0].ID, "write")
+		w.s.mcpRate = newRateLimiter(1e9, 1e9)
+		pick := func(i int) string { return withText[i%len(withText)] }
+
+		b.Run("shape="+shape+"/get_page", func(b *testing.B) {
+			var l latencies
+			b.ResetTimer()
+			for i := 0; i < b.N; i++ {
+				params := `{"name":"get_page","arguments":{"page_id":"` + pick(i) + `"}}`
+				l.time(func() {
+					if _, isErr := mcpToolText(b, mcpRequest(b, w.s, tok, eraModern, "tools/call", params)); isErr {
+						b.Fatal("get_page refused")
+					}
+				})
+			}
+			l.report(b)
+		})
+		b.Run("shape="+shape+"/export", func(b *testing.B) {
+			var l latencies
+			b.ResetTimer()
+			for i := 0; i < b.N; i++ {
+				id := pick(i)
+				l.time(func() { w.get(b, "/api/export/"+id, w.cookies[0]) })
+			}
+			l.report(b)
+		})
+		b.Run("shape="+shape+"/reindex", func(b *testing.B) {
+			var l latencies
+			b.ResetTimer()
+			for i := 0; i < b.N; i++ {
+				id := pick(i)
+				l.time(func() {
+					if err := w.s.reindexPage(id); err != nil {
+						b.Fatal(err)
+					}
+				})
+			}
+			l.report(b)
+		})
+	}
+}

@@ -2085,9 +2085,12 @@ function BlockContent({
   // and the Markdown/MCP API see current text. Debounced; skips the CRDT reset.
   const matTimer = useRef<number | undefined>(undefined);
   const dirty = useRef(false);
+  // The server refused a save for the page's shape (spec 033): this copy was
+  // converted for the new editor, and no save from this tab can land.
+  const shapeRefused = useRef(false);
   useEffect(() => {
     const flush = (keepalive: boolean) => {
-      if (seedFailed.current || !dirty.current) return;
+      if (seedFailed.current || shapeRefused.current || !dirty.current) return;
       // The document was replaced from outside the editor (an agent's rewrite,
       // a restore, an import): this copy is of the old one. The 4001 that says
       // so is also what unmounts us, so this is the flush that used to put the
@@ -2120,6 +2123,14 @@ function BlockContent({
           if (e instanceof ApiError && e.code === 'doc_replaced') {
             // Replaced while our socket was down: reload onto the new document.
             provider.replaced();
+            return;
+          }
+          if (e instanceof ApiError && e.code === 'body_shape_mismatch') {
+            // A copy converted for the new editor (spec 033): no save from
+            // here can succeed, so say why once and stop saving. What was
+            // typed is in the page's history (server/blockshape.go).
+            shapeRefused.current = true;
+            toastError(e.message);
             return;
           }
           if (e instanceof ApiError && e.code === 'doc_catching_up') {

@@ -106,7 +106,7 @@ func (s *Server) mcpReplaceContent(u *user, pageID, md string) (string, error) {
 	// The bodies before and after this write, for the editor that applies it:
 	// what it changes is the difference between the two (outside_write.go).
 	change, n, err := s.replaceOutside(pageID, `UPDATE pages SET content = ?, updated_at = ?, `+bumpDocGen+` WHERE id = ? AND trashed_at IS NULL`,
-		content, now(), pageID)
+		s.storeBodyString(content), now(), pageID)
 	if err != nil {
 		return "", err
 	}
@@ -139,7 +139,7 @@ func (s *Server) mcpPrependMarkdown(u *user, pageID, md string) (string, error) 
 		return "", fmt.Errorf("page %q not found", pageID)
 	}
 	var existing []json.RawMessage
-	if err := json.Unmarshal([]byte(content), &existing); err != nil {
+	if err := json.Unmarshal([]byte(readBodyString(content)), &existing); err != nil {
 		existing = []json.RawMessage{}
 	}
 	head := make([]json.RawMessage, 0, len(blocks)+len(existing))
@@ -154,7 +154,7 @@ func (s *Server) mcpPrependMarkdown(u *user, pageID, md string) (string, error) 
 	if err != nil {
 		return "", err
 	}
-	if _, err := tx.Exec(`UPDATE pages SET content = ?, updated_at = ?, `+bumpDocGen+` WHERE id = ?`, string(merged), now(), pageID); err != nil {
+	if _, err := tx.Exec(`UPDATE pages SET content = ?, updated_at = ?, `+bumpDocGen+` WHERE id = ?`, string(s.storeEdited([]byte(content), merged)), now(), pageID); err != nil {
 		return "", err
 	}
 	change, err := outsideAfter(tx, pageID, content)

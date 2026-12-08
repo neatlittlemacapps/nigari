@@ -209,7 +209,7 @@ func (s *Server) embedOf(pageID, embedID string) (colID, local string, err error
 		return "", "", err
 	}
 	var blocks []any
-	_ = json.Unmarshal([]byte(content), &blocks)
+	_ = json.Unmarshal([]byte(readBodyString(content)), &blocks)
 	b := findBlock(blocks, embedID)
 	if b == nil || b["type"] != "database" {
 		return "", "", errNoEmbed{pageID, embedID}
@@ -298,7 +298,7 @@ func (s *Server) changeEmbedViews(u *user, pageID, embedID string, e *embedState
 		return "", fmt.Errorf("page %q not found", pageID)
 	}
 	var blocks []any
-	if err := json.Unmarshal([]byte(content), &blocks); err != nil {
+	if err := json.Unmarshal([]byte(readBodyString(content)), &blocks); err != nil {
 		return "", errNoEmbed{pageID, embedID}
 	}
 	b := findBlock(blocks, embedID)
@@ -331,7 +331,7 @@ func (s *Server) changeEmbedViews(u *user, pageID, embedID string, e *embedState
 	if err != nil {
 		return "", err
 	}
-	if _, err := tx.Exec(`UPDATE pages SET content = ?, updated_at = ?, `+bumpDocGen+` WHERE id = ?`, string(merged), now(), pageID); err != nil {
+	if _, err := tx.Exec(`UPDATE pages SET content = ?, updated_at = ?, `+bumpDocGen+` WHERE id = ?`, string(s.storeEdited([]byte(content), merged)), now(), pageID); err != nil {
 		return "", err
 	}
 	change, err := outsideAfter(tx, pageID, content)
@@ -523,6 +523,7 @@ func (s *Server) mcpDeleteEmbedView(u *user, pageID, embedID, viewID string) (st
 // the caller's to see. The caller wraps the result (wrapUntrusted): view and
 // database names are text people wrote.
 func (s *Server) embedListing(u *user, content []byte) string {
+	content = readBody(content) // either body shape (spec 033)
 	var blocks []any
 	if err := json.Unmarshal(content, &blocks); err != nil {
 		return ""

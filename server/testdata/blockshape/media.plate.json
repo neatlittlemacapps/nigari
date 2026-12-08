@@ -1,0 +1,6 @@
+{"format":"plate","blocks":[
+ {"id":"m1","type":"img","backgroundColor":"default","textAlignment":"center","name":"diagram.png","url":"/files/abc.png","caption":"The flow","showPreview":true,"previewWidth":512,"children":[{"text":""}]},
+ {"id":"m2","type":"video","name":"clip.mp4","url":"/files/clip.mp4","caption":"","showPreview":true,"previewWidth":640,"children":[{"text":""}]},
+ {"id":"m3","type":"audio","name":"talk.mp3","url":"/files/talk.mp3","caption":"","showPreview":true,"children":[{"text":""}]},
+ {"id":"m4","type":"file","name":"report.pdf","url":"/files/report.pdf","caption":"Q3","children":[{"text":""}]}
+]}

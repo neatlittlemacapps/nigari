@@ -14,10 +14,15 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
 type Server struct {
+	// plateBodies: this instance's bodies are in the new shape (spec 033,
+	// blockshape.go). Read once at start, so a writer inside a transaction
+	// never queries the one writer connection for it.
+	plateBodies atomic.Bool
 	publicCSS string
 	db        *sql.DB
 	// rdb is a read-only pool beside db, for long analytical reads (see
@@ -454,6 +459,7 @@ func New(dataDir string, dist fs.FS) (*Server, error) {
 		filesInner.ServeHTTP(w, r)
 	}))
 
+	s.plateBodies.Store(s.setting(blockFormatKey, "") == plateFormat)
 	s.built = dist
 	s.frontend = spaHandler(dist)
 	m.HandleFunc("/", s.serveFrontend)

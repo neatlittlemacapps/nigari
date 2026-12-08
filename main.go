@@ -36,6 +36,22 @@ var nextFS embed.FS
 //go:embed THIRD-PARTY-NOTICES.md
 var noticesMD string
 
+const usage = `usage: nigari [command]
+
+With no command, nigari serves the workspace in $NIGARI_DATA (default ./data).
+
+  backup [file]      write the data directory to an archive (default nigari-backup.tar.gz)
+  restore <file>     put an archive back into an empty data directory
+  version            the release and the newest upgrade step it knows
+  fix-notion-rows    strip Notion's repeated property preamble from row bodies
+  convert-blocks     convert every page to the new editor's shape (spec 033), on a
+                     stopped instance, and write a report into the data directory.
+                     For a copy kept to try the new editor until the switch: a
+                     converted instance starts only with NIGARI_NEXT=1, and the only
+                     way back is restoring a backup, so run backup first. It exits
+                     1 when a page's Markdown differs after conversion.
+`
+
 func main() {
 	// Before anything reads a variable or opens a file: an old SALT_ name
 	// left in a service file must stop the start, not be ignored (spec 011).
@@ -88,9 +104,24 @@ func main() {
 			}
 			fmt.Printf("Cleaned %d row bodies\n", n)
 			return
+		case "convert-blocks":
+			// Spec 033: converts every page body to the new editor's shape,
+			// on a stopped instance. For a copy kept to try the new editor
+			// until the switch (#1214); see usage.
+			report, err := server.ConvertBlocks(dataDir)
+			if report != nil {
+				fmt.Print(report)
+			}
+			if err != nil {
+				log.Fatalf("convert-blocks: %v", err)
+			}
+			if !report.Clean() {
+				os.Exit(1) // a page reads differently: the report lists it
+			}
+			return
 		default:
 			fmt.Fprintf(os.Stderr, "unknown command %q\n", os.Args[1])
-			fmt.Fprintln(os.Stderr, "usage: nigari [backup [file] | restore <file> | version | fix-notion-rows]")
+			fmt.Fprint(os.Stderr, usage)
 			os.Exit(2)
 		}
 	}
@@ -123,6 +154,12 @@ func main() {
 	}
 	if err != nil {
 		log.Fatalf("startup: %v", err)
+	}
+	// A converted instance needs the new frontend and the new frontend a
+	// converted instance (spec 033): each editor opens only its own shape.
+	if err := srv.RefuseBlockFormat(next != nil); err != nil {
+		log.Print(err)
+		os.Exit(2)
 	}
 	// The server's own reads (share-page stylesheet, print icons, MCP logo)
 	// come from the current build whichever frontend "/" serves.

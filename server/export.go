@@ -8,6 +8,7 @@ import (
 	"mime"
 	"net/http"
 	"path"
+	"sort"
 	"strings"
 )
 
@@ -112,6 +113,7 @@ func isListType(t string) bool {
 }
 
 func blocksToMarkdown(content []byte) string {
+	content = readBody(content) // either body shape (spec 033)
 	var blocks []mdBlock
 	if json.Unmarshal(content, &blocks) != nil {
 		return ""
@@ -311,6 +313,7 @@ func renderTable(b *strings.Builder, raw json.RawMessage, indent string) {
 
 // extractText pulls all human-readable text out of BlockNote JSON for indexing.
 func extractText(raw []byte) string {
+	raw = readBody(raw) // either body shape (spec 033)
 	var v any
 	if json.Unmarshal(raw, &v) != nil {
 		return ""
@@ -336,14 +339,39 @@ func walkText(v any, b *strings.Builder) {
 				}
 			}
 		}
-		for _, val := range t {
-			walkText(val, b)
+		// In document order, not Go's map order: a block's own content, then
+		// its children, then anything else by name. Ranging over the map gave
+		// the search index the words of a page in a different order on each
+		// reindex, so a phrase query could find a page once and miss it after.
+		keys := make([]string, 0, len(t))
+		for k := range t {
+			keys = append(keys, k)
+		}
+		sort.Slice(keys, func(i, j int) bool {
+			ri, rj := walkRank(keys[i]), walkRank(keys[j])
+			if ri != rj {
+				return ri < rj
+			}
+			return keys[i] < keys[j]
+		})
+		for _, k := range keys {
+			walkText(t[k], b)
 		}
 	case []any:
 		for _, val := range t {
 			walkText(val, b)
 		}
 	}
+}
+
+func walkRank(k string) int {
+	switch k {
+	case "content":
+		return 0
+	case "children":
+		return 1
+	}
+	return 2
 }
 
 // ---- Export handlers ----

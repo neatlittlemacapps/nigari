@@ -480,7 +480,7 @@ func (s *Server) importWorkspaceFS(u *user, fsys fs.FS, opt importOptions) (*imp
 				INSERT INTO pages (id, parent_id, title, icon, content, position, created_at, updated_at,
 				                   type, props, cover, workspace_id, owner_id, visibility, is_template, tags, description)
 				VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-				idMap[p.ID], parent, p.Title, p.Icon, defaultJSON(p.Content, "[]"), p.Position,
+				idMap[p.ID], parent, p.Title, p.Icon, s.storeBodyString(defaultJSON(p.Content, "[]")), p.Position,
 				created, updated, typ, defaultJSON(p.Props, "{}"), remap.Replace(p.Cover),
 				wsID, u.ID, vis, boolToInt(p.IsTemplate), defaultJSON(p.Tags, "[]"), p.Description); err != nil {
 				return nil, err

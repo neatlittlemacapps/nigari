@@ -1,0 +1,8 @@
+[
+ {"id":"col","type":"columns","props":{"count":2,"widths":"70,30"},"children":[
+   {"id":"a1","type":"paragraph","props":{"textColor":"default","backgroundColor":"default","textAlignment":"left"},"content":[{"type":"text","text":"Left first","styles":{}}],"children":[
+     {"id":"a2","type":"bulletListItem","props":{"textColor":"default","backgroundColor":"default","textAlignment":"left"},"content":[{"type":"text","text":"Left list","styles":{}}],"children":[]}
+   ]},
+   {"id":"b1","type":"paragraph","props":{"textColor":"default","backgroundColor":"default","textAlignment":"left"},"content":[{"type":"text","text":"Right","styles":{}}],"children":[]}
+ ]}
+]

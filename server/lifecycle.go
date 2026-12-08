@@ -192,7 +192,7 @@ func (s *Server) duplicateTree(rootID, userID string, o dupOpts) (string, error)
 		}
 		if _, err := s.db.Exec(`INSERT INTO pages (id, parent_id, title, icon, cover, content, position, created_at, updated_at, type, props, workspace_id, owner_id, visibility, is_template, template_of)
 			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-			nid, parent, title, d.icon, d.cover, d.content, pos, ts, ts, d.typ, d.props, workspaceID, userID, d.visibility, isTemplate, ownerOf(oldID == rootID, o.templateOf)); err != nil {
+			nid, parent, title, d.icon, d.cover, s.storeBodyString(d.content), pos, ts, ts, d.typ, d.props, workspaceID, userID, d.visibility, isTemplate, ownerOf(oldID == rootID, o.templateOf)); err != nil {
 			return "", err
 		}
 		if sv, ok := collectionSchemas[oldID]; ok {
@@ -291,7 +291,7 @@ func (s *Server) handleImport(w http.ResponseWriter, r *http.Request) {
 	s.db.QueryRow(`SELECT COALESCE(MAX(position),0)+1 FROM pages WHERE parent_id IS ?`, parent).Scan(&pos)
 	if _, err := s.db.Exec(`INSERT INTO pages (id, parent_id, title, icon, content, position, created_at, updated_at, workspace_id, owner_id, visibility)
 		VALUES (?, ?, ?, '', ?, ?, ?, ?, ?, ?, 'workspace')`,
-		id, parent, title, content, pos, ts, ts, workspaceID, u.ID); err != nil {
+		id, parent, title, s.storeBodyString(content), pos, ts, ts, workspaceID, u.ID); err != nil {
 		httpError(w, 500, err.Error())
 		return
 	}

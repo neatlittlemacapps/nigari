@@ -126,6 +126,11 @@ export function serverMessage(code: string, fallback: string, data?: ErrorData):
     case 'too_many_periods':
       return t('This grouping makes too many periods to draw. Choose a coarser period: week, month or year.');
 
+    // ---- a page's body shape (spec 033) ----
+    // A tab of this editor still open on a copy converted for the new one:
+    // the save is refused, what was typed is in the page's history.
+    case 'body_shape_mismatch':
+      return t('This page was opened in the other version of nigari. Reload it to edit it here.');
     // ---- safe upgrades (spec 008) ----
     // The server is not running these, only refusing: the sentences in the log
     // and on the refusal page carry the step numbers and the paths; here the

@@ -1,0 +1,12 @@
+{"format":"plate","blocks":[
+ {"id":"tb","type":"table","textColor":"default","columnWidths":[120,null],"headerRows":1,"children":[
+   {"type":"tr","children":[
+     {"type":"td","children":[{"type":"p","children":[{"text":"Name","bold":true}]}]},
+     {"type":"td","children":[{"type":"p","children":[{"text":"Age"}]}]}
+   ]},
+   {"type":"tr","children":[
+     {"type":"td","tableCell":true,"backgroundColor":"yellow","textColor":"default","textAlignment":"left","colspan":1,"rowspan":1,"children":[{"type":"p","children":[{"text":"Ada"}]}]},
+     {"type":"td","children":[{"type":"p","children":[{"text":""}]}]}
+   ]}
+ ]}
+]}
