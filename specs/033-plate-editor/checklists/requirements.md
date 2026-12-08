@@ -13,7 +13,7 @@
 
 ## Requirement Completeness
 
-- [ ] No [NEEDS CLARIFICATION] markers remain
+- [x] No [NEEDS CLARIFICATION] markers remain
 - [x] Requirements are testable and unambiguous
 - [x] Success criteria are measurable
 - [x] Success criteria are technology-agnostic (no implementation details)
@@ -34,5 +34,5 @@
 - Plate, Yjs, BlockNote and file names are named because the step is defined
   by them (the owner's decision of 2026-12-05 names the editor); requirements
   are stated as behaviour.
-- Two markers wait for the owner: Q1 (what shape the server writes on a page
-  in the new shape) and Q2 (when stored pages are converted).
+- Q1 and Q2 answered by the owner on 2026-12-08 (both option A); no markers
+  remain.

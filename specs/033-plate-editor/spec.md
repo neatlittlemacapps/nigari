@@ -64,7 +64,20 @@ blocks, the collaboration provider and the outside-write path; `callers` on
 
 ## Clarifications
 
-_None yet._
+### Session 2026-12-08
+
+- Q1: What shape does the server write on a page stored in the new shape
+  (agent Markdown, find-and-replace edit, append, restore)? → The page's own
+  shape: the server learns to write the new shape too (option A). Turned
+  down: B, always BlockNote's shape with the new editor converting what
+  arrives (a page would flip between shapes, and a block the server rewrites
+  would lose the data Turn into keeps).
+- Q2: When are stored pages converted? → In one run over the whole instance,
+  with a report (option A); the same run is what the switch (step 9) uses, so
+  it is tried as it will be used. An instance whose pages are converted
+  refuses to serve the current frontend. Turned down: B, each page when the
+  new editor first opens it (shapes stay mixed, and the report covers only
+  the pages someone opened).
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -226,8 +239,8 @@ every reader returns the same output for both.
 2. **Given** a page in the new shape, **When** an agent edits one sentence,
    **Then** only that block changes and every other block is kept as stored.
 3. **Given** a page in the new shape, **When** an agent appends or replaces
-   its content, **Then** [NEEDS CLARIFICATION: Q1, which shape the server
-   writes] and the open editor shows it live.
+   its content, **Then** the body is written in the new shape and the open
+   editor shows it live.
 
 ### Edge Cases
 
@@ -248,7 +261,8 @@ every reader returns the same output for both.
 - Paste from the current editor or from Notion into the new one: keeps block
   types and ids are new.
 - The instance started without `NIGARI_NEXT=1` on data the new editor has
-  converted: [NEEDS CLARIFICATION: Q2, when conversion runs, decides this].
+  converted: it refuses to serve the current frontend and says
+  why (Q2).
 
 ## Requirements *(mandatory)*
 
@@ -289,9 +303,13 @@ every reader returns the same output for both.
   given one shape only.
 - **FR-010**: When the server writes a body on a page in the new shape
   (agent Markdown, find-and-replace edit, append, restore), it MUST
-  [NEEDS CLARIFICATION: Q1].
-- **FR-011**: Conversion of stored pages MUST happen [NEEDS CLARIFICATION:
-  Q2], and the current frontend MUST never be served a page in the new shape.
+  write it in the new shape, keeping every block it does not change as
+  stored (Q1).
+- **FR-011**: Conversion of stored pages MUST happen in one run over the
+  whole instance, which writes the conversion report, can be run again
+  safely, and changes nothing on an instance that is already converted (Q2).
+  An instance whose pages are converted MUST refuse to serve the current
+  frontend, so it is never given a page in the new shape.
 - **FR-012**: Every string MUST go through `t()` with German, Spanish and
   Dutch; the editor's controls MUST be built from `web-next/src/ui/`
   components under spec 032's rules (no `className` from outside, tokens
