@@ -36,6 +36,7 @@ async function load(file) {
 try {
   const { readBody, writeBody, isEffectivelyEmpty } = await load('src/editor/body.ts');
   const { slashQuery } = await load('src/editor/slash.ts');
+  const { linkQuery } = await load('src/editor/linkQuery.ts');
   const { safeHref, storedHref } = await load('src/editor/href.ts');
 
   // ---- body.ts
@@ -68,6 +69,14 @@ try {
   check('a space after the query closes it', slashQuery('/head '), null);
   check('a second slash closes it', slashQuery('/a/b'), null);
   check('no slash, no menu', slashQuery('plain text'), null);
+
+  // ---- linkQuery.ts (T053): "[[" opens the page-link menu anywhere.
+  check('"[[" opens the page-link menu', linkQuery('[['), '');
+  check('inside a word too, as in web/', linkQuery('see[[Road'), 'Road');
+  check('a title may have spaces', linkQuery('[[Road map 2027'), 'Road map 2027');
+  check('"]]" closes it', linkQuery('[[Road]]'), null);
+  check('one bracket is not a link', linkQuery('[Road'), null);
+  check('a third bracket closes it', linkQuery('[[a[b'), null);
 
   // ---- href.ts
   check('a web page is a link', safeHref(' https://example.org/a '), 'https://example.org/a');

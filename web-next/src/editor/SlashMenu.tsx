@@ -18,7 +18,7 @@ const LIST_ID = 'slash-menu';
 /** The text of the caret's block up to the caret, or null when there is no
  *  collapsed caret in a block that takes the menu (a code block does not:
  *  "/" is code there). */
-function textBeforeCaret(editor: SlateEditor): string | null {
+export function textBeforeCaret(editor: SlateEditor): string | null {
   const sel = editor.selection;
   if (!sel || !editor.api.isCollapsed()) return null;
   const entry = editor.api.block();
@@ -30,7 +30,7 @@ function textBeforeCaret(editor: SlateEditor): string | null {
 
 /** The caret's rectangle, or the block's when the caret has none (an empty
  *  block gives a collapsed range no box). */
-function caretRect(editor: SlateEditor): DOMRect | null {
+export function caretRect(editor: SlateEditor): DOMRect | null {
   const range = window.getSelection()?.rangeCount ? window.getSelection()!.getRangeAt(0) : null;
   const rect = range?.getBoundingClientRect();
   if (rect && (rect.width || rect.height)) return rect;

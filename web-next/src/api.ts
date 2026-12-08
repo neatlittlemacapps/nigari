@@ -86,6 +86,8 @@ export const api = {
   pages: () => send<PageMeta[]>('GET', '/api/pages'),
   page: (id: string) => send<Page>('GET', `/api/pages/${encodeURIComponent(id)}`),
   workspaces: () => send<Workspace[]>('GET', '/api/workspaces'),
+  /** A new page at the top of a workspace: the page-link menu's "Create". */
+  createPage: (workspaceId: string, title: string) => send<PageMeta>('POST', '/api/pages', { workspaceId, title }),
   /** The editor's autosave. keepalive for the one sent as the page closes,
    *  which a normal request would lose. */
   saveBody: (id: string, content: unknown, gen: number | null, replaced: boolean, keepalive = false) =>

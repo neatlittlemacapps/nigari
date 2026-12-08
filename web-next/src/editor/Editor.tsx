@@ -12,6 +12,7 @@ import { newId } from './ids';
 import { connect, disconnect, emptyValue, seed, yjsPlugin, type CursorData } from './yjs';
 import { isEffectivelyEmpty, readBody, writeBody } from './body';
 import { useSlashMenu } from './SlashMenu';
+import { useLinkMenu } from './LinkMenu';
 import { FloatingToolbar, PhoneBar } from './TextToolbar';
 import { renderLeaf, useRemoteCursors } from './cursors';
 import { useOutsideWrites } from './outside';
@@ -118,7 +119,11 @@ function Live({ provider, seedBlocks, hadContent, me, canEdit, phone, onSaveStat
     const e = createPlateEditor({
       plugins: [...editorPlugins, yjsPlugin(provider, me)],
       components: { [KEYS.p]: Paragraph },
-      nodeId: { idCreator: newId },
+      // Blocks get ids; a page link inside a line does not. Plate's insert
+      // path tells inline from block by an `inline` field the link does not
+      // carry, so without this filter every inserted link got a block id
+      // that web/ would read as one of its props.
+      nodeId: { idCreator: newId, filter: ([node]) => (node as { type?: string }).type !== 'page_link' },
       // The value comes from the shared document, not from here.
       skipInitialization: true,
     });
@@ -161,6 +166,9 @@ function Live({ provider, seedBlocks, hadContent, me, canEdit, phone, onSaveStat
 function Content({ canEdit, phone }: { canEdit: boolean; phone: boolean }) {
   const editor = useEditorRef();
   const slash = useSlashMenu(canEdit);
+  // "[[" for a link to a page. The two never open together: "/" right
+  // after "[[" is part of a title, and the slash menu's query has no "[".
+  const link = useLinkMenu(canEdit);
   const decorateCursors = useRemoteCursors(editor);
   // Whether the text has focus, read here because Plate keeps Slate's focus
   // context inside the editable: the toolbars beside it would always read
@@ -189,12 +197,17 @@ function Content({ canEdit, phone }: { canEdit: boolean; phone: boolean }) {
         placeholder={canEdit ? t('Type / for blocks') : undefined}
         decorate={decorateCursors as never}
         renderLeaf={renderLeaf as never}
-        onKeyDown={slash.onKeyDown}
+        onKeyDown={(e) => {
+          slash.onKeyDown(e);
+          link.onKeyDown(e);
+        }}
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}
         {...slash.editableProps}
+        {...link.editableProps}
       />
       {canEdit && slash.menu}
+      {canEdit && link.menu}
       {canEdit && !phone && <FloatingToolbar focused={focused} />}
       {canEdit && phone && (
         <div

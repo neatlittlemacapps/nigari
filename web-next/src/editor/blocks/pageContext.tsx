@@ -18,9 +18,16 @@ export const usePageId = () => useContext(Ctx).pageId;
 let pages: Promise<PageMeta[]> | null = null;
 let at = 0;
 
+/** Drops the cached list, so the next block or menu to ask fetches it again
+ *  (after the page-link menu made a page). */
+export function forgetPages() {
+  pages = null;
+}
+
 /** The person's pages, or null until they are in. Fetched again when the
- *  copy is older than a minute, so a page made meanwhile shows up. */
-export function usePages(): PageMeta[] | null {
+ *  copy is older than a minute, so a page made meanwhile shows up, and
+ *  again whenever `when` changes. */
+export function usePages(when: unknown = true): PageMeta[] | null {
   const [list, setList] = useState<PageMeta[] | null>(null);
   useEffect(() => {
     if (!pages || Date.now() - at > 60_000) {
@@ -38,6 +45,7 @@ export function usePages(): PageMeta[] | null {
     return () => {
       live = false;
     };
-  }, []);
+    // `when`: the page-link menu asks again each time it opens.
+  }, [when]);
   return list;
 }

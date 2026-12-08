@@ -32,6 +32,7 @@ import * as N from './nodes';
 import { Callout } from './blocks/Callout';
 import { Toc } from './blocks/Toc';
 import { Subpages } from './blocks/Subpages';
+import { PageLink } from './blocks/PageLink';
 import { Bookmark } from './blocks/Bookmark';
 
 // The default blocks of the new editor (spec 033, T034; data-model.md names
@@ -111,6 +112,8 @@ export const editorPlugins = [
   createPlatePlugin({ key: 'toc', node: { isElement: true, isVoid: true, component: Toc } }),
   createPlatePlugin({ key: 'subpages', node: { isElement: true, isVoid: true, component: Subpages } }),
   createPlatePlugin({ key: 'bookmark', node: { isElement: true, isVoid: true, component: Bookmark } }),
+  // Inline: it sits in a line of text, between words (T053).
+  createPlatePlugin({ key: 'page_link', node: { isElement: true, isInline: true, isVoid: true, component: PageLink } }),
   LeaveOnShiftTab,
 
   TablePlugin.withComponent(N.Table),
