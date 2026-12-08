@@ -29,6 +29,7 @@
   --radius-lg: var(--radius-scale-lg);
   --radius-xl: var(--radius-scale-xl);
   --radius-full: var(--radius-scale-full);
+  --spacing-0: var(--space-0);
   --spacing-50: var(--space-50);
   --spacing-100: var(--space-100);
   --spacing-150: var(--space-150);
@@ -211,6 +212,7 @@
   --spacing-chart-height-medium: var(--chart-height-medium);
   --spacing-chart-height-large: var(--chart-height-large);
   --spacing-chart-height-xlarge: var(--chart-height-xlarge);
+  --spacing-page-width: var(--page-width);
   --spacing-popover-width: var(--popover-width);
   --spacing-menu-icon-size: var(--menu-icon-size);
   --spacing-cell-action-inset: var(--cell-action-inset);

@@ -28,6 +28,8 @@
 // the page history first, so neither side's text is lost.
 //
 // Pure: no editor, no React. scripts/check-outside-write.mjs checks it.
+// The new editor imports it as it is (web-next/src/editor/outside.ts): a
+// change here changes both editors.
 
 /** A top-level block as BlockNote stores it: an id plus anything else. */
 export interface OutsideBlock {

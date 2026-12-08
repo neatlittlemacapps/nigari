@@ -18,7 +18,7 @@ import { gzipSync } from 'node:zlib';
 
 const web = join(dirname(fileURLToPath(import.meta.url)), '..');
 const assets = join(web, 'dist/assets');
-const { bundleGzip, nextBundleGzip } = JSON.parse(readFileSync(join(web, 'tokens/budgets.json'), 'utf8'));
+const { bundleGzip, nextBundleGzip, nextEditorGzip } = JSON.parse(readFileSync(join(web, 'tokens/budgets.json'), 'utf8'));
 
 let files;
 try {
@@ -65,4 +65,23 @@ if (nextFiles.length) {
     process.exit(1);
   }
   console.log(`  bundle (web-next): main chunk ${nextRaw.length.toLocaleString('en')} B, ${nextGz.toLocaleString('en')} B gzip, ${kb(nextBundleGzip - nextGz)} under the cap`); // i18n-ok: build output
+
+  // The editor (spec 033, T040) is a chunk of its own, loaded when a page
+  // opens, so the page list does not wait for it. It gets its own cap: Plate,
+  // Slate and Yjs are most of it, and a dependency that drags in more (the
+  // Hocuspocus and WebRTC clients @platejs/yjs imports, docs/decisions.md)
+  // should fail here rather than ship. No editor chunk at all means the
+  // lazy import was lost and the editor went into the main chunk.
+  const editors = readdirSync(nextAssets).filter((f) => /^Editor-.*\.js$/.test(f));
+  if (editors.length !== 1) {
+    console.error(`bundle (web-next): expected one Editor-*.js chunk, found ${editors.length}. The page screen loads the editor lazily (pages/PageScreen.tsx).`); // i18n-ok: build output
+    process.exit(1);
+  }
+  const edRaw = readFileSync(join(nextAssets, editors[0]));
+  const edGz = gzipSync(edRaw, { level: 9 }).length;
+  if (edGz > nextEditorGzip) {
+    console.error(`bundle (web-next): editor chunk is ${edGz.toLocaleString('en')} B gzip (${kb(edGz)}), over its cap of ${nextEditorGzip.toLocaleString('en')} B.`); // i18n-ok: build output
+    process.exit(1);
+  }
+  console.log(`  bundle (web-next): editor chunk ${edRaw.length.toLocaleString('en')} B, ${edGz.toLocaleString('en')} B gzip, ${kb(nextEditorGzip - edGz)} under the cap`); // i18n-ok: build output
 }

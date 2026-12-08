@@ -1,0 +1,68 @@
+import { useEffect, useState, type MouseEvent } from 'react';
+
+// The new frontend's two addresses (spec 033, T036): "/" is the page list,
+// "/p/<id>" a page, the same address web/ gives a page, so a link copied from
+// either frontend opens the page in the other. The server answers both with
+// index.html (server/static.go). No router library: two routes need none.
+
+export type Route = { name: 'list' } | { name: 'page'; id: string };
+
+export function parseRoute(path: string): Route {
+  const m = /^\/p\/([^/]+)\/?$/.exec(path);
+  if (!m) return { name: 'list' };
+  // A broken escape (/p/%E0%A4) throws, during render, with nothing to catch
+  // it: a blank app. The raw segment is no page either, and the page screen
+  // says so.
+  try {
+    return { name: 'page', id: decodeURIComponent(m[1]) };
+  } catch {
+    return { name: 'page', id: m[1] };
+  }
+}
+
+export const pagePath = (id: string) => `/p/${encodeURIComponent(id)}`;
+
+const listeners = new Set<() => void>();
+
+export function navigate(path: string) {
+  if (path === location.pathname) return;
+  history.pushState(null, '', path);
+  listeners.forEach((l) => l());
+}
+
+/** The current route, following back and forward. */
+export function useRoute(): Route {
+  const [path, setPath] = useState(location.pathname);
+  useEffect(() => {
+    const update = () => setPath(location.pathname);
+    listeners.add(update);
+    window.addEventListener('popstate', update);
+    return () => {
+      listeners.delete(update);
+      window.removeEventListener('popstate', update);
+    };
+  }, []);
+  return parseRoute(path);
+}
+
+/** A link's click, taken over by the app: a plain click navigates in place;
+ *  a click with a modifier (new tab, new window) is the browser's. */
+export function follow(e: MouseEvent<HTMLAnchorElement>) {
+  if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+  e.preventDefault();
+  navigate(e.currentTarget.pathname);
+}
+
+/** A phone or tablet: the main pointer is a finger, so the keyboard is on
+ *  the screen (the text toolbar's bar, mockup frame 5). */
+export function useTouch(): boolean {
+  const query = '(pointer: coarse)';
+  const [touch, setTouch] = useState(() => matchMedia(query).matches);
+  useEffect(() => {
+    const m = matchMedia(query);
+    const update = () => setTouch(m.matches);
+    m.addEventListener('change', update);
+    return () => m.removeEventListener('change', update);
+  }, []);
+  return touch;
+}

@@ -5,17 +5,22 @@ import { Page } from './ui/Page';
 import { Field } from './ui/Field';
 import { Button } from './ui/Button';
 import { Alert } from './ui/Alert';
+import { useRoute } from './router';
+import { PageList } from './pages/PageList';
+import { PageScreen } from './pages/PageScreen';
 
 // The new frontend's shell (spec 031), drawn from its design system since
-// spec 032: sign in, who is signed in, the release, sign out. Every control is
-// a component from ./ui, every class a token; the screens of the interface
-// come in later steps (#1211).
+// spec 032: sign in, who is signed in, the release, sign out. Since spec 033
+// it opens pages: the page list at "/", a page and its editor at "/p/<id>".
+// Every control is a component from ./ui, every class a token; the rest of
+// the interface comes in later steps (#1211).
 
 declare const __NIGARI_VERSION__: string;
 
 export function App({ initial }: { initial: Me }) {
   const [me, setMe] = useState(initial);
   const [error, setError] = useState('');
+  const route = useRoute();
 
   // Who is signed in, read again after signing in or out. A failure is shown,
   // not swallowed: the screen would otherwise keep saying the old state.
@@ -48,16 +53,22 @@ export function App({ initial }: { initial: Me }) {
     }
     await refresh();
   };
+  if (route.name === 'page') return <PageScreen key={route.id} id={route.id} me={me.user} />;
   return (
-    <Page heading={t('New version')}>
-      <p>{t('Signed in as {name}', { name: me.user.name || me.user.email })}</p>
-      {/* The server's release and this build's: equal after any normal build. */}
-      <p className="text-sm text-text-muted">{t('Version {version}', { version: me.version || __NIGARI_VERSION__ })}</p>
-      <div>
-        <Button onClick={signOut}>{t('Sign out')}</Button>
-      </div>
-      {error && <Alert>{error}</Alert>}
-    </Page>
+    <PageList
+      footer={
+        <footer className="flex flex-wrap items-center gap-300 pt-300">
+          <p className="mr-auto text-sm text-text-muted">
+            {t('Signed in as {name}', { name: me.user.name || me.user.email })}
+            {' · '}
+            {/* The server's release and this build's: equal after any normal build. */}
+            {t('Version {version}', { version: me.version || __NIGARI_VERSION__ })}
+          </p>
+          <Button onClick={signOut}>{t('Sign out')}</Button>
+          {error && <Alert>{error}</Alert>}
+        </footer>
+      }
+    />
   );
 }
 

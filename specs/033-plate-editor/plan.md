@@ -24,7 +24,12 @@ the current version" rule):
    corpus test (SC-005) and the converter's report on the corpus.
 2. **Editor core** (R6, R9, R10): page list and page screen, the editor with
    the default blocks, collaboration and presence, read-only for readers, the
-   lazy chunk and its cap. Mockups of the page screen first.
+   lazy chunk and its cap. Mockups of the page screen first: approved by
+   the owner on 2026-12-08 ("Ok"), the private Design canvas "Page screen
+   mockup (#1306, spec 033 slice 2)", with C1 (top bar: back to Pages, title,
+   Saved, avatars; comments button in slice 6), C2 (one flat list across
+   workspaces) and C3 (on a phone the text toolbar sits above the keyboard)
+   as proposed.
 3. **Custom blocks**: callout, table of contents, sub-pages, bookmark,
    database embed, columns, mermaid, page link.
 4. **Block menu and Turn into** (R7): one menu, selection of several blocks,

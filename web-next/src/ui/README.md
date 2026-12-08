@@ -55,8 +55,18 @@ order. `emphasis` is how much it stands out: `high` filled (the one main
 action of a screen), `medium` an outline (the default), `low` a background
 on hover only. `tone` is what it does: `neutral`, `primary`, or
 `destructive` for what cannot simply be undone. `size` is `md`, the height
-of a field (`button.height.md`), or `sm` for toolbars and dense rows. `type`
+of a field (`button.height.md`), `sm` for toolbars and dense rows, `xs` for an
+icon inside a line of text (a toggle's arrow), or `touch` for a finger. `type`
 is `button` unless given, so a button in a form submits only when asked.
+
+It is the only button (owner, 2026-12-08): what other interfaces make a
+separate icon button or toolbar button is a prop here. `icon` is shown before
+the label; with no children it is an icon button, square, and `label` (read
+out, and its tooltip) is then required. `pressed` makes an on/off command
+(bold): read out as pressed, drawn with the active background when on.
+`aria-expanded` makes a disclosure. `inToolbar` makes it one of a `Toolbar`'s
+buttons (the arrow keys move between them). `keepFocus` keeps focus where it
+was on a press: the editor's buttons act on its selection.
 
 ## Field
 
@@ -78,3 +88,61 @@ reach. A message about one field is that `Field`'s `error` instead.
 The shell's page: one centred column with the page's one heading and its
 content, spaced from the tokens, so a screen needs no layout classes yet.
 Later screens bring their own layouts (#1211).
+
+## Checkbox
+
+A box to tick, from Base UI's checkbox: Space toggles it, `data-checked`
+draws the tick. It has no visible label, so `label` names it for a screen
+reader. In the editor it is a to-do's box; `onMouseDown` lets the editor keep
+its selection when the box is pressed (spec 033).
+
+## Toolbar
+
+A row of commands, from Base UI's toolbar: one Tab stop, the arrow keys move
+between its buttons. `surface` is `floating` inside a `Floating` (the text
+toolbar over a selection) or `bar`, a band across the screen (on a phone,
+above the keyboard). Its buttons are `Button` with `inToolbar` (`size="sm"`
+for a pointer, `touch` for a finger). `ToolbarSeparator` parts groups; `ToolbarSpacer` sends what follows
+to the far end of a `bar`.
+
+## Floating
+
+A raised panel held to a point on the screen, from Base UI's popover: the
+text toolbar over a selection, the slash menu under the caret. It never takes
+focus, opening or closing, because the person keeps typing in the editor that
+drives it. `anchor` returns the rectangle it hangs from; `side` is `top` or
+`bottom`; Escape or a press outside calls `onDismiss`.
+
+## OptionList
+
+A list of choices driven from elsewhere: the slash menu. Focus stays in the
+editor, which moves the `active` option with the arrow keys and names it with
+`aria-activedescendant` (`optionId`). Options come in labelled groups, each
+with an icon and an optional muted hint (the Markdown shortcut). A press
+picks; hovering makes an option active. `empty` is shown when the filter
+leaves nothing. Not a `Menu`: a menu takes focus, and the text being typed
+would go to it.
+
+## Avatar
+
+A person's picture, or the first letter of their name until it loads or if
+there is none, on a `tone` from the data colour roles. `toneFor(id)` gives a
+person the same tone on every screen. `AvatarStack` lines up who is on a
+page now, with one `label` for the whole row ("2 people here"). A person's
+own colour setting is a hex value no class can name; it comes back with the
+screens (#1211).
+
+## RemoteCursor
+
+Where someone else is in the text you are editing. `RemoteCaret` is their
+caret: a line in their `tone` with their name above it. `RemoteSelection`
+underlines what they have selected in the same tone. The editor draws both
+inline in the text (slate-yjs decorations), so they move with it. The tone is
+`toneFor(their id)`, the same as their avatar's.
+
+## TextSurface
+
+The area a page's text is written in: Plate's editable content with the
+page's text look, inside a `<Plate>`. It shows no focus ring (the caret is the
+focus) and keeps room below the last line. The blocks inside are drawn by the
+editor's renderers, not by this component. Use it once per editor.

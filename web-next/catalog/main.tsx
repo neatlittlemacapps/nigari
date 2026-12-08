@@ -7,6 +7,14 @@ import { Alert } from '../src/ui/Alert';
 import { Button, type ButtonEmphasis, type ButtonSize, type ButtonTone } from '../src/ui/Button';
 import { Field } from '../src/ui/Field';
 import { Page } from '../src/ui/Page';
+import { Checkbox } from '../src/ui/Checkbox';
+import { Toolbar, ToolbarSeparator, ToolbarSpacer } from '../src/ui/Toolbar';
+import { Floating } from '../src/ui/Floating';
+import { OptionList, type OptionGroup } from '../src/ui/OptionList';
+import { Avatar, AvatarStack, TONES as AVATAR_TONES } from '../src/ui/Avatar';
+import { RemoteCaret, RemoteSelection } from '../src/ui/RemoteCursor';
+import { TextSurface } from '../src/ui/TextSurface';
+import { Plate, usePlateEditor } from 'platejs/react';
 
 // The component catalogue of web-next/ (spec 032, R6). Every component in
 // src/ui/, every state its props allow, on nothing but styles.css: the tokens,
@@ -23,6 +31,34 @@ document.documentElement.dataset.theme = params.get('theme') === 'dark' ? 'dark'
 const EMPHASES: ButtonEmphasis[] = ['high', 'medium', 'low'];
 const TONES: ButtonTone[] = ['neutral', 'primary', 'destructive'];
 const SIZES: ButtonSize[] = ['md', 'sm'];
+
+const DOT = (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true" className="size-button-icon-size-md">
+    <circle cx="12" cy="12" r="4" />
+  </svg>
+);
+const CHEVRON = (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true" className="size-button-icon-size-md">
+    <path d="M9 6l6 6-6 6" />
+  </svg>
+);
+const CHEVRON_DOWN = (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true" className="size-button-icon-size-md">
+    <path d="M6 9l6 6 6-6" />
+  </svg>
+);
+
+const OPTION_GROUPS: OptionGroup[] = [
+  {
+    label: 'Text',
+    options: [
+      { key: 'h1', label: 'Heading 1', icon: DOT, hint: '#' },
+      { key: 'h2', label: 'Heading 2', icon: DOT, hint: '##' },
+      { key: 'todo', label: 'To-do', icon: DOT, hint: '[]' },
+    ],
+  },
+  { label: 'Media', options: [{ key: 'img', label: 'Image', icon: DOT }] },
+];
 
 function Section({ id, title, children }: { id: string; title: string; children: ReactNode }) {
   return (
@@ -47,6 +83,12 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
 function Catalog() {
   // The last button pressed, so the test can tell a press from none.
   const [last, setLast] = useState('');
+  const [ticked, setTicked] = useState(true);
+  const [bold, setBold] = useState(true);
+  const [active, setActive] = useState<string | null>('h2');
+  const [open, setOpen] = useState(false);
+  const [floating, setFloating] = useState(false);
+  const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   return (
     <div className="mx-auto flex max-w-dialog-width-lg flex-col px-400 py-600">
       <h1 className="text-xl font-button text-text-default">nigari components (next)</h1>
@@ -66,6 +108,18 @@ function Catalog() {
             </Row>
           )),
         )}
+        <Row label="with an icon; icon only, xs to touch">
+          <Button emphasis="medium" icon={DOT} onClick={() => setLast('icon and label')}>
+            With an icon
+          </Button>
+          {(['xs', 'sm', 'md', 'touch'] as const).map((size) => (
+            <Button key={size} emphasis="low" size={size} icon={DOT} label={`More (${size})`} onClick={() => setLast(`icon ${size}`)} />
+          ))}
+        </Row>
+        <Row label="pressed off and on; disclosure">
+          <Button emphasis="low" size="sm" icon="B" label="Bold" pressed={bold} onClick={() => setBold(!bold)} />
+          <Button emphasis="low" size="xs" icon={open ? CHEVRON_DOWN : CHEVRON} label={open ? 'Close' : 'Open'} aria-expanded={open} onClick={() => setOpen(!open)} />
+        </Row>
         <Row label="disabled">
           {EMPHASES.map((emphasis) => (
             <Button key={emphasis} emphasis={emphasis} disabled onClick={() => setLast(`disabled ${emphasis}`)}>
@@ -83,6 +137,94 @@ function Catalog() {
         <Field name="cat-shared-email" label="Shares the next field's error" defaultValue="ada@example.com" errorFrom="cat-shared-password" />
         <Field name="cat-shared-password" label="Password" type="password" defaultValue="secret" error="Wrong email or password" />
         <Field name="cat-disabled" label="Disabled" defaultValue="Read only here" disabled />
+      </Section>
+
+      <Section id="checkbox" title="Checkbox">
+        <Row label="unticked, ticked, disabled">
+          <Checkbox checked={false} onCheckedChange={() => setLast('checkbox unticked')} label="Unticked" />
+          <Checkbox checked={ticked} onCheckedChange={setTicked} label="Ticked" />
+          <Checkbox checked disabled onCheckedChange={() => setLast('disabled checkbox')} label="Disabled" />
+        </Row>
+      </Section>
+
+      <Section id="toolbar" title="Toolbar">
+        <Row label="floating, sm (one pressed)">
+          <Toolbar label="Text" surface="floating">
+            <Button inToolbar keepFocus emphasis="low" size="sm" pressed={bold} icon="B" label="Bold" onClick={() => setBold(!bold)} />
+            <Button inToolbar keepFocus emphasis="low" size="sm" pressed={false} icon="I" label="Italic" onClick={() => setLast('italic')} />
+            <ToolbarSeparator />
+            <Button inToolbar keepFocus emphasis="low" size="sm" icon={DOT} onClick={() => setLast('link')}>
+              Link
+            </Button>
+          </Toolbar>
+        </Row>
+        <Row label="bar, touch">
+          <Toolbar label="Text on a phone" surface="bar">
+            <Button inToolbar keepFocus emphasis="low" size="touch" icon={DOT} label="Add a block" onClick={() => setLast('add')} />
+            <Button inToolbar keepFocus emphasis="low" size="touch" pressed={false} icon="B" label="Bold" onClick={() => setLast('bold touch')} />
+            <ToolbarSpacer />
+            <Button inToolbar keepFocus emphasis="low" size="touch" icon={CHEVRON_DOWN} label="Close the keyboard" onClick={() => setLast('close')} />
+          </Toolbar>
+        </Row>
+      </Section>
+
+      <Section id="option-list" title="OptionList">
+        <Row label="one active">
+          <div className="rounded-lg bg-surface-raised shadow-overlay">
+            <OptionList id="cat-options" label="Blocks" groups={OPTION_GROUPS} active={active} onActivate={setActive} onPick={(k) => setLast(`picked ${k}`)} empty="No block matches" />
+          </div>
+        </Row>
+        <Row label="nothing left">
+          <div className="rounded-lg bg-surface-raised shadow-overlay">
+            <OptionList id="cat-options-empty" label="Blocks" groups={[]} active={null} onActivate={setActive} onPick={() => {}} empty="No block matches" />
+          </div>
+        </Row>
+      </Section>
+
+      <Section id="floating" title="Floating">
+        <Row label="held to the button below it">
+          <span ref={setAnchor}>
+            <Button onClick={() => setFloating(!floating)}>{floating ? 'Hide the panel' : 'Show the panel'}</Button>
+          </span>
+          <Floating open={floating} side="bottom" anchor={() => anchor?.getBoundingClientRect() ?? null} onDismiss={() => setFloating(false)}>
+            <Toolbar label="In a floating panel" surface="floating">
+              <Button inToolbar keepFocus emphasis="low" size="sm" pressed={false} icon="B" label="Bold" onClick={() => setLast('floating bold')} />
+            </Toolbar>
+          </Floating>
+        </Row>
+      </Section>
+
+      <Section id="avatar" title="Avatar">
+        <Row label="every tone">
+          {AVATAR_TONES.map((tone) => (
+            <Avatar key={tone} name={`${tone} person`} tone={tone} />
+          ))}
+        </Row>
+        <Row label="a stack">
+          <AvatarStack label="3 people here" people={[{ key: 'a', name: 'Anna' }, { key: 'f', name: 'Frank' }, { key: 'z', name: 'Zoë' }]} />
+        </Row>
+      </Section>
+
+      <Section id="text-surface" title="TextSurface">
+        <Row label="a short text, editable">
+          <SurfaceDemo />
+        </Row>
+      </Section>
+
+      <Section id="remote-cursor" title="RemoteCursor">
+        <Row label="a caret in every tone">
+          {AVATAR_TONES.map((tone) => (
+            <p key={tone} className="pt-300 text-lg leading-body text-text-default">
+              Typing here
+              <RemoteCaret name={`${tone} person`} tone={tone} />
+            </p>
+          ))}
+        </Row>
+        <Row label="a selection">
+          <p className="text-lg leading-body text-text-default">
+            The three goals, and what we <RemoteSelection tone="blue">turned down</RemoteSelection>.
+          </p>
+        </Row>
       </Section>
 
       <Section id="alert" title="Alert">
@@ -106,3 +248,16 @@ createRoot(document.getElementById('root')!).render(
     <Catalog />
   </StrictMode>,
 );
+
+// A plain Plate editor (paragraphs only) in the text surface: the surface's
+// look, not the page editor's blocks.
+function SurfaceDemo() {
+  const editor = usePlateEditor({
+    value: [{ type: 'p', children: [{ text: 'The three goals for the quarter, and what we turned down.' }] }],
+  });
+  return (
+    <Plate editor={editor}>
+      <TextSurface aria-label="Sample text" />
+    </Plate>
+  );
+}

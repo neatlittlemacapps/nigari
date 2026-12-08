@@ -1,0 +1,308 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { KEYS, type Value } from 'platejs';
+import { Plate, createPlateEditor, useEditorRef, type PlateEditor } from 'platejs/react';
+import { api, ApiError, type Page } from '../api';
+import { t } from '../i18n';
+import { NigariProvider } from '../collab/provider';
+import { TextSurface } from '../ui/TextSurface';
+import { editorPlugins } from './kit';
+import { Paragraph } from './nodes';
+import { newId } from './ids';
+import { connect, disconnect, emptyValue, seed, yjsPlugin, type CursorData } from './yjs';
+import { isEffectivelyEmpty, readBody, writeBody } from './body';
+import { useSlashMenu } from './SlashMenu';
+import { FloatingToolbar, PhoneBar } from './TextToolbar';
+import { renderLeaf, useRemoteCursors } from './cursors';
+import { useOutsideWrites } from './outside';
+
+// The new editor (spec 033, T034–T038): Plate on the live document nigari's
+// own socket carries, with the slash menu, the text toolbar, other people's
+// cursors and the autosave. Loaded lazily by the page screen, so the page
+// list never downloads it (the editor's own chunk, T040).
+//
+// Its lifecycle is web/'s CollabEditor's (web/src/components/Editor.tsx),
+// which years of bugs shaped: the provider lives in an effect, presence is
+// withdrawn from a hidden tab, the autosave is named by the document's
+// generation, and a replaced document remounts the page. What differs is
+// said where it differs.
+
+export type Peer = { id: string; name: string; avatar: string };
+export type SaveState = 'saved' | 'saving' | 'failed';
+
+export type EditorProps = {
+  page: Page;
+  me: CursorData;
+  canEdit: boolean;
+  /** A phone: the text toolbar is a bar under the page (mockup frame 5). */
+  phone: boolean;
+  /** The document was replaced from outside: the page loads again. */
+  onReset: () => void;
+  /** The other people on the page, one entry per person. */
+  onPeers: (peers: Peer[]) => void;
+  onSaveState: (state: SaveState) => void;
+  /** A save refused for a reason the person should read. */
+  onError: (message: string) => void;
+};
+
+export default function Editor(props: EditorProps) {
+  const { page, me, onReset, onPeers } = props;
+  const [provider, setProvider] = useState<NigariProvider | null>(null);
+  const [ready, setReady] = useState(false);
+  const isNew = useRef(false);
+
+  useEffect(() => {
+    const p = new NigariProvider(
+      page.id,
+      page.docGen ?? null,
+      (fresh) => {
+        isNew.current = fresh;
+        setReady(true);
+      },
+      onReset,
+    );
+
+    // Presence is "looking at this page now": withdrawn while the tab is
+    // hidden, back when it shows. setLocalState, not a field: after null a
+    // field write is a silent no-op (y-protocols). The entry is slate-yjs's
+    // cursor data, so the avatar and the cursor are one record.
+    const applyPresence = () => {
+      if (document.visibilityState === 'hidden') p.awareness.setLocalState(null);
+      else p.awareness.setLocalState({ data: me });
+    };
+    applyPresence();
+
+    // One avatar per person, however many tabs they have open.
+    const pushPeers = () => {
+      const mine = p.awareness.clientID;
+      const seen = new Map<string, Peer>();
+      p.awareness.getStates().forEach((state: Record<string, unknown>, id: number) => {
+        if (id === mine) return;
+        const d = state.data as Partial<CursorData> | undefined;
+        if (d?.id && d.name && d.id !== me.id) seen.set(d.id, { id: d.id, name: d.name, avatar: d.avatar ?? '' });
+      });
+      onPeers([...seen.values()]);
+    };
+    p.awareness.on('change', pushPeers);
+    pushPeers();
+
+    document.addEventListener('visibilitychange', applyPresence);
+    setProvider(p);
+    return () => {
+      document.removeEventListener('visibilitychange', applyPresence);
+      p.awareness.off('change', pushPeers);
+      onPeers([]);
+      setReady(false);
+      p.destroy();
+    };
+    // page.id is constant for this editor: the page screen remounts it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [page.id]);
+
+  if (!provider || !ready) return null;
+  const body = readBody(page.content);
+  return (
+    <Live
+      {...props}
+      provider={provider}
+      seedBlocks={isNew.current && body.shape === 'plate' ? body.blocks : null}
+      hadContent={body.shape === 'plate'}
+    />
+  );
+}
+
+type LiveProps = EditorProps & { provider: NigariProvider; seedBlocks: Value | null; hadContent: boolean };
+
+function Live({ provider, seedBlocks, hadContent, me, canEdit, phone, onSaveState, onError, page }: LiveProps) {
+  const editor = useMemo(() => {
+    const e = createPlateEditor({
+      plugins: [...editorPlugins, yjsPlugin(provider, me)],
+      components: { [KEYS.p]: Paragraph },
+      nodeId: { idCreator: newId },
+      // The value comes from the shared document, not from here.
+      skipInitialization: true,
+    });
+    // A new document is seeded from the stored body; one with nothing
+    // stored gets an empty paragraph, so the caret has a block to be in.
+    // seed() does nothing to a document that already has content.
+    seed(provider, seedBlocks ?? emptyValue(newId()));
+    e.tf.init({ value: null, shouldNormalizeEditor: false });
+    return e;
+    // The provider is the editor's identity: a new one is a new document.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [provider]);
+
+  const [connected, setConnected] = useState(false);
+  useEffect(() => {
+    connect(editor);
+    setConnected(true);
+    return () => {
+      setConnected(false);
+      disconnect(editor);
+    };
+  }, [editor]);
+
+  const persist = useAutosave(editor, provider, page.id, hadContent, canEdit, onSaveState, onError);
+  useOutsideWrites(editor, provider, page.id, canEdit);
+
+  if (!connected) return null;
+  return (
+    // Every change to the value, the person's or a remote one, as web/ does:
+    // either way the stored copy is behind.
+    <Plate editor={editor} readOnly={!canEdit} onValueChange={canEdit ? persist : undefined}>
+      <Content canEdit={canEdit} phone={phone} />
+    </Plate>
+  );
+}
+
+/** Inside Plate: the parts that need the editor's context. */
+function Content({ canEdit, phone }: { canEdit: boolean; phone: boolean }) {
+  const editor = useEditorRef();
+  const slash = useSlashMenu(canEdit);
+  const decorateCursors = useRemoteCursors(editor);
+  // Whether the text has focus, read here because Plate keeps Slate's focus
+  // context inside the editable: the toolbars beside it would always read
+  // slate-react's useFocused() as false, and never open.
+  const [focused, setFocused] = useState(false);
+  // The phone bar has focus while one of its buttons is pressed; it stays.
+  const [barFocused, setBarFocused] = useState(false);
+
+  // The phone bar's "Add a block": a slash where the menu opens, on a new
+  // line unless the caret's block is empty.
+  const addBlock = () => {
+    const entry = editor.api.block();
+    if (entry && !editor.api.isEmpty(entry[0])) {
+      const at = [...entry[1].slice(0, -1), entry[1][entry[1].length - 1] + 1];
+      editor.tf.insertNodes({ type: KEYS.p, id: newId(), children: [{ text: '' }] }, { at, select: true });
+    }
+    editor.tf.insertText('/');
+    editor.tf.focus();
+  };
+
+  return (
+    <>
+      <TextSurface
+        aria-label={t('Page text')}
+        aria-keyshortcuts={canEdit && !phone ? 'Alt+F10' : undefined}
+        placeholder={canEdit ? t('Type / for blocks') : undefined}
+        decorate={decorateCursors as never}
+        renderLeaf={renderLeaf as never}
+        onKeyDown={slash.onKeyDown}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
+        {...slash.editableProps}
+      />
+      {canEdit && slash.menu}
+      {canEdit && !phone && <FloatingToolbar focused={focused} />}
+      {canEdit && phone && (
+        <div
+          className="sticky bottom-0"
+          onFocus={() => setBarFocused(true)}
+          onBlur={(e) => setBarFocused(e.currentTarget.contains(e.relatedTarget))}
+        >
+          <PhoneBar shown={focused || barFocused} onAddBlock={addBlock} />
+        </div>
+      )}
+    </>
+  );
+}
+
+/** The autosave: a copy of the live document into the page's stored body,
+ *  1.5 s after the last change, so search, export, links and the API see the
+ *  current text (web/'s CollabEditor, flush and persist). */
+function useAutosave(
+  editor: PlateEditor,
+  provider: NigariProvider,
+  pageId: string,
+  hadContent: boolean,
+  canEdit: boolean,
+  onSaveState: (s: SaveState) => void,
+  onError: (m: string) => void,
+) {
+  const dirty = useRef(false);
+  const shapeRefused = useRef(false);
+  const timer = useRef<number | undefined>(undefined);
+
+  // 'live': the editor stays, and hears how the save went. 'leaving': it is
+  // going (back to the page list), so nobody hears; a plain request, which
+  // an in-app move does not cancel. 'closing': the tab is going, so the
+  // request must outlive it (keepalive). Keepalive only then: browsers refuse
+  // a keepalive body over 64 KiB, so a long page's last edit was lost on
+  // every move back to the list (found by the review of slice 2).
+  const flush = useCallback(
+    (mode: 'live' | 'leaving' | 'closing') => {
+      const keepalive = mode === 'closing';
+      if (shapeRefused.current || !dirty.current) return;
+      // A copy of a document replaced from outside, with no generation to
+      // name it by, would be written over the new one (#79): dropped.
+      if (provider.replacedDoc && provider.gen === null) {
+        dirty.current = false;
+        return;
+      }
+      const blocks = editor.children as Value;
+      // Never an empty copy over a page that had content (a failed seed).
+      if (hadContent && isEffectivelyEmpty(blocks)) return;
+      dirty.current = false;
+      const gen = provider.gen;
+      const req = api.saveBody(pageId, writeBody(blocks), gen, provider.replacedDoc, keepalive);
+      if (mode !== 'live') {
+        req.catch(() => undefined); // the editor is going: nobody to tell
+        return;
+      }
+      onSaveState('saving');
+      req
+        .then(() => {
+          if (!dirty.current) onSaveState('saved');
+        })
+        .catch((e: unknown) => {
+          const code = e instanceof ApiError ? e.code : '';
+          if (code === 'doc_replaced') {
+            provider.replaced();
+            return;
+          }
+          if (code === 'body_shape_mismatch') {
+            // The instance's pages are in the other shape: no save from here
+            // can land, so say why once and stop.
+            shapeRefused.current = true;
+            onSaveState('failed');
+            onError((e as Error).message);
+            return;
+          }
+          dirty.current = true;
+          if (code === 'doc_catching_up') {
+            // An outside write is arriving (spec 030): save again once it has
+            // (onGen), or now if it arrived while this request was out.
+            if (provider.gen !== null && gen !== null && provider.gen > gen) flush('live');
+            return;
+          }
+          onSaveState('failed');
+        });
+    },
+    [editor, provider, pageId, hadContent, onSaveState, onError],
+  );
+
+  const persist = useCallback(() => {
+    dirty.current = true;
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => flush('live'), 1500);
+  }, [flush]);
+
+  useEffect(() => {
+    if (!canEdit) return;
+    provider.onGen = () => {
+      if (dirty.current) flush('live');
+    };
+    // Closing the tab unmounts nothing, so an edit inside the debounce would
+    // reach the stored body only with the next edit (the collab state has it
+    // already). pagehide is the last moment a keepalive write still goes out.
+    const onHide = () => flush('closing');
+    window.addEventListener('pagehide', onHide);
+    return () => {
+      window.removeEventListener('pagehide', onHide);
+      provider.onGen = null;
+      window.clearTimeout(timer.current);
+      flush('leaving'); // a pending edit goes before this editor unmounts
+    };
+  }, [provider, canEdit, flush]);
+
+  return persist;
+}

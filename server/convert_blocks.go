@@ -309,8 +309,11 @@ func countBlocks(content []byte) int {
 // refused. It returns a sentence for the log, or nil.
 //
 // The reverse (NIGARI_NEXT=1 on an instance not converted) is not refused
-// yet: web-next has no editor before slice 2, and spec 031's own test turns
-// the setting on and off on one instance. It comes with the editor (T034).
+// at the start: spec 031's own test turns the setting on and off on one
+// instance, and the new frontend's page list and sign-in work on either
+// shape. Its page screen refuses instead: a page in BlockNote's shape shows a
+// sentence naming convert-blocks, not an editor (spec 033 T036,
+// docs/decisions.md 2026-12-08).
 func (s *Server) RefuseBlockFormat(nextFrontend bool) error {
 	if s.setting(blockFormatKey, "") == blockFormatConverting {
 		return fmt.Errorf("a convert-blocks run on this instance did not finish (app_settings %s = %s): run nigari convert-blocks again to finish it, then start nigari", blockFormatKey, blockFormatConverting)

@@ -7,6 +7,45 @@ entries are not edited away.
 
 ---
 
+## 2026-12-08 — The new editor binds slate-yjs itself; the reverse start refusal stays off; a quote stays a text block
+
+Spec 033 slice 2 (the editor in web-next/). Three choices the plan and the
+tasks had made differently.
+
+- **slate-yjs directly, not `@platejs/yjs`** (research R6 named the plugin).
+  The plugin imports the Hocuspocus, WebRTC and IndexedDB clients at its top
+  level to offer them as providers, so all three would ship in the editor's
+  chunk for a socket nigari never opens to them (one binary, one server).
+  For a custom provider it does no more than `withYjs`, `withCursors` and
+  `withYHistory`, a seed and a connect: `web-next/src/editor/yjs.ts`. The
+  cursor hooks of `@slate-yjs/react` are not used either: they read
+  slate-react's context, which Plate 53 replaces with its own, and throw.
+  `editor/cursors.tsx` is the same decoration on Plate's editor. Turned
+  down: the plugin, hoping the bundler drops the providers (not measured:
+  what it would keep is a guess, and the code it saves is these few lines),
+  and a fork of the plugin.
+- **`NIGARI_NEXT=1` on an instance not converted still starts.** T034
+  moved the reverse refusal of the entry below to the editor's arrival. It
+  is not built: spec 031's test (`web/tests/next-frontend.mjs`) turns the
+  setting on and off on one instance with a BlockNote welcome page, and its
+  sign-in and shell work on either shape. Instead the page screen refuses:
+  a page still in BlockNote's shape shows a sentence naming
+  `convert-blocks`, not an editor, so nothing is edited in the wrong shape
+  and nothing is saved over it (the server's `body_shape_mismatch` stays
+  behind that). Turned down: refusing the start and converting in the test
+  first, for the reason the entry below gives (FR-006 could no longer be
+  tested); and opening a BlockNote page read-only, which would need the
+  conversion in the browser.
+- **A quote is a text block in the editor, as it is stored.** Plate 53's
+  quote is a container: its normaliser wraps the text in a paragraph, so
+  every converted quote (`blockquote` holding text, BlockNote's shape)
+  would change when touched, and the server's mapping back to BlockNote
+  does not expect a paragraph inside. The editor's quote is a plain
+  element with the same `> ` shortcut. Turned down: changing the stored
+  shape to Plate's container. Converted instances already hold the text
+  form, and a quote with several blocks inside has no BlockNote equivalent
+  until the switch (#1214).
+
 ## 2026-12-08 — Server writes keep untouched blocks as stored; REST converts; a half-done run blocks every start
 
 Changes three points of the entry below, after `/code-review` of slice 1.

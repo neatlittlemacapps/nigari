@@ -9,6 +9,9 @@ import {
 // Thin realtime provider for nigari's relay protocol (see server/collab.go).
 // The server replays the persisted doc, then relays updates. It never
 // interprets CRDT data; compaction happens via {"snapshotRequest":seq}.
+//
+// web-next/src/collab/provider.ts is a copy of this file for the new editor
+// (spec 033). Until the switch (#1214), a fix here is a fix there too.
 
 const FRAME_UPDATE = 0;
 const FRAME_AWARENESS = 1;

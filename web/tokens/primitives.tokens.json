@@ -526,6 +526,13 @@
     }
   },
   "space": {
+    "0": {
+      "$description": "No space: a sticky bar's edge, a reset margin. A step of the scale so a layout never needs a literal 0 (spec 033, the page screen's phone bar).",
+      "$value": {
+        "value": 0,
+        "unit": "px"
+      }
+    },
     "50": {
       "$value": {
         "value": 2,

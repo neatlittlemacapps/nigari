@@ -1,5 +1,6 @@
-import { forwardRef, type ComponentPropsWithoutRef } from 'react';
+import { forwardRef, type ComponentPropsWithoutRef, type ReactNode } from 'react';
 import { Button as BaseButton } from '@base-ui/react/button';
+import { Toolbar as BaseToolbar } from '@base-ui/react/toolbar';
 import { cva } from 'class-variance-authority';
 
 // The button of the new interface (spec 032), from shadcn's Base UI button,
@@ -14,6 +15,13 @@ import { cva } from 'class-variance-authority';
 // and type from the `button` tokens, colours from spec 019's roles.
 // Behaviour is Base UI's: a disabled button ignores clicks and carries
 // data-disabled, which the look reads.
+//
+// The one button (owner, 2026-12-08: "one button with a couple of
+// properties"). Slice 2 of spec 033 had grown three: this one, an IconButton
+// and a ToolbarButton, each with its own sizes and hover. They are this one
+// now: `icon` and `label` make an icon button, `pressed` an on/off command,
+// `inToolbar` one of a Toolbar's buttons, `keepFocus` a button the editor
+// presses without losing its selection.
 
 /** high: filled, the one main action of a screen. medium: an outline, the
  *  default. low: a background on hover only. */
@@ -21,9 +29,10 @@ export type ButtonEmphasis = 'high' | 'medium' | 'low';
 /** neutral: most buttons. primary: the accent. destructive: deletes or removes
  *  something that cannot simply be undone. */
 export type ButtonTone = 'neutral' | 'primary' | 'destructive';
-/** md lines up with inputs (control.height); sm for toolbars and dense rows.
- *  Both are larger than the 24 px a pointer target needs at least. */
-export type ButtonSize = 'sm' | 'md';
+/** md lines up with inputs (control.height); sm for toolbars and dense rows;
+ *  xs for an icon inside a line of text (a toggle's arrow); touch for a
+ *  finger (the phone's text toolbar). */
+export type ButtonSize = 'xs' | 'sm' | 'md' | 'touch';
 
 // Colours are set once per emphasis and tone, never as a default that a
 // variant overrides: with no tailwind-merge, two classes for one property both
@@ -45,11 +54,26 @@ const look = cva(
       emphasis: { high: '', medium: '', low: '' },
       tone: { neutral: '', primary: '', destructive: '' },
       size: {
-        sm: 'h-button-height-sm px-button-padding-x-sm text-button-sm',
-        md: 'h-button-height-md px-button-padding-x-md text-button-md',
+        xs: 'h-button-height-xs text-button-xs',
+        sm: 'h-button-height-sm text-button-sm',
+        md: 'h-button-height-md text-button-md',
+        touch: 'h-button-height-touch text-button-touch',
       },
+      iconOnly: { true: '', false: '' },
     },
     compoundVariants: [
+      // With a label: the size's padding. An icon alone: a square, as wide as
+      // it is high, with no padding (Tailwind's reset gives a button none).
+      // Each set once: two padding classes would leave the choice to
+      // Tailwind's order (check-ui.mjs refuses the pair).
+      { iconOnly: false, size: 'xs', class: 'px-button-padding-x-xs' },
+      { iconOnly: false, size: 'sm', class: 'px-button-padding-x-sm' },
+      { iconOnly: false, size: 'md', class: 'px-button-padding-x-md' },
+      { iconOnly: false, size: 'touch', class: 'px-button-padding-x-touch' },
+      { iconOnly: true, size: 'xs', class: 'w-button-height-xs' },
+      { iconOnly: true, size: 'sm', class: 'w-button-height-sm' },
+      { iconOnly: true, size: 'md', class: 'w-button-height-md' },
+      { iconOnly: true, size: 'touch', class: 'w-button-height-touch' },
       // High: filled. Neutral is the ink pill, the loudest thing on a page of
       // ink on paper.
       {
@@ -79,7 +103,9 @@ const look = cva(
       {
         emphasis: 'low',
         tone: 'neutral',
-        class: 'border-transparent bg-transparent text-text-default hover:not-data-disabled:bg-hover active:not-data-disabled:bg-active',
+        // aria-pressed: an on/off command that is on (bold, in a toolbar).
+        class:
+          'border-transparent bg-transparent text-text-default hover:not-data-disabled:bg-hover active:not-data-disabled:bg-active aria-pressed:bg-active',
       },
       // The tinted tones of medium and low: their own colour at rest, a wash of
       // it on hover with the text one step further (the hover role), the pair
@@ -104,17 +130,56 @@ const look = cva(
   },
 );
 
-export type ButtonProps = Omit<ComponentPropsWithoutRef<typeof BaseButton>, 'className' | 'style' | 'render'> & {
+type Common = Omit<ComponentPropsWithoutRef<typeof BaseButton>, 'className' | 'style' | 'render' | 'children'> & {
   emphasis?: ButtonEmphasis;
   tone?: ButtonTone;
   size?: ButtonSize;
+  /** Shown before the label, or alone (then `label` names it). */
+  icon?: ReactNode;
+  /** An on/off command: read out as pressed or not, and drawn on when on.
+   *  Leave it undefined for a plain button. */
+  pressed?: boolean;
+  /** One of a Toolbar's buttons: Base UI moves between them with the arrow
+   *  keys, so the toolbar is one Tab stop. */
+  inToolbar?: boolean;
+  /** A press keeps focus where it was: the editor's toolbars and blocks act
+   *  on the selection, which a button taking focus would lose. */
+  keepFocus?: boolean;
 };
 
+/** With children, the label is what it shows. Without, it is an icon button:
+ *  `icon` is required, and `label`, already translated, is read out and shown
+ *  as the tooltip (an icon alone has no name). */
+export type ButtonProps = Common & ({ children: ReactNode; label?: never } | { children?: undefined; icon: ReactNode; label: string });
+
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
-  { emphasis = 'medium', tone = 'neutral', size = 'md', type = 'button', ...rest },
+  { emphasis = 'medium', tone = 'neutral', size = 'md', icon, label, pressed, inToolbar, keepFocus, children, type = 'button', onMouseDown, ...rest },
   ref,
 ) {
+  const iconOnly = label !== undefined && (children === undefined || children === null || children === false);
+  const Root = inToolbar ? BaseToolbar.Button : BaseButton;
   // The caller's props first, the look last: a className slipped past the type
   // (a spread from a trigger) cannot replace it.
-  return <BaseButton ref={ref} type={type} {...rest} className={look({ emphasis, tone, size })} />;
+  return (
+    <Root
+      ref={ref}
+      type={type}
+      {...rest}
+      aria-label={iconOnly ? label : undefined}
+      title={iconOnly ? label : undefined}
+      aria-pressed={pressed}
+      onMouseDown={(e) => {
+        if (keepFocus) e.preventDefault();
+        onMouseDown?.(e);
+      }}
+      className={look({ emphasis, tone, size, iconOnly })}
+    >
+      {icon && (
+        <span aria-hidden="true" className="flex">
+          {icon}
+        </span>
+      )}
+      {children}
+    </Root>
+  );
 });

@@ -1,0 +1,93 @@
+// Checks the editor's decisions that need no browser (spec 033, slice 2):
+// how a stored body is read (src/editor/body.ts) and when the slash menu
+// opens (src/editor/slash.ts), and which addresses a link may have
+// (src/editor/href.ts): a stored `javascript:` link runs when clicked.
+//
+//   node scripts/check-editor.mjs
+//
+// Both are quiet when wrong. A body read as empty opens a page with nothing
+// in it, and the autosave then stores that over the page; a BlockNote body
+// read as the new shape would be edited and refused. And a slash menu that
+// opens inside a web address, or stays open after a space, takes the Enter
+// meant for the text.
+
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const out = [];
+const check = (name, got, want) => {
+  const [g, w] = [JSON.stringify(got), JSON.stringify(want)];
+  out.push({ name, got: g, want: w, ok: g === w });
+};
+
+const tmp = mkdtempSync(join(tmpdir(), 'nigari-next-editor-'));
+async function load(file) {
+  const bundle = join(tmp, file.replace(/\W/g, '_') + '.mjs');
+  execFileSync(join(root, 'node_modules/esbuild/bin/esbuild'), [join(root, file), '--bundle', '--format=esm', '--outfile=' + bundle], {
+    stdio: ['ignore', 'ignore', 'pipe'],
+  });
+  return import(bundle);
+}
+
+try {
+  const { readBody, writeBody, isEffectivelyEmpty } = await load('src/editor/body.ts');
+  const { slashQuery } = await load('src/editor/slash.ts');
+  const { safeHref, storedHref } = await load('src/editor/href.ts');
+
+  // ---- body.ts
+  const blocks = [{ type: 'p', id: 'a', children: [{ text: 'Hello' }] }];
+  check('the new shape is read with its blocks', readBody({ format: 'plate', blocks }), { shape: 'plate', blocks });
+  check('BlockNote\'s array is its own shape, never edited', readBody([{ id: 'b', type: 'paragraph', content: [] }]).shape, 'blocknote');
+  check('an empty array is an empty page', readBody([]).shape, 'empty');
+  check('the new shape with no blocks is an empty page', readBody({ format: 'plate', blocks: [] }).shape, 'empty');
+  check('nothing stored is an empty page', readBody(null).shape, 'empty');
+  check('another format is not read as the new shape', readBody({ format: 'other', blocks }).shape, 'empty');
+  check('what the autosave sends', writeBody(blocks), { format: 'plate', blocks });
+
+  check('one empty paragraph is empty', isEffectivelyEmpty([{ type: 'p', children: [{ text: '' }] }]), true);
+  check('no blocks are empty', isEffectivelyEmpty([]), true);
+  check('spaces are something, as in web/', isEffectivelyEmpty([{ type: 'p', children: [{ text: '  ' }] }]), false);
+  check('two empty paragraphs are something: a page emptied by hand', isEffectivelyEmpty([{ type: 'p', children: [{ text: '' }] }, { type: 'p', children: [{ text: '' }] }]), false);
+  check('an empty to-do is something', isEffectivelyEmpty([{ type: 'p', listStyleType: 'todo', children: [{ text: '' }] }]), false);
+  check('text is not empty', isEffectivelyEmpty(blocks), false);
+  check('text deep in a block is not empty', isEffectivelyEmpty([{ type: 'table', children: [{ type: 'tr', children: [{ type: 'td', children: [{ type: 'p', children: [{ text: 'x' }] }] }] }] }]), false);
+  check('a divider is something', isEffectivelyEmpty([{ type: 'hr', children: [{ text: '' }] }]), false);
+  check('an image without text is something', isEffectivelyEmpty([{ type: 'img', url: 'https://a.test/x.png', children: [{ text: '' }] }]), false);
+
+  // ---- slash.ts
+  check('a slash at the start of a block opens the menu', slashQuery('/'), '');
+  check('the letters after it filter', slashQuery('/head'), 'head');
+  check('after a space it opens too', slashQuery('Some text /todo'), 'todo');
+  check('any language\'s letters', slashQuery('/Überschrift'), 'Überschrift');
+  check('a slash inside a word does not open it', slashQuery('and/or'), null);
+  check('nor inside a web address', slashQuery('see https://example.org/'), null);
+  check('a space after the query closes it', slashQuery('/head '), null);
+  check('a second slash closes it', slashQuery('/a/b'), null);
+  check('no slash, no menu', slashQuery('plain text'), null);
+
+  // ---- href.ts
+  check('a web page is a link', safeHref(' https://example.org/a '), 'https://example.org/a');
+  check('a bare domain gets https', safeHref('example.org'), 'https://example.org');
+  check('a path on this instance is a link', safeHref('/p/abc'), '/p/abc');
+  check('mail is a link', safeHref('mailto:a@example.org'), 'mailto:a@example.org');
+  check('javascript: is refused', safeHref('javascript:alert(1)'), null);
+  check('a protocol-relative address is refused', safeHref('//evil.example/x'), null);
+  check('a stored javascript: link is drawn without href', storedHref('JavaScript:alert(1)'), undefined);
+  check('a stored //host link is drawn without href', storedHref('//evil.example'), undefined);
+  check('a stored web link is drawn', storedHref('https://example.org'), 'https://example.org');
+  check('a stored non-string is drawn without href', storedHref(42), undefined);
+} finally {
+  rmSync(tmp, { recursive: true, force: true });
+}
+
+const failed = out.filter((c) => !c.ok);
+for (const c of failed) console.error(`  FAIL ${c.name}: got ${c.got}, want ${c.want}`);
+if (failed.length) {
+  console.error(`check-editor: ${failed.length} of ${out.length} failed`);
+  process.exit(1);
+}
+console.log(`  check-editor: ${out.length} cases (stored body, slash menu, link addresses)`);
