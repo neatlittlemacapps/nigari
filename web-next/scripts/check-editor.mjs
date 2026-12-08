@@ -95,6 +95,16 @@ try {
   check("a page icon's hex is drawn in the text colour", parseSymbol('lucide:Rocket:#e03131'), { kind: 'icon', name: 'Rocket' });
   check('an emoji', parseSymbol('🔥'), { kind: 'emoji', emoji: '🔥' });
   check('nothing', parseSymbol(''), { kind: 'none' });
+  check("an uploaded page icon is no text to show", parseSymbol('/files/a.png'), { kind: 'none' });
+  // The table of contents (T047): every heading, nested ones too, in order.
+  const { tocEntries } = await load('src/editor/blocks/toc.ts');
+  check('headings in order, nested ones included', tocEntries([
+    { type: 'h1', id: 'a', children: [{ text: 'Goals' }] },
+    { type: 'toggle', id: 't', children: [{ text: 'x' }] },
+    { type: 'column_group', id: 'g', children: [{ type: 'column', children: [{ type: 'h3', id: 'c', children: [{ text: 'In a ' }, { text: 'column', bold: true }] }] }] },
+    { type: 'h2', id: 'b', children: [{ text: '  Ship  ' }] },
+  ]), [{ id: 'a', level: 1, text: 'Goals' }, { id: 'c', level: 3, text: 'In a column' }, { id: 'b', level: 2, text: 'Ship' }]);
+  check('a heading without an id is left out (nothing to scroll to)', tocEntries([{ type: 'h1', children: [{ text: 'x' }] }]), []);
   check('an icon reference is written with its hue', iconRef('Info', 'blue'), 'lucide:Info:blue');
   check('and without one', iconRef('Info'), 'lucide:Info');
 } finally {

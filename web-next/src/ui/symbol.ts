@@ -15,6 +15,9 @@ export type ParsedSymbol = { kind: 'emoji'; emoji: string } | { kind: 'icon'; na
  *  that is not a token. */
 export function parseSymbol(raw: unknown): ParsedSymbol {
   if (typeof raw !== 'string' || raw === '') return { kind: 'none' };
+  // A page icon can also be an uploaded picture or an MDI icon (web/src/
+  // pageIcon.tsx); neither is drawn here yet, and neither is text to show.
+  if (/^(\/|https?:|data:|mdi:)/.test(raw)) return { kind: 'none' };
   if (raw.startsWith('lucide:')) {
     const [, name, colour] = raw.split(':');
     return name ? { kind: 'icon', name, hue: isHue(colour) ? colour : undefined } : { kind: 'none' };

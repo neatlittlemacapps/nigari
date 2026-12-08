@@ -29,6 +29,10 @@ export type PageMeta = {
   type: 'doc' | 'collection';
   workspaceId: string;
   isTemplate: boolean;
+  /** The page it sits under; empty at the top of a workspace. */
+  parentId?: string;
+  /** Its place among its siblings. */
+  position?: number;
 };
 
 /** A page with its body. On a converted instance the body is the new

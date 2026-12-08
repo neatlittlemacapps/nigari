@@ -5,6 +5,7 @@ import { api, ApiError, type Page } from '../api';
 import { t } from '../i18n';
 import { NigariProvider } from '../collab/provider';
 import { TextSurface } from '../ui/TextSurface';
+import { PageInfoProvider } from './blocks/pageContext';
 import { editorPlugins } from './kit';
 import { Paragraph } from './nodes';
 import { newId } from './ids';
@@ -149,7 +150,9 @@ function Live({ provider, seedBlocks, hadContent, me, canEdit, phone, onSaveStat
     // Every change to the value, the person's or a remote one, as web/ does:
     // either way the stored copy is behind.
     <Plate editor={editor} readOnly={!canEdit} onValueChange={canEdit ? persist : undefined}>
-      <Content canEdit={canEdit} phone={phone} />
+      <PageInfoProvider pageId={page.id}>
+        <Content canEdit={canEdit} phone={phone} />
+      </PageInfoProvider>
     </Plate>
   );
 }

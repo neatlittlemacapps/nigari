@@ -27,6 +27,8 @@ export type BlockKind =
   | 'callout'
   | 'code'
   | 'table'
+  | 'toc'
+  | 'subpages'
   | 'hr'
   | 'img'
   | 'video'
@@ -51,6 +53,8 @@ const TEXT: Entry[] = [
 const LAYOUT: Entry[] = [
   { kind: 'table', label: () => t('Table'), icon: <I.TableIcon />, words: 'table grid' },
   { kind: 'hr', label: () => t('Divider'), icon: <I.DividerIcon />, hint: '---', words: 'divider line separator hr' },
+  { kind: 'toc', label: () => t('Table of contents'), icon: <I.TocIcon />, words: 'toc contents outline headings' },
+  { kind: 'subpages', label: () => t('Sub-pages'), icon: <I.SubpagesIcon />, words: 'subpages sub-pages children pages' },
 ];
 const MEDIA: Entry[] = [
   { kind: 'img', label: () => t('Image'), icon: <I.ImageIcon />, words: 'image picture photo img' },
@@ -82,7 +86,8 @@ export function blockOrder(groups: OptionGroup[]): string[] {
 }
 
 const LIST_STYLE: Partial<Record<BlockKind, string>> = { bullets: 'disc', numbers: 'decimal', todo: 'todo' };
-const VOID: Partial<Record<BlockKind, string>> = { hr: KEYS.hr, img: KEYS.img, video: KEYS.video, audio: KEYS.audio, file: KEYS.file };
+const VOID: Partial<Record<BlockKind, string>> = { toc: 'toc', subpages: 'subpages', hr: KEYS.hr, img: KEYS.img, video: KEYS.video, audio: KEYS.audio, file: KEYS.file };
+const MEDIA_TYPES = new Set<string>([KEYS.img, KEYS.video, KEYS.audio, KEYS.file]);
 const TEXT_TYPE: Partial<Record<BlockKind, string>> = { p: KEYS.p, h1: 'h1', h2: 'h2', h3: 'h3', quote: KEYS.blockquote, toggle: KEYS.toggle, callout: 'callout' };
 
 /** Makes the block at the selection a block of `kind`, or adds one after it
@@ -136,7 +141,7 @@ export function makeBlock(editor: SlateEditor, kind: BlockKind) {
   if (empty) editor.tf.removeNodes({ at: path });
   editor.tf.insertNodes(
     [
-      { type, id: newId(), ...(type === KEYS.hr ? {} : { url: '' }), children: [{ text: '' }] },
+      { type, id: newId(), ...(MEDIA_TYPES.has(type) ? { url: '' } : {}), children: [{ text: '' }] },
       // A text block after it, so the person can type on.
       { type: KEYS.p, id: newId(), children: [{ text: '' }] },
     ],

@@ -30,6 +30,8 @@ import { CodeBlockPlugin, CodeLinePlugin } from '@platejs/code-block/react';
 import { CodeBlockRules } from '@platejs/code-block';
 import * as N from './nodes';
 import { Callout } from './blocks/Callout';
+import { Toc } from './blocks/Toc';
+import { Subpages } from './blocks/Subpages';
 
 // The default blocks of the new editor (spec 033, T034; data-model.md names
 // each type and its fields), each drawn by nodes.tsx, with the Markdown
@@ -104,6 +106,9 @@ export const editorPlugins = [
   // A callout holds text, as web/'s does (server/blockshape.go: callout is a
   // text type).
   createPlatePlugin({ key: 'callout', node: { isElement: true, component: Callout } }),
+  // The rest hold no text: void blocks, as server/blockshape.go has them.
+  createPlatePlugin({ key: 'toc', node: { isElement: true, isVoid: true, component: Toc } }),
+  createPlatePlugin({ key: 'subpages', node: { isElement: true, isVoid: true, component: Subpages } }),
   LeaveOnShiftTab,
 
   TablePlugin.withComponent(N.Table),
