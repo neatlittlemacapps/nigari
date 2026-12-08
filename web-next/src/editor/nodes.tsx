@@ -291,6 +291,7 @@ export function Toggle({ attributes, children, element }: El) {
           label={open ? t('Close the toggle') : t('Open the toggle')}
           aria-expanded={open}
           onClick={() => buttonProps.onClick({ preventDefault() {} } as never)}
+          onMouseDown={buttonProps.onMouseDown}
         />
       </span>
       {children}
