@@ -50,6 +50,7 @@ export function PageScreen({ id, me }: { id: string; me: User }) {
   const onReset = useCallback(() => setNonce((n) => n + 1), []);
   const shape = page ? readBody(page.content).shape : null;
 
+  const people = [{ key: me.id, name: me.name || me.email, picture: me.avatar }, ...peers.map((p) => ({ key: p.id, name: p.name, picture: p.avatar }))];
   const saveLabel = save === 'saving' ? t('Saving…') : save === 'failed' ? t('Not saved') : t('Saved');
   return (
     <>
@@ -70,8 +71,9 @@ export function PageScreen({ id, me }: { id: string; me: User }) {
             </span>
           )}
           <AvatarStack
-            label={t('People on this page')}
-            people={[{ key: me.id, name: me.name || me.email, picture: me.avatar }, ...peers.map((p) => ({ key: p.id, name: p.name, picture: p.avatar }))]}
+            // Read out with the names: the stack is one image to a screen reader.
+            label={t('On this page: {names}', { names: people.map((p) => p.name).join(', ') })}
+            people={people}
           />
         </div>
       </header>

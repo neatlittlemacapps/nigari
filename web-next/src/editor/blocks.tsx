@@ -60,9 +60,12 @@ const MEDIA: Entry[] = [
 /** The menu's groups for what has been typed after the slash. */
 export function blockGroups(query: string): OptionGroup[] {
   const q = query.trim().toLowerCase();
+  // A word of the label or of the extra words starts with what was typed:
+  // "ordered" finds the numbered list, not "unordered" in the bulleted one.
+  const starts = (text: string) => text.toLowerCase().split(/[\s-]+/).some((w) => w.startsWith(q));
   const pick = (entries: Entry[]) =>
     entries
-      .filter((e) => !q || e.label().toLowerCase().includes(q) || e.words.includes(q))
+      .filter((e) => !q || starts(e.label()) || starts(e.words))
       .map((e) => ({ key: e.kind, label: e.label(), icon: e.icon, hint: e.hint }));
   return [
     { label: t('Text'), options: pick(TEXT) },
@@ -89,9 +92,17 @@ export function makeBlock(editor: SlateEditor, kind: BlockKind) {
 
   const style = LIST_STYLE[kind];
   if (style) {
+    // Set on this block alone. Plate's toggleList restyles the block's
+    // whole list when it is already in one, so a bullet item turned into a
+    // to-do from the menu turned every bullet above it too. The list plugin
+    // numbers the block (listStart) itself.
     if (node.type !== KEYS.p) editor.tf.setNodes({ type: KEYS.p }, { at: path });
-    // toggleList takes the list off when the block already has this style.
-    if (node.listStyleType !== style) toggleList(editor, { listStyleType: style });
+    if (!node.listStyleType) {
+      toggleList(editor, { listStyleType: style });
+    } else if (node.listStyleType !== style) {
+      editor.tf.setNodes({ listStyleType: style, ...(style === 'todo' ? { checked: false } : {}) }, { at: path });
+      if (style !== 'todo') editor.tf.unsetNodes('checked', { at: path });
+    }
     return;
   }
 

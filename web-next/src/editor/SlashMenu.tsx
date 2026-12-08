@@ -62,9 +62,14 @@ export function useSlashMenu(enabled: boolean) {
 
   const pick = (kind: string) => {
     if (query === null) return;
-    // Take "/query" out of the text first, then make the block.
-    editor.tf.deleteBackward('character');
-    for (let i = 0; i < query.length; i++) editor.tf.deleteBackward('character');
+    // Take "/query" out of the text first, then make the block. As a range
+    // in the caret's text, not as so many backspaces: a backspace at the
+    // start of a block joins it to the one before.
+    const sel = editor.selection;
+    if (!sel) return;
+    const length = query.length + 1;
+    if (sel.anchor.offset < length) return;
+    editor.tf.delete({ at: { anchor: { path: sel.anchor.path, offset: sel.anchor.offset - length }, focus: sel.anchor } });
     makeBlock(editor, kind as BlockKind);
     setActive(null);
     editor.tf.focus();

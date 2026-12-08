@@ -41,8 +41,11 @@ export default defineConfig({
     proxy: {
       // xfwd: see web/vite.config.ts (the server's cross-origin check).
       '/api': { target: backend, changeOrigin: true, xfwd: true },
-      // The editor's live document (spec 033): nigari's own socket.
-      '/collab': { target: backend, changeOrigin: true, xfwd: true, ws: true },
+      // The editor's live document (spec 033): nigari's own socket, proxied
+      // as web/vite.config.ts does it. With changeOrigin the server's origin
+      // check sees the page's origin against the backend's host and refuses
+      // the socket (403).
+      '/collab': { target: backend, ws: true },
     },
   },
 });

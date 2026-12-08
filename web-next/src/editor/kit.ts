@@ -1,6 +1,6 @@
-import { KEYS } from 'platejs';
+import { KEYS, createRuleFactory } from 'platejs';
+import { createPlatePlugin } from 'platejs/react';
 import {
-  BlockquotePlugin,
   BoldPlugin,
   CodePlugin,
   H1Plugin,
@@ -12,7 +12,6 @@ import {
   UnderlinePlugin,
 } from '@platejs/basic-nodes/react';
 import {
-  BlockquoteRules,
   BoldRules,
   CodeRules,
   HeadingRules,
@@ -38,6 +37,25 @@ import * as N from './nodes';
 // `td`/`th`, `img`/`video`/`audio`/`file`, `hr`, `toggle`, `a`, and the list
 // fields `listStyleType`/`indent` on a block.
 
+/** A quote is a text block, as the stored shape has it (server/blockshape.go:
+ *  `blockquote` holding text, BlockNote's quote). Plate 53's own quote is a
+ *  container: its normaliser wraps the text in a paragraph, which would
+ *  change every converted quote the moment it was touched, and the slash
+ *  menu's next block went inside it. So the quote is a plain element here,
+ *  with the same "> " shortcut turning the block into a quote. */
+const QuotePlugin = createPlatePlugin({
+  key: KEYS.blockquote,
+  node: { isElement: true, component: N.Blockquote },
+  inputRules: [
+    createRuleFactory({
+      type: 'blockStart',
+      trigger: ' ',
+      enabled: ({ editor }) => !editor.api.some({ match: { type: [editor.getType(KEYS.codeBlock)] } }),
+      match: '>',
+    })(),
+  ],
+});
+
 /** Which blocks can be in a list or indented: the text blocks. */
 const TEXT_BLOCKS = [KEYS.p, 'h1', 'h2', 'h3', KEYS.blockquote, KEYS.codeBlock, KEYS.toggle];
 
@@ -47,7 +65,7 @@ export const editorPlugins = [
   H1Plugin.configure({ inputRules: [HeadingRules.markdown()] }).withComponent(N.H1),
   H2Plugin.withComponent(N.H2),
   H3Plugin.withComponent(N.H3),
-  BlockquotePlugin.configure({ inputRules: [BlockquoteRules.markdown()] }).withComponent(N.Blockquote),
+  QuotePlugin,
   HorizontalRulePlugin.configure({ inputRules: [HorizontalRuleRules.markdown()] }).withComponent(N.Divider),
   CodeBlockPlugin.configure({ inputRules: [CodeBlockRules.markdown({ on: 'match' })] }).withComponent(N.CodeBlock),
   CodeLinePlugin.withComponent(N.CodeLine),
@@ -56,7 +74,9 @@ export const editorPlugins = [
   IndentPlugin.configure({ inject: { targetPlugins: TEXT_BLOCKS } }),
   ListPlugin.configure({
     inject: { targetPlugins: TEXT_BLOCKS },
-    render: { belowNodes: N.ListWrapper },
+    // Drawn outside the block (nodes.tsx ListWrapper); Plate's own marker,
+    // drawn inside it with inline styles, is switched off.
+    render: { aboveNodes: N.ListWrapper, belowNodes: () => undefined },
     inputRules: [BulletedListRules.markdown(), OrderedListRules.markdown(), TaskListRules.markdown()],
   }),
   TogglePlugin.withComponent(N.Toggle),

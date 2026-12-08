@@ -7,7 +7,8 @@ import type { Value } from 'platejs';
 // (nothing stored yet, an unreadable body) is an empty page, as the server
 // reads it.
 //
-// Kept apart from the editor so check-body.mjs can test it without a browser.
+// Kept apart from the editor so scripts/check-editor.mjs can test it without
+// a browser.
 
 export type Body = { shape: 'plate'; blocks: Value } | { shape: 'blocknote' } | { shape: 'empty' };
 

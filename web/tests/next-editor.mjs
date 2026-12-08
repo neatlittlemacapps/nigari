@@ -1,0 +1,303 @@
+import assert from 'node:assert/strict';
+import { spawn, spawnSync } from 'node:child_process';
+import { once } from 'node:events';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { createServer } from 'node:net';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { chromium } from 'playwright';
+import { eventually } from './fixture.mjs';
+
+// Spec 033 slice 2: the new frontend's editor (web-next/, NIGARI_NEXT=1) on a
+// converted instance.
+// T041: two browsers typing into one page end with the same text within a
+// second (SC-006); a reload keeps it; typing while offline reaches the other
+// browser once the connection is back; a reader sees the page and cannot
+// type; every default block can be made from the slash menu.
+// T042: a tab holding an old generation does not write it over an outside
+// write (spec 030's guard, on the new provider): the page shows the new
+// text and the stored body keeps it.
+//
+// Its own fixture, as next-frontend.mjs has: the instance is set up, stopped,
+// converted with `nigari convert-blocks`, and started again with the setting.
+// Needs web-next/dist built (make build).
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
+const temp = await mkdtemp(join(tmpdir(), 'nigari-next-editor-'));
+const data = join(temp, 'data');
+const owner = { name: 'Ann Writer', email: 'ann@example.test', password: 'next-editor-test-1' };
+const reader = { name: 'Rae Reader', email: 'rae@example.test', password: 'next-editor-test-2' };
+let server;
+let browser;
+
+async function freePort() {
+  const listener = createServer();
+  listener.listen(0, '127.0.0.1');
+  await once(listener, 'listening');
+  const port = listener.address().port;
+  await new Promise((done) => listener.close(done));
+  return port;
+}
+
+const cleanEnv = () => Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('NIGARI_')));
+
+async function start(binary, port, next) {
+  const proc = spawn(binary, [], {
+    env: { ...cleanEnv(), NIGARI_DATA: data, NIGARI_ADDR: `127.0.0.1:${port}`, ...(next ? { NIGARI_NEXT: '1' } : {}) },
+    stdio: 'ignore',
+  });
+  await eventually(async () => {
+    if (proc.exitCode !== null) throw new Error('Test server exited before becoming ready');
+    try { return (await fetch(`http://127.0.0.1:${port}/api/health`)).ok; } catch { return false; }
+  });
+  return proc;
+}
+
+async function stop(proc) {
+  if (!proc || proc.exitCode !== null) return;
+  const exited = once(proc, 'exit');
+  proc.kill('SIGTERM');
+  const timer = setTimeout(() => proc.kill('SIGKILL'), 2000);
+  await exited;
+  clearTimeout(timer);
+}
+
+// A paragraph of the new shape, as the server stores it.
+const para = (id, text) => ({ type: 'p', id, children: [{ text }] });
+
+async function signIn(context, base, who) {
+  const page = await context.newPage();
+  await page.goto(base);
+  await page.getByLabel('Email').fill(who.email);
+  await page.getByLabel('Password').fill(who.password);
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.getByRole('heading', { name: 'Pages' }).waitFor();
+  return page;
+}
+
+// By its label: Slate gives the text the textbox role only where it can be
+// edited, and a reader's is not.
+const editorOf = (page) => page.getByLabel('Page text', { exact: true });
+// The page's text as it is read: without other people's caret labels, which
+// are drawn inside the text but hidden from reading (ui/RemoteCursor.tsx),
+// and without the zero-width characters Slate and the caret keep there.
+const textOf = (page) =>
+  editorOf(page).evaluate((el) => {
+    const copy = el.cloneNode(true);
+    copy.querySelectorAll('[aria-hidden="true"]').forEach((n) => n.remove());
+    document.body.append(copy);
+    const text = copy.innerText;
+    copy.remove();
+    return text.replace(/[\uFEFF\u2060]/g, '');
+  });
+
+/** Puts the caret at the very end of the page's text. */
+async function toEnd(page) {
+  // Focused, not clicked: the middle of the page can be a media block's
+  // link field, which would take the typing.
+  await editorOf(page).focus();
+  await page.keyboard.press('Control+End');
+}
+
+try {
+  const binary = join(temp, process.platform === 'win32' ? 'nigari.exe' : 'nigari');
+  const build = spawnSync(process.env.GO_BINARY || 'go', ['build', '-o', binary, '.'], { cwd: root, encoding: 'utf8' });
+  assert.equal(build.status, 0, build.stderr || String(build.error || 'Build failed'));
+  const port = await freePort();
+  const base = `http://127.0.0.1:${port}`;
+
+  // Set up on the current frontend, then convert the stopped instance.
+  server = await start(binary, port, false);
+  const setup = await fetch(`${base}/api/setup`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Origin: base },
+    body: JSON.stringify(owner),
+  });
+  assert(setup.ok, `setup: HTTP ${setup.status}`);
+  await stop(server);
+  const convert = spawnSync(binary, ['convert-blocks'], { env: { ...cleanEnv(), NIGARI_DATA: data }, encoding: 'utf8' });
+  assert.equal(convert.status, 0, convert.stderr || convert.stdout);
+  server = await start(binary, port, true);
+
+  browser = await chromium.launch({ headless: true, ...(process.env.PLAYWRIGHT_CHANNEL ? { channel: process.env.PLAYWRIGHT_CHANNEL } : {}) });
+  const newContext = () => browser.newContext({ viewport: { width: 1200, height: 900 }, locale: 'en-US' });
+  const ctxA = await newContext();
+  const ctxB = await newContext();
+  const pageA = await signIn(ctxA, base, owner);
+  const pageB = await signIn(ctxB, base, owner);
+  const api = async (method, path, body) => {
+    const res = await ctxA.request.fetch(base + path, { method, data: body, headers: { Origin: base } });
+    assert(res.ok(), `${method} ${path}: HTTP ${res.status()} ${await res.text()}`);
+    return res.json();
+  };
+  const workspace = (await api('GET', '/api/workspaces'))[0];
+  await api('POST', '/api/users', { ...reader, workspaces: [{ id: workspace.id, role: 'viewer' }] });
+
+  // A page with a body in the new shape. POST /api/pages makes an empty
+  // page; the body is a content write after it.
+  async function makePage(title, blocks) {
+    const page = await api('POST', '/api/pages', { title, workspaceId: workspace.id });
+    if (blocks) await api('PATCH', `/api/pages/${page.id}`, { content: { format: 'plate', blocks } });
+    return page;
+  }
+  const stored = async (id) => (await api('GET', `/api/pages/${id}`)).content;
+
+  const doc = await makePage('Written together', [para('a1', 'First line from the server.')]);
+
+  // --- The page list opens the page; the stored body is the editor's text.
+  await pageA.reload();
+  await pageA.getByRole('link', { name: /Written together/ }).click();
+  await editorOf(pageA).waitFor();
+  await eventually(async () => (await textOf(pageA)).includes('First line from the server.'));
+  await pageB.goto(`${base}/p/${doc.id}`);
+  await editorOf(pageB).waitFor();
+  await eventually(async () => (await textOf(pageB)).includes('First line from the server.'));
+
+  // --- Two browsers type at once; both end with the same text within 1 s.
+  await toEnd(pageA);
+  await pageA.keyboard.press('Enter');
+  await toEnd(pageB);
+  await pageB.keyboard.press('Enter');
+  await Promise.all([
+    pageA.keyboard.type('Alpha typed in the first browser', { delay: 15 }),
+    pageB.keyboard.type('Beta typed in the second browser', { delay: 15 }),
+  ]);
+  const typed = Date.now();
+  await eventually(async () => {
+    const [a, b] = [await textOf(pageA), await textOf(pageB)];
+    return a === b && a.includes('Alpha typed') && a.includes('Beta typed');
+  }).catch(async (e) => {
+    console.error('first browser:', JSON.stringify(await textOf(pageA)), '\nsecond browser:', JSON.stringify(await textOf(pageB)));
+    throw e;
+  });
+  const converged = Date.now() - typed;
+  assert(converged < 1000, `both browsers had the same text after ${converged} ms, not within 1 s (SC-006)`);
+
+  // The same account in two browsers is one person in the top bar.
+  assert.equal(await pageA.getByRole('img', { name: `On this page: ${owner.name}`, exact: true }).count(), 1, 'one avatar for one account, however many browsers');
+
+  // --- The autosave stores it in the new shape, and a reload shows it.
+  await eventually(async () => {
+    const body = await stored(doc.id);
+    const text = JSON.stringify(body);
+    return body?.format === 'plate' && text.includes('Alpha typed') && text.includes('Beta typed');
+  });
+  await pageA.getByRole('status').filter({ hasText: 'Saved' }).waitFor();
+  const beforeReload = await textOf(pageA);
+  await pageB.reload();
+  await editorOf(pageB).waitFor();
+  await eventually(async () => (await textOf(pageB)) === beforeReload);
+
+  // --- Typing while offline reaches the other browser after reconnecting.
+  await ctxB.setOffline(true);
+  await toEnd(pageB);
+  await pageB.keyboard.press('Enter');
+  await pageB.keyboard.type('Written while offline');
+  await pageA.waitForTimeout(500);
+  assert(!(await textOf(pageA)).includes('Written while offline'), 'an offline browser cannot have sent its text');
+  await ctxB.setOffline(false);
+  await eventually(async () => (await textOf(pageA)).includes('Written while offline'));
+  await eventually(async () => (await textOf(pageA)) === (await textOf(pageB)));
+
+  // --- A reader sees the page and cannot type into it.
+  const ctxR = await newContext();
+  const pageR = await signIn(ctxR, base, reader);
+  await pageR.goto(`${base}/p/${doc.id}`);
+  await editorOf(pageR).waitFor();
+  await eventually(async () => (await textOf(pageR)).includes('Written while offline'));
+  assert.equal(await editorOf(pageR).getAttribute('contenteditable'), 'false', "a reader's page is not editable");
+  await pageR.getByText('Can view').waitFor();
+  const readerSees = await textOf(pageR);
+  await editorOf(pageR).click();
+  await pageR.keyboard.type('A reader cannot write this');
+  await pageR.waitForTimeout(300);
+  assert.equal(await textOf(pageR), readerSees, 'typing changed nothing on the reader side');
+  assert(!(await textOf(pageA)).includes('A reader cannot write this'));
+  await ctxR.close();
+
+  // --- Every default block from the slash menu (data-model.md).
+  // The words each block is found by; one per block, unique in the menu.
+  const kinds = [
+    ['paragraph', 'p'], ['h1', 'h1'], ['h2', 'h2'], ['h3', 'h3'],
+    ['bullet', 'disc'], ['numbered', 'decimal'], ['todo', 'todo'],
+    ['toggle', 'toggle'], ['quote', 'blockquote'],
+    ['divider', 'hr'], ['image', 'img'], ['video', 'video'], ['audio', 'audio'], ['attachment', 'file'],
+    // Last: Enter inside a code block adds a line, not a block.
+    ['snippet', 'code_block'],
+  ];
+  const blocks = await makePage('Every block', [para('b0', 'Blocks below.')]);
+  await pageA.goto(`${base}/p/${blocks.id}`);
+  await editorOf(pageA).waitFor();
+  await eventually(async () => (await textOf(pageA)).includes('Blocks below.'));
+  for (const [query, kind] of kinds) {
+    await toEnd(pageA);
+    // A void block (divider, media) leaves the caret in an empty paragraph
+    // after it: no new line needed there.
+    const last = await pageA.evaluate(() => document.querySelector('[data-slate-editor] > :last-child')?.textContent?.replace(/﻿/g, '') ?? '');
+    if (last.trim() !== '') await pageA.keyboard.press('Enter');
+    await pageA.keyboard.type(`/${query}`);
+    await pageA.getByRole('listbox', { name: 'Blocks' }).waitFor({ timeout: 5000 }).catch(async (e) => {
+      await pageA.screenshot({ path: join(tmpdir(), 'next-editor-slash.png') });
+      console.error(`no slash menu for "/${query}"; the page reads:`, JSON.stringify(await textOf(pageA)));
+      throw e;
+    });
+    await pageA.keyboard.press('Enter');
+    await pageA.getByRole('listbox', { name: 'Blocks' }).waitFor({ state: 'detached' });
+    if (!['hr', 'img', 'video', 'audio', 'file'].includes(kind)) await pageA.keyboard.type(`A ${kind} block`);
+  }
+  await eventually(async () => {
+    const body = await stored(blocks.id);
+    if (body?.format !== 'plate') return false;
+    const found = new Set(body.blocks.flatMap((b) => [b.type, b.listStyleType].filter(Boolean)));
+    return kinds.every(([, kind]) => found.has(kind));
+  });
+  // No block keeps the "/query" that made it.
+  assert(!JSON.stringify(await stored(blocks.id)).includes('/'), 'the slash and its query are taken out of the text');
+
+  // A table is made in a page of its own: its caret goes into a cell.
+  const tablePage = await makePage('A table', [para('t0', '')]);
+  await pageA.goto(`${base}/p/${tablePage.id}`);
+  await editorOf(pageA).waitFor();
+  await toEnd(pageA);
+  await pageA.keyboard.type('/table');
+  await pageA.keyboard.press('Enter');
+  await pageA.keyboard.type('First cell');
+  await eventually(async () => {
+    const body = await stored(tablePage.id);
+    return body?.format === 'plate' && body.blocks.some((b) => b.type === 'table') && JSON.stringify(body).includes('First cell');
+  });
+
+  // --- T042: an old generation is not written over an outside write.
+  const guarded = await makePage('Outside write', [para('g1', 'Before the outside write.')]);
+  await pageA.goto(`${base}/p/${guarded.id}`);
+  await editorOf(pageA).waitFor();
+  await eventually(async () => (await textOf(pageA)).includes('Before the outside write.'));
+  // The tab loses its connection and goes on typing: its copy is of the
+  // document as it was.
+  await ctxA.setOffline(true);
+  await toEnd(pageA);
+  await pageA.keyboard.press('Enter');
+  await pageA.keyboard.type('Typed on the old document');
+  // Meanwhile the page is rewritten from outside (an agent, a restore).
+  const outside = await fetch(`${base}/api/pages/${guarded.id}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', Origin: base, Cookie: (await ctxB.cookies()).map((c) => `${c.name}=${c.value}`).join('; ') },
+    body: JSON.stringify({ content: { format: 'plate', blocks: [para('g2', 'Written from outside.')] } }),
+  });
+  assert(outside.ok, `outside write: HTTP ${outside.status}`);
+  await ctxA.setOffline(false);
+  // The tab comes back to the new document, and its old copy is not stored
+  // over it (the server keeps that copy in the page's history instead).
+  await eventually(async () => (await textOf(pageA)).includes('Written from outside.'));
+  await pageA.waitForTimeout(2500); // past the autosave's debounce
+  const after = JSON.stringify(await stored(guarded.id));
+  assert(after.includes('Written from outside.'), 'the outside write stays');
+  assert(!after.includes('Typed on the old document'), 'the old copy was not written over it');
+
+  console.log('next-editor: two browsers converge, reload, offline, reader, every block, old generation refused');
+} finally {
+  await browser?.close();
+  await stop(server);
+  await rm(temp, { recursive: true, force: true });
+}

@@ -256,7 +256,9 @@ function ListItem(props: El & { children: ReactNode }) {
   );
 }
 
-/** ListPlugin's `render.belowNodes`: the marker around a block in a list. */
+/** ListPlugin's `render.aboveNodes`: the marker around a block in a list,
+ *  outside the block's own element (`belowNodes` drew a <ul> inside its <p>,
+ *  which HTML does not allow). */
 export const ListWrapper: RenderNodeWrapper = (props) => {
   if (!props.element.listStyleType) return;
   return function Listed(inner) {
