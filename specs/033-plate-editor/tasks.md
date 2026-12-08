@@ -79,7 +79,7 @@ instance is not touched until #1214.
 - [X] T027 [P] [US5] [backend] `server/README` or the binary's help text: what `convert-blocks` does, that it is for the test copy until #1214, and that it cannot be undone except by restoring a backup (run `backup` first).
 - [X] T028 [US5] [wiki] Issue #1215, "Wiki to write at the switch": add `convert-blocks` (what it does, the report, the start refusals) for the switch's operator notes.
 - [X] T029 [US5] [backend] `.specify/memory/surfaces.md`: confirm the Body shapes row (added with the plan) names `readBody`, `storeBody` and `convertToPlate` by their final names.
-- [ ] T030 [US5] [test] `scripts/agent-gate.sh` green; slice 1's pull request with the corpus results, the benchmark numbers (T018) and the CodeGraph section.
+- [X] T030 [US5] [test] `scripts/agent-gate.sh` green; slice 1's pull request with the corpus results, the benchmark numbers (T018) and the CodeGraph section.
 
 **Checkpoint (slice 1 merged)**: the server reads and writes both shapes; an instance can be converted.
 
