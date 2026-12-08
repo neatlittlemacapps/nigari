@@ -103,7 +103,7 @@ instance is not touched until #1214.
 - [X] T042 [US1] [test] `web/tests/next-editor.mjs`: a tab holding an old generation is refused after an outside write (spec 030's guard on the new provider).
 - [X] T043 [US1] [ui] Keyboard path: slash menu, toolbar and page list reachable and leavable by keyboard; focus returns where it came from.
 - [X] T044 [US1] [test] `ux-ui-audit` on the page screen, light and dark, 1280 and 390 px; screenshots in the pull request; findings fixed or filed as bugs under #1215. Fixed in the pull request: the toolbars never opened, a Shift+Tab trap, list gutters, the autosave on closing a tab. Filed: #1357 (phone toolbar above the keyboard).
-- [ ] T045 [US1] [test] Slice 2's pull request (gate, `/code-review`, CodeGraph).
+- [X] T045 [US1] [test] Slice 2's pull request (gate, `/code-review`, CodeGraph).
 
 **Checkpoint (slice 2)**: pages can be written together in the new editor.
 
