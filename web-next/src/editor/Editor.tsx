@@ -157,6 +157,12 @@ function Content({ canEdit, phone }: { canEdit: boolean; phone: boolean }) {
   const editor = useEditorRef();
   const slash = useSlashMenu(canEdit);
   const decorateCursors = useRemoteCursors(editor);
+  // Whether the text has focus, read here because Plate keeps Slate's focus
+  // context inside the editable: the toolbars beside it would always read
+  // slate-react's useFocused() as false, and never open.
+  const [focused, setFocused] = useState(false);
+  // The phone bar has focus while one of its buttons is pressed; it stays.
+  const [barFocused, setBarFocused] = useState(false);
 
   // The phone bar's "Add a block": a slash where the menu opens, on a new
   // line unless the caret's block is empty.
@@ -174,17 +180,24 @@ function Content({ canEdit, phone }: { canEdit: boolean; phone: boolean }) {
     <>
       <TextSurface
         aria-label={t('Page text')}
+        aria-keyshortcuts={canEdit && !phone ? 'Alt+F10' : undefined}
         placeholder={canEdit ? t('Type / for blocks') : undefined}
         decorate={decorateCursors as never}
         renderLeaf={renderLeaf as never}
         onKeyDown={slash.onKeyDown}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
         {...slash.editableProps}
       />
       {canEdit && slash.menu}
-      {canEdit && !phone && <FloatingToolbar />}
+      {canEdit && !phone && <FloatingToolbar focused={focused} />}
       {canEdit && phone && (
-        <div className="sticky bottom-0">
-          <PhoneBar onAddBlock={addBlock} />
+        <div
+          className="sticky bottom-0"
+          onFocus={() => setBarFocused(true)}
+          onBlur={(e) => setBarFocused(e.currentTarget.contains(e.relatedTarget))}
+        >
+          <PhoneBar shown={focused || barFocused} onAddBlock={addBlock} />
         </div>
       )}
     </>

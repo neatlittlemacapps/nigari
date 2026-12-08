@@ -18,6 +18,7 @@ import { eventually } from './fixture.mjs';
 // T042: a tab holding an old generation does not write it over an outside
 // write (spec 030's guard, on the new provider): the page shows the new
 // text and the stored body keeps it.
+// T043: the toolbar, the slash menu and leaving the text, by keyboard alone.
 //
 // Its own fixture, as next-frontend.mjs has: the instance is set up, stopped,
 // converted with `nigari convert-blocks`, and started again with the setting.
@@ -295,7 +296,38 @@ try {
   assert(after.includes('Written from outside.'), 'the outside write stays');
   assert(!after.includes('Typed on the old document'), 'the old copy was not written over it');
 
-  console.log('next-editor: two browsers converge, reload, offline, reader, every block, old generation refused');
+  // --- T043: the editor by keyboard alone.
+  const keys = await makePage('By keyboard', [para('k1', 'Select me'), para('k2', 'Second')]);
+  await pageA.goto(`${base}/p/${keys.id}`);
+  await editorOf(pageA).waitFor();
+  const active = () => pageA.evaluate(() => document.activeElement?.getAttribute('aria-label') ?? document.activeElement?.textContent);
+  await editorOf(pageA).focus();
+  await pageA.keyboard.press('Control+Home');
+  await pageA.keyboard.press('Shift+End');
+  // A selection opens the text toolbar; Alt+F10 goes into it, the arrows
+  // along it, and Escape back to the text with the selection kept.
+  await pageA.getByRole('toolbar', { name: 'Text' }).waitFor();
+  await pageA.keyboard.press('Alt+F10');
+  assert.equal(await active(), 'Bold', 'Alt+F10 moves focus to the toolbar');
+  await pageA.keyboard.press('ArrowRight');
+  assert.equal(await active(), 'Italic', 'the arrows move along the toolbar');
+  await pageA.keyboard.press('Enter');
+  await pageA.keyboard.press('Escape');
+  assert.equal(await active(), 'Page text', 'Escape puts focus back in the text');
+  assert.equal(await pageA.evaluate(() => getSelection()?.toString()), 'Select me', 'with the selection as it was');
+  await eventually(async () => JSON.stringify(await stored(keys.id)).includes('"italic":true'));
+  // The slash menu closes on Escape and leaves focus in the text.
+  await pageA.keyboard.press('Control+End');
+  await pageA.keyboard.type(' /');
+  await pageA.getByRole('listbox').waitFor();
+  await pageA.keyboard.press('Escape');
+  assert.equal(await pageA.getByRole('listbox').count(), 0, 'Escape closes the slash menu');
+  assert.equal(await active(), 'Page text', 'focus stays in the text');
+  // Shift+Tab leaves an unindented text for the page's header: no trap.
+  await pageA.keyboard.press('Shift+Tab');
+  assert.notEqual(await active(), 'Page text', 'Shift+Tab leaves the text');
+
+  console.log('next-editor: two browsers converge, reload, offline, reader, every block, old generation refused, keyboard path');
 } finally {
   await browser?.close();
   await stop(server);

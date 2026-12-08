@@ -59,6 +59,24 @@ const QuotePlugin = createPlatePlugin({
 /** Which blocks can be in a list or indented: the text blocks. */
 const TEXT_BLOCKS = [KEYS.p, 'h1', 'h2', 'h3', KEYS.blockquote, KEYS.codeBlock, KEYS.toggle];
 
+// Shift+Tab leaves the text when there is nothing to outdent. Plate's indent
+// plugin takes Shift+Tab on any text block, indented or not, so focus could
+// never move back from the text to the page's header by keyboard (a keyboard
+// trap, WCAG 2.1.2; found in T043). Indented blocks and list items still
+// outdent, and a table and a code block keep their own Shift+Tab.
+const LeaveOnShiftTab = createPlatePlugin({ key: 'leaveOnShiftTab' }).overrideEditor(({ editor, tf: { tab } }) => ({
+  transforms: {
+    tab(options) {
+      if (options.reverse) {
+        const entry = editor.api.block();
+        const own = editor.api.some({ match: { type: [KEYS.table, KEYS.codeBlock] } });
+        if (entry && !own && !(entry[0] as { indent?: number }).indent) return false;
+      }
+      return tab(options);
+    },
+  },
+}));
+
 export const editorPlugins = [
   // Text blocks. A paragraph is Plate's default element: drawn by the
   // `components` below (Editor.tsx), not by a plugin of its own.
@@ -80,6 +98,7 @@ export const editorPlugins = [
     inputRules: [BulletedListRules.markdown(), OrderedListRules.markdown(), TaskListRules.markdown()],
   }),
   TogglePlugin.withComponent(N.Toggle),
+  LeaveOnShiftTab,
 
   TablePlugin.withComponent(N.Table),
   TableRowPlugin.withComponent(N.TableRow),

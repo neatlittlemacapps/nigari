@@ -17,7 +17,9 @@ export type FloatingProps = {
   anchor: () => DOMRect | null;
   /** below for a menu under the caret, above for a toolbar over a selection. */
   side: 'top' | 'bottom';
-  onDismiss: () => void;
+  /** Closed by Escape or by a press outside. After Escape the caller puts
+   *  focus back where it was (focus never moves on its own here). */
+  onDismiss: (by: 'escape' | 'outside') => void;
   children: ReactNode;
 };
 
@@ -31,8 +33,8 @@ export function Floating({ open, anchor, side, onDismiss, children }: FloatingPr
     <Popover.Root
       open={open}
       modal={false}
-      onOpenChange={(next) => {
-        if (!next) onDismiss();
+      onOpenChange={(next, details) => {
+        if (!next) onDismiss(details.reason === 'escape-key' ? 'escape' : 'outside');
       }}
     >
       <Popover.Portal>

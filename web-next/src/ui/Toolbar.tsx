@@ -13,6 +13,8 @@ import { cva } from 'class-variance-authority';
 export type ToolbarSize = 'sm' | 'touch';
 
 export type ToolbarProps = {
+  /** For a keyboard shortcut that moves focus into it (the editor's Alt+F10). */
+  id?: string;
   /** What the toolbar is for, already translated. */
   label: string;
   /** `bar`: a band across the screen's width (a phone, above the keyboard);
@@ -30,9 +32,9 @@ const root = cva('flex items-center gap-50', {
   },
 });
 
-export function Toolbar({ label, surface, children }: ToolbarProps) {
+export function Toolbar({ id, label, surface, children }: ToolbarProps) {
   return (
-    <BaseToolbar.Root aria-label={label} className={root({ surface })}>
+    <BaseToolbar.Root id={id} aria-label={label} className={root({ surface })}>
       {children}
     </BaseToolbar.Root>
   );

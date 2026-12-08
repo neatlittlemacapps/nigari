@@ -1,6 +1,6 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { KEYS, type SlateEditor, type TRange } from 'platejs';
-import { useEditorRef, useEditorSelector, useFocused } from 'platejs/react';
+import { useEditorRef, useEditorSelector } from 'platejs/react';
 import { upsertLink, unwrapLink } from '@platejs/link';
 import { t } from '../i18n';
 import { Floating } from '../ui/Floating';
@@ -124,30 +124,62 @@ function MarkButtons({ editor, size, only }: { editor: SlateEditor; size: Toolba
   );
 }
 
-/** Over a selection, on a computer. */
-export function FloatingToolbar() {
+/** The id the floating toolbar carries, for Alt+F10. */
+const TOOLBAR_ID = 'text-toolbar';
+
+/** Over a selection, on a computer. Alt+F10 moves focus into it (the usual
+ *  key for an editor's toolbar), the arrows move along it, and Escape puts
+ *  focus back in the text, on the same selection. */
+export function FloatingToolbar({ focused }: { focused: boolean }) {
   const editor = useEditorRef();
-  const focused = useFocused();
   const expanded = useEditorSelector((e) => !!e.selection && e.api.isExpanded(), []);
   const [linkAt, setLinkAt] = useState<TRange | null>(null);
   const [dismissed, setDismissed] = useState<TRange | null>(null);
   const selection = useEditorSelector((e) => e.selection, []);
 
-  const open = linkAt !== null || (focused && expanded && selection !== dismissed);
+  // Open while the text has focus and a selection, and still open while
+  // focus is inside it (the text has lost focus to it then).
+  const [inside, setInside] = useState(false);
+  const open = linkAt !== null || ((focused || inside) && expanded && selection !== dismissed);
+
+  // Focus back in the text: it is the text's toolbar again.
+  useEffect(() => {
+    if (focused) setInside(false);
+  }, [focused]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.altKey && e.key === 'F10') {
+        e.preventDefault();
+        setInside(true);
+        document.getElementById(TOOLBAR_ID)?.querySelector<HTMLElement>('button')?.focus();
+      }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [open]);
+
   return (
     <Floating
       open={open}
       anchor={() => selectionRect() ?? (linkAt ? editor.api.toDOMRange(linkAt)?.getBoundingClientRect() ?? null : null)}
       side="top"
-      onDismiss={() => {
+      onDismiss={(by) => {
         setLinkAt(null);
+        setInside(false);
+        if (by === 'escape') {
+          // Back to the text, the selection as it was.
+          editor.tf.focus();
+          return;
+        }
         setDismissed(editor.selection);
       }}
     >
       {linkAt ? (
         <LinkForm editor={editor} at={linkAt} onDone={() => setLinkAt(null)} />
       ) : (
-        <Toolbar label={t('Text')} surface="floating">
+        <Toolbar id={TOOLBAR_ID} label={t('Text')} surface="floating">
           <MarkButtons editor={editor} size="sm" />
           <ToolbarSeparator />
           <ToolbarButton label={t('Link')} onPress={() => editor.selection && setLinkAt(editor.selection)}>
@@ -160,11 +192,10 @@ export function FloatingToolbar() {
 }
 
 /** Under the page, on a phone, while the editor has the keyboard. */
-export function PhoneBar({ onAddBlock }: { onAddBlock: () => void }) {
+export function PhoneBar({ shown, onAddBlock }: { shown: boolean; onAddBlock: () => void }) {
   const editor = useEditorRef();
-  const focused = useFocused();
   const [linkAt, setLinkAt] = useState<TRange | null>(null);
-  if (!focused && !linkAt) return null;
+  if (!shown && !linkAt) return null;
   if (linkAt) return <LinkForm editor={editor} at={linkAt} onDone={() => setLinkAt(null)} />;
   return (
     <Toolbar label={t('Text')} surface="bar">
