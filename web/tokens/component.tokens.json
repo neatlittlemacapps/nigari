@@ -461,6 +461,16 @@
       "$description": "A scrolling list inside a popover (spec 033, T046: the icon picker's grid of emoji and icons): six rows of 32 px choices and part of a seventh, so the list shows that it scrolls."
     }
   },
+  "embed": {
+    "height": {
+      "$type": "dimension",
+      "$value": {
+        "value": 360,
+        "unit": "px"
+      },
+      "$description": "A video player embedded by the bookmark block (spec 033, T049): 16:9 at the 640 px a page's text column is wide. A fixed height, because the design system has no aspect-ratio token and a player needs a size before it loads."
+    }
+  },
   "menu": {
     "icon-size": {
       "$type": "dimension",

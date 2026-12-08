@@ -143,22 +143,21 @@ const MEDIA_LABELS: Record<string, () => string> = {
   file: () => t('Link to the file'),
 };
 
-/** A media block without an address yet asks for one, in the block. Upload
- *  comes with the screens (#1211); a link works today, as the stored blocks'
- *  `url` is a link either way. */
-function MediaLink({ element, editor }: El) {
+/** A block without an address yet asks for one, in the block: a media
+ *  block (upload comes with the screens, #1211; a link works today, as the
+ *  stored blocks' `url` is a link either way) and a bookmark. `clean` turns
+ *  what was typed into the address to store, or null to refuse it. */
+export function AddressField({ id, label, clean, onSave }: { id: string; label: string; clean: (typed: string) => string | null; onSave: (url: string) => void }) {
   const [url, setUrl] = useState('');
-  const label = (MEDIA_LABELS[element.type] ?? MEDIA_LABELS.file)();
   const save = () => {
-    const clean = url.trim();
-    if (!storedHref(clean) || clean.startsWith('mailto:')) return;
-    editor.tf.setNodes({ url: clean }, { at: editor.api.findPath(element) });
+    const ok = clean(url.trim());
+    if (ok) onSave(ok);
   };
   return (
     <div className="flex items-end gap-200 rounded-lg border-(length:--border-width-hairline) border-border-default p-200">
       <div className="w-popover-width">
         <Field
-          name={`media-${element.id as string}`}
+          name={`address-${id}`}
           label={label}
           placeholder="https://"
           value={url}
@@ -173,6 +172,18 @@ function MediaLink({ element, editor }: El) {
       </div>
       <Button onClick={save}>{t('Add')}</Button>
     </div>
+  );
+}
+
+function MediaLink({ element, editor }: El) {
+  const label = (MEDIA_LABELS[element.type] ?? MEDIA_LABELS.file)();
+  return (
+    <AddressField
+      id={element.id as string}
+      label={label}
+      clean={(u) => (storedHref(u) && !u.startsWith('mailto:') ? u : null)}
+      onSave={(url) => editor.tf.setNodes({ url }, { at: editor.api.findPath(element) })}
+    />
   );
 }
 
