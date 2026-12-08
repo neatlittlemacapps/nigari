@@ -10,7 +10,7 @@ R1–R10, data-model.md).
 **Tests**: requested by the spec (SC-001 to SC-007). Every new test or check is
 mutation-checked: break the code it guards, see it fail, restore.
 
-**Issues**: parent #1210; task issues none yet
+**Issues**: parent #1210; tasks T001–T078 are #1276–#1353
 
 **Delivery**: seven pull requests, one per slice (plan, Summary). Slice 1 is
 Phases 1–2 and US6 and US5 up to T030; slice 2 is US1; slice 3 is T046–T054;
