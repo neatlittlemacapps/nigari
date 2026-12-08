@@ -87,7 +87,8 @@ down.
 report every page that had a stored live document, so the owner can compare
 those on the copy. **This narrows FR-007 and US5 scenario 2** ("including
 edits held only in the live document") to "edits saved to the body"; the
-owner's go is needed (see the plan's open point).
+owner agreed (spec Q3): the new version runs on its own copy, and the real
+data is migrated once at the switch.
 
 **Rejected**: a Yjs reader in Go (turned down 2026-12-05); a browser step
 that opens each page in the old editor before the run (a person or a

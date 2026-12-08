@@ -78,6 +78,15 @@ blocks, the collaboration provider and the outside-write path; `callers` on
   refuses to serve the current frontend. Turned down: B, each page when the
   new editor first opens it (shapes stay mixed, and the report covers only
   the pages someone opened).
+- Q3: The run cannot read the old live documents without collaboration code
+  on the server, turned down on 2026-12-05. May it convert only what was
+  saved to each page's body? → Yes. The owner is fine with the new version
+  running on its own copy of the data, cut off from the real one, and with
+  the real data migrated once when the work is done (#1214): "Make it easy on
+  yourself." So the test instance is a separate server on a copy, converted
+  once; the real instance is not touched until the switch, when the same run
+  migrates it. Turned down: reading the old live documents on the server
+  (a Yjs reader in Go).
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -207,9 +216,9 @@ names each one.
 1. **Given** a stored page, **When** it is converted, **Then** its Markdown,
    HTML export and public page read the same as before, and every comment is
    on the same block.
-2. **Given** a page with edits in its live document that are newer than its
-   stored body, **When** it is converted, **Then** those edits are in the
-   converted page.
+2. **Given** a page that had a live document, **When** it is converted,
+   **Then** its saved body is converted and the page is named in the report
+   (edits never saved to the body are not carried, Q3).
 3. **Given** a block the converter does not know, **When** it is met,
    **Then** it is kept (its data not dropped) and named in the report.
 4. **Given** an old revision, **When** it is shown or restored, **Then** it
@@ -292,8 +301,8 @@ every reader returns the same output for both.
   answered to the server; the reset path MUST stay for readers-only rooms and
   timeouts (spec 030's contract, unchanged on the server side).
 - **FR-007**: A converter MUST turn a stored BlockNote page into the new
-  shape keeping block ids, content, and every stored field, including
-  edits held only in the live document; it MUST report each block it could
+  shape keeping block ids, content, and every stored field saved to the body
+  (Q3); it MUST report each block it could
   not carry and keep that block's data.
 - **FR-008**: The converter MUST be run on a copy of real data before this
   step is done, and its report (pages, blocks, losses) recorded in the pull
@@ -359,8 +368,7 @@ every reader returns the same output for both.
   then the converter is tested on a corpus holding every block type, its
   fields and every custom block.
 - The old Yjs history is not replayed into the new layout: a converted page's
-  live document is seeded from its converted body, once any edits only in
-  the live document have been folded into that body. Revisions keep their old
+  live document is seeded from its converted body. Revisions keep their old
   shape and are read through FR-009.
 - Wiki and screenshots wait for the switch (#1214); `wiki/mcp-tools.md`
   changes only if an MCP tool's behaviour does.

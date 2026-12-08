@@ -127,12 +127,12 @@ carry the checks).
 
 **Files touched**: decided per slice in `tasks.md`, from the graph at the time.
 
-## Open point for the owner
+## Answered: the old live documents (R5)
 
-R5: the run cannot read the old live documents without Yjs on the server,
-which was turned down. It converts what was saved to the body and lists every
-page that had a live document. That narrows FR-007 and US5 scenario 2 to
-"edits saved to the body". Needs the owner's go before `/speckit-tasks`.
+The owner agreed on 2026-12-08 (spec Q3): the new version runs on its own
+copy of the data, cut off from the real one, and the real data is migrated
+once at the switch (#1214). The run converts what was saved to each body and
+names every page that had a live document.
 
 ## Complexity Tracking
 
