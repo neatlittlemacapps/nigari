@@ -839,7 +839,7 @@
       ],
       "takenAt": {
         "web/src/components/AgentConnect.tsx": "f782d67997ca",
-        "server/mcp.go": "ca424b04fdff",
+        "server/mcp.go": "0170b7206b0f",
         "web/src/tokens.css": "2e34506be5e3",
         "web/src/theme.css": "3feaedbcede5"
       },
@@ -1174,7 +1174,7 @@
       "element": ".ui-dialog",
       "takenAt": {
         "web/src/components/AdminSettings.tsx": "e508a8dd5896",
-        "server/export_html.go": "9b3d32f398e3",
+        "server/export_html.go": "dd695e34d03c",
         "web/src/tokens.css": "2e34506be5e3",
         "web/src/theme.css": "3feaedbcede5",
         "web/src/ui/Dialog.tsx": "cf65d6c96beb",

@@ -259,7 +259,11 @@ func FixNotionRows(dataDir string) (int, error) {
 		return 0, err
 	}
 	defer db.Close()
-	return (&Server{db: db}).cleanupNotionRowBodies()
+	s := &Server{db: db}
+	// The instance's body shape (spec 033): the cleaned bodies are stored in
+	// it, as New would have loaded it.
+	s.plateBodies.Store(s.setting(blockFormatKey, "") == plateFormat)
+	return s.cleanupNotionRowBodies()
 }
 
 // matchBody picks a row's page body from the paired export files, tolerant of

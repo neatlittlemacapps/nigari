@@ -157,3 +157,29 @@ func TestAnImportStoresTheNewShapeOnAConvertedInstance(t *testing.T) {
 		t.Errorf("an import stored %.120s, want the new shape with its text", body)
 	}
 }
+
+// fix-notion-rows opens the database without New, so it loaded no body shape
+// and stored BlockNote's array on a converted instance. It reads the setting
+// itself now.
+func TestFixNotionRowsKeepsAConvertedInstancesShape(t *testing.T) {
+	dir := t.TempDir()
+	s := reopen(t, dir)
+	plateInstance(s)
+	col, row := newID(), newID()
+	s.db.Exec(`INSERT INTO pages (id, title, content, position, created_at, updated_at, type) VALUES (?, 'Tasks', '[]', 0, ?, ?, 'collection')`, col, now(), now())
+	s.db.Exec(`INSERT INTO collections (page_id, schema) VALUES (?, '[{"name":"Status"}]')`, col)
+	s.db.Exec(`INSERT INTO pages (id, parent_id, title, content, position, created_at, updated_at) VALUES (?, ?, 'Row', ?, 0, ?, ?)`, row, col,
+		`{"format":"plate","blocks":[{"id":"h","type":"h1","children":[{"text":"Row"}]},{"id":"s","type":"p","children":[{"text":"Status: Done"}]},{"id":"r","type":"p","children":[{"text":"Real text"}]}]}`, now(), now())
+	s.Close()
+	if n, err := FixNotionRows(dir); err != nil || n != 1 {
+		t.Fatalf("cleaned %d rows: %v", n, err)
+	}
+	s2 := reopen(t, dir)
+	body := pageBody(t, s2, row)
+	if bodyShape([]byte(body)) != bodyPlate {
+		t.Errorf("fix-notion-rows stored %.80s on a converted instance, want the new shape", body)
+	}
+	if md := blocksToMarkdown([]byte(body)); strings.Contains(md, "Status: Done") || !strings.Contains(md, "Real text") {
+		t.Errorf("the preamble was not stripped: %q", md)
+	}
+}
