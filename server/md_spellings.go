@@ -33,6 +33,24 @@ var emojiAlert = map[string]string{
 	"✅": "TIP", "🔥": "WARNING",
 }
 
+// toneAlert is the alert for a callout whose symbol is not an emoji: an
+// icon ("lucide:Name[:hue]", picked in the new editor, spec 033 T046) or
+// none. Markdown has no icon, so it travels as the alert of the callout's
+// background colour, without the icon; read back, it is that alert's emoji.
+var toneAlert = map[string]string{
+	"blue": "NOTE", "teal": "NOTE", "gray": "NOTE",
+	"green":  "TIP",
+	"purple": "IMPORTANT", "pink": "IMPORTANT",
+	"yellow": "WARNING", "orange": "WARNING",
+	"red": "CAUTION",
+}
+
+// isIconSymbol reports whether a callout's symbol is an icon reference, the
+// page icon's form, rather than an emoji. Exports leave it out of the text.
+func isIconSymbol(s string) bool {
+	return strings.HasPrefix(s, "lucide:") || strings.HasPrefix(s, "mdi:")
+}
+
 // calloutEmojis in the order the editor cycles them (blocks.tsx). Longest
 // first would matter if one were a prefix of another; none is.
 var calloutEmojis = []string{"💡", "⚠️", "❗", "✅", "📌", "🔥", "ℹ️"}

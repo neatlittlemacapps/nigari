@@ -80,6 +80,23 @@ try {
   check('a stored //host link is drawn without href', storedHref('//evil.example'), undefined);
   check('a stored web link is drawn', storedHref('https://example.org'), 'https://example.org');
   check('a stored non-string is drawn without href', storedHref(42), undefined);
+
+  // Slice 3, the callout (T046): web/'s callouts keep their colour, a picked
+  // "no colour" holds, and an icon reference is read as the page icon's.
+  const { calloutTone, calloutSymbol, NO_TONE } = await load('src/editor/callout.ts');
+  const { parseSymbol, iconRef } = await load('src/ui/symbol.ts');
+  check("web/'s warning callout is yellow", calloutTone({ emoji: '⚠️' }), 'yellow');
+  check('a picked tone wins over the emoji', calloutTone({ emoji: '⚠️', tone: 'blue' }), 'blue');
+  check('a picked "no colour" holds over the emoji', calloutTone({ emoji: '⚠️', tone: NO_TONE }), undefined);
+  check('an unknown tone falls back to the emoji', calloutTone({ emoji: '✅', tone: 'chartreuse' }), 'green');
+  check("a callout with no emoji field shows web/'s bulb", calloutSymbol({}), '💡');
+  check('a removed symbol shows none', calloutSymbol({ emoji: '' }), '');
+  check('an icon with a hue', parseSymbol('lucide:Rocket:purple'), { kind: 'icon', name: 'Rocket', hue: 'purple' });
+  check("a page icon's hex is drawn in the text colour", parseSymbol('lucide:Rocket:#e03131'), { kind: 'icon', name: 'Rocket' });
+  check('an emoji', parseSymbol('🔥'), { kind: 'emoji', emoji: '🔥' });
+  check('nothing', parseSymbol(''), { kind: 'none' });
+  check('an icon reference is written with its hue', iconRef('Info', 'blue'), 'lucide:Info:blue');
+  check('and without one', iconRef('Info'), 'lucide:Info');
 } finally {
   rmSync(tmp, { recursive: true, force: true });
 }

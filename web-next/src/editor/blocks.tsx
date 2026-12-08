@@ -24,6 +24,7 @@ export type BlockKind =
   | 'todo'
   | 'toggle'
   | 'quote'
+  | 'callout'
   | 'code'
   | 'table'
   | 'hr'
@@ -44,6 +45,7 @@ const TEXT: Entry[] = [
   { kind: 'todo', label: () => t('To-do'), icon: <I.Todo />, hint: '[]', words: 'todo check task checkbox' },
   { kind: 'toggle', label: () => t('Toggle'), icon: <I.ToggleIcon />, words: 'toggle collapse fold' },
   { kind: 'quote', label: () => t('Quote'), icon: <I.Quote />, hint: '>', words: 'quote blockquote citation' },
+  { kind: 'callout', label: () => t('Callout'), icon: <I.CalloutIcon />, words: 'callout note info warning tip' },
   { kind: 'code', label: () => t('Code'), icon: <I.Code />, hint: '```', words: 'code snippet pre' },
 ];
 const LAYOUT: Entry[] = [
@@ -81,7 +83,7 @@ export function blockOrder(groups: OptionGroup[]): string[] {
 
 const LIST_STYLE: Partial<Record<BlockKind, string>> = { bullets: 'disc', numbers: 'decimal', todo: 'todo' };
 const VOID: Partial<Record<BlockKind, string>> = { hr: KEYS.hr, img: KEYS.img, video: KEYS.video, audio: KEYS.audio, file: KEYS.file };
-const TEXT_TYPE: Partial<Record<BlockKind, string>> = { p: KEYS.p, h1: 'h1', h2: 'h2', h3: 'h3', quote: KEYS.blockquote, toggle: KEYS.toggle };
+const TEXT_TYPE: Partial<Record<BlockKind, string>> = { p: KEYS.p, h1: 'h1', h2: 'h2', h3: 'h3', quote: KEYS.blockquote, toggle: KEYS.toggle, callout: 'callout' };
 
 /** Makes the block at the selection a block of `kind`, or adds one after it
  *  when that kind holds no text (a divider, a table, an image). */

@@ -29,6 +29,7 @@ import { LinkPlugin } from '@platejs/link/react';
 import { CodeBlockPlugin, CodeLinePlugin } from '@platejs/code-block/react';
 import { CodeBlockRules } from '@platejs/code-block';
 import * as N from './nodes';
+import { Callout } from './blocks/Callout';
 
 // The default blocks of the new editor (spec 033, T034; data-model.md names
 // each type and its fields), each drawn by nodes.tsx, with the Markdown
@@ -98,6 +99,11 @@ export const editorPlugins = [
     inputRules: [BulletedListRules.markdown(), OrderedListRules.markdown(), TaskListRules.markdown()],
   }),
   TogglePlugin.withComponent(N.Toggle),
+
+  // Slice 3's blocks (spec 033, T046–T053), each drawn by its file in blocks/.
+  // A callout holds text, as web/'s does (server/blockshape.go: callout is a
+  // text type).
+  createPlatePlugin({ key: 'callout', node: { isElement: true, component: Callout } }),
   LeaveOnShiftTab,
 
   TablePlugin.withComponent(N.Table),

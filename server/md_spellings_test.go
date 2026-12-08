@@ -262,3 +262,26 @@ func TestAnAgentWritesTheSlashMenuBlocks(t *testing.T) {
 		t.Errorf("append made: %s", got)
 	}
 }
+
+// Spec 033 T046: a callout from the new editor can carry an icon
+// ("lucide:Name:hue") and a background tone. Markdown has no icon, so the
+// export writes the tone's alert and leaves the reference out of the text
+// (it printed "lucide:Rocket:purple" in front of the words before); a
+// removed symbol ("") is the same. An emoji callout is unchanged.
+func TestAnIconCalloutExportsAsItsTonesAlert(t *testing.T) {
+	cases := []struct{ name, props, want string }{
+		{"icon on red", `{"emoji":"lucide:Rocket:purple","tone":"red"}`, "> [!CAUTION]\n> Mind the gap\n\n"},
+		{"icon without tone", `{"emoji":"lucide:Info"}`, "> [!NOTE]\n> Mind the gap\n\n"},
+		{"symbol removed, green", `{"emoji":"","tone":"green"}`, "> [!TIP]\n> Mind the gap\n\n"},
+		{"emoji keeps its own alert, whatever the tone", `{"emoji":"⚠️","tone":"blue"}`, "> [!WARNING]\n> Mind the gap\n\n"},
+	}
+	for _, c := range cases {
+		page := `[{"id":"c","type":"callout","props":` + c.props + `,"content":[{"type":"text","text":"Mind the gap","styles":{}}],"children":[]}]`
+		if got := blocksToMarkdown([]byte(page)); got != c.want {
+			t.Errorf("%s: got %q, want %q", c.name, got, c.want)
+		}
+		if html := blocksToHTML([]byte(page)); strings.Contains(html, "lucide:") {
+			t.Errorf("%s: the HTML export shows the icon reference: %s", c.name, html)
+		}
+	}
+}

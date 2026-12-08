@@ -176,13 +176,22 @@ func renderBlocksMarked(b *strings.Builder, blocks []mdBlock, depth int, mark fu
 			// A GitHub alert (spec 006, research R3). An emoji with no alert
 			// of its own rides in front of the text, so it comes back exactly.
 			emoji := strProp(blk.Props, "emoji", "💡")
-			alert, ok := emojiAlert[emoji]
-			if !ok {
-				alert = "NOTE"
-			}
 			text := renderInline(blk.Content)
-			if alertEmoji[alert] != emoji {
-				text = strings.TrimSpace(emoji + " " + text)
+			var alert string
+			if raw, set := blk.Props["emoji"].(string); (set && raw == "") || isIconSymbol(emoji) {
+				// No emoji to carry: an icon, or a symbol removed. The
+				// background's alert, else a note.
+				if alert = toneAlert[strProp(blk.Props, "tone", "")]; alert == "" {
+					alert = "NOTE"
+				}
+			} else {
+				var ok bool
+				if alert, ok = emojiAlert[emoji]; !ok {
+					alert = "NOTE"
+				}
+				if alertEmoji[alert] != emoji {
+					text = strings.TrimSpace(emoji + " " + text)
+				}
 			}
 			b.WriteString(indent + "> [!" + alert + "]\n" + indent + "> " + text + "\n\n")
 		case "bookmark":

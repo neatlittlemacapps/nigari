@@ -188,6 +188,11 @@ func renderBlockHTML(b *strings.Builder, blk mdBlock) {
 		return
 	case "callout":
 		emoji := html.EscapeString(strProp(blk.Props, "emoji", "💡"))
+		if raw, set := blk.Props["emoji"].(string); (set && raw == "") || isIconSymbol(emoji) {
+			// An icon (spec 033) is not drawn in an export, and its reference
+			// is no text to show.
+			emoji = ""
+		}
 		b.WriteString(`<div style="display:flex;gap:10px;background:rgba(47,125,79,.1);border-radius:10px;padding:12px 14px"><span>` + emoji + "</span><div>" + inlineHTML(blk.Content) + "</div></div>")
 	case "bookmark":
 		if raw := strProp(blk.Props, "url", ""); raw != "" {
