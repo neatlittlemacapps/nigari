@@ -363,13 +363,25 @@ try {
   await pageA.goto(`${base}/p/${applied.id}`);
   await editorOf(pageA).waitFor();
   await eventually(async () => (await textOf(pageA)).includes('Old wording.'));
-  await editorOf(pageA).focus();
-  await pageA.keyboard.press('Control+Home');
+  // The typing is held back from the stored body until the write has been
+  // sent: the write is built from what is stored, and an autosave landing
+  // between that read and the write made the write's first block older
+  // than the server's, so the write rightly put it back and the typing went
+  // (#1367: 2 failures in 13 runs, caught on the third try in 60 with the
+  // timing forced). Held, the case is the one this step is about every time.
+  const held = [];
+  const autosave = (url) => new URL(url).pathname === `/api/pages/${applied.id}`;
+  await pageA.route(autosave, (route) => (route.request().method() === 'PATCH' ? held.push(route) : route.continue()));
+  // A click in the text and End, then waited for: End pressed straight after
+  // focus() was sometimes ignored, and the words went in at the start.
+  await editorOf(pageA).getByText('Kept block.', { exact: true }).click();
   await pageA.keyboard.press('End');
   await pageA.keyboard.type(' Typed here.');
-  // The write changes the second block of what is stored, whether or not the
-  // autosave has stored the typing yet: the first block is not its business.
+  await eventually(async () => (await textOf(pageA)).includes('Kept block. Typed here.'));
+  // The write changes the second block of what is stored, and the typing is
+  // not stored yet: the first block is not its business.
   const current = await stored(applied.id);
+  assert(!JSON.stringify(current).includes('Typed here.'), 'the typing is not stored when the write is made');
   const t0 = Date.now();
   const rewrite = await fetch(`${base}/api/pages/${applied.id}`, {
     method: 'PATCH',
@@ -380,6 +392,15 @@ try {
   await eventually(async () => (await textOf(pageA)).includes('New wording.'));
   assert(Date.now() - t0 < 4000, `applied in ${Date.now() - t0} ms, before the server's 5 s reset`);
   assert((await textOf(pageA)).includes('Kept block. Typed here.'), 'text typed in another block stays');
+  // Let the held autosave go: the typing reaches the stored body beside the
+  // write (refused as catching up first if it names the older generation,
+  // then sent again).
+  for (const route of held) await route.continue();
+  await pageA.unroute(autosave);
+  await eventually(async () => {
+    const text = JSON.stringify(await stored(applied.id));
+    return text.includes('Kept block. Typed here.') && text.includes('New wording.');
+  });
 
   // --- A stored javascript: link is drawn without an address.
   const linked = await makePage('A bad link', [
