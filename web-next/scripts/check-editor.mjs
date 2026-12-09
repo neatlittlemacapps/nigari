@@ -140,6 +140,30 @@ try {
   check('a heading without an id is left out (nothing to scroll to)', tocEntries([{ type: 'h1', children: [{ text: 'x' }] }]), []);
   check('an icon reference is written with its hue', iconRef('Info', 'blue'), 'lucide:Info:blue');
   check('and without one', iconRef('Info'), 'lucide:Info');
+
+  // ---- repairIds.ts (#1364): a shared document with ids one block down.
+  const { idRepairs } = await load('src/editor/repairIds.ts');
+  const p = (id, extra = {}) => ({ type: 'p', id, ...extra, children: [{ text: id }] });
+  let n = 0;
+  const fresh = () => `new${++n}`;
+  check('a sound document is left alone', idRepairs([p('a'), p('b')], [p('a'), p('b')], fresh), []);
+  check('the stored ids come back when the body lines up', idRepairs([p('a'), p('a'), p('b', { _id: 'b' })], [p('a'), p('b'), p('c')], fresh), [
+    { path: [1], id: 'b', dropMark: false },
+    { path: [2], id: 'c', dropMark: true },
+  ]);
+  n = 0;
+  check('a body that no longer lines up: the repeat gets a new id', idRepairs([p('a'), p('a'), p('b')], [p('a'), p('b')], fresh), [{ path: [1], id: 'new1', dropMark: false }]);
+  n = 0;
+  check('a body with the repeat in it too is not trusted', idRepairs([p('a'), p('a')], [p('a'), p('a')], fresh), [{ path: [1], id: 'new1', dropMark: false }]);
+  check('the mark alone goes, the id stays', idRepairs([p('a', { _id: 'a' })], null, fresh), [{ path: [0], dropMark: true }]);
+  n = 0;
+  const nested = { type: 'column_group', id: 'g', children: [{ type: 'column', id: 'c1', children: [p('x'), p('x')] }] };
+  check('a repeat inside a column is found too', idRepairs([nested], null, fresh), [{ path: [0, 0, 1], id: 'new1', dropMark: false }]);
+  n = 0;
+  check('a nested id a top-level block takes back gets a new one', idRepairs([p('a'), { type: 'toggle', id: 'a', children: [p('b')] }], [p('a'), { type: 'toggle', id: 'b', children: [] }], fresh), [
+    { path: [1], id: 'b', dropMark: false },
+    { path: [1, 0], id: 'new1', dropMark: false },
+  ]);
 } finally {
   rmSync(tmp, { recursive: true, force: true });
 }
