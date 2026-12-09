@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { KEYS, type Value } from 'platejs';
 import { Plate, createPlateEditor, useEditorRef, type PlateEditor } from 'platejs/react';
 import { api, ApiError, type Page } from '../api';
@@ -6,7 +6,7 @@ import { t } from '../i18n';
 import { NigariProvider } from '../collab/provider';
 import { TextSurface } from '../ui/TextSurface';
 import { PageInfoProvider } from './blocks/pageContext';
-import { editorPlugins, forgetLeaving, markLeaving } from './kit';
+import { editorPlugins, forgetLeaving, markLeaving, setMenuOpen } from './kit';
 import { Paragraph } from './nodes';
 import { newId } from './ids';
 import { connect, disconnect, emptyValue, seed, yjsPlugin, type CursorData } from './yjs';
@@ -162,6 +162,9 @@ function Live({ provider, seedBlocks, hadContent, me, canEdit, phone, onSaveStat
   );
 }
 
+/** Keys that only change what the next key means. */
+const MODIFIERS = new Set(['Shift', 'Control', 'Alt', 'Meta', 'AltGraph', 'CapsLock', 'OS', 'Fn']);
+
 /** Inside Plate: the parts that need the editor's context. */
 function Content({ canEdit, phone }: { canEdit: boolean; phone: boolean }) {
   const editor = useEditorRef();
@@ -170,6 +173,9 @@ function Content({ canEdit, phone }: { canEdit: boolean; phone: boolean }) {
   const link = useLinkMenu(canEdit);
   const slash = useSlashMenu(canEdit && !link.open);
   const decorateCursors = useRemoteCursors(editor);
+  // Before the next key: Tab picks from an open menu and indents nothing.
+  const menuOpen = slash.open || link.open;
+  useLayoutEffect(() => setMenuOpen(editor, menuOpen), [editor, menuOpen]);
   // Whether the text has focus, read here because Plate keeps Slate's focus
   // context inside the editable: the toolbars beside it would always read
   // slate-react's useFocused() as false, and never open.
@@ -195,17 +201,23 @@ function Content({ canEdit, phone }: { canEdit: boolean; phone: boolean }) {
         aria-label={t('Page text')}
         aria-keyshortcuts={canEdit && !phone ? 'Alt+F10' : undefined}
         // Tab indents here, so the way out is said where it is needed (#1365).
-        aria-description={canEdit && !phone ? t('Press Escape, then Tab, to leave the text.') : undefined}
+        // On a phone too: a tablet in the phone layout can have a keyboard.
+        aria-description={canEdit ? t('Press Escape, then Tab, to leave the text.') : undefined}
         placeholder={canEdit ? t('Type / for blocks') : undefined}
         decorate={decorateCursors as never}
         renderLeaf={renderLeaf as never}
         onKeyDown={(e) => {
           slash.onKeyDown(e);
           link.onKeyDown(e);
-          // Escape that closed a menu is not a way out; Shift on its way to
-          // Shift+Tab keeps it (kit.ts, LeaveOnShiftTab).
-          if (e.key === 'Escape' && !e.defaultPrevented) markLeaving(editor);
-          else if (e.key !== 'Tab' && e.key !== 'Shift' && e.key !== 'Escape') forgetLeaving(editor);
+          // Escape is the way out (kit.ts, LeaveOnShiftTab) from a caret
+          // only. An Escape that closed a menu is not one, nor one with text
+          // selected: that Escape closes the text toolbar, which hears it on
+          // its own and leaves no mark on the event (the review of #1365).
+          // A modifier on its way to Shift+Tab, or one a screen reader
+          // sends, keeps the way out; any other key forgets it.
+          if (e.key === 'Escape') {
+            if (!e.defaultPrevented && !editor.api.isExpanded()) markLeaving(editor);
+          } else if (e.key !== 'Tab' && !MODIFIERS.has(e.key)) forgetLeaving(editor);
         }}
         onMouseDown={() => forgetLeaving(editor)}
         onFocus={() => setFocused(true)}
