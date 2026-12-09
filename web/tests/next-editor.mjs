@@ -269,6 +269,42 @@ try {
     return body?.format === 'plate' && body.blocks.some((b) => b.type === 'table') && JSON.stringify(body).includes('First cell');
   });
 
+  // --- Opening a page again and editing it keeps every block's id (#1364).
+  // The shared document got each split before Plate gave the new block its
+  // own id, and each inserted block with Plate's `_id` mark: the next open
+  // read that document, and its first save stored every id one block down,
+  // so comments and links pointed at the wrong block.
+  const idsPage = await makePage('Ids kept', [para('k0', 'one')]);
+  await pageA.goto(`${base}/p/${idsPage.id}`);
+  await editorOf(pageA).waitFor();
+  await eventually(async () => (await textOf(pageA)).includes('one'));
+  await toEnd(pageA);
+  await pageA.keyboard.press('Enter');
+  await pageA.keyboard.type('two');
+  await pageA.keyboard.press('Enter');
+  await pageA.keyboard.type('/divider');
+  await pageA.getByRole('listbox', { name: 'Blocks' }).waitFor();
+  await pageA.keyboard.press('Enter');
+  await pageA.keyboard.type('three');
+  const idsOf = async () => (await stored(idsPage.id)).blocks.map((b) => b.id);
+  await eventually(async () => JSON.stringify(await stored(idsPage.id)).includes('three'));
+  await pageA.getByRole('status').filter({ hasText: 'Saved' }).waitFor();
+  const firstIds = await idsOf();
+  assert.equal(firstIds.length, 4, `four blocks stored: ${JSON.stringify(firstIds)}`);
+  assert.equal(new Set(firstIds).size, 4, `every block has an id of its own: ${JSON.stringify(firstIds)}`);
+  // Opened again, from the shared document the server keeps.
+  await pageA.goto(base);
+  await pageA.getByRole('heading', { name: 'Pages' }).waitFor();
+  await pageA.goto(`${base}/p/${idsPage.id}`);
+  await editorOf(pageA).waitFor();
+  await eventually(async () => (await textOf(pageA)).includes('three'));
+  await editorOf(pageA).getByText('one', { exact: true }).click();
+  await pageA.keyboard.press('End');
+  await pageA.keyboard.type('!');
+  await eventually(async () => JSON.stringify(await stored(idsPage.id)).includes('one!'));
+  assert.deepEqual(await idsOf(), firstIds, 'the first edit after opening the page again keeps every id');
+  assert(!JSON.stringify(await stored(idsPage.id)).includes('"_id"'), 'no block is stored with Plate\'s _id mark');
+
   // --- T042: an old generation is not written over an outside write.
   // The tab's collab socket goes through a route, so the test can cut it for
   // real. Offline mode alone leaves an open socket open, and the server, which
