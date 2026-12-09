@@ -140,5 +140,6 @@
   "{n} rows": {
     "one": "{n} rij",
     "other": "{n} rijen"
-  }
+  },
+  "Press Escape, then Tab, to leave the text.": "Druk op Escape en dan op Tab om de tekst te verlaten."
 }

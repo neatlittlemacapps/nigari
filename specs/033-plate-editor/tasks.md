@@ -169,7 +169,7 @@ instance is not touched until #1214.
 
 ## Phase 11: Polish
 
-- [ ] T076 [P] [wiki] Issue #1215, "Wiki to write at the switch": the page screen, the editor, the block menu, Turn into, `convert-blocks`.
+- [ ] T076 [P] [wiki] Issue #1215, "Wiki to write at the switch": the page screen, the editor (with its way out of the text by keyboard: Escape, then Tab, #1365), the block menu, Turn into, `convert-blocks`.
 - [ ] T077 [P] [backend] `docs/decisions.md`: R1–R10 and Q1–Q3 as one entry, newest first, with the options turned down.
 - [ ] T078 [test] `codegraph sync`, then `codegraph callers` on every exported symbol the branch added (`readBody`, `storeBody`, `convertToPlate`, `ConvertBlocks`, the editor modules) and compare with this plan; the result in each pull request's CodeGraph section.
 

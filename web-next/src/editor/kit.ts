@@ -72,9 +72,50 @@ const TEXT_BLOCKS = [KEYS.p, 'h1', 'h2', 'h3', KEYS.blockquote, KEYS.codeBlock, 
 // never move back from the text to the page's header by keyboard (a keyboard
 // trap, WCAG 2.1.2; found in T043). Indented blocks and list items still
 // outdent, and a table and a code block keep their own Shift+Tab.
-const LeaveOnShiftTab = createPlatePlugin({ key: 'leaveOnShiftTab' }).overrideEditor(({ editor, tf: { tab } }) => ({
+//
+// And Escape, then Tab or Shift+Tab, leaves the text from anywhere: an
+// indented block, a list, a table, a code block (#1365). Tab itself indents,
+// so without it focus could never move on from the text by keyboard, which
+// is the trap WCAG 2.1.2 forbids. Escape is what other editors use for the
+// same, and the text says so to a screen reader (aria-description, Editor.tsx).
+// Any other key, a click or leaving the text forgets the Escape.
+const leaving = new WeakSet<object>();
+
+/** Escape was pressed in the text: the next Tab leaves it. */
+export function markLeaving(editor: object) {
+  leaving.add(editor);
+}
+
+/** Anything else happened: Tab indents again. */
+export function forgetLeaving(editor: object) {
+  leaving.delete(editor);
+}
+
+// While the slash or page-link menu is open, Tab picks from it (the menus'
+// onKeyDown, Editor.tsx). Plate's own Tab handler runs before that, so the
+// block was indented and then the pick made (#1369): it does nothing then.
+const menuOpen = new WeakSet<object>();
+
+/** Whether a menu at the caret takes Tab. */
+export function setMenuOpen(editor: object, open: boolean) {
+  if (open) menuOpen.add(editor);
+  else menuOpen.delete(editor);
+}
+
+// Its Tab wraps every other plugin's: Plate wraps overrides in plugin order,
+// the last one outermost, so it is listed last and sorts last (a priority
+// under the default 100). Listed before the table plugins, a table's Tab ran
+// first and moved to the next cell, so Escape, then Tab, never left a table
+// (the review of #1365).
+const LeaveOnShiftTab = createPlatePlugin({ key: 'leaveOnShiftTab', priority: 1 }).overrideEditor(({ editor, tf: { tab } }) => ({
   transforms: {
     tab(options) {
+      if (menuOpen.has(editor)) return true; // handled: the menu picks
+      if (leaving.has(editor)) {
+        // Not handled: the browser moves focus, as for any other Tab.
+        leaving.delete(editor);
+        return false;
+      }
       if (options.reverse) {
         const entry = editor.api.block();
         const own = editor.api.some({ match: { type: [KEYS.table, KEYS.codeBlock] } });
@@ -121,7 +162,6 @@ export const editorPlugins = [
   createPlatePlugin({ key: 'column', node: { isElement: true, component: ColumnElement } }),
   // Inline: it sits in a line of text, between words (T053).
   createPlatePlugin({ key: 'page_link', node: { isElement: true, isInline: true, isVoid: true, component: PageLink } }),
-  LeaveOnShiftTab,
 
   TablePlugin.withComponent(N.Table),
   TableRowPlugin.withComponent(N.TableRow),
@@ -141,4 +181,7 @@ export const editorPlugins = [
   UnderlinePlugin.withComponent(N.Underline),
   StrikethroughPlugin.configure({ inputRules: [StrikethroughRules.markdown()] }).withComponent(N.Strike),
   CodePlugin.configure({ inputRules: [CodeRules.markdown()] }).withComponent(N.InlineCode),
+
+  // Last, around every other plugin's Tab (its priority says so too).
+  LeaveOnShiftTab,
 ];

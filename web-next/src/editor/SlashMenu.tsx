@@ -109,6 +109,7 @@ export function useSlashMenu(enabled: boolean) {
   );
 
   return {
+    open,
     menu,
     onKeyDown,
     editableProps: open

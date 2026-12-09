@@ -421,6 +421,76 @@ try {
   await pageA.keyboard.press('Shift+Tab');
   assert.notEqual(await active(), 'Page text', 'Shift+Tab leaves the text');
 
+  // --- Escape, then Tab, leaves the text from anywhere (#1365). Tab indents,
+  // so before this the only way on from the text was back, and only from a
+  // block that was not indented: a keyboard trap (WCAG 2.1.2).
+  const indentOf = async () => (await stored(keys.id)).blocks.find((b) => b.id === 'k2').indent ?? 0;
+  assert.equal(await editorOf(pageA).getAttribute('aria-description'), 'Press Escape, then Tab, to leave the text.', 'the way out is said');
+  await toEnd(pageA);
+  await pageA.keyboard.press('Tab');
+  await pageA.keyboard.press('Tab');
+  assert.equal(await active(), 'Page text', 'Tab alone indents and stays');
+  await eventually(async () => (await indentOf()) === 2);
+  await pageA.keyboard.press('Escape');
+  await pageA.keyboard.press('Tab');
+  assert.notEqual(await active(), 'Page text', 'Escape, then Tab, leaves the text');
+  // Back in, from an indented block, Shift+Tab after Escape leaves too.
+  await toEnd(pageA);
+  await pageA.keyboard.press('Escape');
+  await pageA.keyboard.press('Shift+Tab');
+  assert.notEqual(await active(), 'Page text', 'Escape, then Shift+Tab, leaves an indented block');
+  // Another key in between forgets the Escape: Tab indents again.
+  await toEnd(pageA);
+  await pageA.keyboard.press('Escape');
+  await pageA.keyboard.press('ArrowRight');
+  await pageA.keyboard.press('Tab');
+  assert.equal(await active(), 'Page text', 'a key between Escape and Tab keeps Tab for indenting');
+  // The leaving presses indented nothing, outdented nothing; the last Tab did.
+  await eventually(async () => (await indentOf()) === 3);
+
+  // And from a table cell, a code block and a list item, each with a Tab of
+  // its own (next cell, two spaces, a deeper item): the review of #1365
+  // found a table's Tab ran first and kept focus in the table.
+  const cell = (id, text) => ({ type: 'td', id, children: [para(`${id}p`, text)] });
+  const own = await makePage('Own Tabs', [
+    { type: 'table', id: 'tb', children: [{ type: 'tr', id: 'tr1', children: [cell('c1', 'Cell one'), cell('c2', 'Cell two')] }] },
+    { type: 'code_block', id: 'cb', children: [{ type: 'code_line', id: 'cl', children: [{ text: 'let code' }] }] },
+    { type: 'p', id: 'li', listStyleType: 'disc', indent: 1, children: [{ text: 'An item' }] },
+  ]);
+  await pageA.goto(`${base}/p/${own.id}`);
+  await editorOf(pageA).waitFor();
+  await eventually(async () => (await textOf(pageA)).includes('An item'));
+  const before = JSON.stringify((await stored(own.id)).blocks);
+  for (const text of ['Cell one', 'let code', 'An item']) {
+    for (const key of ['Tab', 'Shift+Tab']) {
+      await editorOf(pageA).getByText(text, { exact: true }).click();
+      await pageA.keyboard.press('End');
+      await pageA.keyboard.press('Escape');
+      await pageA.keyboard.press(key);
+      assert.notEqual(await active(), 'Page text', `Escape, then ${key}, leaves "${text}"`);
+    }
+  }
+  await pageA.waitForTimeout(2000); // past the autosave's wait: nothing to store
+  assert.equal(JSON.stringify((await stored(own.id)).blocks), before, 'leaving changed no cell, code line or item');
+
+  // Tab picks from the slash menu and indents nothing (#1369): Plate's own
+  // Tab ran first and indented the block, then the menu made the pick.
+  const picked = await makePage('Picked by Tab', [para('pt', 'one')]);
+  await pageA.goto(`${base}/p/${picked.id}`);
+  await editorOf(pageA).waitFor();
+  await eventually(async () => (await textOf(pageA)).includes('one'));
+  await toEnd(pageA);
+  await pageA.keyboard.press('Enter');
+  await pageA.keyboard.type('/head');
+  await pageA.getByRole('listbox', { name: 'Blocks' }).waitFor();
+  await pageA.keyboard.press('Tab');
+  await pageA.getByRole('listbox', { name: 'Blocks' }).waitFor({ state: 'detached' });
+  await pageA.keyboard.type('Title');
+  await eventually(async () => JSON.stringify(await stored(picked.id)).includes('Title'));
+  const heading = (await stored(picked.id)).blocks.find((b) => b.type === 'h1');
+  assert(heading, 'Tab picked the heading');
+  assert.equal(heading.indent ?? 0, 0, 'and did not indent it');
+
   console.log('next-editor: two browsers converge, reload, offline, reader, every block, old generation refused, outside write applied, bad link drawn inert, keyboard path');
 } finally {
   await browser?.close();
