@@ -184,7 +184,7 @@ function Catalog() {
       <Section id="code-field" title="CodeField">
         <CodeField name="cat-code-empty" label="Empty" placeholder={'graph TD\n  A[Start] --> B[Done]'} />
         <CodeField name="cat-code-filled" label="With a hint" defaultValue={'graph LR\n  Draft --> Review --> Published'} hint="Leave the box to draw it." />
-        <CodeField name="cat-code-error" label="With an error" defaultValue={'graph LR\n  A -->'} error="Parse error on line 2" />
+        <CodeField name="cat-code-error" label="Source that does not parse" defaultValue={'graph LR\n  A -->'} error="Parse error on line 2" />
       </Section>
 
       <Section id="column-row" title="ColumnRow">
