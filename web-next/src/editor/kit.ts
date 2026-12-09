@@ -34,6 +34,7 @@ import { Toc } from './blocks/Toc';
 import { Subpages } from './blocks/Subpages';
 import { PageLink } from './blocks/PageLink';
 import { Mermaid } from './blocks/Mermaid';
+import { ColumnElement, ColumnGroup } from './blocks/Columns';
 import { Bookmark } from './blocks/Bookmark';
 
 // The default blocks of the new editor (spec 033, T034; data-model.md names
@@ -114,6 +115,8 @@ export const editorPlugins = [
   createPlatePlugin({ key: 'subpages', node: { isElement: true, isVoid: true, component: Subpages } }),
   createPlatePlugin({ key: 'bookmark', node: { isElement: true, isVoid: true, component: Bookmark } }),
   createPlatePlugin({ key: 'mermaid', node: { isElement: true, isVoid: true, component: Mermaid } }),
+  createPlatePlugin({ key: 'column_group', node: { isElement: true, component: ColumnGroup } }),
+  createPlatePlugin({ key: 'column', node: { isElement: true, component: ColumnElement } }),
   // Inline: it sits in a line of text, between words (T053).
   createPlatePlugin({ key: 'page_link', node: { isElement: true, isInline: true, isVoid: true, component: PageLink } }),
   LeaveOnShiftTab,

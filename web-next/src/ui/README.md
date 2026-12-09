@@ -84,6 +84,18 @@ taller by dragging its corner (a diagram's Mermaid code). `hint` is a muted
 line under it, tied as its description; `error` marks it invalid as Field's
 does. Field's sibling: the same label, edge and focus.
 
+## ColumnRow
+
+Blocks side by side: `ColumnRow` is the row, `Column` each column (it takes
+the editor's attributes, so it can be the editor's element). `widths` are
+percents of the row, as stored (70/30). With `onResize`, a divider sits in
+each gap: drag it, or focus it and press the arrow keys, and the two columns
+beside it trade width, never under 15 %; the split shows on it while it
+moves (`splitLabel`), and `onResize` gets the new widths once, when it ends.
+A row narrower than 480 px (a phone) puts them one under the other with
+no dividers; `stacked` forces it.
+The only component with a `style`: the grid's tracks, from the widths.
+
 ## Alert
 
 A message about a whole form or screen, read out as it appears

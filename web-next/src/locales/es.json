@@ -16,6 +16,8 @@
   "Close the keyboard": "Cerrar el teclado",
   "Close the toggle": "Cerrar el desplegable",
   "Code": "Código",
+  "Column width": "Ancho de columna",
+  "Columns": "Columnas",
   "Contents": "Contenido",
   "Create “{title}”": "Crear «{title}»",
   "Diagram": "Diagrama",
@@ -108,5 +110,6 @@
   "Write the diagram": "Escribir el diagrama",
   "Wrong code. Try again.": "Código incorrecto. Inténtalo de nuevo.",
   "Wrong email or wrong password.": "Correo electrónico o contraseña incorrectos.",
-  "Yellow": "Amarillo"
+  "Yellow": "Amarillo",
+  "{left} / {right}": "{left} / {right}"
 }

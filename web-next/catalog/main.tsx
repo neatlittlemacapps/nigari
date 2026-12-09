@@ -7,6 +7,7 @@ import { Alert } from '../src/ui/Alert';
 import { Button, type ButtonEmphasis, type ButtonSize, type ButtonTone } from '../src/ui/Button';
 import { Field } from '../src/ui/Field';
 import { CodeField } from '../src/ui/CodeField';
+import { ColumnRow, Column } from '../src/ui/ColumnRow';
 import { Page } from '../src/ui/Page';
 import { Checkbox } from '../src/ui/Checkbox';
 import { Toolbar, ToolbarSeparator, ToolbarSpacer } from '../src/ui/Toolbar';
@@ -100,6 +101,7 @@ function Catalog() {
   // The last button pressed, so the test can tell a press from none.
   const [last, setLast] = useState('');
   const [ticked, setTicked] = useState(true);
+  const [split, setSplit] = useState<number[]>([70, 30]);
   const [bold, setBold] = useState(true);
   const [active, setActive] = useState<string | null>('h2');
   const [open, setOpen] = useState(false);
@@ -161,6 +163,38 @@ function Catalog() {
         <CodeField name="cat-code-empty" label="Empty" placeholder={'graph TD\n  A[Start] --> B[Done]'} />
         <CodeField name="cat-code-filled" label="With a hint" defaultValue={'graph LR\n  Draft --> Review --> Published'} hint="Leave the box to draw it." />
         <CodeField name="cat-code-error" label="With an error" defaultValue={'graph LR\n  A -->'} error="Parse error on line 2" />
+      </Section>
+
+      <Section id="column-row" title="ColumnRow">
+        <Row label="two columns, 70 / 30, drag or arrow the divider">
+          <ColumnRow widths={split} onResize={setSplit} splitLabel={(a, b) => `${a} / ${b}`} dividerLabel="Column width">
+            <Column index={0}>
+              <p className="text-md text-text-default">The wider column holds the main text.</p>
+            </Column>
+            <Column index={1}>
+              <p className="text-md text-text-muted">A note beside it.</p>
+            </Column>
+          </ColumnRow>
+        </Row>
+        <Row label="three equal columns, read only">
+          <ColumnRow widths={[33, 33, 34]} splitLabel={(a, b) => `${a} / ${b}`} dividerLabel="Column width">
+            {['One', 'Two', 'Three'].map((x, i) => (
+              <Column key={x} index={i}>
+                <p className="text-md text-text-default">{x}</p>
+              </Column>
+            ))}
+          </ColumnRow>
+        </Row>
+        <Row label="stacked, as on a phone">
+          <ColumnRow widths={[50, 50]} stacked onResize={() => {}} splitLabel={(a, b) => `${a} / ${b}`} dividerLabel="Column width">
+            <Column index={0}>
+              <p className="text-md text-text-default">First</p>
+            </Column>
+            <Column index={1}>
+              <p className="text-md text-text-default">Second, under it</p>
+            </Column>
+          </ColumnRow>
+        </Row>
       </Section>
 
       <Section id="checkbox" title="Checkbox">

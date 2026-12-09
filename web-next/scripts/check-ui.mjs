@@ -26,7 +26,11 @@
 // And from the syntax tree, outside src/ui/: className or style on a
 // component (a capitalised tag), a raw <button>, <input>, <select> or
 // <textarea>, and role="dialog" (use the component). style is refused
-// everywhere, ui/ included: nothing needs it yet, and a style is a literal.
+// everywhere, ui/ included, because a style is a literal, with one exception
+// the owner allowed (2026-12-09, docs/decisions.md): src/ui/ColumnRow.tsx may
+// set `gridTemplateColumns`, and nothing else, as an object literal. A
+// column layout's widths (70/30) are stored data, not a look, and no token
+// or class can hold every split a person can drag to.
 //
 // And every component in src/ui/ is shown and described: the catalogue
 // (catalog/main.tsx) imports it, so its states are drawn, photographed and
@@ -189,6 +193,19 @@ function cvaGroups(call, sf) {
   });
 }
 
+// The one style allowed (see the head of this file): the file, and the one
+// property it may set.
+const STYLE_EXCEPTION = { file: 'src/ui/ColumnRow.tsx', property: 'gridTemplateColumns' };
+
+/** Whether a style attribute is `{{ <property>: … }}` and nothing else: no
+ *  spread, no second property, no object built elsewhere. */
+function onlyProperty(attr, property, sf) {
+  const expr = attr.initializer && ts.isJsxExpression(attr.initializer) ? attr.initializer.expression : null;
+  if (!expr || !ts.isObjectLiteralExpression(expr) || expr.properties.length !== 1) return false;
+  const [p] = expr.properties;
+  return (ts.isPropertyAssignment(p) || ts.isShorthandPropertyAssignment(p)) && p.name.getText(sf) === property;
+}
+
 function readTsx(file, rel, inUi, classes, findings, groups = []) {
   const text = readFileSync(file, 'utf8');
   const sf = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, file.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
@@ -201,7 +218,9 @@ function readTsx(file, rel, inUi, classes, findings, groups = []) {
       for (const attr of node.attributes.properties) {
         if (!ts.isJsxAttribute(attr)) continue;
         const name = attr.name.getText(sf);
-        if (name === 'style') refuse(attr, `style on <${tag}>: a style is a literal; the look comes from token classes`);
+        if (name === 'style' && !(rel.endsWith(STYLE_EXCEPTION.file) && onlyProperty(attr, STYLE_EXCEPTION.property, sf))) {
+          refuse(attr, `style on <${tag}>: a style is a literal; the look comes from token classes`);
+        }
         else if (name === 'className' && component && !inUi) refuse(attr, `className on <${tag}>: a component owns its look; a variation is a prop`);
         else if (name === 'className' && attr.initializer) {
           const ss = strings(attr.initializer, sf);
@@ -362,12 +381,17 @@ function coverage(base) {
 // ---- self-test ------------------------------------------------------------------
 
 // Each case is a file put into a scratch src/ (or src/ui/) and what the check
-// must say about it. The last one must pass: the rules are not so strict that
-// a component written the right way fails them.
+// must say about it. Those expecting null must pass: the rules are not so
+// strict that a component written the right way fails them.
 const CASES = [
   ['src/Screen.tsx', 'export const S = () => <Button className="bg-primary" />;', /className on <Button>/],
   ['src/Screen.tsx', 'export const S = () => <div style={{ color: "red" }} />;', /style on <div>/],
   ['src/ui/Thing.tsx', 'export const T = () => <span style={{}} />;', /style on <span>/],
+  // The one exception (ColumnRow's widths) is that file and that property only.
+  ['src/ui/ColumnRow.tsx', 'export const C = () => <div style={{ color: "red" }} />;', /style on <div>/],
+  ['src/ui/ColumnRow.tsx', 'const w = "1fr";\nexport const C = () => <div style={{ gridTemplateColumns: w, color: "red" }} />;', /style on <div>/],
+  ['src/ui/ColumnRow.tsx', 'const s = { color: "red" };\nexport const C = () => <div style={{ ...s }} />;', /style on <div>/],
+  ['src/ui/Thing.tsx', 'const w = "1fr";\nexport const T = () => <div style={{ gridTemplateColumns: w }} />;', /style on <div>/],
   ['src/Screen.tsx', 'export const S = () => <button type="button" />;', /a raw <button>/],
   ['src/Screen.tsx', 'export const S = () => <input />;', /a raw <input>/],
   ['src/Screen.tsx', 'export const S = () => <select />;', /a raw <select>/],
@@ -405,6 +429,7 @@ const CASES = [
     ].join('\n'),
     null,
   ],
+  ['src/ui/ColumnRow.tsx', 'const w = "minmax(0,70fr) minmax(0,30fr)";\nexport const C = () => <div className="grid" style={{ gridTemplateColumns: w }} />;', null],
 ];
 
 async function selfTest() {
@@ -455,7 +480,8 @@ async function selfTest() {
     console.error(`check-ui self-test: ${failures.length} case(s) went the wrong way\n  ` + failures.join('\n  '));
     process.exit(1);
   }
-  console.log(`  check-ui self-test: ${CASES.length - 1} refusals and one pass, and the catalogue/README rule both ways, as expected`);
+  const passes = CASES.filter((c) => c[2] === null).length;
+  console.log(`  check-ui self-test: ${CASES.length - passes} refusals and ${passes} passes, and the catalogue/README rule both ways, as expected`);
 }
 
 if (process.argv.includes('--self-test')) {

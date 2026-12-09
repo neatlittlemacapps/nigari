@@ -35,7 +35,8 @@ export type BlockKind =
   | 'audio'
   | 'file'
   | 'bookmark'
-  | 'mermaid';
+  | 'mermaid'
+  | 'columns';
 
 type Entry = { kind: BlockKind; label: () => string; icon: ReactNode; hint?: string; words: string };
 
@@ -57,6 +58,7 @@ const LAYOUT: Entry[] = [
   { kind: 'hr', label: () => t('Divider'), icon: <I.DividerIcon />, hint: '---', words: 'divider line separator hr' },
   { kind: 'toc', label: () => t('Table of contents'), icon: <I.TocIcon />, words: 'toc contents outline headings' },
   { kind: 'subpages', label: () => t('Sub-pages'), icon: <I.SubpagesIcon />, words: 'subpages sub-pages children pages' },
+  { kind: 'columns', label: () => t('Columns'), icon: <I.ColumnsIcon />, words: 'columns side by side layout two' },
 ];
 const MEDIA: Entry[] = [
   { kind: 'img', label: () => t('Image'), icon: <I.ImageIcon />, words: 'image picture photo img' },
@@ -141,6 +143,23 @@ export function makeBlock(editor: SlateEditor, kind: BlockKind) {
   if (kind === 'table') {
     if (empty) editor.tf.removeNodes({ at: path });
     insertTable(editor, { rowCount: 3, colCount: 3 }, { at, select: true });
+    return;
+  }
+  if (kind === 'columns') {
+    // Never one row inside another: from inside a column the new row goes
+    // after the row it is in (web/ allows no nesting either).
+    const top = path.length > 1 ? [path[0] + 1] : at;
+    if (empty && path.length === 1) editor.tf.removeNodes({ at: path });
+    const column = () => ({ type: 'column', children: [{ type: KEYS.p, id: newId(), children: [{ text: '' }] }] });
+    // A text block after it, so there is a line to type on below the row.
+    editor.tf.insertNodes(
+      [
+        { type: 'column_group', id: newId(), count: 2, widths: '', children: [column(), column()] },
+        { type: KEYS.p, id: newId(), children: [{ text: '' }] },
+      ],
+      { at: top },
+    );
+    editor.tf.select(editor.api.start([...top, 0, 0])!);
     return;
   }
   const type = VOID[kind];

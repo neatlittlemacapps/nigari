@@ -16,6 +16,8 @@
   "Close the keyboard": "Tastatur schließen",
   "Close the toggle": "Toggle schließen",
   "Code": "Code",
+  "Column width": "Spaltenbreite",
+  "Columns": "Spalten",
   "Contents": "Inhalt",
   "Create “{title}”": "„{title}“ anlegen",
   "Diagram": "Diagramm",
@@ -108,5 +110,6 @@
   "Write the diagram": "Diagramm schreiben",
   "Wrong code. Try again.": "Falscher Code. Nochmal versuchen.",
   "Wrong email or wrong password.": "Falsche E-Mail oder falsches Passwort.",
-  "Yellow": "Gelb"
+  "Yellow": "Gelb",
+  "{left} / {right}": "{left} / {right}"
 }

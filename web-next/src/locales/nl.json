@@ -16,6 +16,8 @@
   "Close the keyboard": "Toetsenbord sluiten",
   "Close the toggle": "De uitklapper sluiten",
   "Code": "Code",
+  "Column width": "Kolombreedte",
+  "Columns": "Kolommen",
   "Contents": "Inhoud",
   "Create “{title}”": "„{title}” maken",
   "Diagram": "Diagram",
@@ -108,5 +110,6 @@
   "Write the diagram": "Diagram schrijven",
   "Wrong code. Try again.": "Verkeerde code. Probeer het opnieuw.",
   "Wrong email or wrong password.": "Verkeerd e-mailadres of wachtwoord.",
-  "Yellow": "Geel"
+  "Yellow": "Geel",
+  "{left} / {right}": "{left} / {right}"
 }
