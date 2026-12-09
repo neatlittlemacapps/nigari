@@ -1,4 +1,5 @@
 import { useReadOnly, type PlateElementProps } from 'platejs/react';
+import { setOn } from '../setOn';
 import { cva } from 'class-variance-authority';
 import { t } from '../../i18n';
 import { IconPicker } from '../../ui/IconPicker';
@@ -25,7 +26,7 @@ export function Callout({ attributes, children, element, editor }: PlateElementP
   const symbol = calloutSymbol(fields);
   // Part of the undo history: a colour picked by mistake is undone with
   // Ctrl+Z, like a word typed by mistake.
-  const set = (fields: Record<string, unknown>) => editor.tf.setNodes(fields, { at: editor.api.findPath(element) });
+  const set = (fields: Record<string, unknown>) => setOn(editor, element, fields);
   return (
     <div {...attributes} className={look({ tone: tone ?? 'none' })}>
       <span contentEditable={false} className="flex select-none">

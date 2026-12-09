@@ -165,10 +165,10 @@ function Live({ provider, seedBlocks, hadContent, me, canEdit, phone, onSaveStat
 /** Inside Plate: the parts that need the editor's context. */
 function Content({ canEdit, phone }: { canEdit: boolean; phone: boolean }) {
   const editor = useEditorRef();
-  const slash = useSlashMenu(canEdit);
-  // "[[" for a link to a page. The two never open together: "/" right
-  // after "[[" is part of a title, and the slash menu's query has no "[".
+  // "[[" for a link to a page. The slash menu stays shut while it is open:
+  // "[[Plans /" opened both, and one Enter acted in both (review).
   const link = useLinkMenu(canEdit);
+  const slash = useSlashMenu(canEdit && !link.open);
   const decorateCursors = useRemoteCursors(editor);
   // Whether the text has focus, read here because Plate keeps Slate's focus
   // context inside the editable: the toolbars beside it would always read

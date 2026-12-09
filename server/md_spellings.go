@@ -45,6 +45,24 @@ var toneAlert = map[string]string{
 	"red": "CAUTION",
 }
 
+// calloutAlert is the GitHub alert a callout exports as, and the emoji it
+// carries as text ("" for an icon or a removed symbol, which have none):
+// with no emoji, the background's alert, else a note; with one, that
+// emoji's alert, else a note.
+func calloutAlert(props map[string]any) (alert, emoji string) {
+	emoji = strProp(props, "emoji", "💡")
+	if raw, set := props["emoji"].(string); (set && raw == "") || isIconSymbol(emoji) {
+		if alert = toneAlert[strProp(props, "tone", "")]; alert == "" {
+			alert = "NOTE"
+		}
+		return alert, ""
+	}
+	if a, ok := emojiAlert[emoji]; ok {
+		return a, emoji
+	}
+	return "NOTE", emoji
+}
+
 // isIconSymbol reports whether a callout's symbol is an icon reference, the
 // page icon's form, rather than an emoji. Exports leave it out of the text.
 func isIconSymbol(s string) bool {

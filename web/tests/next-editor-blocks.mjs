@@ -194,6 +194,27 @@ try {
   await page.keyboard.type('See [[Launch');
   await page.getByRole('option', { name: /Launch plan/ }).waitFor();
   await page.keyboard.press('Enter');
+  // Part of the query in bold: the link is still made (review: the caret's
+  // own leaf was measured, and nothing happened).
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('Also [[Laun');
+  await page.keyboard.press('Control+B');
+  await page.keyboard.type('ch');
+  await page.keyboard.press('Control+B');
+  await page.getByRole('option', { name: /Launch plan/ }).waitFor();
+  await page.keyboard.press('Enter');
+  await eventually(async () => JSON.stringify(await stored()).split(`"pageId":"${target.id}"`).length === 3);
+  // A slash inside a page title: only the page-link menu acts on Enter
+  // (review: the slash menu opened too and turned the line into a block).
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('[[Q1 / Q2');
+  await page.getByRole('option', { name: /Create/ }).waitFor();
+  assert.equal(await page.getByRole('listbox', { name: 'Blocks' }).count(), 0, 'the slash menu stays shut inside "[["');
+  await page.keyboard.press('Enter');
+  await eventually(async () => {
+    const line = (await stored()).find((b) => JSON.stringify(b).includes('"label":"Q1 / Q2"'));
+    return line?.type === 'p';
+  });
   await page.keyboard.press('Enter');
   await page.keyboard.type('/callout');
   await page.keyboard.press('Enter');
@@ -224,7 +245,7 @@ try {
   const table = page.getByRole('table', { name: 'Roadmap' });
   await eventually(async () => (await table.getByRole('row').count()) === 3); // header + two "To do"
   await page.getByText('2 rows').waitFor();
-  await editorOf(page).getByRole('link', { name: /Launch plan/ }).waitFor();
+  await editorOf(page).getByRole('link', { name: /Launch plan/ }).first().waitFor();
   await editorOf(page).getByText('Mind the gap').waitFor();
 
   // --- What the server reads from them: the export, and the print view.

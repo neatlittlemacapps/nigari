@@ -283,5 +283,14 @@ func TestAnIconCalloutExportsAsItsTonesAlert(t *testing.T) {
 		if html := blocksToHTML([]byte(page)); strings.Contains(html, "lucide:") {
 			t.Errorf("%s: the HTML export shows the icon reference: %s", c.name, html)
 		}
+		// The public page too, which printed the reference before (review).
+		if html := publicBlocksHTML([]byte(page)); strings.Contains(html, "lucide:") {
+			t.Errorf("%s: the public page shows the icon reference: %s", c.name, html)
+		}
+	}
+	// A background decides the public page's tone over the emoji's.
+	red := `[{"id":"c","type":"callout","props":{"emoji":"lucide:Rocket","tone":"red"},"content":[{"type":"text","text":"x","styles":{}}],"children":[]}]`
+	if html := publicBlocksHTML([]byte(red)); !strings.Contains(html, `data-tone="danger"`) {
+		t.Errorf("a red callout is not drawn red on the public page: %s", html)
 	}
 }

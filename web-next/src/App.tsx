@@ -1,4 +1,5 @@
 import { useRef, useState, type FormEvent } from 'react';
+import { forgetPages } from './editor/blocks/pageContext';
 import { api, ApiError, type Me } from './api';
 import { t } from './i18n';
 import { Page } from './ui/Page';
@@ -25,6 +26,9 @@ export function App({ initial }: { initial: Me }) {
   // Who is signed in, read again after signing in or out. A failure is shown,
   // not swallowed: the screen would otherwise keep saying the old state.
   const refresh = async () => {
+    // The editor's cached page list was the last person's: dropped, so the
+    // next one's blocks and menus never show it (review of slice 3).
+    forgetPages();
     try {
       setMe(await api.me());
       setError('');

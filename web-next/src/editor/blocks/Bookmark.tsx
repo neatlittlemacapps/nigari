@@ -1,4 +1,5 @@
 import { useReadOnly, type PlateElementProps } from 'platejs/react';
+import { setOn } from '../setOn';
 import { t } from '../../i18n';
 import { safeHref, storedHref } from '../href';
 import { AddressField } from '../nodes';
@@ -61,7 +62,7 @@ export function Bookmark({ attributes, children, element, editor }: PlateElement
           const u = safeHref(typed);
           return u && /^https?:\/\//i.test(u) ? u : null;
         }}
-        onSave={(u) => editor.tf.setNodes({ url: u }, { at: editor.api.findPath(element) })}
+        onSave={(u) => setOn(editor, element, { url: u })}
       />
     );
   }

@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react';
+import { setOn } from './setOn';
 import { useReadOnly, type PlateElementProps, type PlateLeafProps, type RenderNodeWrapper } from 'platejs/react';
 import { useTodoListElement, useTodoListElementState } from '@platejs/list/react';
 import { useToggleButton, useToggleButtonState } from '@platejs/toggle/react';
@@ -182,7 +183,7 @@ function MediaLink({ element, editor }: El) {
       id={element.id as string}
       label={label}
       clean={(u) => (storedHref(u) && !u.startsWith('mailto:') ? u : null)}
-      onSave={(url) => editor.tf.setNodes({ url }, { at: editor.api.findPath(element) })}
+      onSave={(url) => setOn(editor, element, { url })}
     />
   );
 }

@@ -1,4 +1,4 @@
-import { useState, type KeyboardEvent } from 'react';
+import { useRef, useState, type KeyboardEvent } from 'react';
 import { useEditorRef, useEditorSelector } from 'platejs/react';
 import { api } from '../api';
 import { t } from '../i18n';
@@ -55,12 +55,17 @@ export function useLinkMenu(enabled: boolean) {
 
   const insert = (target: string, label: string) => {
     const sel = editor.selection;
-    if (!sel || query === null) return;
-    const length = query.length + 2;
-    if (sel.anchor.offset < length) return;
-    // "[[query" out as a range in the caret's text, then the link and a
-    // space after it, so the person types on outside the link.
-    editor.tf.delete({ at: { anchor: { path: sel.anchor.path, offset: sel.anchor.offset - length }, focus: sel.anchor } });
+    // The query as the text holds it now, not as it was drawn: text typed
+    // while a new page was being made moved the caret (review).
+    const now = linkQuery(textBeforeCaret(editor) ?? '');
+    if (!sel || now === null) return;
+    // "[[query" out, counted in characters back from the caret across the
+    // block's leaves: the caret's own leaf can be shorter, when part of the
+    // query is bold, and the link was then silently not made (review).
+    const from = editor.api.before(sel.anchor, { distance: now.length + 2, unit: 'character' });
+    if (!from) return;
+    // Then the link and a space after it, so the person types on outside it.
+    editor.tf.delete({ at: { anchor: from, focus: sel.anchor } });
     editor.tf.insertNodes([{ type: 'page_link', pageId: target, label, children: [{ text: '' }] }], { select: true });
     editor.tf.move({ unit: 'offset' });
     editor.tf.insertText(' ');
@@ -68,7 +73,10 @@ export function useLinkMenu(enabled: boolean) {
     editor.tf.focus();
   };
 
+  // A page is being made: a second Enter while it is would make another.
+  const making = useRef(false);
   const pick = async (key: string) => {
+    if (making.current) return;
     if (key !== CREATE) {
       const p = matches.find((m) => m.id === key);
       if (p) insert(p.id, p.title);
@@ -76,6 +84,7 @@ export function useLinkMenu(enabled: boolean) {
     }
     const title = (query ?? '').trim();
     if (!here || !title) return;
+    making.current = true;
     try {
       const made = await api.createPage(here.workspaceId, title);
       forgetPages();
@@ -83,6 +92,8 @@ export function useLinkMenu(enabled: boolean) {
     } catch (e) {
       // The menu stays open on the text, so the person can try again.
       console.error('nigari: the page-link menu could not make a page', e);
+    } finally {
+      making.current = false;
     }
   };
 
@@ -120,6 +131,7 @@ export function useLinkMenu(enabled: boolean) {
   );
 
   return {
+    open,
     menu,
     onKeyDown,
     editableProps: open

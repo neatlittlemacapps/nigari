@@ -355,3 +355,34 @@ func BenchmarkEditLargePage(b *testing.B) {
 		}
 	}
 }
+
+// A word fixed in a callout keeps its icon and background (review of spec
+// 033 slice 3): Markdown says only the alert, and the icon came back as the
+// alert's emoji with the background gone. A changed alert is a new look.
+func TestAnEditKeepsACalloutsIconAndBackground(t *testing.T) {
+	w := newEditWorld(t)
+	callout := func(id, props, text string) string {
+		return `{"id":"` + id + `","type":"callout","props":` + props + `,"content":[{"type":"text","text":"` + text + `","styles":{}}],"children":[]}`
+	}
+	id := w.page(t, blocksOf(
+		callout("c1", `{"emoji":"lucide:Rocket:purple","tone":"red"}`, "Mind the gpa"),
+		callout("c2", `{"emoji":"lucide:Info"}`, "A smal note"),
+	))
+	if _, err := callTool(t, w.s, w.u, "write_content", edits(id, "gpa", "gap", "smal", "small")); err != nil {
+		t.Fatalf("edit: %v", err)
+	}
+	c := w.content(t, id)
+	for _, want := range []string{`"lucide:Rocket:purple"`, `"tone":"red"`, `"lucide:Info"`, "Mind the gap", "A small note"} {
+		if !strings.Contains(c, want) {
+			t.Errorf("after the edit the page lacks %s: %s", want, c)
+		}
+	}
+	// The agent turns the red one into a tip: its alert changed, so it takes
+	// the tip's look.
+	if _, err := callTool(t, w.s, w.u, "write_content", edits(id, "[!CAUTION]", "[!TIP]")); err != nil {
+		t.Fatalf("alert edit: %v", err)
+	}
+	if c := w.content(t, id); strings.Contains(c, `"tone":"red"`) {
+		t.Errorf("a callout turned into a tip kept its red background: %s", c)
+	}
+}

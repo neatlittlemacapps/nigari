@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { setOn } from '../setOn';
 import { useReadOnly, type PlateElementProps } from 'platejs/react';
 import type { TElement } from 'platejs';
 import { api, type CollectionConfig, type PropDef, type Row, type RowFilter } from '../../api';
@@ -47,7 +48,7 @@ export function DatabaseEmbed({ attributes, children, element, editor }: PlateEl
   // A reader's own tab and filter: shown, never stored.
   const [mine, setMine] = useState<string | null>(null);
   const local = mine ?? stored;
-  const write = (fields: Partial<DatabaseElement>) => editor.tf.setNodes(fields, { at: editor.api.findPath(element) });
+  const write = (fields: Partial<DatabaseElement>) => setOn(editor, element, fields);
 
   let body: ReactNode;
   if (!collectionId) {

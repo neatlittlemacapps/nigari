@@ -46,7 +46,12 @@ export function Mermaid({ attributes, children, element }: PlateElementProps) {
       setError('');
       return;
     }
-    if (svg && !stale) return;
+    // A fresh stored picture: any error drawn here before is out of date (a
+    // collaborator fixed the source and wrote the picture; review).
+    if (svg && !stale) {
+      setError('');
+      return;
+    }
     let live = true;
     void renderMermaid('mmd-' + String(element.id ?? 'x').replace(/[^\w-]/g, ''), code).then((r) => {
       if (!live) return;
@@ -72,7 +77,10 @@ export function Mermaid({ attributes, children, element }: PlateElementProps) {
     if (draft !== code) write({ code: draft, svg: '', rev: 0 });
   };
 
-  const picture = !stale && !error ? svg || shown : '';
+  // A stale picture is replaced by the one drawn here: a reader never
+  // writes the new revision, so `stale` stays true for them, and the
+  // drawing must still show (review: it read "Drawing…" for good).
+  const picture = error ? '' : stale ? shown : svg || shown;
   const size = picture ? svgSize(picture) : null;
   const id = String(element.id ?? 'diagram');
 
