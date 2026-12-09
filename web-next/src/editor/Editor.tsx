@@ -11,6 +11,8 @@ import { Paragraph } from './nodes';
 import { newId } from './ids';
 import { connect, disconnect, emptyValue, seed, yjsPlugin, type CursorData } from './yjs';
 import { isEffectivelyEmpty, readBody, writeBody } from './body';
+import { idRepairs } from './repairIds';
+import { YHistoryEditor } from '@slate-yjs/core';
 import { useSlashMenu } from './SlashMenu';
 import { useLinkMenu } from './LinkMenu';
 import { FloatingToolbar, PhoneBar } from './TextToolbar';
@@ -107,14 +109,20 @@ export default function Editor(props: EditorProps) {
       {...props}
       provider={provider}
       seedBlocks={isNew.current && body.shape === 'plate' ? body.blocks : null}
+      storedBlocks={body.shape === 'plate' ? body.blocks : null}
       hadContent={body.shape === 'plate'}
     />
   );
 }
 
-type LiveProps = EditorProps & { provider: NigariProvider; seedBlocks: Value | null; hadContent: boolean };
+type LiveProps = EditorProps & {
+  provider: NigariProvider;
+  seedBlocks: Value | null;
+  storedBlocks: Value | null;
+  hadContent: boolean;
+};
 
-function Live({ provider, seedBlocks, hadContent, me, canEdit, phone, onSaveState, onError, page }: LiveProps) {
+function Live({ provider, seedBlocks, storedBlocks, hadContent, me, canEdit, phone, onSaveState, onError, page }: LiveProps) {
   const editor = useMemo(() => {
     const e = createPlateEditor({
       plugins: [...editorPlugins, yjsPlugin(provider, me)],
@@ -140,11 +148,17 @@ function Live({ provider, seedBlocks, hadContent, me, canEdit, phone, onSaveStat
   const [connected, setConnected] = useState(false);
   useEffect(() => {
     connect(editor);
+    // Once, with the document in the editor: a page #1364 damaged gets its
+    // ids back before anyone edits it (repairIds.ts). A reader's change
+    // would not be accepted, so only an editor that may write repairs.
+    if (canEdit) repairIds(editor, storedBlocks);
     setConnected(true);
     return () => {
       setConnected(false);
       disconnect(editor);
     };
+    // Once per editor: canEdit and the stored body are those it opened with.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editor]);
 
   const persist = useAutosave(editor, provider, page.id, hadContent, canEdit, onSaveState, onError);
@@ -160,6 +174,22 @@ function Live({ provider, seedBlocks, hadContent, me, canEdit, phone, onSaveStat
       </PageInfoProvider>
     </Plate>
   );
+}
+
+/** Puts right the ids of a document #1364 damaged, outside the undo history:
+ *  undo takes back what the person did, not a repair. Recorded like any
+ *  local change, so the shared document gets it too. */
+function repairIds(editor: PlateEditor, stored: Value | null) {
+  const repairs = idRepairs(editor.children, stored, newId);
+  if (repairs.length === 0) return;
+  YHistoryEditor.withoutSaving(editor as never, () => {
+    editor.tf.withoutNormalizing(() => {
+      for (const r of repairs) {
+        if (r.dropMark) editor.tf.unsetNodes('_id', { at: r.path });
+        if (r.id) editor.tf.setNodes({ id: r.id }, { at: r.path });
+      }
+    });
+  });
 }
 
 /** Inside Plate: the parts that need the editor's context. */

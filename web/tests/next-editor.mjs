@@ -285,11 +285,20 @@ try {
   await pageA.keyboard.type('/divider');
   await pageA.getByRole('listbox', { name: 'Blocks' }).waitFor();
   await pageA.keyboard.press('Enter');
+  await pageA.getByRole('listbox', { name: 'Blocks' }).waitFor({ state: 'detached' });
   await pageA.keyboard.type('three');
   const idsOf = async () => (await stored(idsPage.id)).blocks.map((b) => b.id);
-  await eventually(async () => JSON.stringify(await stored(idsPage.id)).includes('three'));
-  await pageA.getByRole('status').filter({ hasText: 'Saved' }).waitFor();
-  const firstIds = await idsOf();
+  // The stored body unchanged for longer than the autosave's 1.5 s wait,
+  // after the text arrived: a status that says "Saved" may still be the one
+  // from before the last save.
+  let firstIds = '';
+  let since = Date.now();
+  await eventually(async () => {
+    const body = JSON.stringify(await stored(idsPage.id));
+    if (body !== firstIds) [firstIds, since] = [body, Date.now()];
+    return body.includes('three') && Date.now() - since >= 2000;
+  });
+  firstIds = JSON.parse(firstIds).blocks.map((b) => b.id);
   assert.equal(firstIds.length, 4, `four blocks stored: ${JSON.stringify(firstIds)}`);
   assert.equal(new Set(firstIds).size, 4, `every block has an id of its own: ${JSON.stringify(firstIds)}`);
   // Opened again, from the shared document the server keeps.

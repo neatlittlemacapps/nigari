@@ -56,10 +56,12 @@ export function yjsPlugin(provider: NigariProvider, me: CursorData) {
 const RECORD = new WeakMap<object, (op: Operation) => void>();
 
 /** Records a local change for the shared document as Slate applies it, after
- *  every other plugin has changed it. A higher priority than every plugin of
- *  Plate's (100) puts this apply innermost: Plate wraps the plugins' applies
- *  in priority order, the first one innermost. */
-const yjsRecorder = createSlatePlugin({ key: 'nigariYjsRecorder', priority: 101 }).overrideEditor(
+ *  every other plugin has changed it. Plate wraps the plugins' applies in
+ *  priority order, the first one innermost, so the highest priority short of
+ *  Plate's root plugin (10000) puts this one under every plugin's, a later
+ *  one's too: one that changed an operation inside it would again change
+ *  the editor and not the shared document. */
+const yjsRecorder = createSlatePlugin({ key: 'nigariYjsRecorder', priority: 9999 }).overrideEditor(
   ({ editor, tf: { apply } }) => ({
     transforms: {
       apply(op) {
