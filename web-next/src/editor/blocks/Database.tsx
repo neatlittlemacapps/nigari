@@ -248,7 +248,7 @@ function TableView({ collectionId, title, view, schema, filters }: { collectionI
       rows={rows.list.map((r) => ({
         key: r.id,
         cells: [
-          <a key="title" href={pagePath(r.id)} onClick={follow} className="text-text-default hover:underline">
+          <a key="title" href={pagePath(r.id)} onClick={follow} className="rounded-sm text-text-default hover:underline focus-visible:outline-(length:--focus-width) focus-visible:outline-solid focus-visible:outline-focus">
             {r.title || t('Untitled')}
           </a>,
           ...columns.map((p) => cellText(p, r.props[p.id])),

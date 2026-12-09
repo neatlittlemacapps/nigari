@@ -122,7 +122,7 @@ export function Mermaid({ attributes, children, element }: PlateElementProps) {
           />
         ) : (
           <span className="text-sm text-text-muted">
-            {error ? t('This diagram cannot be drawn: {error}', { error }) : code.trim() ? t('Drawing…') : t('Empty diagram')}
+            {error ? problem(error) : code.trim() ? t('Drawing…') : t('Empty diagram')}
           </span>
         )}
         {!readOnly && !editing && (selected || !picture) && (
@@ -134,4 +134,13 @@ export function Mermaid({ attributes, children, element }: PlateElementProps) {
       {children}
     </div>
   );
+}
+
+/** What a person is told when the source is not a diagram: the line, if the
+ *  parser named one, never its token list ("Expecting 'AMP', 'COLON', …
+ *  got 'EOF'"), which means nothing to someone who is not writing a parser
+ *  (ux-ui-audit of slice 3). The editor shows the source to fix it in. */
+function problem(error: string): string {
+  const line = /\bline (\d+)/i.exec(error)?.[1];
+  return line ? t('This diagram has a mistake on line {line}.', { line }) : t('This diagram cannot be drawn.');
 }

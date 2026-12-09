@@ -259,6 +259,16 @@ try {
   const html = await api('GET', `/api/export/${doc.id}?format=html`);
   assert(html.includes('data:image/svg+xml'), 'the print view shows the stored picture, not the source');
 
+  // --- A diagram that is not one names the line, never the parser's tokens
+  // (ux-ui-audit of slice 3: "Expecting 'AMP', 'COLON', … got 'EOF'").
+  const broken = await api('POST', '/api/pages', { title: 'Broken diagram', workspaceId: workspace.id });
+  await api('PATCH', `/api/pages/${broken.id}`, { content: { format: 'plate', blocks: [{ type: 'mermaid', id: 'm', code: 'graph TD\n  A --> ', children: [{ text: '' }] }] } });
+  const brokenTab = await ctx.newPage();
+  await brokenTab.goto(`${base}/p/${broken.id}`);
+  await brokenTab.getByText('This diagram has a mistake on line 3.').waitFor();
+  assert.equal(await brokenTab.getByText('Expecting', { exact: false }).count(), 0, "the parser's token list is not shown");
+  await brokenTab.close();
+
   // --- A reader's filter is theirs alone.
   const readerCtx = await newContext();
   const readerPage = await signIn(readerCtx, base, reader);

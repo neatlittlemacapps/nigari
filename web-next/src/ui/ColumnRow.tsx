@@ -166,29 +166,39 @@ export const Column = forwardRef<HTMLDivElement, ColumnProps>(function Column({ 
     <div {...rest} ref={ref} className="relative min-w-0">
       {children}
       {!last && row?.start && (
-        // Sits in the gap after this column: as wide as the gap, from the
-        // column's right edge. Not editable text, so the editor leaves it be.
-        <div
-          contentEditable={false}
-          role="separator"
-          aria-orientation="vertical"
-          aria-label={row.dividerLabel}
-          aria-valuenow={left}
-          aria-valuemin={0}
-          aria-valuemax={left + right}
-          aria-valuetext={row.label(left, right)}
-          tabIndex={0}
-          onPointerDown={(e) => row.start?.(index, e)}
-          onKeyDown={onKeyDown}
-          className="absolute top-0 bottom-0 left-full flex w-400 cursor-col-resize touch-none justify-center rounded-sm select-none hover:bg-hover focus-visible:outline-(length:--focus-width) focus-visible:outline-solid focus-visible:outline-focus"
-        >
-          {/* The line in the gap, while it moves: where the edge will be. */}
-          {dragging && <span aria-hidden="true" className="w-(--border-width-hairline) bg-accent-default" />}
-          {dragging && (
-            <span className="absolute bottom-full mb-50 rounded-sm bg-surface-raised px-100 py-50 text-xs whitespace-nowrap text-text-default shadow-overlay">
-              {row.label(left, right)}
+        // Sits in the gap after this column (the outer box, as wide as the
+        // gap) and is 24px wide itself: the gap alone (16px) was under WCAG
+        // 2.5.8's 24px target (ux-ui-audit of slice 3). The extra 8px reach
+        // back over this column, which it is drawn above (justify-end: a flex
+        // item wider than its box overflows at the start). Centred on the gap
+        // instead, its right 4px lay under the next column and did not grab.
+        // Not editable text, so the editor leaves it be.
+        <div contentEditable={false} className="absolute top-0 bottom-0 left-full flex w-400 justify-end">
+          <div
+            role="separator"
+            aria-orientation="vertical"
+            aria-label={row.dividerLabel}
+            aria-valuenow={left}
+            aria-valuemin={0}
+            aria-valuemax={left + right}
+            aria-valuetext={row.label(left, right)}
+            tabIndex={0}
+            onPointerDown={(e) => row.start?.(index, e)}
+            onKeyDown={onKeyDown}
+            className="flex w-600 shrink-0 cursor-col-resize touch-none justify-end rounded-sm select-none hover:bg-hover focus-visible:outline-(length:--focus-width) focus-visible:outline-solid focus-visible:outline-focus"
+          >
+            {/* The gap's own width at the right end, so the line and the split
+                stay centred on the gap. */}
+            <span className="relative flex w-400 justify-center">
+              {/* The line in the gap, while it moves: where the edge will be. */}
+              {dragging && <span aria-hidden="true" className="w-(--border-width-hairline) bg-accent-default" />}
+              {dragging && (
+                <span className="absolute bottom-full mb-50 rounded-sm bg-surface-raised px-100 py-50 text-xs whitespace-nowrap text-text-default shadow-overlay">
+                  {row.label(left, right)}
+                </span>
+              )}
             </span>
-          )}
+          </div>
         </div>
       )}
     </div>
