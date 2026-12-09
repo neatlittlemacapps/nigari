@@ -44,6 +44,23 @@ Other choices in slice 3 of spec 033:
 - **A page link shows the page's current title**, the stored `label` only as
   the fallback; Plate's node-id normaliser is told to leave inline links
   without a block id.
+- **The database embed draws a table view and filters by choices** (D3).
+  Its `local` is read and written by web/'s `embedViews.ts`, the module the
+  server's shared cases check, rather than a copy. A reader's tab and filter
+  stay in the browser and the chip says "only for you"; a writer's are
+  written to the block. Rejected for now: web/'s personal layer for a
+  writer (spec 013, filters kept as the person's own until saved for
+  everyone), because its routes belong to the database screens (step 5,
+  #1211); and a full filter builder (dates, text, ranges), for the same
+  reason: the panel offers each choice property's options, and a condition
+  of another kind is kept and counted, never dropped. Board, calendar and
+  the other views say they come with those screens.
+- **Three new `ui/` pieces, not one-off markup**: `Tabs` (the views),
+  `DataTable` (rows; cells stay on one line and the table scrolls sideways,
+  because a phone otherwise stacked a title one word per line) and
+  `ChipPopover` (the filter). No font-weight token exists beyond the
+  button's, so the table and tabs use none rather than adding one: a token
+  change would make every wiki screenshot stale for one weight.
 
 ---
 

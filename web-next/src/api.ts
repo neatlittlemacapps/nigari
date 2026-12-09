@@ -1,8 +1,9 @@
 import { serverMessage } from './serverErrors';
+import type { ViewDef } from '../../web/src/types';
 
 // The existing routes the new frontend uses: the shell's three (spec 031,
-// FR-005), and since spec 033 the page list, a page, its workspaces and the
-// editor's autosave. No route is added for it.
+// FR-005), and since spec 033 the page list, a page, its workspaces, the
+// editor's autosave and a database embed's config and rows. No route is added for it.
 
 export type Me = {
   setupRequired: boolean;
@@ -42,6 +43,13 @@ export type Page = PageMeta & {
   content: unknown;
   docGen?: number;
 };
+
+/** A database's properties and views (GET /api/collections/{id}): what an
+ *  embed draws its columns and tabs from. Only the fields read here. */
+export type PropDef = { id: string; name: string; type: string; options?: { id: string; name: string }[] };
+export type CollectionConfig = { schema: PropDef[]; views: ViewDef[] };
+export type Row = { id: string; title: string; icon: string; props: Record<string, unknown> };
+export type RowFilter = { property: string; op?: string; value: string; values?: string[]; value2?: string };
 
 export type Workspace = { id: string; name: string; role: 'admin' | 'member' | 'viewer' };
 
@@ -88,6 +96,18 @@ export const api = {
   workspaces: () => send<Workspace[]>('GET', '/api/workspaces'),
   /** A new page at the top of a workspace: the page-link menu's "Create". */
   createPage: (workspaceId: string, title: string) => send<PageMeta>('POST', '/api/pages', { workspaceId, title }),
+  /** A database embed's columns and views, and its rows under the open
+   *  view's filters and sort, sent as web/src/api.ts sends them. */
+  collection: (id: string) => send<CollectionConfig>('GET', `/api/collections/${encodeURIComponent(id)}`),
+  rows: (id: string, filters: RowFilter[], sort: { property: string; dir: 'asc' | 'desc' } | null | undefined, limit: number) => {
+    const p = new URLSearchParams({ limit: String(limit) });
+    for (const f of filters) {
+      if (f.values?.length || f.value2) p.append('filter', JSON.stringify(f));
+      else p.append('filter', `${f.property}:${f.op ?? ''}:${f.value}`);
+    }
+    if (sort) p.set('sort', `${sort.property}:${sort.dir}`);
+    return send<{ rows: Row[]; total: number }>('GET', `/api/collections/${encodeURIComponent(id)}/rows?${p}`);
+  },
   /** The editor's autosave. keepalive for the one sent as the page closes,
    *  which a normal request would lose. */
   saveBody: (id: string, content: unknown, gen: number | null, replaced: boolean, keepalive = false) =>

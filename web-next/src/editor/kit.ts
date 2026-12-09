@@ -36,6 +36,7 @@ import { PageLink } from './blocks/PageLink';
 import { Mermaid } from './blocks/Mermaid';
 import { ColumnElement, ColumnGroup } from './blocks/Columns';
 import { Bookmark } from './blocks/Bookmark';
+import { DatabaseEmbed } from './blocks/Database';
 
 // The default blocks of the new editor (spec 033, T034; data-model.md names
 // each type and its fields), each drawn by nodes.tsx, with the Markdown
@@ -114,6 +115,7 @@ export const editorPlugins = [
   createPlatePlugin({ key: 'toc', node: { isElement: true, isVoid: true, component: Toc } }),
   createPlatePlugin({ key: 'subpages', node: { isElement: true, isVoid: true, component: Subpages } }),
   createPlatePlugin({ key: 'bookmark', node: { isElement: true, isVoid: true, component: Bookmark } }),
+  createPlatePlugin({ key: 'database', node: { isElement: true, isVoid: true, component: DatabaseEmbed } }),
   createPlatePlugin({ key: 'mermaid', node: { isElement: true, isVoid: true, component: Mermaid } }),
   createPlatePlugin({ key: 'column_group', node: { isElement: true, component: ColumnGroup } }),
   createPlatePlugin({ key: 'column', node: { isElement: true, component: ColumnElement } }),

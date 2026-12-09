@@ -39,6 +39,7 @@ try {
   const { linkQuery } = await load('src/editor/linkQuery.ts');
   const { svgSize, svgDataURI } = await load('src/editor/blocks/mermaid.ts');
   const { safeHref, storedHref } = await load('src/editor/href.ts');
+  const { toggleChoice, summarizeFilters } = await load('src/editor/blocks/databaseFilters.ts');
 
   // ---- body.ts
   const blocks = [{ type: 'p', id: 'a', children: [{ text: 'Hello' }] }];
@@ -85,6 +86,21 @@ try {
   check('no viewBox, no size', svgSize('<svg>'), null);
   check('a zero size is no size', svgSize('<svg viewBox="0 0 0 10">'), null);
   check('the picture is a data address of the markup', svgDataURI('<svg/>'), 'data:image/svg+xml;charset=utf-8,%3Csvg%2F%3E');
+
+  // ---- blocks/databaseFilters.ts (T050): the embed's filter chip.
+  const st = [{ id: 'status', name: 'Status', type: 'status', options: [{ id: 'todo', name: 'Next' }, { id: 'doing', name: 'In progress' }] }];
+  check('a first choice adds an "is" condition', toggleChoice([], 'status', 'todo'), [{ property: 'status', op: 'is', value: '', values: ['todo'] }]);
+  check('a second choice joins the same condition', toggleChoice(toggleChoice([], 'status', 'todo'), 'status', 'doing')[0].values, ['todo', 'doing']);
+  check('pressing the last choice again removes the condition', toggleChoice(toggleChoice([], 'status', 'todo'), 'status', 'todo'), []);
+  check('a single-value condition is read as its set', toggleChoice([{ property: 'status', op: 'is', value: 'todo' }], 'status', 'doing')[0].values, ['todo', 'doing']);
+  const other = { property: 'due', op: 'gt', value: 'today' };
+  check('another kind of condition stays where it was', toggleChoice([other], 'status', 'todo')[0], other);
+  check('an "is not" condition is not the one a choice changes', toggleChoice([{ property: 'status', op: 'is_not', value: 'todo' }], 'status', 'todo').length, 2);
+  check('no filter, the chip says Filter', summarizeFilters([], st), { kind: 'none' });
+  check('one condition by its names', summarizeFilters([{ property: 'status', op: 'is', value: '', values: ['todo'] }], st), { kind: 'one', property: 'Status', values: ['Next'], negated: false });
+  check('"is not" is said', summarizeFilters([{ property: 'status', op: 'is_not', value: 'doing' }], st).negated, true);
+  check('two conditions are counted', summarizeFilters([other, { property: 'status', value: 'todo' }], st), { kind: 'many', count: 2 });
+  check('a condition on an unknown property is counted', summarizeFilters([{ property: 'gone', value: 'x' }], st), { kind: 'many', count: 1 });
 
   // ---- href.ts
   check('a web page is a link', safeHref(' https://example.org/a '), 'https://example.org/a');

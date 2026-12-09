@@ -111,5 +111,33 @@
   "Wrong code. Try again.": "Falscher Code. Nochmal versuchen.",
   "Wrong email or wrong password.": "Falsche E-Mail oder falsches Passwort.",
   "Yellow": "Gelb",
-  "{left} / {right}": "{left} / {right}"
+  "{left} / {right}": "{left} / {right}",
+  "Choose a database": "Datenbank wählen",
+  "Clear filters": "Filter löschen",
+  "Database": "Datenbank",
+  "Databases": "Datenbanken",
+  "Filter": "Filter",
+  "Name": "Name",
+  "No collection found": "Keine Sammlung gefunden",
+  "No database chosen yet.": "Noch keine Datenbank gewählt.",
+  "No rows": "Keine Zeilen",
+  "Only choice properties can be filtered here for now.": "Hier lassen sich vorerst nur Auswahl-Eigenschaften filtern.",
+  "Search collections…": "Sammlungen suchen…",
+  "The rows could not be read: {reason}": "Die Zeilen konnten nicht gelesen werden: {reason}",
+  "This collection is no longer available.": "Diese Sammlung ist nicht mehr verfügbar.",
+  "This database could not be read: {reason}": "Diese Datenbank konnte nicht gelesen werden: {reason}",
+  "This kind of view comes to the new editor with the database screens. Open the database to see it.": "Diese Art von Ansicht kommt mit den Datenbank-Bildschirmen in den neuen Editor. Öffne die Datenbank, um sie zu sehen.",
+  "Views of {name}": "Ansichten von {name}",
+  "{filter} · only for you": "{filter} · nur für dich",
+  "{n} rows": {
+    "one": "{n} Zeile",
+    "other": "{n} Zeilen"
+  },
+  "{property} is not {value}": "{property} ist nicht {value}",
+  "{property} is {value}": "{property} ist {value}",
+  "Yes": "Ja",
+  "{n} filters": {
+    "one": "{n} Filter",
+    "other": "{n} Filter"
+  }
 }

@@ -111,5 +111,33 @@
   "Wrong code. Try again.": "Verkeerde code. Probeer het opnieuw.",
   "Wrong email or wrong password.": "Verkeerd e-mailadres of wachtwoord.",
   "Yellow": "Geel",
-  "{left} / {right}": "{left} / {right}"
+  "{left} / {right}": "{left} / {right}",
+  "Yes": "Ja",
+  "{n} filters": {
+    "one": "{n} filter",
+    "other": "{n} filters"
+  },
+  "No database chosen yet.": "Nog geen database gekozen.",
+  "Only choice properties can be filtered here for now.": "Hier kun je voorlopig alleen op keuze-eigenschappen filteren.",
+  "The rows could not be read: {reason}": "De rijen konden niet worden gelezen: {reason}",
+  "This database could not be read: {reason}": "Deze database kon niet worden gelezen: {reason}",
+  "This kind of view comes to the new editor with the database screens. Open the database to see it.": "Dit soort weergave komt met de databaseschermen naar de nieuwe editor. Open de database om hem te zien.",
+  "Views of {name}": "Weergaven van {name}",
+  "{filter} · only for you": "{filter} · alleen voor jou",
+  "{property} is not {value}": "{property} is niet {value}",
+  "{property} is {value}": "{property} is {value}",
+  "Choose a database": "Database kiezen",
+  "Databases": "Databases",
+  "Clear filters": "Filters wissen",
+  "Database": "Database",
+  "Filter": "Filteren",
+  "Name": "Naam",
+  "No collection found": "Geen verzameling gevonden",
+  "No rows": "Geen rijen",
+  "Search collections…": "Verzamelingen zoeken…",
+  "This collection is no longer available.": "Deze verzameling is niet meer beschikbaar.",
+  "{n} rows": {
+    "one": "{n} rij",
+    "other": "{n} rijen"
+  }
 }

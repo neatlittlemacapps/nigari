@@ -18,6 +18,9 @@ import { RemoteCaret, RemoteSelection } from '../src/ui/RemoteCursor';
 import { TextSurface } from '../src/ui/TextSurface';
 import { IconPicker, SymbolGlyph, type IconPickerLabels } from '../src/ui/IconPicker';
 import type { Hue } from '../src/ui/hues';
+import { Tabs } from '../src/ui/Tabs';
+import { DataTable } from '../src/ui/DataTable';
+import { ChipPopover } from '../src/ui/ChipPopover';
 import { Plate, usePlateEditor } from 'platejs/react';
 
 // The component catalogue of web-next/ (spec 032, R6). Every component in
@@ -51,6 +54,24 @@ const CHEVRON_DOWN = (
     <path d="M6 9l6 6 6-6" />
   </svg>
 );
+
+const TAB_ITEMS = [
+  { value: 'table', label: 'Table' },
+  { value: 'board', label: 'Board' },
+  { value: 'calendar', label: 'Calendar' },
+];
+
+const TABLE_COLUMNS = [
+  { key: 'name', label: 'Name' },
+  { key: 'status', label: 'Status' },
+  { key: 'due', label: 'Due' },
+];
+
+const TABLE_ROWS = [
+  { key: 'a', cells: ['Ship the editor', 'In progress', 'Dec 12'] },
+  { key: 'b', cells: ['Convert ten pages', 'Next', 'Dec 19'] },
+  { key: 'c', cells: ['Trial on real data', 'Next', 'Jan 9'] },
+];
 
 const OPTION_GROUPS: OptionGroup[] = [
   {
@@ -101,6 +122,7 @@ function Catalog() {
   // The last button pressed, so the test can tell a press from none.
   const [last, setLast] = useState('');
   const [ticked, setTicked] = useState(true);
+  const [tabValue, setTabValue] = useState('board');
   const [split, setSplit] = useState<number[]>([70, 30]);
   const [bold, setBold] = useState(true);
   const [active, setActive] = useState<string | null>('h2');
@@ -194,6 +216,33 @@ function Catalog() {
               <p className="text-md text-text-default">Second, under it</p>
             </Column>
           </ColumnRow>
+        </Row>
+      </Section>
+
+      <Section id="tabs" title="Tabs">
+        <Row label="second open">
+          <Tabs label="Views" items={TAB_ITEMS} value={tabValue} onValueChange={setTabValue}>
+            <p className="text-sm text-text-muted">The panel of {tabValue}</p>
+          </Tabs>
+        </Row>
+      </Section>
+
+      <Section id="data-table" title="DataTable">
+        <Row label="three rows, a footer">
+          <DataTable label="Roadmap" columns={TABLE_COLUMNS} rows={TABLE_ROWS} footer="3 rows" empty="No rows" />
+        </Row>
+        <Row label="no rows">
+          <DataTable label="Empty roadmap" columns={TABLE_COLUMNS} rows={[]} empty="No rows" />
+        </Row>
+      </Section>
+
+      <Section id="chip-popover" title="ChipPopover">
+        <Row label="closed (press to open)">
+          <ChipPopover icon={DOT} text="Status is Next" panelLabel="Filter">
+            <Button emphasis="low" size="sm" onClick={() => setLast('chip panel')}>
+              Clear the filter
+            </Button>
+          </ChipPopover>
         </Row>
       </Section>
 

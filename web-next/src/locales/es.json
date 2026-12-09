@@ -111,5 +111,33 @@
   "Wrong code. Try again.": "Código incorrecto. Inténtalo de nuevo.",
   "Wrong email or wrong password.": "Correo electrónico o contraseña incorrectos.",
   "Yellow": "Amarillo",
-  "{left} / {right}": "{left} / {right}"
+  "{left} / {right}": "{left} / {right}",
+  "Yes": "Sí",
+  "{n} filters": {
+    "one": "{n} filtro",
+    "other": "{n} filtros"
+  },
+  "No database chosen yet.": "Aún no se ha elegido ninguna base de datos.",
+  "Only choice properties can be filtered here for now.": "Por ahora aquí solo se pueden filtrar propiedades de selección.",
+  "The rows could not be read: {reason}": "No se pudieron leer las filas: {reason}",
+  "This database could not be read: {reason}": "No se pudo leer esta base de datos: {reason}",
+  "This kind of view comes to the new editor with the database screens. Open the database to see it.": "Este tipo de vista llegará al nuevo editor con las pantallas de bases de datos. Abre la base de datos para verla.",
+  "Views of {name}": "Vistas de {name}",
+  "{filter} · only for you": "{filter} · solo para ti",
+  "{property} is not {value}": "{property} no es {value}",
+  "{property} is {value}": "{property} es {value}",
+  "Choose a database": "Elegir una base de datos",
+  "Databases": "Bases de datos",
+  "Clear filters": "Borrar filtros",
+  "Database": "Base de datos",
+  "Filter": "Filtrar",
+  "Name": "Nombre",
+  "No collection found": "No se encontró ninguna colección",
+  "No rows": "Sin filas",
+  "Search collections…": "Buscar colecciones…",
+  "This collection is no longer available.": "Esta colección ya no está disponible.",
+  "{n} rows": {
+    "one": "{n} fila",
+    "other": "{n} filas"
+  }
 }

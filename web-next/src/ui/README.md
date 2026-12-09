@@ -96,6 +96,29 @@ A row narrower than 480 px (a phone) puts them one under the other with
 no dividers; `stacked` forces it.
 The only component with a `style`: the grid's tracks, from the widths.
 
+## Tabs
+
+A row of tabs over one panel: the views of a database embed. `items` are the
+tabs, `value` the open one, `children` what the panel shows for it. Base UI
+gives the roles and the arrow keys along the row; `label` names the row. The
+open tab has a background, the others are muted. A row wider than its place
+scrolls sideways.
+
+## DataTable
+
+Rows as a plain table: `columns` give the headers, each row its `cells` in
+the same order (text or a link, the caller's). A muted header, a hairline
+under each row, `footer` muted below (the row count), `empty` in place of
+rows when there are none. Wider than its place, it scrolls sideways inside
+itself. `label` is its accessible name.
+
+## ChipPopover
+
+A quiet chip that says what is set (`icon`, `text`: "Status is Next") and
+opens a panel under it to change it (`children`). It takes focus as a
+popover does; Escape or a press outside closes it and focus returns to the
+chip. `panelLabel` names the panel.
+
 ## Alert
 
 A message about a whole form or screen, read out as it appears
