@@ -109,15 +109,15 @@ instance is not touched until #1214.
 
 ### Custom blocks (slice 3, still US1)
 
-- [ ] T046 [P] [US1] [ui] `web-next/src/editor/blocks/Callout.tsx`: tone and emoji from the element's fields; the tone and emoji pickers; colours from token roles.
-- [ ] T047 [P] [US1] [ui] `web-next/src/editor/blocks/Toc.tsx`: the page's headings, live, each a link that scrolls to it.
-- [ ] T048 [P] [US1] [ui] `web-next/src/editor/blocks/Subpages.tsx`: the page's sub-pages from the existing route, by current title and icon.
-- [ ] T049 [P] [US1] [ui] `web-next/src/editor/blocks/Bookmark.tsx`: URL entry and the preview from the existing preview route, fields as stored.
-- [ ] T050 [US1] [ui] `web-next/src/editor/blocks/Database.tsx`: the embed's open view (table first) from its own views in `local` (spec 014), read-only filtering for readers as `web/` does; other view types come with step 5 (#1211) and show a sentence saying so.
-- [ ] T051 [US1] [ui] `web-next/src/editor/blocks/Columns.tsx`: `column_group` > `column`, `count` and `widths` as stored, the divider drag that writes `widths`.
-- [ ] T052 [P] [US1] [ui] `web-next/src/editor/blocks/Mermaid.tsx`: source, the drawn picture as an `<img>` (the reason in `web/src/blocks.tsx` kept as a comment), `svg` and `rev` written back only when they change; Mermaid lazy-loaded.
-- [ ] T053 [P] [US1] [ui] `web-next/src/editor/blocks/PageLink.tsx`: inline void element, current title, picked with `[[` as in `web/`.
-- [ ] T054 [US1] [test] `web/tests/next-editor-blocks.mjs`: each custom block made, edited, reloaded; its stored fields equal what the server reads (mermaid `svg` present for print, columns `widths` for export, embed `local`); strings in de, es, nl; slice 3's pull request.
+- [x] T046 [P] [US1] [ui] `web-next/src/editor/blocks/Callout.tsx`: tone and emoji from the element's fields; the tone and emoji pickers; colours from token roles.
+- [x] T047 [P] [US1] [ui] `web-next/src/editor/blocks/Toc.tsx`: the page's headings, live, each a link that scrolls to it.
+- [x] T048 [P] [US1] [ui] `web-next/src/editor/blocks/Subpages.tsx`: the page's sub-pages from the existing route, by current title and icon.
+- [x] T049 [P] [US1] [ui] `web-next/src/editor/blocks/Bookmark.tsx`: URL entry and the preview from the existing preview route, fields as stored.
+- [x] T050 [US1] [ui] `web-next/src/editor/blocks/Database.tsx`: the embed's open view (table first) from its own views in `local` (spec 014), read-only filtering for readers as `web/` does; other view types come with step 5 (#1211) and show a sentence saying so.
+- [x] T051 [US1] [ui] `web-next/src/editor/blocks/Columns.tsx`: `column_group` > `column`, `count` and `widths` as stored, the divider drag that writes `widths`.
+- [x] T052 [P] [US1] [ui] `web-next/src/editor/blocks/Mermaid.tsx`: source, the drawn picture as an `<img>` (the reason in `web/src/blocks.tsx` kept as a comment), `svg` and `rev` written back only when they change; Mermaid lazy-loaded.
+- [x] T053 [P] [US1] [ui] `web-next/src/editor/blocks/PageLink.tsx`: inline void element, current title, picked with `[[` as in `web/`.
+- [x] T054 [US1] [test] `web/tests/next-editor-blocks.mjs`: each custom block made, edited, reloaded; its stored fields equal what the server reads (mermaid `svg` present for print, columns `widths` for export, embed `local`); strings in de, es, nl; slice 3's pull request.
 
 ## Phase 6: User Story 2 - Turn into keeps a block's data (P1)
 
