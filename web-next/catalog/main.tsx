@@ -6,6 +6,8 @@ import '../src/styles.css';
 import { Alert } from '../src/ui/Alert';
 import { Button, type ButtonEmphasis, type ButtonSize, type ButtonTone } from '../src/ui/Button';
 import { Field } from '../src/ui/Field';
+import { CodeField } from '../src/ui/CodeField';
+import { ColumnRow, Column } from '../src/ui/ColumnRow';
 import { Page } from '../src/ui/Page';
 import { Checkbox } from '../src/ui/Checkbox';
 import { Toolbar, ToolbarSeparator, ToolbarSpacer } from '../src/ui/Toolbar';
@@ -14,6 +16,11 @@ import { OptionList, type OptionGroup } from '../src/ui/OptionList';
 import { Avatar, AvatarStack, TONES as AVATAR_TONES } from '../src/ui/Avatar';
 import { RemoteCaret, RemoteSelection } from '../src/ui/RemoteCursor';
 import { TextSurface } from '../src/ui/TextSurface';
+import { IconPicker, SymbolGlyph, type IconPickerLabels } from '../src/ui/IconPicker';
+import type { Hue } from '../src/ui/hues';
+import { Tabs } from '../src/ui/Tabs';
+import { DataTable } from '../src/ui/DataTable';
+import { ChipPopover } from '../src/ui/ChipPopover';
 import { Plate, usePlateEditor } from 'platejs/react';
 
 // The component catalogue of web-next/ (spec 032, R6). Every component in
@@ -48,6 +55,24 @@ const CHEVRON_DOWN = (
   </svg>
 );
 
+const TAB_ITEMS = [
+  { value: 'table', label: 'Table' },
+  { value: 'board', label: 'Board' },
+  { value: 'calendar', label: 'Calendar' },
+];
+
+const TABLE_COLUMNS = [
+  { key: 'name', label: 'Name' },
+  { key: 'status', label: 'Status' },
+  { key: 'due', label: 'Due' },
+];
+
+const TABLE_ROWS = [
+  { key: 'a', cells: ['Ship the editor', 'In progress', 'Dec 12'] },
+  { key: 'b', cells: ['Convert ten pages', 'Next', 'Dec 19'] },
+  { key: 'c', cells: ['Trial on real data', 'Next', 'Jan 9'] },
+];
+
 const OPTION_GROUPS: OptionGroup[] = [
   {
     label: 'Text',
@@ -59,6 +84,19 @@ const OPTION_GROUPS: OptionGroup[] = [
   },
   { label: 'Media', options: [{ key: 'img', label: 'Image', icon: DOT }] },
 ];
+
+const PICKER_LABELS: IconPickerLabels = {
+  open: 'Change the symbol',
+  panel: 'Symbol and colour',
+  emoji: 'Emoji',
+  icons: 'Icons',
+  search: 'Search',
+  none: 'Nothing found',
+  iconColour: 'Icon colour',
+  noColour: 'No colour',
+  remove: 'Remove symbol',
+  hues: { gray: 'Grey', red: 'Red', orange: 'Orange', yellow: 'Yellow', green: 'Green', teal: 'Teal', blue: 'Blue', purple: 'Purple', pink: 'Pink' },
+};
 
 function Section({ id, title, children }: { id: string; title: string; children: ReactNode }) {
   return (
@@ -84,11 +122,15 @@ function Catalog() {
   // The last button pressed, so the test can tell a press from none.
   const [last, setLast] = useState('');
   const [ticked, setTicked] = useState(true);
+  const [tabValue, setTabValue] = useState('board');
+  const [split, setSplit] = useState<number[]>([70, 30]);
   const [bold, setBold] = useState(true);
   const [active, setActive] = useState<string | null>('h2');
   const [open, setOpen] = useState(false);
   const [floating, setFloating] = useState(false);
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+  const [symbol, setSymbol] = useState('lucide:TriangleAlert:yellow');
+  const [tint, setTint] = useState<Hue | undefined>('yellow');
   return (
     <div className="mx-auto flex max-w-dialog-width-lg flex-col px-400 py-600">
       <h1 className="text-xl font-button text-text-default">nigari components (next)</h1>
@@ -137,6 +179,71 @@ function Catalog() {
         <Field name="cat-shared-email" label="Shares the next field's error" defaultValue="ada@example.com" errorFrom="cat-shared-password" />
         <Field name="cat-shared-password" label="Password" type="password" defaultValue="secret" error="Wrong email or password" />
         <Field name="cat-disabled" label="Disabled" defaultValue="Read only here" disabled />
+      </Section>
+
+      <Section id="code-field" title="CodeField">
+        <CodeField name="cat-code-empty" label="Empty" placeholder={'graph TD\n  A[Start] --> B[Done]'} />
+        <CodeField name="cat-code-filled" label="With a hint" defaultValue={'graph LR\n  Draft --> Review --> Published'} hint="Leave the box to draw it." />
+        <CodeField name="cat-code-error" label="Source that does not parse" defaultValue={'graph LR\n  A -->'} error="Parse error on line 2" />
+      </Section>
+
+      <Section id="column-row" title="ColumnRow">
+        <Row label="two columns, 70 / 30, drag or arrow the divider">
+          <ColumnRow widths={split} onResize={setSplit} splitLabel={(a, b) => `${a} / ${b}`} dividerLabel="Column width">
+            <Column index={0}>
+              <p className="text-md text-text-default">The wider column holds the main text.</p>
+            </Column>
+            <Column index={1}>
+              <p className="text-md text-text-muted">A note beside it.</p>
+            </Column>
+          </ColumnRow>
+        </Row>
+        <Row label="three equal columns, read only">
+          <ColumnRow widths={[33, 33, 34]} splitLabel={(a, b) => `${a} / ${b}`} dividerLabel="Column width">
+            {['One', 'Two', 'Three'].map((x, i) => (
+              <Column key={x} index={i}>
+                <p className="text-md text-text-default">{x}</p>
+              </Column>
+            ))}
+          </ColumnRow>
+        </Row>
+        <Row label="stacked, as on a phone">
+          <ColumnRow widths={[50, 50]} stacked onResize={() => {}} splitLabel={(a, b) => `${a} / ${b}`} dividerLabel="Column width">
+            <Column index={0}>
+              <p className="text-md text-text-default">First</p>
+            </Column>
+            <Column index={1}>
+              <p className="text-md text-text-default">Second, under it</p>
+            </Column>
+          </ColumnRow>
+        </Row>
+      </Section>
+
+      <Section id="tabs" title="Tabs">
+        <Row label="second open">
+          <Tabs label="Views" items={TAB_ITEMS} value={tabValue} onValueChange={setTabValue}>
+            <p className="text-sm text-text-muted">The panel of {tabValue}</p>
+          </Tabs>
+        </Row>
+      </Section>
+
+      <Section id="data-table" title="DataTable">
+        <Row label="three rows, a footer">
+          <DataTable label="Roadmap" columns={TABLE_COLUMNS} rows={TABLE_ROWS} footer="3 rows" empty="No rows" />
+        </Row>
+        <Row label="no rows">
+          <DataTable label="Empty roadmap" columns={TABLE_COLUMNS} rows={[]} empty="No rows" />
+        </Row>
+      </Section>
+
+      <Section id="chip-popover" title="ChipPopover">
+        <Row label="closed (press to open)">
+          <ChipPopover icon={DOT} text="Status is Next" panelLabel="Filter">
+            <Button emphasis="low" size="sm" onClick={() => setLast('chip panel')}>
+              Clear the filter
+            </Button>
+          </ChipPopover>
+        </Row>
       </Section>
 
       <Section id="checkbox" title="Checkbox">
@@ -191,6 +298,26 @@ function Catalog() {
               <Button inToolbar keepFocus emphasis="low" size="sm" pressed={false} icon="B" label="Bold" onClick={() => setLast('floating bold')} />
             </Toolbar>
           </Floating>
+        </Row>
+      </Section>
+
+      <Section id="icon-picker" title="IconPicker">
+        <Row label="an icon with a colour and a background; an emoji; none; read only">
+          <IconPicker
+            value={symbol}
+            onPick={setSymbol}
+            onRemove={() => setSymbol('')}
+            background={{ label: 'Background', value: tint, onPick: setTint }}
+            labels={PICKER_LABELS}
+          />
+          <IconPicker value="💡" onPick={() => setLast('picked emoji')} labels={PICKER_LABELS} />
+          <IconPicker value="" onPick={() => setLast('picked first')} labels={PICKER_LABELS} />
+          <IconPicker value="lucide:Info:blue" onPick={() => {}} readOnly labels={PICKER_LABELS} />
+        </Row>
+        <Row label="SymbolGlyph: every hue">
+          {(['gray', 'red', 'orange', 'yellow', 'green', 'teal', 'blue', 'purple', 'pink'] as Hue[]).map((h) => (
+            <SymbolGlyph key={h} value={`lucide:Star:${h}`} />
+          ))}
         </Row>
       </Section>
 

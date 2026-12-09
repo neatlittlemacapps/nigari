@@ -77,6 +77,48 @@ message in its `aria-describedby`; one does not come without the other.
 this one: a wrong password is about the email too, and is said once.
 `errorId(name)` gives the id of a field's message.
 
+## CodeField
+
+A labelled box for source text: several lines, monospace, no spell check,
+taller by dragging its corner (a diagram's Mermaid code). `hint` is a muted
+line under it, tied as its description; `error` marks it invalid as Field's
+does. Field's sibling: the same label, edge and focus.
+
+## ColumnRow
+
+Blocks side by side: `ColumnRow` is the row, `Column` each column (it takes
+the editor's attributes, so it can be the editor's element). `widths` are
+percents of the row, as stored (70/30). With `onResize`, a divider sits in
+each gap: drag it, or focus it and press the arrow keys, and the two columns
+beside it trade width, never under 15 %; the split shows on it while it
+moves (`splitLabel`), and `onResize` gets the new widths once, when it ends.
+A row narrower than 480 px (a phone) puts them one under the other with
+no dividers; `stacked` forces it.
+The only component with a `style`: the grid's tracks, from the widths.
+
+## Tabs
+
+A row of tabs over one panel: the views of a database embed. `items` are the
+tabs, `value` the open one, `children` what the panel shows for it. Base UI
+gives the roles and the arrow keys along the row; `label` names the row. The
+open tab has a background, the others are muted. A row wider than its place
+scrolls sideways.
+
+## DataTable
+
+Rows as a plain table: `columns` give the headers, each row its `cells` in
+the same order (text or a link, the caller's). A muted header, a hairline
+under each row, `footer` muted below (the row count), `empty` in place of
+rows when there are none. Wider than its place, it scrolls sideways inside
+itself. `label` is its accessible name.
+
+## ChipPopover
+
+A quiet chip that says what is set (`icon`, `text`: "Status is Next") and
+opens a panel under it to change it (`children`). It takes focus as a
+popover does; Escape or a press outside closes it and focus returns to the
+chip. `panelLabel` names the panel.
+
 ## Alert
 
 A message about a whole form or screen, read out as it appears
@@ -112,6 +154,19 @@ text toolbar over a selection, the slash menu under the caret. It never takes
 focus, opening or closing, because the person keeps typing in the editor that
 drives it. `anchor` returns the rectangle it hangs from; `side` is `top` or
 `bottom`; Escape or a press outside calls `onDismiss`.
+
+## IconPicker
+
+A symbol picker (spec 033, callouts; the owner's mockup of 2026-12-08). A
+button shows the symbol; it opens a panel with an Emoji and an Icons tab, a
+search, a grid of choices (one Tab stop, the arrow keys move in it), the
+icon's colour and, with `background`, a background colour, both as radio
+groups of the nine hues (`hues.ts`: a wash and an ink per hue, from tokens).
+`onRemove` adds Remove. `readOnly` shows the symbol alone. The value is
+stored as `symbol.ts` reads it: an emoji or `lucide:Name[:hue]`, the page
+icon's form. Icons are web/'s curated Lucide set and emoji web/'s list, each
+loaded the first time it is needed (`lucide.ts`). `SymbolGlyph` draws a
+stored symbol at the size of a line of text. Every word comes in `labels`.
 
 ## OptionList
 

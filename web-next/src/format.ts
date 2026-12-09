@@ -30,3 +30,20 @@ export function formatRelative(iso: string | null | undefined, now = Date.now())
 export function compareText(a: string, b: string): number {
   return a.localeCompare(b, locale(), { sensitivity: 'base' });
 }
+
+/** A day as a database stores it ("2026-12-12"), worded like a page's date:
+ *  "12 Dec", the year only when it is not this one. Anything else is shown
+ *  as it is stored. */
+export function formatDay(value: string, now = Date.now()): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(value);
+  if (!m) return value;
+  const day = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  const sameYear = day.getFullYear() === new Date(now).getFullYear();
+  const style: Intl.DateTimeFormatOptions = sameYear ? { day: 'numeric', month: 'short' } : { day: 'numeric', month: 'short', year: 'numeric' };
+  return new Intl.DateTimeFormat(locale(), style).format(day);
+}
+
+/** A number in the reader's language: 1,234.5 or 1.234,5. */
+export function formatNumber(n: number): string {
+  return new Intl.NumberFormat(locale()).format(n);
+}

@@ -24,13 +24,20 @@ export type BlockKind =
   | 'todo'
   | 'toggle'
   | 'quote'
+  | 'callout'
   | 'code'
   | 'table'
+  | 'toc'
+  | 'subpages'
   | 'hr'
   | 'img'
   | 'video'
   | 'audio'
-  | 'file';
+  | 'file'
+  | 'bookmark'
+  | 'mermaid'
+  | 'columns'
+  | 'database';
 
 type Entry = { kind: BlockKind; label: () => string; icon: ReactNode; hint?: string; words: string };
 
@@ -44,17 +51,24 @@ const TEXT: Entry[] = [
   { kind: 'todo', label: () => t('To-do'), icon: <I.Todo />, hint: '[]', words: 'todo check task checkbox' },
   { kind: 'toggle', label: () => t('Toggle'), icon: <I.ToggleIcon />, words: 'toggle collapse fold' },
   { kind: 'quote', label: () => t('Quote'), icon: <I.Quote />, hint: '>', words: 'quote blockquote citation' },
+  { kind: 'callout', label: () => t('Callout'), icon: <I.CalloutIcon />, words: 'callout note info warning tip' },
   { kind: 'code', label: () => t('Code'), icon: <I.Code />, hint: '```', words: 'code snippet pre' },
 ];
 const LAYOUT: Entry[] = [
   { kind: 'table', label: () => t('Table'), icon: <I.TableIcon />, words: 'table grid' },
   { kind: 'hr', label: () => t('Divider'), icon: <I.DividerIcon />, hint: '---', words: 'divider line separator hr' },
+  { kind: 'toc', label: () => t('Table of contents'), icon: <I.TocIcon />, words: 'toc contents outline headings' },
+  { kind: 'subpages', label: () => t('Sub-pages'), icon: <I.SubpagesIcon />, words: 'subpages sub-pages children pages' },
+  { kind: 'columns', label: () => t('Columns'), icon: <I.ColumnsIcon />, words: 'columns side by side layout two' },
+  { kind: 'database', label: () => t('Database'), icon: <I.DatabaseIcon />, words: 'database collection embed table rows' },
 ];
 const MEDIA: Entry[] = [
   { kind: 'img', label: () => t('Image'), icon: <I.ImageIcon />, words: 'image picture photo img' },
   { kind: 'video', label: () => t('Video'), icon: <I.VideoIcon />, words: 'video movie' },
   { kind: 'audio', label: () => t('Audio'), icon: <I.AudioIcon />, words: 'audio sound music' },
   { kind: 'file', label: () => t('File'), icon: <I.FileIcon />, words: 'file attachment' },
+  { kind: 'bookmark', label: () => t('Bookmark'), icon: <I.BookmarkIcon />, words: 'bookmark link embed youtube vimeo web' },
+  { kind: 'mermaid', label: () => t('Diagram'), icon: <I.DiagramIcon />, words: 'diagram mermaid flow flowchart graph chart' },
 ];
 
 /** The menu's groups for what has been typed after the slash. */
@@ -80,8 +94,12 @@ export function blockOrder(groups: OptionGroup[]): string[] {
 }
 
 const LIST_STYLE: Partial<Record<BlockKind, string>> = { bullets: 'disc', numbers: 'decimal', todo: 'todo' };
-const VOID: Partial<Record<BlockKind, string>> = { hr: KEYS.hr, img: KEYS.img, video: KEYS.video, audio: KEYS.audio, file: KEYS.file };
-const TEXT_TYPE: Partial<Record<BlockKind, string>> = { p: KEYS.p, h1: 'h1', h2: 'h2', h3: 'h3', quote: KEYS.blockquote, toggle: KEYS.toggle };
+const VOID: Partial<Record<BlockKind, string>> = { toc: 'toc', subpages: 'subpages', bookmark: 'bookmark', mermaid: 'mermaid', database: 'database', hr: KEYS.hr, img: KEYS.img, video: KEYS.video, audio: KEYS.audio, file: KEYS.file };
+/** A new diagram's source, as web/ starts one: it draws at once, and shows
+ *  what the text looks like. */
+const STARTER_DIAGRAM = 'graph TD\n  A[Start] --> B[Done]'; // i18n-ok: Mermaid source, not prose
+const MEDIA_TYPES = new Set<string>([KEYS.img, KEYS.video, KEYS.audio, KEYS.file, 'bookmark']);
+const TEXT_TYPE: Partial<Record<BlockKind, string>> = { p: KEYS.p, h1: 'h1', h2: 'h2', h3: 'h3', quote: KEYS.blockquote, toggle: KEYS.toggle, callout: 'callout' };
 
 /** Makes the block at the selection a block of `kind`, or adds one after it
  *  when that kind holds no text (a divider, a table, an image). */
@@ -129,12 +147,29 @@ export function makeBlock(editor: SlateEditor, kind: BlockKind) {
     insertTable(editor, { rowCount: 3, colCount: 3 }, { at, select: true });
     return;
   }
+  if (kind === 'columns') {
+    // Never one row inside another: from inside a column the new row goes
+    // after the row it is in (web/ allows no nesting either).
+    const top = path.length > 1 ? [path[0] + 1] : at;
+    if (empty && path.length === 1) editor.tf.removeNodes({ at: path });
+    const column = () => ({ type: 'column', children: [{ type: KEYS.p, id: newId(), children: [{ text: '' }] }] });
+    // A text block after it, so there is a line to type on below the row.
+    editor.tf.insertNodes(
+      [
+        { type: 'column_group', id: newId(), count: 2, widths: '', children: [column(), column()] },
+        { type: KEYS.p, id: newId(), children: [{ text: '' }] },
+      ],
+      { at: top },
+    );
+    editor.tf.select(editor.api.start([...top, 0, 0])!);
+    return;
+  }
   const type = VOID[kind];
   if (!type) return;
   if (empty) editor.tf.removeNodes({ at: path });
   editor.tf.insertNodes(
     [
-      { type, id: newId(), ...(type === KEYS.hr ? {} : { url: '' }), children: [{ text: '' }] },
+      { type, id: newId(), ...(MEDIA_TYPES.has(type) ? { url: '' } : {}), ...(type === 'mermaid' ? { code: STARTER_DIAGRAM } : {}), ...(type === 'database' ? { collectionId: '', local: '' } : {}), children: [{ text: '' }] },
       // A text block after it, so the person can type on.
       { type: KEYS.p, id: newId(), children: [{ text: '' }] },
     ],

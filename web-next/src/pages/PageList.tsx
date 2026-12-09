@@ -4,6 +4,7 @@ import { t } from '../i18n';
 import { formatRelative } from '../format';
 import { follow, pagePath } from '../router';
 import { Alert } from '../ui/Alert';
+import { SymbolGlyph } from '../ui/IconPicker';
 
 // The page list (spec 033, T036; mockup frame 1, owner's C2): every page the
 // person can open, across their workspaces, newest change first, each with
@@ -53,8 +54,14 @@ export function PageList({ footer }: { footer: ReactNode }) {
                 onClick={follow}
                 className="flex flex-wrap items-baseline gap-x-300 gap-y-50 rounded-sm px-150 py-150 text-text-default hover:bg-hover focus-visible:outline-(length:--focus-width) focus-visible:outline-solid focus-visible:outline-focus focus-visible:outline-offset-(length:--focus-offset)"
               >
-                <span className="mr-auto text-lg">
-                  {p.icon && <span aria-hidden="true">{p.icon} </span>}
+                <span className="mr-auto flex items-center gap-100 text-lg">
+                  {/* An icon page's icon is a reference ("lucide:Rocket"),
+                      which was shown as text here (#1363). */}
+                  {p.icon && (
+                    <span aria-hidden="true" className="flex">
+                      <SymbolGlyph value={p.icon} />
+                    </span>
+                  )}
                   {p.title || t('Untitled')}
                 </span>
                 <span className="text-sm text-text-muted">

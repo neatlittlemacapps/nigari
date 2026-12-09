@@ -7,6 +7,63 @@ entries are not edited away.
 
 ---
 
+## 2026-12-09 — One style in web-next: ui/ColumnRow's grid tracks; the slice-3 blocks' other choices
+
+`web-next/scripts/check-ui.mjs` refused `style` everywhere ("nothing needs
+it yet"). A column layout's widths are stored data (`widths: "70,30"`, read
+by web/ and the export), and a person can drag to any whole percent from 15
+to 85: no token or class can hold every split. The owner allowed one
+exception (2026-12-09): `src/ui/ColumnRow.tsx` may set `gridTemplateColumns`,
+alone, as an object literal; the check's self-test proves another property,
+a spread, or the same property in another file is still refused. Turned
+down: CSS multi-column (`columns-2`), which makes equal columns only and
+pours one text from column to column, so a block cannot stay where it was
+put; widths snapped to a few steps with a class each (loses stored splits);
+setting the property through a ref (gets round the check instead of
+changing it in the open). A row under 480 px wide stacks its columns, with
+no dividers: measured on the row, not the screen.
+
+Other choices in slice 3 of spec 033:
+
+- **Callouts can carry an icon and a colour** (D1, the owner asked for the
+  icons and colour options in the symbol picker). The icon is stored in the
+  callout's `emoji` field as `lucide:Name[:hue]`, the page icon's spelling;
+  the background is `tone`, with `none` for a picked "no colour", since an
+  absent tone falls back to the emoji's colour as web/ does. The Markdown
+  export turns an icon callout into its tone's alert, never the reference.
+- **The link card shows the address and its host** (D2): the server has no
+  link-preview route, and adding one would fetch arbitrary addresses from
+  the server. YouTube and Vimeo play in an iframe; anything not http(s) is
+  never a link.
+- **The lucide icon set and the Mermaid loader are web/'s own modules**,
+  imported from web-next with the packages deduplicated, so both editors
+  show the same icons and draw a diagram alike.
+- **A diagram's dark turn-over is two themed tokens**
+  (`diagram.screen-invert`, `diagram.screen-turn`), because a filter in a
+  class is a literal; the stored picture stays light for print.
+- **A page link shows the page's current title**, the stored `label` only as
+  the fallback; Plate's node-id normaliser is told to leave inline links
+  without a block id.
+- **The database embed draws a table view and filters by choices** (D3).
+  Its `local` is read and written by web/'s `embedViews.ts`, the module the
+  server's shared cases check, rather than a copy. A reader's tab and filter
+  stay in the browser and the chip says "only for you"; a writer's are
+  written to the block. Rejected for now: web/'s personal layer for a
+  writer (spec 013, filters kept as the person's own until saved for
+  everyone), because its routes belong to the database screens (step 5,
+  #1211); and a full filter builder (dates, text, ranges), for the same
+  reason: the panel offers each choice property's options, and a condition
+  of another kind is kept and counted, never dropped. Board, calendar and
+  the other views say they come with those screens.
+- **Three new `ui/` pieces, not one-off markup**: `Tabs` (the views),
+  `DataTable` (rows; cells stay on one line and the table scrolls sideways,
+  because a phone otherwise stacked a title one word per line) and
+  `ChipPopover` (the filter). No font-weight token exists beyond the
+  button's, so the table and tabs use none rather than adding one: a token
+  change would make every wiki screenshot stale for one weight.
+
+---
+
 ## 2026-12-08 — The outside-write planner's time is the median of five warm runs, still under 50 ms
 
 `web/scripts/check-outside-write.mjs` timed one cold run of `planOutsideWrite`

@@ -149,3 +149,53 @@ export const KeyboardDown = () => (
     <path d="M7 8h.01M11 8h.01M15 8h.01M8 12h8M9 19l3 2 3-2" />
   </Icon>
 );
+
+// Slice 3's blocks (spec 033, T046–T053).
+export const CalloutIcon = () => (
+  <Icon>
+    <rect x="3" y="5" width="18" height="14" rx="2" />
+    <path d="M7 10h.01M10 10h7M7 14h10" />
+  </Icon>
+);
+export const TocIcon = () => (
+  <Icon>
+    <path d="M4 6h16M8 12h12M12 18h8" />
+  </Icon>
+);
+export const SubpagesIcon = () => (
+  <Icon>
+    <path d="M5 4v14a2 2 0 0 0 2 2h4M5 10h6" />
+    <rect x="13" y="7" width="7" height="6" rx="1" />
+    <rect x="13" y="16" width="7" height="6" rx="1" />
+  </Icon>
+);
+export const BookmarkIcon = () => (
+  <Icon>
+    <path d="M6 3h12v18l-6-4-6 4z" />
+  </Icon>
+);
+export const DatabaseIcon = () => (
+  <Icon>
+    <rect x="3" y="4" width="18" height="16" rx="2" />
+    <path d="M3 10h18M9 4v16" />
+  </Icon>
+);
+export const ColumnsIcon = () => (
+  <Icon>
+    <rect x="3" y="4" width="18" height="16" rx="2" />
+    <path d="M12 4v16" />
+  </Icon>
+);
+export const DiagramIcon = () => (
+  <Icon>
+    <rect x="3" y="3" width="7" height="6" rx="1" />
+    <rect x="14" y="15" width="7" height="6" rx="1" />
+    <path d="M6.5 9v3a3 3 0 0 0 3 3h4.5" />
+  </Icon>
+);
+export const PageLinkIcon = () => (
+  <Icon>
+    <path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z" />
+    <path d="M9 15l6-6M11 9h4v4" />
+  </Icon>
+);

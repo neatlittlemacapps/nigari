@@ -47,6 +47,15 @@
   --color-destructive-hover: var(--color-destructive-hover);
   --color-destructive-pressed: var(--color-destructive-pressed);
   --color-destructive-subtle: var(--color-destructive-subtle);
+  --color-tint-gray: var(--color-tint-gray);
+  --color-tint-red: var(--color-tint-red);
+  --color-tint-orange: var(--color-tint-orange);
+  --color-tint-yellow: var(--color-tint-yellow);
+  --color-tint-green: var(--color-tint-green);
+  --color-tint-teal: var(--color-tint-teal);
+  --color-tint-blue: var(--color-tint-blue);
+  --color-tint-purple: var(--color-tint-purple);
+  --color-tint-pink: var(--color-tint-pink);
   --color-on-destructive: var(--color-on-destructive);
   --color-rank-none: var(--color-rank-none);
   --color-rank-viewer: var(--color-rank-viewer);
@@ -214,6 +223,9 @@
   --spacing-chart-height-xlarge: var(--chart-height-xlarge);
   --spacing-page-width: var(--page-width);
   --spacing-popover-width: var(--popover-width);
+  --spacing-popover-list-height: var(--popover-list-height);
+  --spacing-diagram-screen-turn: var(--diagram-screen-turn);
+  --spacing-embed-height: var(--embed-height);
   --spacing-menu-icon-size: var(--menu-icon-size);
   --spacing-cell-action-inset: var(--cell-action-inset);
   --spacing-cell-action-tap: var(--cell-action-tap);

@@ -12,5 +12,6 @@ import tailwindcss from '@tailwindcss/vite';
 export default defineConfig({
   define: { __NIGARI_VERSION__: JSON.stringify('catalog') },
   plugins: [react(), tailwindcss()],
+  resolve: { dedupe: ['lucide-react', 'mermaid'] }, // as vite.config.ts
   server: { open: process.env.CI ? false : '/catalog.html' },
 });

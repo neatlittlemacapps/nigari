@@ -1,7 +1,8 @@
 // Translation for the second frontend (spec 031), on the contract of
 // web/src/i18n.ts: the English source text is the key, so a missing
 // translation shows a correct English sentence, never an identifier. The
-// plural helpers and the format preferences come when a screen needs them.
+// format preferences come when a screen needs them; plural() came with the
+// database embed's row count (slice 3).
 //
 // Its own catalogues, not web/'s: web/ is removed at the switch (#1214), and
 // web/'s catalogue holds thousands of strings this one does not use.
@@ -9,7 +10,7 @@
 
 const LOCALES = new Set(['en', 'de', 'es', 'nl']);
 
-type Catalog = Record<string, string>;
+type Catalog = Record<string, string | Partial<Record<Intl.LDMLPluralRule, string>>>;
 
 const files = import.meta.glob<{ default: Catalog }>('./locales/*.json');
 
@@ -17,8 +18,26 @@ let catalog: Catalog = {};
 
 /** Translate a source string; `{name}` placeholders are filled from vars. */
 export function t(source: string, vars?: Record<string, string | number>): string {
-  const s = catalog[source] ?? source;
-  return vars ? s.replace(/\{(\w+)\}/g, (m, k: string) => (k in vars ? String(vars[k]) : m)) : s;
+  const hit = catalog[source];
+  const s = typeof hit === 'string' ? hit : source;
+  return vars ? fill(s, vars) : s;
+}
+
+/** Translate a counted string, as web/'s plural(): `other` is the key, and
+ *  the catalogue holds a form per plural category of the language, which
+ *  Intl.PluralRules picks (German two, Polish three). */
+export function plural(n: number, one: string, other: string, vars?: Record<string, string | number>): string {
+  const hit = catalog[other];
+  let s: string;
+  if (hit && typeof hit === 'object') s = hit[new Intl.PluralRules(document.documentElement.lang || 'en').select(n)] ?? hit.other ?? other;
+  else if (typeof hit === 'string') s = hit;
+  else s = n === 1 ? one : other;
+  return fill(s, { n, ...vars });
+}
+
+/** {name} placeholders; an unknown name stays standing, so a typo shows. */
+function fill(s: string, vars: Record<string, string | number>): string {
+  return s.replace(/\{(\w+)\}/g, (m, k: string) => (k in vars ? String(vars[k]) : m));
 }
 
 /** The account's language when it chose one, else the browser's, else English. */

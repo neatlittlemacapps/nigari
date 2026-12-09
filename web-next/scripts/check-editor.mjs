@@ -36,7 +36,10 @@ async function load(file) {
 try {
   const { readBody, writeBody, isEffectivelyEmpty } = await load('src/editor/body.ts');
   const { slashQuery } = await load('src/editor/slash.ts');
+  const { linkQuery } = await load('src/editor/linkQuery.ts');
+  const { svgSize, svgDataURI } = await load('src/editor/blocks/mermaid.ts');
   const { safeHref, storedHref } = await load('src/editor/href.ts');
+  const { toggleChoice, summarizeFilters } = await load('src/editor/blocks/databaseFilters.ts');
 
   // ---- body.ts
   const blocks = [{ type: 'p', id: 'a', children: [{ text: 'Hello' }] }];
@@ -69,6 +72,36 @@ try {
   check('a second slash closes it', slashQuery('/a/b'), null);
   check('no slash, no menu', slashQuery('plain text'), null);
 
+  // ---- linkQuery.ts (T053): "[[" opens the page-link menu anywhere.
+  check('"[[" opens the page-link menu', linkQuery('[['), '');
+  check('inside a word too, as in web/', linkQuery('see[[Road'), 'Road');
+  check('a title may have spaces', linkQuery('[[Road map 2027'), 'Road map 2027');
+  check('"]]" closes it', linkQuery('[[Road]]'), null);
+  check('one bracket is not a link', linkQuery('[Road'), null);
+  check('a third bracket closes it', linkQuery('[[a[b'), null);
+
+  // ---- blocks/mermaid.ts (T052): a diagram is drawn at its own size.
+  check('the size comes from the viewBox', svgSize('<svg viewBox="0 0 320.5 180" xmlns="x">'), { width: 321, height: 180 });
+  check('a viewBox with a negative origin', svgSize('<svg viewBox="-8 -8 100 50">'), { width: 100, height: 50 });
+  check('no viewBox, no size', svgSize('<svg>'), null);
+  check('a zero size is no size', svgSize('<svg viewBox="0 0 0 10">'), null);
+  check('the picture is a data address of the markup', svgDataURI('<svg/>'), 'data:image/svg+xml;charset=utf-8,%3Csvg%2F%3E');
+
+  // ---- blocks/databaseFilters.ts (T050): the embed's filter chip.
+  const st = [{ id: 'status', name: 'Status', type: 'status', options: [{ id: 'todo', name: 'Next' }, { id: 'doing', name: 'In progress' }] }];
+  check('a first choice adds an "is" condition', toggleChoice([], 'status', 'todo'), [{ property: 'status', op: 'is', value: '', values: ['todo'] }]);
+  check('a second choice joins the same condition', toggleChoice(toggleChoice([], 'status', 'todo'), 'status', 'doing')[0].values, ['todo', 'doing']);
+  check('pressing the last choice again removes the condition', toggleChoice(toggleChoice([], 'status', 'todo'), 'status', 'todo'), []);
+  check('a single-value condition is read as its set', toggleChoice([{ property: 'status', op: 'is', value: 'todo' }], 'status', 'doing')[0].values, ['todo', 'doing']);
+  const other = { property: 'due', op: 'gt', value: 'today' };
+  check('another kind of condition stays where it was', toggleChoice([other], 'status', 'todo')[0], other);
+  check('an "is not" condition is not the one a choice changes', toggleChoice([{ property: 'status', op: 'is_not', value: 'todo' }], 'status', 'todo').length, 2);
+  check('no filter, the chip says Filter', summarizeFilters([], st), { kind: 'none' });
+  check('one condition by its names', summarizeFilters([{ property: 'status', op: 'is', value: '', values: ['todo'] }], st), { kind: 'one', property: 'Status', values: ['Next'], negated: false });
+  check('"is not" is said', summarizeFilters([{ property: 'status', op: 'is_not', value: 'doing' }], st).negated, true);
+  check('two conditions are counted', summarizeFilters([other, { property: 'status', value: 'todo' }], st), { kind: 'many', count: 2 });
+  check('a condition on an unknown property is counted', summarizeFilters([{ property: 'gone', value: 'x' }], st), { kind: 'many', count: 1 });
+
   // ---- href.ts
   check('a web page is a link', safeHref(' https://example.org/a '), 'https://example.org/a');
   check('a bare domain gets https', safeHref('example.org'), 'https://example.org');
@@ -80,6 +113,33 @@ try {
   check('a stored //host link is drawn without href', storedHref('//evil.example'), undefined);
   check('a stored web link is drawn', storedHref('https://example.org'), 'https://example.org');
   check('a stored non-string is drawn without href', storedHref(42), undefined);
+
+  // Slice 3, the callout (T046): web/'s callouts keep their colour, a picked
+  // "no colour" holds, and an icon reference is read as the page icon's.
+  const { calloutTone, calloutSymbol, NO_TONE } = await load('src/editor/callout.ts');
+  const { parseSymbol, iconRef } = await load('src/ui/symbol.ts');
+  check("web/'s warning callout is yellow", calloutTone({ emoji: '⚠️' }), 'yellow');
+  check('a picked tone wins over the emoji', calloutTone({ emoji: '⚠️', tone: 'blue' }), 'blue');
+  check('a picked "no colour" holds over the emoji', calloutTone({ emoji: '⚠️', tone: NO_TONE }), undefined);
+  check('an unknown tone falls back to the emoji', calloutTone({ emoji: '✅', tone: 'chartreuse' }), 'green');
+  check("a callout with no emoji field shows web/'s bulb", calloutSymbol({}), '💡');
+  check('a removed symbol shows none', calloutSymbol({ emoji: '' }), '');
+  check('an icon with a hue', parseSymbol('lucide:Rocket:purple'), { kind: 'icon', name: 'Rocket', hue: 'purple' });
+  check("a page icon's hex is drawn in the text colour", parseSymbol('lucide:Rocket:#e03131'), { kind: 'icon', name: 'Rocket' });
+  check('an emoji', parseSymbol('🔥'), { kind: 'emoji', emoji: '🔥' });
+  check('nothing', parseSymbol(''), { kind: 'none' });
+  check("an uploaded page icon is no text to show", parseSymbol('/files/a.png'), { kind: 'none' });
+  // The table of contents (T047): every heading, nested ones too, in order.
+  const { tocEntries } = await load('src/editor/blocks/toc.ts');
+  check('headings in order, nested ones included', tocEntries([
+    { type: 'h1', id: 'a', children: [{ text: 'Goals' }] },
+    { type: 'toggle', id: 't', children: [{ text: 'x' }] },
+    { type: 'column_group', id: 'g', children: [{ type: 'column', children: [{ type: 'h3', id: 'c', children: [{ text: 'In a ' }, { text: 'column', bold: true }] }] }] },
+    { type: 'h2', id: 'b', children: [{ text: '  Ship  ' }] },
+  ]), [{ id: 'a', level: 1, text: 'Goals' }, { id: 'c', level: 3, text: 'In a column' }, { id: 'b', level: 2, text: 'Ship' }]);
+  check('a heading without an id is left out (nothing to scroll to)', tocEntries([{ type: 'h1', children: [{ text: 'x' }] }]), []);
+  check('an icon reference is written with its hue', iconRef('Info', 'blue'), 'lucide:Info:blue');
+  check('and without one', iconRef('Info'), 'lucide:Info');
 } finally {
   rmSync(tmp, { recursive: true, force: true });
 }

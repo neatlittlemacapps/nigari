@@ -379,6 +379,7 @@ func carryIDsMap(o, n map[string]any) {
 	if id, ok := o["id"].(string); ok && id != "" {
 		n["id"] = id
 	}
+	carryCalloutLook(o, n)
 	oc, _ := o["children"].([]any)
 	nc, _ := n["children"].([]any)
 	for i := 0; i < len(oc) && i < len(nc); i++ {
@@ -390,12 +391,43 @@ func carryIDsMap(o, n map[string]any) {
 	}
 }
 
+// carryCalloutLook keeps a callout's icon and background through a Markdown
+// edit. Markdown says only the alert, so a callout with an icon came back
+// with the alert's emoji and no background when an agent fixed a word in it
+// (review). While the alert is the one the old block exported as, the old
+// symbol and background stay; a changed alert is a changed look, and the new
+// block's stands.
+func carryCalloutLook(o, n map[string]any) {
+	if o["type"] != "callout" || n["type"] != "callout" {
+		return
+	}
+	op, _ := o["props"].(map[string]any)
+	np, _ := n["props"].(map[string]any)
+	if op == nil || np == nil {
+		return
+	}
+	oldAlert, _ := calloutAlert(op)
+	newAlert, _ := calloutAlert(np)
+	if oldAlert == newAlert {
+		for _, k := range []string{"emoji", "tone"} {
+			if v, ok := op[k]; ok {
+				np[k] = v
+			} else {
+				delete(np, k)
+			}
+		}
+	}
+}
+
 // Props Markdown carries, whatever their value.
 var editableProps = map[string]bool{
 	"level": true, "checked": true, "language": true, "code": true,
 	"url": true, "name": true, "pageId": true, "label": true,
 	// Carried since spec 006: a callout's emoji, a columns block's layout.
 	"emoji": true, "count": true, "widths": true,
+	// A callout's background (spec 033): its alert says it, and carryIDs
+	// keeps the exact value while the alert stays the same.
+	"tone": true,
 }
 
 // Props whose value is the default: present on most blocks the editor stores,
