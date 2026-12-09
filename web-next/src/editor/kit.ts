@@ -72,9 +72,33 @@ const TEXT_BLOCKS = [KEYS.p, 'h1', 'h2', 'h3', KEYS.blockquote, KEYS.codeBlock, 
 // never move back from the text to the page's header by keyboard (a keyboard
 // trap, WCAG 2.1.2; found in T043). Indented blocks and list items still
 // outdent, and a table and a code block keep their own Shift+Tab.
+//
+// And Escape, then Tab or Shift+Tab, leaves the text from anywhere: an
+// indented block, a list, a table, a code block (#1365). Tab itself indents,
+// so without it focus could never move on from the text by keyboard, which
+// is the trap WCAG 2.1.2 forbids. Escape is what other editors use for the
+// same, and the text says so to a screen reader (aria-description, Editor.tsx).
+// Any other key, a click or leaving the text forgets the Escape.
+const leaving = new WeakSet<object>();
+
+/** Escape was pressed in the text: the next Tab leaves it. */
+export function markLeaving(editor: object) {
+  leaving.add(editor);
+}
+
+/** Anything else happened: Tab indents again. */
+export function forgetLeaving(editor: object) {
+  leaving.delete(editor);
+}
+
 const LeaveOnShiftTab = createPlatePlugin({ key: 'leaveOnShiftTab' }).overrideEditor(({ editor, tf: { tab } }) => ({
   transforms: {
     tab(options) {
+      if (leaving.has(editor)) {
+        // Not handled: the browser moves focus, as for any other Tab.
+        leaving.delete(editor);
+        return false;
+      }
       if (options.reverse) {
         const entry = editor.api.block();
         const own = editor.api.some({ match: { type: [KEYS.table, KEYS.codeBlock] } });

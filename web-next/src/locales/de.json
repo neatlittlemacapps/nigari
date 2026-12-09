@@ -140,5 +140,6 @@
   "{n} filters": {
     "one": "{n} Filter",
     "other": "{n} Filter"
-  }
+  },
+  "Press Escape, then Tab, to leave the text.": "Drücke Escape und dann Tab, um den Text zu verlassen."
 }

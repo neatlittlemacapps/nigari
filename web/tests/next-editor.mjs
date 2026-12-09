@@ -376,6 +376,33 @@ try {
   await pageA.keyboard.press('Shift+Tab');
   assert.notEqual(await active(), 'Page text', 'Shift+Tab leaves the text');
 
+  // --- Escape, then Tab, leaves the text from anywhere (#1365). Tab indents,
+  // so before this the only way on from the text was back, and only from a
+  // block that was not indented: a keyboard trap (WCAG 2.1.2).
+  const indentOf = async () => (await stored(keys.id)).blocks.find((b) => b.id === 'k2').indent ?? 0;
+  assert.equal(await editorOf(pageA).getAttribute('aria-description'), 'Press Escape, then Tab, to leave the text.', 'the way out is said');
+  await toEnd(pageA);
+  await pageA.keyboard.press('Tab');
+  await pageA.keyboard.press('Tab');
+  assert.equal(await active(), 'Page text', 'Tab alone indents and stays');
+  await eventually(async () => (await indentOf()) === 2);
+  await pageA.keyboard.press('Escape');
+  await pageA.keyboard.press('Tab');
+  assert.notEqual(await active(), 'Page text', 'Escape, then Tab, leaves the text');
+  // Back in, from an indented block, Shift+Tab after Escape leaves too.
+  await toEnd(pageA);
+  await pageA.keyboard.press('Escape');
+  await pageA.keyboard.press('Shift+Tab');
+  assert.notEqual(await active(), 'Page text', 'Escape, then Shift+Tab, leaves an indented block');
+  // Another key in between forgets the Escape: Tab indents again.
+  await toEnd(pageA);
+  await pageA.keyboard.press('Escape');
+  await pageA.keyboard.press('ArrowRight');
+  await pageA.keyboard.press('Tab');
+  assert.equal(await active(), 'Page text', 'a key between Escape and Tab keeps Tab for indenting');
+  // The leaving presses indented nothing, outdented nothing; the last Tab did.
+  await eventually(async () => (await indentOf()) === 3);
+
   console.log('next-editor: two browsers converge, reload, offline, reader, every block, old generation refused, outside write applied, bad link drawn inert, keyboard path');
 } finally {
   await browser?.close();

@@ -6,7 +6,7 @@ import { t } from '../i18n';
 import { NigariProvider } from '../collab/provider';
 import { TextSurface } from '../ui/TextSurface';
 import { PageInfoProvider } from './blocks/pageContext';
-import { editorPlugins } from './kit';
+import { editorPlugins, forgetLeaving, markLeaving } from './kit';
 import { Paragraph } from './nodes';
 import { newId } from './ids';
 import { connect, disconnect, emptyValue, seed, yjsPlugin, type CursorData } from './yjs';
@@ -194,15 +194,25 @@ function Content({ canEdit, phone }: { canEdit: boolean; phone: boolean }) {
       <TextSurface
         aria-label={t('Page text')}
         aria-keyshortcuts={canEdit && !phone ? 'Alt+F10' : undefined}
+        // Tab indents here, so the way out is said where it is needed (#1365).
+        aria-description={canEdit && !phone ? t('Press Escape, then Tab, to leave the text.') : undefined}
         placeholder={canEdit ? t('Type / for blocks') : undefined}
         decorate={decorateCursors as never}
         renderLeaf={renderLeaf as never}
         onKeyDown={(e) => {
           slash.onKeyDown(e);
           link.onKeyDown(e);
+          // Escape that closed a menu is not a way out; Shift on its way to
+          // Shift+Tab keeps it (kit.ts, LeaveOnShiftTab).
+          if (e.key === 'Escape' && !e.defaultPrevented) markLeaving(editor);
+          else if (e.key !== 'Tab' && e.key !== 'Shift' && e.key !== 'Escape') forgetLeaving(editor);
         }}
+        onMouseDown={() => forgetLeaving(editor)}
         onFocus={() => setFocused(true)}
-        onBlur={() => setFocused(false)}
+        onBlur={() => {
+          setFocused(false);
+          forgetLeaving(editor);
+        }}
         {...slash.editableProps}
         {...link.editableProps}
       />

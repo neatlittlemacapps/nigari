@@ -140,5 +140,6 @@
   "{n} rows": {
     "one": "{n} fila",
     "other": "{n} filas"
-  }
+  },
+  "Press Escape, then Tab, to leave the text.": "Pulsa Escape y luego Tab para salir del texto."
 }
