@@ -190,10 +190,10 @@ type plateDoc struct {
 // append, a prepend, an edit, an embed's views. On a body in the new shape,
 // every top-level block the writer left as readBody gave it keeps the elements
 // it is stored as, byte for byte; only the blocks it added or changed are
-// converted. A round trip through BlockNote's shape cannot carry everything
-// the new editor writes (a table cell's span, a column's width, a field of a
-// type the mapping does not know), so a write converts only what it wrote
-// (T012). Anywhere else it is storeBody.
+// converted. A round trip through BlockNote's shape carries what the mapping
+// knows (a table cell's span and a column's width since #1355), but a write
+// converts only what it wrote (T012): an untouched block then stays exactly
+// as stored, whatever a later editor adds. Anywhere else it is storeBody.
 func (s *Server) storeEdited(existing, merged []byte) []byte {
 	if !s.isPlateInstance() || bodyShape(existing) != bodyPlate {
 		return s.storeBody(merged)
@@ -535,6 +535,11 @@ func (c *plateConverter) block(b map[string]any, depth int) []any {
 	for k := range b {
 		switch k {
 		case "id", "type", "props", "content", "children":
+		case "columnIds":
+			if typ == "columns" {
+				continue // the columns' ids (fromElement), read below
+			}
+			return keep("unknown key " + strconv.Quote(k))
 		default:
 			return keep("unknown key " + strconv.Quote(k))
 		}
@@ -551,10 +556,38 @@ func (c *plateConverter) block(b map[string]any, depth int) []any {
 			return keep("columns block with content")
 		}
 		el["type"] = "column_group"
+		// What the columns held that BlockNote's cannot (fromElement): each
+		// column's own fields, and which columns were empty.
+		entries, _ := el["plateColumns"].([]any)
+		delete(el, "plateColumns")
+		colIDs, _ := b["columnIds"].([]any)
 		cols := []any{}
-		for _, raw := range children {
+		for i, raw := range children {
 			first, ok := raw.(map[string]any)
 			if !ok {
+				continue
+			}
+			col := map[string]any{"type": "column"}
+			if i < len(colIDs) && colIDs[i] != nil {
+				col["id"] = colIDs[i]
+			}
+			var entry map[string]any
+			if i < len(entries) {
+				entry, _ = entries[i].(map[string]any)
+			}
+			if fields, ok := entry["fields"].(map[string]any); ok {
+				for k, v := range fields {
+					if k == "type" || k == "children" {
+						return keep("column field " + strconv.Quote(k))
+					}
+					col[k] = v
+				}
+			}
+			if entry["empty"] == true {
+				// The stand-in for an empty column: the column comes back with
+				// no blocks, and the stand-in takes no id.
+				col["children"] = []any{}
+				cols = append(cols, col)
 				continue
 			}
 			// A column is its first block, holding the rest of the column as its
@@ -563,8 +596,8 @@ func (c *plateConverter) block(b map[string]any, depth int) []any {
 			head := cloneMap(first)
 			rest, _ := head["children"].([]any)
 			head["children"] = []any{}
-			inner := append(c.block(head, 0), c.blocks(rest, 0)...)
-			cols = append(cols, map[string]any{"type": "column", "children": inner})
+			col["children"] = append(c.block(head, 0), c.blocks(rest, 0)...)
+			cols = append(cols, col)
 		}
 		if len(cols) == 0 {
 			return keep("columns block without columns")
@@ -666,8 +699,8 @@ func (c *plateConverter) tableRows(tc map[string]any) ([]any, string) {
 	out := []any{}
 	for _, r := range rows {
 		row, ok := r.(map[string]any)
-		if !ok || len(row) != 1 {
-			return nil, "table row with keys other than cells"
+		if !ok || !onlyKeys(row, "cells", "props", "id") {
+			return nil, "table row with keys other than cells, props and id"
 		}
 		cells, _ := row["cells"].([]any)
 		tds := []any{}
@@ -678,12 +711,20 @@ func (c *plateConverter) tableRows(tc map[string]any) ([]any, string) {
 				if str(obj["type"]) != "tableCell" {
 					return nil, "table cell of type " + strconv.Quote(str(obj["type"]))
 				}
-				for k := range obj {
-					if k != "type" && k != "props" && k != "content" {
-						return nil, "table cell with key " + strconv.Quote(k)
-					}
+				if !onlyKeys(obj, "type", "props", "content", "id", "blockId") {
+					return nil, "table cell with keys other than type, props, content, id and blockId"
 				}
 				props, _ := obj["props"].(map[string]any)
+				if ct, ok := props["cellType"]; ok {
+					// A cell of the new editor that BlockNote has no place for
+					// (fromCell): given back as it was written.
+					el, err := c.plateCell(ct, props, obj["content"])
+					if err != "" {
+						return nil, err
+					}
+					tds = append(tds, cellIDs(el, obj))
+					continue
+				}
 				for k, v := range props {
 					if plateStructural[k] || k == "tableCell" {
 						return nil, "table cell prop " + strconv.Quote(k)
@@ -698,14 +739,125 @@ func (c *plateConverter) tableRows(tc map[string]any) ([]any, string) {
 				return nil, err
 			}
 			td["children"] = []any{map[string]any{"type": "p", "children": leaves}}
+			if obj, ok := cell.(map[string]any); ok {
+				td = cellIDs(td, obj)
+			}
 			tds = append(tds, td)
 		}
-		out = append(out, map[string]any{"type": "tr", "children": tds})
+		tr := map[string]any{"type": "tr"}
+		if id, ok := row["id"]; ok {
+			tr["id"] = id
+		}
+		if props, ok := row["props"].(map[string]any); ok {
+			for k, v := range props {
+				if k == "type" || k == "children" {
+					return nil, "table row prop " + strconv.Quote(k)
+				}
+				tr[k] = v
+			}
+		}
+		tr["children"] = tds
+		out = append(out, tr)
 	}
 	if len(out) == 0 {
 		return nil, "table without rows"
 	}
 	return out, ""
+}
+
+// cellIDs puts back the ids fromCell set beside a cell's props: the cell's,
+// and its one paragraph's.
+func cellIDs(td, obj map[string]any) map[string]any {
+	if id, ok := obj["id"]; ok {
+		td["id"] = id
+	}
+	if id, ok := obj["blockId"]; ok {
+		if kids, _ := td["children"].([]any); len(kids) == 1 {
+			if p, ok := kids[0].(map[string]any); ok {
+				p["id"] = id
+			}
+		}
+	}
+	return td
+}
+
+// plateCell rebuilds a cell fromCell wrote as cellType: its type, its own
+// fields, and its blocks. The content is split where cellBlocks says, at the
+// lines fromCell put between the blocks; content that no longer splits that
+// way (a writer changed it) becomes one paragraph, with the first block's
+// fields, rather than blocks with the wrong text.
+func (c *plateConverter) plateCell(ct any, props map[string]any, content any) (map[string]any, string) {
+	typ, _ := ct.(string)
+	if typ != "td" && typ != "th" {
+		return nil, "table cell type " + strconv.Quote(typ)
+	}
+	td := map[string]any{"type": typ}
+	for k, v := range props {
+		switch k {
+		case "cellType", "cellBlocks":
+		case "type", "children":
+			return nil, "table cell prop " + strconv.Quote(k)
+		default:
+			td[k] = v
+		}
+	}
+	items, _ := content.([]any)
+	blocks, _ := props["cellBlocks"].([]any)
+	if kids, ok := c.splitCell(blocks, items); ok {
+		td["children"] = kids
+		return td, ""
+	}
+	p := map[string]any{"type": "p"}
+	if len(blocks) > 0 {
+		if b, ok := blocks[0].(map[string]any); ok {
+			if el, ok := b["element"].(map[string]any); ok {
+				p = cloneMap(el)
+			}
+		}
+	}
+	leaves, err := c.inline(content, true)
+	if err != "" {
+		return nil, err
+	}
+	p["children"] = leaves
+	td["children"] = []any{p}
+	return td, ""
+}
+
+// splitCell cuts a cell's content into the blocks cellBlocks lists. ok is
+// false when the content does not have the shape they say.
+func (c *plateConverter) splitCell(blocks, items []any) ([]any, bool) {
+	if len(blocks) == 0 {
+		return nil, false
+	}
+	out := []any{}
+	pos := 0
+	for i, raw := range blocks {
+		b, _ := raw.(map[string]any)
+		el, _ := b["element"].(map[string]any)
+		n := numProp(b, "items", -1)
+		if el == nil || n < 0 {
+			return nil, false
+		}
+		if i > 0 {
+			if pos >= len(items) || !isCellBreak(items[pos]) {
+				return nil, false
+			}
+			pos++
+		}
+		if pos+n > len(items) {
+			return nil, false
+		}
+		leaves, err := c.inline(items[pos:pos+n], true)
+		if err != "" {
+			return nil, false
+		}
+		k := cloneMap(el)
+		k["children"] = leaves
+		out = append(out, k)
+		pos += n
+	}
+	return out, pos == len(items)
 }
 
 // inline converts BlockNote inline content to text leaves and inline
@@ -929,17 +1081,51 @@ func fromElement(el map[string]any) map[string]any {
 	case typ == "column_group":
 		b["type"] = "columns"
 		cols := []any{}
+		// What BlockNote's columns cannot hold, one entry per column: a
+		// column's own fields, and that it has no blocks. Written only when a
+		// column has either, so a plain layout reads as it always did (#1355).
+		entries := []any{}
+		special := false
+		ids := make([]any, len(kids))
+		hasIDs := false
 		for _, raw := range kids {
 			col, _ := raw.(map[string]any)
 			inner, _ := col["children"].([]any)
 			tree := fromElements(inner)
+			fields := fieldsOf(col)
+			if id, ok := fields["id"]; ok {
+				// The column's id rides beside the props, as a cell's does
+				// (fromCell), so it does not refuse an edit.
+				ids[len(entries)] = id
+				hasIDs = true
+				delete(fields, "id")
+			}
+			entry := map[string]any{"fields": fields}
+			if len(fields) > 0 {
+				special = true
+			}
+			entries = append(entries, entry)
 			if len(tree) == 0 {
+				// An empty column still takes its place: skipped, it took the
+				// next column's fields and position on the way back. An empty
+				// paragraph without an id stands in for it.
+				special = true
+				entry["empty"] = true
+				cols = append(cols, map[string]any{"type": "paragraph", "props": map[string]any{}, "content": []any{}, "children": []any{}})
 				continue
 			}
 			head, _ := tree[0].(map[string]any)
 			rest, _ := head["children"].([]any)
 			head["children"] = append(rest, tree[1:]...)
 			cols = append(cols, head)
+		}
+		if special {
+			// A prop, so a Markdown edit, which cannot carry it, refuses the
+			// layout (unsupportedFormatting) instead of rebuilding it without.
+			props["plateColumns"] = entries
+		}
+		if hasIDs {
+			b["columnIds"] = ids
 		}
 		b["children"] = cols
 	case typ == "table":
@@ -958,29 +1144,20 @@ func fromElement(el map[string]any) map[string]any {
 			tds, _ := tr["children"].([]any)
 			for _, rawTD := range tds {
 				td, _ := rawTD.(map[string]any)
-				var inline []any
-				paras, _ := td["children"].([]any)
-				for _, rp := range paras {
-					p, _ := rp.(map[string]any)
-					leaves, _ := p["children"].([]any)
-					inline = append(inline, toInline(leaves)...)
-				}
-				if inline == nil {
-					inline = []any{}
-				}
-				if td["tableCell"] == true {
-					cp := map[string]any{}
-					for k, v := range td {
-						if k != "type" && k != "children" && k != "tableCell" {
-							cp[k] = v
-						}
-					}
-					cells = append(cells, map[string]any{"type": "tableCell", "props": cp, "content": inline})
-				} else {
-					cells = append(cells, inline)
-				}
+				cells = append(cells, fromCell(td))
 			}
-			rows = append(rows, map[string]any{"cells": cells})
+			row := map[string]any{"cells": cells}
+			f := fieldsOf(tr)
+			if id, ok := f["id"]; ok {
+				row["id"] = id // carried through an edit, as a cell's (fromCell)
+				delete(f, "id")
+			}
+			if len(f) > 0 {
+				// A row's own fields (its height): props, so a Markdown edit
+				// refuses the table rather than drops them.
+				row["props"] = f
+			}
+			rows = append(rows, row)
 		}
 		tc["rows"] = rows
 		b["content"] = tc
@@ -1029,6 +1206,107 @@ func fromElement(el map[string]any) map[string]any {
 		return map[string]any{"id": el["id"], "type": "plate_unknown", "props": map[string]any{"plate": el}, "children": []any{}}
 	}
 	return b
+}
+
+// fieldsOf is an element's own fields: everything but its type and children.
+func fieldsOf(el map[string]any) map[string]any {
+	out := map[string]any{}
+	for k, v := range el {
+		if k != "type" && k != "children" {
+			out[k] = v
+		}
+	}
+	return out
+}
+
+// fromCell maps a table cell back to BlockNote's. A plain cell (a td holding
+// one paragraph with no fields) is an inline array, and a cell the mapping
+// marked (tableCell) the object it came from, as before. Anything else the new
+// editor can write is a tableCell object whose props say what BlockNote has
+// no place for (#1355): cellType (th or td), the cell's own fields (a span, a
+// background), and, when it holds more than one block or a block with fields
+// of its own, cellBlocks, which the way back (plateCell) needs to split the
+// content into those blocks again. The readers see the text of every block,
+// one line each, and a th as a header cell.
+//
+// The ids the editor gives a cell and its paragraph are no props: they sit
+// on the object as id and blockId, where an edit's Markdown check does not
+// count them as formatting and carryIDs hands them to the rebuilt table. As
+// props, every table the new editor made would refuse every edit.
+func fromCell(td map[string]any) any {
+	typ := str(td["type"])
+	kids, _ := td["children"].([]any)
+	var p map[string]any
+	if len(kids) == 1 {
+		p, _ = kids[0].(map[string]any)
+	}
+	bare := p != nil && str(p["type"]) == "p" && onlyKeys(p, "type", "children", "id")
+	fields := fieldsOf(td)
+	delete(fields, "id")
+	_, cellID := td["id"]
+	_, blockID := p["id"]
+	ids := func(cell map[string]any) map[string]any {
+		if cellID {
+			cell["id"] = td["id"]
+		}
+		if bare && blockID {
+			cell["blockId"] = p["id"]
+		}
+		return cell
+	}
+	if typ == "td" && bare {
+		leaves, _ := p["children"].([]any)
+		inline := toInline(leaves)
+		if td["tableCell"] == true {
+			delete(fields, "tableCell")
+			return ids(map[string]any{"type": "tableCell", "props": fields, "content": inline})
+		}
+		if len(fields) == 0 {
+			if !cellID && !blockID {
+				return inline
+			}
+			return ids(map[string]any{"type": "tableCell", "props": map[string]any{"cellType": "td"}, "content": inline})
+		}
+	}
+	props := fields
+	if typ == "th" {
+		props["cellType"] = "th"
+	} else {
+		props["cellType"] = "td"
+	}
+	inline := []any{}
+	blocks := []any{}
+	for i, raw := range kids {
+		k, _ := raw.(map[string]any)
+		if i > 0 {
+			inline = append(inline, cellBreak())
+		}
+		leaves, _ := k["children"].([]any)
+		items := toInline(leaves)
+		inline = append(inline, items...)
+		el := fieldsOf(k)
+		el["type"] = k["type"]
+		blocks = append(blocks, map[string]any{"element": el, "items": len(items)})
+	}
+	if !bare {
+		props["cellBlocks"] = blocks
+	}
+	return ids(map[string]any{"type": "tableCell", "props": props, "content": inline})
+}
+
+// cellBreak is the line between two blocks of a cell in BlockNote's content:
+// a text of its own, so the way back finds it where cellBlocks says.
+func cellBreak() map[string]any {
+	return map[string]any{"type": "text", "text": "\n", "styles": map[string]any{}}
+}
+
+func isCellBreak(v any) bool {
+	m, ok := v.(map[string]any)
+	if !ok || str(m["type"]) != "text" || m["text"] != "\n" || !onlyKeys(m, "type", "text", "styles") {
+		return false
+	}
+	styles, _ := m["styles"].(map[string]any)
+	return len(styles) == 0
 }
 
 // toInline maps leaves and inline elements back to BlockNote inline content.

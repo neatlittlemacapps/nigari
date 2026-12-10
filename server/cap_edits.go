@@ -380,6 +380,7 @@ func carryIDsMap(o, n map[string]any) {
 		n["id"] = id
 	}
 	carryCalloutLook(o, n)
+	carryLayoutIDs(o, n)
 	oc, _ := o["children"].([]any)
 	nc, _ := n["children"].([]any)
 	for i := 0; i < len(oc) && i < len(nc); i++ {
@@ -387,6 +388,67 @@ func carryIDsMap(o, n map[string]any) {
 		nm, ok2 := nc[i].(map[string]any)
 		if ok1 && ok2 {
 			carryIDsMap(om, nm)
+		}
+	}
+}
+
+// carryLayoutIDs hands the ids the new editor keeps beside a table's or a
+// columns block's props (blockshape.go, fromCell, fromElement) to the block
+// an edit rebuilt from Markdown, by position, as carryIDsMap does for
+// children: a row's, a cell's and its paragraph's, a column's. Without it an
+// agent's fix of one word gave every row and cell of the table new ids
+// (#1355). A plain cell keeps its cellType mark, so it comes back a td of the
+// new editor and not one BlockNote marked.
+func carryLayoutIDs(o, n map[string]any) {
+	if o["type"] == "columns" && n["type"] == "columns" {
+		oc, _ := o["children"].([]any)
+		nc, _ := n["children"].([]any)
+		if ids, ok := o["columnIds"].([]any); ok && len(oc) == len(nc) {
+			n["columnIds"] = ids
+		}
+		return
+	}
+	if o["type"] != "table" || n["type"] != "table" {
+		return
+	}
+	ot, _ := o["content"].(map[string]any)
+	nt, _ := n["content"].(map[string]any)
+	orows, _ := ot["rows"].([]any)
+	nrows, _ := nt["rows"].([]any)
+	for i := 0; i < len(orows) && i < len(nrows); i++ {
+		or, _ := orows[i].(map[string]any)
+		nr, _ := nrows[i].(map[string]any)
+		if or == nil || nr == nil {
+			continue
+		}
+		if id, ok := or["id"]; ok {
+			nr["id"] = id
+		}
+		ocells, _ := or["cells"].([]any)
+		ncells, _ := nr["cells"].([]any)
+		for j := 0; j < len(ocells) && j < len(ncells); j++ {
+			oc, _ := ocells[j].(map[string]any)
+			if oc == nil {
+				continue // an inline array: no ids to carry
+			}
+			nc, ok := ncells[j].(map[string]any)
+			if !ok {
+				nc = map[string]any{"type": "tableCell", "content": ncells[j]}
+				ncells[j] = nc
+			}
+			for _, k := range []string{"id", "blockId"} {
+				if id, ok := oc[k]; ok {
+					nc[k] = id
+				}
+			}
+			if op, _ := oc["props"].(map[string]any); op["cellType"] == "td" {
+				np, _ := nc["props"].(map[string]any)
+				if np == nil {
+					np = map[string]any{}
+					nc["props"] = np
+				}
+				np["cellType"] = "td"
+			}
 		}
 	}
 }
@@ -434,6 +496,10 @@ var editableProps = map[string]bool{
 // and lost harmlessly because the default is what a new block gets.
 var defaultProps = map[string]string{
 	"textColor": "default", "backgroundColor": "default", "textAlignment": "left",
+	// A plain cell of the new editor that has ids (blockshape.go, fromCell);
+	// carryIDs gives the edited table its ids and this mark back. A header
+	// cell (th) is formatting Markdown does not carry.
+	"cellType": "td",
 }
 
 // Inline styles Markdown carries.

@@ -1,0 +1,21 @@
+{"format":"plate","blocks":[
+ {"id":"tf","type":"table","colSizes":[120,80,0],"children":[
+   {"type":"tr","id":"r1","size":40,"children":[
+     {"type":"th","id":"h1","children":[{"type":"p","id":"h1p","children":[{"text":"Name"}]}]},
+     {"type":"th","id":"h2","colSpan":2,"children":[{"type":"p","id":"h2p","children":[{"text":"Notes"}]}]}
+   ]},
+   {"type":"tr","id":"r2","children":[
+     {"type":"td","id":"d1","rowSpan":2,"background":"#fee","children":[{"type":"p","id":"d1p","children":[{"text":"Ada"}]}]},
+     {"type":"td","id":"d2","children":[{"type":"p","id":"d2a","children":[{"text":"First"}]},{"type":"p","id":"d2b","children":[{"text":"Second","bold":true}]}]},
+     {"type":"td","id":"d3","children":[{"type":"p","id":"d3p","children":[{"text":"Plain"}]}]}
+   ]},
+   {"type":"tr","children":[
+     {"type":"td","children":[{"type":"p","children":[{"text":""}]},{"type":"p","children":[{"text":""}]}]},
+     {"type":"td","children":[{"type":"p","align":"center","children":[{"text":"Centred"}]}]}
+   ]}
+ ]},
+ {"id":"cg","type":"column_group","count":2,"widths":"","children":[
+   {"type":"column","id":"k1","width":"60%","children":[{"id":"c1","type":"p","children":[{"text":"Left"}]}]},
+   {"type":"column","id":"k2","children":[]}
+ ]}
+]}

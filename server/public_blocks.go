@@ -350,7 +350,9 @@ func renderPublicTable(out *strings.Builder, raw json.RawMessage) {
 				text = publicInline(raw)
 			}
 			tag := "td"
-			if i < content.HeaderRows || j < content.HeaderCols {
+			// A header row or column, or a header cell of the new editor
+			// (cellType, blockshape.go fromCell).
+			if i < content.HeaderRows || j < content.HeaderCols || cell.Props["cellType"] == "th" {
 				tag = "th"
 			}
 			out.WriteString("<" + tag + attrs + ">" + text + "</" + tag + ">")

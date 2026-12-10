@@ -316,3 +316,67 @@ func TestStoreEditedRebasesAnIndentedHeadAndRenumbersAClash(t *testing.T) {
 		t.Errorf("a written block kept the id of a kept one: %s", stored)
 	}
 }
+
+// #1355: an agent's edit inside a table or a column layout of the new editor
+// either keeps everything the editor wrote there, or is refused. A table the
+// editor made carries ids on every row, cell and cell paragraph: an edit of
+// one word keeps all of them. A header cell, a span, a row's height, a cell
+// of two paragraphs or a column's width is formatting Markdown cannot say:
+// the edit is refused and the body stays as it was, where before it was
+// rebuilt without them.
+func TestAnEditInsideALayoutKeepsItsFieldsOrIsRefused(t *testing.T) {
+	s := testServer(t)
+	uid, _ := signedIn(t, s, "layoutedit@example.test")
+	u := &user{ID: uid, Name: "Test"}
+	ws := s.firstWorkspaceOf(t, uid)
+	plateInstance(s)
+
+	cell := func(id, text string) string {
+		return `{"type":"td","id":"` + id + `","children":[{"type":"p","id":"` + id + `p","children":[{"text":"` + text + `"}]}]}`
+	}
+	plain := `{"id":"tp","type":"table","children":[` +
+		`{"type":"tr","id":"r1","children":[` + cell("a", "Alpha one") + `,` + cell("b", "Beta") + `]},` +
+		`{"type":"tr","id":"r2","children":[` + cell("c", "Gamma") + `,` + cell("d", "Delta") + `]}]}`
+	page := s.makePage(t, ws, uid, "", "Plain table", `{}`)
+	s.db.Exec(`UPDATE pages SET content = ? WHERE id = ?`, `{"format":"plate","blocks":[`+plain+`]}`, page)
+	if out, err := callTool(t, s, u, "write_content", `{"page_id":"`+page+`","mode":"edit","edits":[{"old":"Alpha one","new":"Alpha two"}]}`); err != nil {
+		t.Fatalf("an edit inside a plain table: %v %s", err, out)
+	}
+	want := `{"format":"plate","blocks":[` + strings.Replace(plain, "Alpha one", "Alpha two", 1) + `]}`
+	if got := pageBody(t, s, page); canonJSON([]byte(got)) != canonJSON([]byte(want)) {
+		t.Errorf("the edited table lost what the editor wrote\n got: %s\nwant: %s", got, want)
+	}
+
+	for _, c := range []struct{ name, block, quote string }{
+		{"a header cell", `{"id":"t1","type":"table","children":[{"type":"tr","children":[{"type":"th","children":[{"type":"p","children":[{"text":"Head word"}]}]}]}]}`, "Head word"},
+		{"a span", `{"id":"t2","type":"table","children":[{"type":"tr","children":[{"type":"td","colSpan":2,"children":[{"type":"p","children":[{"text":"Wide word"}]}]}]}]}`, "Wide word"},
+		{"a row's height", `{"id":"t3","type":"table","children":[{"type":"tr","size":40,"children":[{"type":"td","children":[{"type":"p","children":[{"text":"Tall word"}]}]}]}]}`, "Tall word"},
+		{"a cell of two paragraphs", `{"id":"t4","type":"table","children":[{"type":"tr","children":[{"type":"td","children":[{"type":"p","children":[{"text":"First word"}]},{"type":"p","children":[{"text":"Second"}]}]}]}]}`, "First word"},
+		{"a column's width", `{"id":"g1","type":"column_group","count":2,"widths":"","children":[{"type":"column","width":"60%","children":[{"id":"l1","type":"p","children":[{"text":"Left word"}]}]},{"type":"column","children":[{"id":"r1","type":"p","children":[{"text":"Right"}]}]}]}`, "Left word"},
+		{"an empty column", `{"id":"g2","type":"column_group","count":2,"widths":"","children":[{"type":"column","children":[{"id":"l2","type":"p","children":[{"text":"Lone word"}]}]},{"type":"column","children":[]}]}`, "Lone word"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			body := `{"format":"plate","blocks":[` + c.block + `]}`
+			page := s.makePage(t, ws, uid, "", c.name, `{}`)
+			s.db.Exec(`UPDATE pages SET content = ? WHERE id = ?`, body, page)
+			out, err := callTool(t, s, u, "write_content", `{"page_id":"`+page+`","mode":"edit","edits":[{"old":"`+c.quote+`","new":"changed"}]}`)
+			if err == nil {
+				t.Errorf("the edit went through: %s\nstored: %s", out, pageBody(t, s, page))
+			} else if !strings.Contains(err.Error()+out, "Markdown cannot carry") {
+				t.Errorf("refused for another reason: %v %s", err, out)
+			}
+			if got := pageBody(t, s, page); got != body {
+				t.Errorf("the refused edit changed the body\n was: %s\n now: %s", body, got)
+			}
+		})
+	}
+}
+
+// A header cell of the new editor is a header cell on the public page too.
+func TestThePublicPageShowsANewEditorHeaderCell(t *testing.T) {
+	var out strings.Builder
+	renderPublicTable(&out, []byte(`{"type":"tableContent","rows":[{"cells":[{"type":"tableCell","props":{"cellType":"th"},"content":[{"type":"text","text":"Head","styles":{}}]},[{"type":"text","text":"Body","styles":{}}]]}]}`))
+	if got := out.String(); !strings.Contains(got, "<th>Head</th>") || !strings.Contains(got, "<td>Body</td>") {
+		t.Errorf("public table: %s", got)
+	}
+}
