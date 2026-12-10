@@ -379,7 +379,11 @@ func (s *Server) waitForOrigin(max time.Duration) bool {
 // AutostartTunnel resumes a persistent token tunnel after a restart, and keeps
 // the cloudflared binary current from then on.
 func (s *Server) AutostartTunnel() {
-	go s.cloudflaredUpdateLoop()
+	s.background.Add(1)
+	go func() {
+		defer s.background.Done()
+		s.cloudflaredUpdateLoop()
+	}()
 	if !s.boolSetting("tunnel_autostart") || s.setting("tunnel_token", "") == "" {
 		return
 	}
