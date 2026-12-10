@@ -33,7 +33,6 @@ const TYPE: Record<TextKind, string> = {
   callout: 'callout',
 };
 const STYLE: Partial<Record<TextKind, string>> = { bullets: 'disc', numbers: 'decimal', todo: 'todo' };
-const LEVEL: Partial<Record<TextKind, number>> = { h1: 1, h2: 2, h3: 3 };
 
 export type Block = { type?: unknown; listStyleType?: unknown; indent?: unknown; [field: string]: unknown };
 
@@ -65,8 +64,9 @@ export function turnInto(b: Block, kind: TextKind): Patch | null {
   if (!turnTargets(b).includes(kind)) return null;
   const set: Record<string, unknown> = {};
   const unset: string[] = [];
+  // A heading's level is its type (h1-h3); a `level` the converter kept
+  // stays as it is, like any other field.
   if (b.type !== TYPE[kind]) set.type = TYPE[kind];
-  if (LEVEL[kind] !== undefined) set.level = LEVEL[kind];
 
   // A list counts its nesting from 1 (data-model.md, `indent`), any other
   // block from 0: a top-level paragraph has none. So the step is added on
