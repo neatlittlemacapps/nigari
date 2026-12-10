@@ -1,12 +1,12 @@
 import type { ReactNode } from 'react';
 import { KEYS, type SlateEditor, type TElement } from 'platejs';
-import { toggleList } from '@platejs/list';
 import { insertTable } from '@platejs/table';
 import { toggleCodeBlock } from '@platejs/code-block';
 import { t } from '../i18n';
 import type { OptionGroup } from '../ui/OptionList';
 import * as I from './icons';
 import { newId } from './ids';
+import { TEXT_KINDS, turnInto, type TextKind } from './turnInto';
 
 // The blocks the slash menu makes (spec 033, T035): every default block of
 // data-model.md, in groups as web/'s menu has them, each with its Markdown
@@ -93,13 +93,11 @@ export function blockOrder(groups: OptionGroup[]): string[] {
   return groups.flatMap((g) => g.options.map((o) => o.key));
 }
 
-const LIST_STYLE: Partial<Record<BlockKind, string>> = { bullets: 'disc', numbers: 'decimal', todo: 'todo' };
 const VOID: Partial<Record<BlockKind, string>> = { toc: 'toc', subpages: 'subpages', bookmark: 'bookmark', mermaid: 'mermaid', database: 'database', hr: KEYS.hr, img: KEYS.img, video: KEYS.video, audio: KEYS.audio, file: KEYS.file };
 /** A new diagram's source, as web/ starts one: it draws at once, and shows
  *  what the text looks like. */
 const STARTER_DIAGRAM = 'graph TD\n  A[Start] --> B[Done]'; // i18n-ok: Mermaid source, not prose
 const MEDIA_TYPES = new Set<string>([KEYS.img, KEYS.video, KEYS.audio, KEYS.file, 'bookmark']);
-const TEXT_TYPE: Partial<Record<BlockKind, string>> = { p: KEYS.p, h1: 'h1', h2: 'h2', h3: 'h3', quote: KEYS.blockquote, toggle: KEYS.toggle, callout: 'callout' };
 
 /** Makes the block at the selection a block of `kind`, or adds one after it
  *  when that kind holds no text (a divider, a table, an image). */
@@ -108,30 +106,20 @@ export function makeBlock(editor: SlateEditor, kind: BlockKind) {
   if (!entry) return;
   const [node, path] = entry as [TElement, number[]];
 
-  const style = LIST_STYLE[kind];
-  if (style) {
-    // Set on this block alone. Plate's toggleList restyles the block's
-    // whole list when it is already in one, so a bullet item turned into a
-    // to-do from the menu turned every bullet above it too. The list plugin
-    // numbers the block (listStart) itself.
-    if (node.type !== KEYS.p) editor.tf.setNodes({ type: KEYS.p }, { at: path });
-    if (!node.listStyleType) {
-      toggleList(editor, { listStyleType: style });
-    } else if (node.listStyleType !== style) {
-      editor.tf.setNodes({ listStyleType: style, ...(style === 'todo' ? { checked: false } : {}) }, { at: path });
-      if (style !== 'todo') editor.tf.unsetNodes('checked', { at: path });
-    }
-    return;
-  }
-
-  const textType = TEXT_TYPE[kind];
-  if (textType) {
-    // Out of a list first: a heading made from the slash menu is a heading,
-    // not a list item, so the list's own fields go with it (its indent and
-    // a to-do's tick too, or the heading is drawn indented). Fields that are
-    // not the list's stay on the block (research R7).
-    if (node.listStyleType) editor.tf.unsetNodes(['listStyleType', 'listStart', 'indent', 'checked'], { at: path });
-    editor.tf.setNodes({ type: textType }, { at: path });
+  // Text into text is Turn into (turnInto.ts): the type changes and every
+  // field stays. This used to drop a to-do's tick on the way into a bullet,
+  // and set it to false on the way back, so the Notion test failed.
+  if ((TEXT_KINDS as readonly string[]).includes(kind)) {
+    const patch = turnInto(node, kind as TextKind);
+    if (!patch) return;
+    // Set on this block alone. Plate's toggleList restyles the block's whole
+    // list when it is already in one, so a bullet item turned into a to-do
+    // from the menu turned every bullet above it too. The list plugin numbers
+    // the block (listStart) itself.
+    editor.tf.withoutNormalizing(() => {
+      if (patch.unset.length) editor.tf.unsetNodes(patch.unset, { at: path });
+      editor.tf.setNodes(patch.set, { at: path });
+    });
     return;
   }
 
