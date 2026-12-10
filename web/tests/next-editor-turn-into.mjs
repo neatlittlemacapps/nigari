@@ -23,7 +23,6 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const temp = await mkdtemp(join(tmpdir(), 'nigari-next-turn-into-'));
 const data = join(temp, 'data');
 const owner = { name: 'Ann Writer', email: 'ann@example.test', password: 'next-editor-test-1' };
-const reader = { name: 'Rae Reader', email: 'rae@example.test', password: 'next-editor-test-2' };
 let server;
 let browser;
 

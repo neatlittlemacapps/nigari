@@ -42,13 +42,20 @@ export type Block = { type?: unknown; listStyleType?: unknown; indent?: unknown;
 export type Patch = { set: Record<string, unknown>; unset: string[] };
 
 const isTextType = (type: unknown) => typeof type === 'string' && Object.values(TYPE).includes(type);
-const isList = (b: Block) => b.type === 'p' && typeof b.listStyleType === 'string' && b.listStyleType !== '';
+// Any text block with a list style is a list: the editor's list plugin is on
+// headings, quotes and toggles too ("- " at the start of a heading), though
+// a list made from the menu is always a paragraph.
+const isList = (b: Block) => typeof b.listStyleType === 'string' && b.listStyleType !== '';
+// A callout is drawn without the indent plugin (kit.ts), so it has no depth:
+// an `indent` left on it would nest it on the server and not in the editor.
+const UNINDENTED = new Set<TextKind>(['callout']);
 
 /** Whether `b` already is a block of `kind`. A list style the menu does not
  *  name (lower-alpha, circle) is none of the three lists, so all are offered. */
 export function isKind(b: Block, kind: TextKind): boolean {
   if (b.type !== TYPE[kind]) return false;
-  return kind === 'p' ? !isList(b) : TYPE[kind] !== 'p' || b.listStyleType === STYLE[kind];
+  const style = STYLE[kind];
+  return style ? b.listStyleType === style : !isList(b);
 }
 
 /** The kinds `b` may turn into: every text kind but its own, or none when
@@ -77,10 +84,14 @@ export function turnInto(b: Block, kind: TextKind): Patch | null {
   if (style) {
     set.listStyleType = style;
     if (!isList(b)) set.indent = indent + 1;
-  } else if (isList(b)) {
-    unset.push('listStyleType', 'listStart');
-    if (indent > 1) set.indent = indent - 1;
-    else unset.push('indent');
+  } else {
+    if (isList(b)) unset.push('listStyleType', 'listStart');
+    const depth = isList(b) ? indent - 1 : indent;
+    if (UNINDENTED.has(kind)) {
+      if ('indent' in b) unset.push('indent');
+    } else if (depth > 0) {
+      if (depth !== b.indent) set.indent = depth;
+    } else if ('indent' in b) unset.push('indent');
   }
   return { set, unset };
 }

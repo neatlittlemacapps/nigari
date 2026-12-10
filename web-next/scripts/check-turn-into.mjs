@@ -88,6 +88,20 @@ try {
   check('an indented paragraph turned into a list stays one step in', applyPatch(indented, turnInto(indented, 'bullets')).indent, 2);
   check('a list turned into another list keeps its depth', applyPatch(nested, turnInto(nested, 'todo')).indent, 2);
 
+  // The list plugin is on headings too ("- " at the start of one): such a
+  // heading is a list, and turned into anything but a list it is not one.
+  const listHeading = { type: 'h1', id: 'lh', listStyleType: 'disc', indent: 1, children: [{ text: 'x' }] };
+  const asText = applyPatch(listHeading, turnInto(listHeading, 'p'));
+  check('a heading in a list turned into text is no list', [asText.type, 'listStyleType' in asText, 'indent' in asText], ['p', false, false]);
+  check('a heading in a list is offered the heading', turnTargets(listHeading).includes('h1'), true);
+  const asHeading = applyPatch(listHeading, turnInto(listHeading, 'h1'));
+  check('turned into the heading it is no list', [asHeading.type, 'listStyleType' in asHeading], ['h1', false]);
+  check('a heading in a list turned into a bullet keeps its depth', applyPatch(listHeading, turnInto(listHeading, 'bullets')).indent, 1);
+
+  // A callout is drawn without depth: no indent stays on it.
+  check('a nested bullet turned into a callout has no indent', 'indent' in applyPatch(nested, turnInto(nested, 'callout')), false);
+  check('an indented paragraph turned into a callout has no indent', 'indent' in applyPatch(indented, turnInto(indented, 'callout')), false);
+
   // A list style the menu does not name is none of the three lists.
   const alpha = { type: 'p', id: 'a', listStyleType: 'lower-alpha', indent: 1, children: [{ text: '' }] };
   check('a lower-alpha list is offered all three lists', turnTargets(alpha).filter((k) => ['bullets', 'numbers', 'todo'].includes(k)), ['bullets', 'numbers', 'todo']);
