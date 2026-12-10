@@ -125,9 +125,9 @@ instance is not touched until #1214.
 
 **Independent Test**: tick a to-do, turn it into a bullet and back: still ticked, also across a reload.
 
-- [ ] T055 [US2] [ui] `web-next/src/editor/turnInto.ts`: the Turn into rule: change `type` (and the list style where the target is a list), never remove another field (R7); the targets offered for a block, leaving out any that would lose content (a table into text). Pure module, with `web-next/scripts/check-turn-into.mjs` next to it.
-- [ ] T056 [US2] [test] `web-next/scripts/check-turn-into.mjs`: every pair of types in data-model.md keeps every field through a round trip; a lossy target is not offered; mutation-check.
-- [ ] T057 [US2] [test] `web/tests/next-editor-turn-into.mjs`: the Notion test (SC-001), across a reload, and after an agent edits a different block (`write_content` mode edit): still ticked; the block's id and its comments unchanged.
+- [x] T055 [US2] [ui] `web-next/src/editor/turnInto.ts`: the Turn into rule: change `type` (and the list style where the target is a list), never remove another field (R7); the targets offered for a block, leaving out any that would lose content (a table into text). Pure module, with `web-next/scripts/check-turn-into.mjs` next to it.
+- [x] T056 [US2] [test] `web-next/scripts/check-turn-into.mjs`: every pair of types in data-model.md keeps every field through a round trip; a lossy target is not offered; mutation-check.
+- [x] T057 [US2] [test] `web/tests/next-editor-turn-into.mjs`: the Notion test (SC-001), across a reload, and after an agent edits a different block (`write_content` mode edit): still ticked; the block's id and its comments unchanged.
 
 ## Phase 7: User Story 3 - One block menu, for one block or several (P1)
 
