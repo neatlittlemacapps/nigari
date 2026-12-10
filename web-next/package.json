@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "check": "tsc --noEmit && node scripts/check-ui.mjs --self-test && node scripts/check-ui.mjs && node scripts/check-editor.mjs && node ../web/scripts/check-i18n.mjs --dir ../../web-next/src",
+    "check": "tsc --noEmit && node scripts/check-ui.mjs --self-test && node scripts/check-ui.mjs && node scripts/check-editor.mjs && node scripts/check-turn-into.mjs && node ../web/scripts/check-i18n.mjs --dir ../../web-next/src",
     "build": "npm run check && vite build"
   },
   "devDependencies": {
