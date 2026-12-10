@@ -316,3 +316,185 @@ func TestStoreEditedRebasesAnIndentedHeadAndRenumbersAClash(t *testing.T) {
 		t.Errorf("a written block kept the id of a kept one: %s", stored)
 	}
 }
+
+// #1355: an agent's edit inside a table or a column layout of the new editor
+// either keeps everything the editor wrote there, or is refused. A table the
+// editor made carries ids on every row, cell and cell paragraph: an edit of
+// one word keeps all of them. A header cell, a span, a row's height, a cell
+// of two paragraphs or a column's width is formatting Markdown cannot say:
+// the edit is refused and the body stays as it was, where before it was
+// rebuilt without them.
+func TestAnEditInsideALayoutKeepsItsFieldsOrIsRefused(t *testing.T) {
+	s := testServer(t)
+	uid, _ := signedIn(t, s, "layoutedit@example.test")
+	u := &user{ID: uid, Name: "Test"}
+	ws := s.firstWorkspaceOf(t, uid)
+	plateInstance(s)
+
+	cell := func(id, text string) string {
+		return `{"type":"td","id":"` + id + `","children":[{"type":"p","id":"` + id + `p","children":[{"text":"` + text + `"}]}]}`
+	}
+	plain := `{"id":"tp","type":"table","children":[` +
+		`{"type":"tr","id":"r1","children":[` + cell("a", "Alpha one") + `,` + cell("b", "Beta") + `]},` +
+		`{"type":"tr","id":"r2","children":[` + cell("c", "Gamma") + `,` + cell("d", "Delta") + `]}]}`
+	page := s.makePage(t, ws, uid, "", "Plain table", `{}`)
+	s.db.Exec(`UPDATE pages SET content = ? WHERE id = ?`, `{"format":"plate","blocks":[`+plain+`]}`, page)
+	if out, err := callTool(t, s, u, "write_content", `{"page_id":"`+page+`","mode":"edit","edits":[{"old":"Alpha one","new":"Alpha two"}]}`); err != nil {
+		t.Fatalf("an edit inside a plain table: %v %s", err, out)
+	}
+	want := `{"format":"plate","blocks":[` + strings.Replace(plain, "Alpha one", "Alpha two", 1) + `]}`
+	if got := pageBody(t, s, page); canonJSON([]byte(got)) != canonJSON([]byte(want)) {
+		t.Errorf("the edited table lost what the editor wrote\n got: %s\nwant: %s", got, want)
+	}
+
+	for _, c := range []struct{ name, block, quote string }{
+		{"a header cell", `{"id":"t1","type":"table","children":[{"type":"tr","children":[{"type":"th","children":[{"type":"p","children":[{"text":"Head word"}]}]}]}]}`, "Head word"},
+		{"a span", `{"id":"t2","type":"table","children":[{"type":"tr","children":[{"type":"td","colSpan":2,"children":[{"type":"p","children":[{"text":"Wide word"}]}]}]}]}`, "Wide word"},
+		{"a row's height", `{"id":"t3","type":"table","children":[{"type":"tr","size":40,"children":[{"type":"td","children":[{"type":"p","children":[{"text":"Tall word"}]}]}]}]}`, "Tall word"},
+		{"a cell of two paragraphs", `{"id":"t4","type":"table","children":[{"type":"tr","children":[{"type":"td","children":[{"type":"p","children":[{"text":"First word"}]},{"type":"p","children":[{"text":"Second"}]}]}]}]}`, "First word"},
+		{"a column's width", `{"id":"g1","type":"column_group","count":2,"widths":"","children":[{"type":"column","width":"60%","children":[{"id":"l1","type":"p","children":[{"text":"Left word"}]}]},{"type":"column","children":[{"id":"r1","type":"p","children":[{"text":"Right"}]}]}]}`, "Left word"},
+		{"an empty column", `{"id":"g2","type":"column_group","count":2,"widths":"","children":[{"type":"column","children":[{"id":"l2","type":"p","children":[{"text":"Lone word"}]}]},{"type":"column","children":[]}]}`, "Lone word"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			body := `{"format":"plate","blocks":[` + c.block + `]}`
+			page := s.makePage(t, ws, uid, "", c.name, `{}`)
+			s.db.Exec(`UPDATE pages SET content = ? WHERE id = ?`, body, page)
+			out, err := callTool(t, s, u, "write_content", `{"page_id":"`+page+`","mode":"edit","edits":[{"old":"`+c.quote+`","new":"changed"}]}`)
+			if err == nil {
+				t.Errorf("the edit went through: %s\nstored: %s", out, pageBody(t, s, page))
+			} else if !strings.Contains(err.Error()+out, "Markdown cannot carry") {
+				t.Errorf("refused for another reason: %v %s", err, out)
+			}
+			if got := pageBody(t, s, page); got != body {
+				t.Errorf("the refused edit changed the body\n was: %s\n now: %s", body, got)
+			}
+		})
+	}
+}
+
+// A header cell of the new editor is a header cell on the public page too.
+func TestThePublicPageShowsANewEditorHeaderCell(t *testing.T) {
+	var out strings.Builder
+	renderPublicTable(&out, []byte(`{"type":"tableContent","rows":[{"cells":[{"type":"tableCell","props":{"cellType":"th"},"content":[{"type":"text","text":"Head","styles":{}}]},[{"type":"text","text":"Body","styles":{}}]]}]}`))
+	if got := out.String(); !strings.Contains(got, "<th>Head</th>") || !strings.Contains(got, "<td>Body</td>") {
+		t.Errorf("public table: %s", got)
+	}
+}
+
+// The readers of a table from the new editor (#1355 review): a cell of two
+// blocks is one row in Markdown, with the line as <br>; an edit refuses a
+// table whose cell holds a line, as <br> reads back as text; the note
+// snippet reads object cells; the HTML export shows a header cell and spans.
+func TestTheReadersOfANewEditorTable(t *testing.T) {
+	body := []byte(`{"format":"plate","blocks":[{"id":"t","type":"table","children":[` +
+		`{"type":"tr","id":"r1","children":[{"type":"th","id":"h","colSpan":2,"children":[{"type":"p","id":"hp","children":[{"text":"Head"}]}]}]},` +
+		`{"type":"tr","id":"r2","children":[{"type":"td","id":"a","children":[{"type":"p","id":"a1","children":[{"text":"First"}]},{"type":"p","id":"a2","children":[{"text":"Second"}]}]},` +
+		`{"type":"td","id":"b","children":[{"type":"p","id":"bp","children":[{"text":"Plain"}]}]}]}]}]}`)
+	md := blocksToMarkdown(body)
+	if !strings.Contains(md, "| First<br>Second | Plain |") {
+		t.Errorf("a cell of two blocks broke the Markdown row:\n%s", md)
+	}
+	var blocks []any
+	json.Unmarshal(readBody(body), &blocks)
+	var sb strings.Builder
+	collectInlineText(blocks[0].(map[string]any)["content"].(map[string]any)["rows"].([]any), &sb)
+	if got := sb.String(); !strings.Contains(got, "Head") || !strings.Contains(got, "Plain") {
+		t.Errorf("the snippet skipped the table's object cells: %q", got)
+	}
+	var html strings.Builder
+	tc, _ := json.Marshal(blocks[0].(map[string]any)["content"])
+	renderTableHTML(&html, tc)
+	if got := html.String(); !strings.Contains(got, `<th colspan="2">Head</th>`) || !strings.Contains(got, "First<br>Second") {
+		t.Errorf("HTML export: %s", got)
+	}
+	var pub strings.Builder
+	renderPublicTable(&pub, tc)
+	if got := pub.String(); !strings.Contains(got, `<th colspan="2">Head</th>`) {
+		t.Errorf("public table: %s", got)
+	}
+
+	// A soft break in a plain cell: refused, not turned into "<br>" text.
+	soft := []byte(`[{"id":"t","type":"table","props":{},"content":{"type":"tableContent","rows":[{"cells":[[{"type":"text","text":"one\ntwo","styles":{}}]]}]},"children":[]}]`)
+	var raws []json.RawMessage
+	json.Unmarshal(soft, &raws)
+	if _, _, err := applyEdit(raws, pageEdit{Old: "one", New: "uno"}, 0, false); err == nil || !strings.Contains(err.Error(), "line break") {
+		t.Errorf("an edit of a cell with a line went through: %v", err)
+	}
+}
+
+// The way back keeps what a writer did to a cell or column it does not know
+// the way of (#1355 review): text written into an empty column's stand-in
+// is a block, not dropped; a cell of a type the mapping does not know keeps
+// its type; a prop the mapping uses itself keeps the table whole.
+func TestTheWayBackKeepsWhatAWriterPutInATableOrLayout(t *testing.T) {
+	plate := []byte(`{"format":"plate","blocks":[{"id":"g","type":"column_group","count":2,"widths":"","children":[` +
+		`{"type":"column","children":[{"id":"l","type":"p","children":[{"text":"Left"}]}]},{"type":"column","children":[]}]}]}`)
+	written := strings.Replace(string(readBody(plate)), `"content":[]`, `"content":[{"type":"text","text":"Typed here","styles":{}}]`, 1)
+	out, _, err := toPlate([]byte(written))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(out), "Typed here") {
+		t.Errorf("text written into an empty column was dropped: %s", out)
+	}
+
+	custom := []byte(`{"format":"plate","blocks":[{"id":"t","type":"table","children":[{"type":"tr","children":[` +
+		`{"type":"td_custom","children":[{"type":"p","children":[{"text":"x"}]}]}]}]}]}`)
+	back, _, err := toPlate(readBody(custom))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if canonJSON(back) != canonJSON(custom) {
+		t.Errorf("an unknown cell type changed\n was: %s\n now: %s", custom, back)
+	}
+
+	clash := []byte(`[{"id":"t","type":"table","props":{},"content":{"type":"tableContent","rows":[{"cells":[` +
+		`{"type":"tableCell","props":{"cellType":"td","indent":3},"content":[]}]}]},"children":[]}]`)
+	_, notes, err := toPlate(clash)
+	if err != nil || len(notes) != 1 || !strings.Contains(notes[0].Reason, "indent") {
+		t.Errorf("a cell prop the mapping uses itself was not kept whole: %v %v", notes, err)
+	}
+}
+
+// An edit that changes a table's grid hands out no ids by position (#1355
+// review): each id stays on the text it was on, or is gone.
+func TestAnEditThatAddsARowMovesNoIDs(t *testing.T) {
+	s := testServer(t)
+	uid, _ := signedIn(t, s, "gridedit@example.test")
+	u := &user{ID: uid, Name: "Test"}
+	ws := s.firstWorkspaceOf(t, uid)
+	plateInstance(s)
+	cell := func(id, text string) string {
+		return `{"type":"td","id":"` + id + `","children":[{"type":"p","id":"` + id + `p","children":[{"text":"` + text + `"}]}]}`
+	}
+	body := `{"format":"plate","blocks":[{"id":"tg","type":"table","children":[` +
+		`{"type":"tr","id":"r1","children":[` + cell("a", "Alpha") + `,` + cell("b", "Beta") + `]},` +
+		`{"type":"tr","id":"r2","children":[` + cell("c", "Gamma") + `,` + cell("d", "Delta") + `]}]}]}`
+	page := s.makePage(t, ws, uid, "", "Grid", `{}`)
+	s.db.Exec(`UPDATE pages SET content = ? WHERE id = ?`, body, page)
+	if out, err := callTool(t, s, u, "write_content", `{"page_id":"`+page+`","mode":"edit","edits":[{"old":"| Alpha | Beta |","new":"| New | Row |\n| Alpha | Beta |"}]}`); err != nil {
+		t.Fatalf("%v %s", err, out)
+	}
+	want := map[string]string{"a": "Alpha", "b": "Beta", "c": "Gamma", "d": "Delta"}
+	var doc struct {
+		Blocks []struct {
+			Children []struct {
+				Children []map[string]any `json:"children"`
+			} `json:"children"`
+		} `json:"blocks"`
+	}
+	got := pageBody(t, s, page)
+	json.Unmarshal([]byte(got), &doc)
+	for _, tr := range doc.Blocks[0].Children {
+		for _, td := range tr.Children {
+			id, _ := td["id"].(string)
+			raw, _ := json.Marshal(td)
+			if id != "" && !strings.Contains(string(raw), want[id]) {
+				t.Errorf("id %s moved onto %s", id, raw)
+			}
+		}
+	}
+	if !strings.Contains(got, "New") {
+		t.Errorf("the edit did not land: %s", got)
+	}
+}

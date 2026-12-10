@@ -45,7 +45,7 @@ not touch its block.
 | toggleListItem | `toggle` | children follow with `indent` |
 | quote | `blockquote` | |
 | codeBlock (`language`) | `code_block` with `code_line` children | |
-| table | `table` > `tr` > `td` > `p` | column widths and header rows kept as fields; a cell in BlockNote's object form (`tableCell`, with props) is marked `tableCell: true`. `th`, spans and several paragraphs in a cell are not mapped yet (#1355): a block a server write does not touch keeps them, as stored |
+| table | `table` > `tr` > `td` > `p` | column widths and header rows kept as fields; a cell in BlockNote's object form (`tableCell`, with props) is marked `tableCell: true`. On the way back (#1355), whatever else the editor writes is a prop BlockNote's readers ignore: a row's fields under the row's `props`, a cell's (`th`, spans, a background, several blocks) in a `tableCell` with `cellType` `th`/`td` and, for more than one block or a block with fields, `cellBlocks`; a cell's blocks read as lines of its content. Ids of rows, cells and a cell's one paragraph sit beside the props (`id`, `blockId`), so a Markdown edit keeps them (`carryIDs`) and refuses only a table with formatting Markdown cannot say |
 | image, video, audio, file | `img`, `video`, `audio`, `file` | `url`, `caption`, `name`, `showPreview`, `previewWidth` kept |
 | divider | `hr` | |
 | callout | `callout` | tone, emoji kept |
@@ -53,7 +53,7 @@ not touch its block.
 | subpages | `subpages` | |
 | bookmark | `bookmark` | url and preview fields kept |
 | database | `database` | `collectionId`, `local` (the embed's own views, spec 014), `chartKind` kept |
-| columns (`count`, `widths`) > column | `column_group` > `column` | `count`, `widths` kept on the group; columns' blocks nested |
+| columns (`count`, `widths`) > column | `column_group` > `column` | `count`, `widths` kept on the group; columns' blocks nested. A column's own fields and an empty column come back through the group's `plateColumns` prop (an empty column reads as an empty paragraph without an id), its id through `columnIds` beside the props (#1355) |
 | mermaid | `mermaid` | `code`, `svg`, `rev` kept (the print view needs `svg`) |
 | any other type, or a block a prop of which clashes with a field name above | `bn_block`, holding the BlockNote block whole (children included) under `bn`, with one empty text child | reported as kept whole (US5, 3); the editor shows it as a block it cannot edit, and it comes back exactly |
 | (way back) an element the server does not know | `plate_unknown` for the readers, the element whole under `props.plate` | comes back exactly through any server write |

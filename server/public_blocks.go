@@ -40,6 +40,25 @@ func publicAttributes(props map[string]any) string {
 	}
 	return a.String()
 }
+
+// cellSpans writes a table cell's spans: the new editor's colSpan and rowSpan
+// (#1355), or BlockNote's colspan and rowspan. A span of one, or anything
+// that is not a whole number from 2 to 1000, writes nothing; the cells a
+// span covers are not in the row, so without it the row came out short.
+func cellSpans(props map[string]any) string {
+	var a strings.Builder
+	for _, s := range []struct{ attr, plate, bn string }{{"colspan", "colSpan", "colspan"}, {"rowspan", "rowSpan", "rowspan"}} {
+		n := numProp(props, s.plate, 0)
+		if n == 0 {
+			n = numProp(props, s.bn, 0)
+		}
+		if n >= 2 && n <= 1000 {
+			a.WriteString(` ` + s.attr + `="` + strconv.Itoa(n) + `"`)
+		}
+	}
+	return a.String()
+}
+
 func publicInline(raw json.RawMessage) string {
 	var items []mdInline
 	if json.Unmarshal(raw, &items) != nil {
@@ -350,9 +369,13 @@ func renderPublicTable(out *strings.Builder, raw json.RawMessage) {
 				text = publicInline(raw)
 			}
 			tag := "td"
-			if i < content.HeaderRows || j < content.HeaderCols {
+			// A header row or column, or a header cell of the new editor
+			// (cellType, blockshape.go fromCell).
+			if i < content.HeaderRows || j < content.HeaderCols || cell.Props["cellType"] == "th" {
 				tag = "th"
 			}
+			attrs += cellSpans(cell.Props)
+			text = strings.ReplaceAll(text, "\n", "<br>")
 			out.WriteString("<" + tag + attrs + ">" + text + "</" + tag + ">")
 		}
 		out.WriteString(`</tr>`)
