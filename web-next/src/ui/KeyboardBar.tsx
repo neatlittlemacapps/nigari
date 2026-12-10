@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { forwardRef, useEffect, useState, type ReactNode } from 'react';
 import { keyboardInset } from './keyboardInset';
 
 // A band held at the bottom of the screen and above the on-screen keyboard
@@ -18,20 +18,33 @@ import { keyboardInset } from './keyboardInset';
 //
 // A spacer in the flow of the page has the bar's box (its padding, border
 // and a touch button's height) so the text's last line can scroll clear of
-// the bar without anything being measured. Owns its look: no className or
-// style from where it is used.
+// the bar without anything being measured; it is there while the bar is
+// empty too (an editable page on a phone, the text not focused), a band of
+// blank page at the end. The bar has the raised surface behind whatever it
+// holds (the toolbar, or the link form in its place).
+//
+// Fixed means against the screen only while no ancestor makes a containing
+// block (a transform, a filter, `contain`): the catalogue uses that to keep
+// it in its section, and a page must not put the editor under one.
+//
+// The ref is the bar, for whoever keeps the caret clear of it (the editor's
+// keepCaretClear). Owns its look: no className or style from where it is
+// used.
 
 export type KeyboardBarProps = {
   /** The bar's content: a Toolbar with surface="bar". */
   children: ReactNode;
 };
 
-export function KeyboardBar({ children }: KeyboardBarProps) {
+export const KeyboardBar = forwardRef<HTMLDivElement, KeyboardBarProps>(function KeyboardBar({ children }, ref) {
   const [inset, setInset] = useState(0);
   useEffect(() => {
     const vv = window.visualViewport;
     if (!vv) return;
-    const update = () => setInset(keyboardInset(window.innerHeight, vv.height, vv.offsetTop));
+    // The layout viewport's height from the root element, not innerHeight:
+    // iOS Safari reports innerHeight as the visual viewport's while zoomed
+    // in, and the bar then dropped to the layout's bottom (review).
+    const update = () => setInset(keyboardInset(document.documentElement.clientHeight, vv.height, vv.offsetTop));
     update();
     vv.addEventListener('resize', update);
     vv.addEventListener('scroll', update);
@@ -45,9 +58,9 @@ export function KeyboardBar({ children }: KeyboardBarProps) {
       <div aria-hidden="true" className="py-100 border-t-(length:--border-width-hairline) border-transparent">
         <div className="h-button-height-touch" />
       </div>
-      <div className="fixed inset-x-0 z-(--layer-sticky)" style={{ bottom: inset }}>
+      <div ref={ref} className="fixed inset-x-0 z-(--layer-sticky) bg-surface-raised" style={{ bottom: inset }}>
         {children}
       </div>
     </>
   );
-}
+});

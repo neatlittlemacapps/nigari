@@ -6,6 +6,7 @@ import { t } from '../i18n';
 import { NigariProvider } from '../collab/provider';
 import { TextSurface } from '../ui/TextSurface';
 import { KeyboardBar } from '../ui/KeyboardBar';
+import { useKeepCaretClear } from './keepCaretClear';
 import { PageInfoProvider } from './blocks/pageContext';
 import { editorPlugins, forgetLeaving, markLeaving, setMenuOpen } from './kit';
 import { Paragraph } from './nodes';
@@ -213,6 +214,8 @@ function Content({ canEdit, phone }: { canEdit: boolean; phone: boolean }) {
   const [focused, setFocused] = useState(false);
   // The phone bar has focus while one of its buttons is pressed; it stays.
   const [barFocused, setBarFocused] = useState(false);
+  const phoneBar = useRef<HTMLDivElement>(null);
+  useKeepCaretClear(editor, phoneBar, canEdit && phone);
 
   // The phone bar's "Add a block": a slash where the menu opens, on a new
   // line unless the caret's block is empty.
@@ -265,7 +268,7 @@ function Content({ canEdit, phone }: { canEdit: boolean; phone: boolean }) {
       {canEdit && phone && (
         // Above the keyboard (#1357): it was sticky under the text, mid-screen
         // on a short page and behind the keyboard on iOS.
-        <KeyboardBar>
+        <KeyboardBar ref={phoneBar}>
           <div onFocus={() => setBarFocused(true)} onBlur={(e) => setBarFocused(e.currentTarget.contains(e.relatedTarget))}>
             <PhoneBar shown={focused || barFocused} onAddBlock={addBlock} />
           </div>

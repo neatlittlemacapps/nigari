@@ -71,23 +71,6 @@ async function signIn(context, base, who) {
 
 const editorOf = (page) => page.getByLabel('Page text', { exact: true });
 
-/** The caret on the last block, from the keyboard: focused, not clicked,
- *  as a click in the middle could land in a block's own field. */
-async function toEnd(page) {
-  await editorOf(page).focus();
-  await page.keyboard.press('Control+End');
-}
-
-/** Turn into from the slash menu, typed at the start of the last block (a
- *  "/" right after a word is text, not the menu). */
-async function slash(page, query) {
-  await toEnd(page);
-  await page.keyboard.press('Home');
-  await page.keyboard.type('/' + query);
-  await page.getByRole('listbox', { name: 'Blocks' }).waitFor();
-  await page.keyboard.press('Enter');
-}
-
 try {
   const binary = join(temp, process.platform === 'win32' ? 'nigari.exe' : 'nigari');
   const build = spawnSync(process.env.GO_BINARY || 'go', ['build', '-o', binary, '.'], { cwd: root, encoding: 'utf8' });
@@ -158,6 +141,31 @@ try {
   await page.keyboard.press('Shift+Home');
   await bar.getByRole('button', { name: 'Bold' }).click();
   await editorOf(page).locator('strong', { hasText: 'One short line' }).waitFor();
+
+  // A long page: the line being typed stays clear of the bar when the
+  // keyboard comes up under it (review).
+  const lines = Array.from({ length: 40 }, (_, i) => ({ type: 'p', id: 'l' + i, children: [{ text: 'Line ' + i }] }));
+  const long = await api('POST', '/api/pages', { title: 'Long', workspaceId: workspace.id });
+  await api('PATCH', `/api/pages/${long.id}`, { content: { format: 'plate', blocks: lines } });
+  await page.goto(`${base}/p/${long.id}`);
+  await editorOf(page).waitFor();
+  // The last line that is whole on the screen, with the bar not up yet.
+  const target = await page.evaluate(() => {
+    const ps = [...document.querySelectorAll('[aria-label="Page text"] p')];
+    return ps.filter((p) => p.getBoundingClientRect().bottom < window.innerHeight - 20).pop().textContent;
+  });
+  await editorOf(page).getByText(target, { exact: true }).click();
+  await bar.waitFor();
+  await page.evaluate(() => window.__keyboard(300));
+  await eventually(async () => (await bottom()) === screen - 300);
+  await eventually(async () => {
+    const line = await editorOf(page).getByText(target, { exact: true }).boundingBox();
+    const top = (await bar.boundingBox()).y;
+    return line.y + line.height <= top;
+  });
+  await page.keyboard.press('End');
+  await page.keyboard.type(' typed');
+  await editorOf(page).getByText(target + ' typed').waitFor();
 
   console.log('On a phone the text toolbar sits at the bottom of the screen, and above the keyboard.');
 } finally {
