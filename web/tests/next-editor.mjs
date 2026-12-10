@@ -363,13 +363,28 @@ try {
   await pageA.goto(`${base}/p/${applied.id}`);
   await editorOf(pageA).waitFor();
   await eventually(async () => (await textOf(pageA)).includes('Old wording.'));
-  await editorOf(pageA).focus();
-  await pageA.keyboard.press('Control+Home');
+  // The typing is held back from the stored body until the write has been
+  // sent: the write is built from what is stored, and an autosave landing
+  // between that read and the write made the write's first block older
+  // than the server's, so the write rightly put it back and the typing went
+  // (#1367: 2 failures in 13 runs, caught on the third try in 60 with the
+  // timing forced). Held, the case is the one this step is about every time.
+  // Every save of the page is held, the autosave and any the outside write
+  // sets off, until the release below, which lets all of them go.
+  const held = [];
+  let releasing = false;
+  const autosave = (url) => new URL(url).pathname === `/api/pages/${applied.id}`;
+  await pageA.route(autosave, (route) => (route.request().method() === 'PATCH' && !releasing ? held.push(route) : route.continue()));
+  // A click in the text and End, then waited for: End pressed straight after
+  // focus() was sometimes ignored, and the words went in at the start.
+  await editorOf(pageA).getByText('Kept block.', { exact: true }).click();
   await pageA.keyboard.press('End');
   await pageA.keyboard.type(' Typed here.');
-  // The write changes the second block of what is stored, whether or not the
-  // autosave has stored the typing yet: the first block is not its business.
+  await eventually(async () => (await textOf(pageA)).includes('Kept block. Typed here.'));
+  // The write changes the second block of what is stored, and the typing is
+  // not stored yet: the first block is not its business.
   const current = await stored(applied.id);
+  assert(!JSON.stringify(current).includes('Typed here.'), 'the typing is not stored when the write is made');
   const t0 = Date.now();
   const rewrite = await fetch(`${base}/api/pages/${applied.id}`, {
     method: 'PATCH',
@@ -380,6 +395,37 @@ try {
   await eventually(async () => (await textOf(pageA)).includes('New wording.'));
   assert(Date.now() - t0 < 4000, `applied in ${Date.now() - t0} ms, before the server's 5 s reset`);
   assert((await textOf(pageA)).includes('Kept block. Typed here.'), 'text typed in another block stays');
+  // Let the held saves go: the typing reaches the stored body beside the
+  // write (refused as catching up first if it names the older generation,
+  // then sent again). From here the route lets every save through, so a
+  // save sent again while it is being taken away is not held for ever.
+  releasing = true;
+  for (const route of held) await route.continue();
+  await pageA.unroute(autosave);
+  await eventually(async () => {
+    const text = JSON.stringify(await stored(applied.id));
+    return text.includes('Kept block. Typed here.') && text.includes('New wording.');
+  });
+
+  // The other order: the typing is stored before the write is made, so the
+  // write is built from a body that has it, and keeps it.
+  const settled = await makePage('Applied after a save', [para('s1', 'Kept block.'), para('s2', 'Old wording.')]);
+  await pageA.goto(`${base}/p/${settled.id}`);
+  await editorOf(pageA).waitFor();
+  await eventually(async () => (await textOf(pageA)).includes('Old wording.'));
+  await editorOf(pageA).getByText('Kept block.', { exact: true }).click();
+  await pageA.keyboard.press('End');
+  await pageA.keyboard.type(' Typed here.');
+  await eventually(async () => JSON.stringify(await stored(settled.id)).includes('Kept block. Typed here.'));
+  const saved = await stored(settled.id);
+  const rewriteSaved = await fetch(`${base}/api/pages/${settled.id}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', Origin: base, Cookie: (await ctxB.cookies()).map((c) => `${c.name}=${c.value}`).join('; ') },
+    body: JSON.stringify({ content: { format: 'plate', blocks: [saved.blocks[0], para('s2', 'New wording.')] } }),
+  });
+  assert(rewriteSaved.ok, `outside write after a save: HTTP ${rewriteSaved.status}`);
+  await eventually(async () => (await textOf(pageA)).includes('New wording.'));
+  assert((await textOf(pageA)).includes('Kept block. Typed here.'), 'text typed and stored before the write stays');
 
   // --- A stored javascript: link is drawn without an address.
   const linked = await makePage('A bad link', [
