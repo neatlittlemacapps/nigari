@@ -7,6 +7,24 @@ entries are not edited away.
 
 ---
 
+## 2026-12-10 — The new editor's block menu: one list, no Colour, four groups (spec 033 T058–T059)
+
+The owner approved the slice 4 mockups ("Ok", the private Design canvas
+"Block menu mockup (spec 033 slice 4)", C1–C5 in the plan). The block's
+actions are listed once, in `web-next/src/actions/block.ts`, and the menu
+for one block and the menu for several are both drawn from it; Copy link
+and Comment are marked as for one block alone and leave the second menu.
+web/'s block menu had a Colour item; the spec did not carry it, and the
+owner left it out (C2). The mockup drew Turn into, Duplicate, Copy link and
+Comment as one group: four related actions, which the Content actions rule
+(`surfaces.md`: more than 3 earn a submenu) does not allow, so they are two
+groups behind a separator. Turned down: a submenu for the four (it would
+hide Duplicate, the most used, one level down) and one menu with items
+greyed out for several blocks (a person reads a greyed item as "not now",
+not "never for several"). The icons come from `web-next/src/editor/menuIcons.tsx`,
+one per function; `check-editor.mjs` draws every icon and fails when two
+draw the same, as web/'s `check-menu-icons.mjs` does there.
+
 ## 2026-12-10 — A second style in web-next: ui/KeyboardBar's `bottom`, the keyboard's height
 
 The new editor's phone toolbar (owner's C3: above the keyboard) was `sticky

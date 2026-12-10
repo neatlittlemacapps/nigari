@@ -12,7 +12,7 @@
 // meant for the text.
 
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -172,6 +172,47 @@ try {
     { path: [1], id: 'b', dropMark: false },
     { path: [1, 0], id: 'new1', dropMark: false },
   ]);
+
+  // ---- The block's actions (T059): one list, one icon per function.
+  // Both menus come from blockMenuSections; an icon drawn twice, or an action
+  // without one, would show a person two things that look alike.
+  const { BLOCK_ACTIONS, blockMenuSections } = await load('src/actions/block.ts');
+  const ids = (sections) => sections.map((s) => s.map((a) => a.id));
+  check('one block: four groups, delete last', ids(blockMenuSections(1)), [['turnInto', 'duplicate'], ['copyLink', 'comment'], ['moveUp', 'moveDown'], ['delete']]);
+  check('several blocks: no link or comment, and no empty group', ids(blockMenuSections(3)), [['turnInto', 'duplicate'], ['moveUp', 'moveDown'], ['delete']]);
+  check('no blocks: no menu', blockMenuSections(0), []);
+  check(
+    'no group of more than 3 without a submenu (Content actions)',
+    [1, 3].flatMap((n) => blockMenuSections(n)).filter((s) => s.length > 3).length,
+    0,
+  );
+  const entry = join(tmp, 'icons-entry.tsx');
+  writeFileSync(
+    entry,
+    `import { renderToStaticMarkup } from ${JSON.stringify(join(root, 'node_modules/react-dom/server.browser.js'))};
+import { createElement } from ${JSON.stringify(join(root, 'node_modules/react/index.js'))};
+import * as I from ${JSON.stringify(join(root, 'src/editor/icons.tsx'))};
+import { MENU_ICONS } from ${JSON.stringify(join(root, 'src/editor/menuIcons.tsx'))};
+export const drawn = Object.fromEntries(Object.entries(I).map(([k, C]) => [k, renderToStaticMarkup(createElement(C))]));
+export const menu = Object.fromEntries(Object.entries(MENU_ICONS).map(([k, C]) => [k, renderToStaticMarkup(createElement(C))]));`,
+  );
+  const iconsBundle = join(tmp, 'icons.mjs');
+  execFileSync(join(root, 'node_modules/esbuild/bin/esbuild'), [entry, '--bundle', '--format=esm', '--platform=node', '--jsx=automatic', '--outfile=' + iconsBundle], {
+    stdio: ['ignore', 'ignore', 'pipe'],
+  });
+  const { drawn, menu } = await import(iconsBundle);
+  const twins = (table) => {
+    const seen = new Map();
+    const pairs = [];
+    for (const [k, svg] of Object.entries(table)) {
+      if (seen.has(svg)) pairs.push(`${seen.get(svg)} = ${k}`);
+      else seen.set(svg, k);
+    }
+    return pairs;
+  };
+  check('no two icons in icons.tsx draw the same', twins(drawn), []);
+  check('no two menu functions share an icon', twins(menu), []);
+  check('every block action has its icon', BLOCK_ACTIONS.filter((a) => !menu[a.fn]).map((a) => a.id), []);
 } finally {
   rmSync(tmp, { recursive: true, force: true });
 }
@@ -182,4 +223,4 @@ if (failed.length) {
   console.error(`check-editor: ${failed.length} of ${out.length} failed`);
   process.exit(1);
 }
-console.log(`  check-editor: ${out.length} cases (stored body, slash menu, link addresses)`);
+console.log(`  check-editor: ${out.length} cases (stored body, slash menu, link addresses, block actions)`);
