@@ -58,6 +58,7 @@ import Portal from './Portal';
 import { followTitle } from '../titleCell';
 import { announceTitle, useAnnouncedTitle } from '../pageTitles';
 import { useOutsideWrites } from '../useOutsideWrites';
+import { keepaliveFor, toastLeavingFailure, type FlushMode } from '../flushTransport';
 
 export interface EditorProps {
   pageId: string;
@@ -2089,13 +2090,9 @@ function BlockContent({
   // converted for the new editor, and no save from this tab can land.
   const shapeRefused = useRef(false);
   useEffect(() => {
-    // 'live': the editor stays and hears how the save went. 'leaving': it is
-    // unmounting (a move to another page in the app), which does not cancel a
-    // plain request. 'closing': the tab is going (pagehide), so the request
-    // must outlive it: keepalive, only then. Browsers refuse a keepalive body
-    // over 64 KiB, and the unmount used to send one, so a long page's last
-    // edit never reached the stored body (#1359; web-next has the same split).
-    const flush = (mode: 'live' | 'leaving' | 'closing') => {
+    // The mode says who is left to hear the save, and how it is sent
+    // (flushTransport.ts, #1359).
+    const flush = (mode: FlushMode) => {
       if (seedFailed.current || shapeRefused.current || !dirty.current) return;
       // The document was replaced from outside the editor (an agent's rewrite,
       // a restore, an import): this copy is of the old one. The 4001 that says
@@ -2114,55 +2111,62 @@ function BlockContent({
       // Named so the server can refuse a copy of a replaced document even when
       // the 4001 never reached this tab (server/docgen.go).
       const opts = { materialize: true, gen: provider.gen, replaced: provider.replacedDoc };
-      if (mode === 'closing') {
-        // The page itself is going: only a keepalive request outlives it. A
-        // long page's body is over the browser's 64 KiB limit and refused
-        // here; the live document still holds the edit, and the next save
-        // stores it.
-        void fetch(`/api/pages/${provider.pageId}${materializeQuery(opts)}`, {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ content: doc }),
-          keepalive: true,
-        }).catch(() => undefined);
-      } else {
-        api.updatePage(provider.pageId, { content: doc }, opts).catch((e: unknown) => {
-          if (mode === 'leaving') {
-            // Nobody is left to hear it or to retry: the editor is gone. Say
-            // so, unless the server refused on purpose (a replaced document,
-            // the other shape, an outside write on its way in): its history
-            // keeps what was sent.
-            if (!(e instanceof ApiError && ['doc_replaced', 'body_shape_mismatch', 'doc_catching_up'].includes(e.code))) {
-              toastError(t('Page content not saved'));
-            }
-            return;
-          }
-          if (e instanceof ApiError && e.code === 'doc_replaced') {
-            // Replaced while our socket was down: reload onto the new document.
-            provider.replaced();
-            return;
-          }
-          if (e instanceof ApiError && e.code === 'body_shape_mismatch') {
-            // A copy converted for the new editor (spec 033): no save from
-            // here can succeed, so say why once and stop saving. What was
-            // typed is in the page's history (server/blockshape.go).
-            shapeRefused.current = true;
-            toastError(e.message);
-            return;
-          }
-          if (e instanceof ApiError && e.code === 'doc_catching_up') {
-            // An outside write is on its way into this live document (spec
-            // 030). Nothing is lost: save again once it has arrived (onGen).
-            // If it arrived while this request was out, onGen found nothing
-            // dirty and did nothing, so save again now.
-            dirty.current = true;
-            if (provider.gen !== null && opts.gen !== null && provider.gen > opts.gen) flush('live');
-            return;
-          }
-          dirty.current = true; // retry on next change / unmount flush
-          toastError(t('Page content not saved'));
-        });
+      const url = `/api/pages/${provider.pageId}${materializeQuery(opts)}`;
+      const body = JSON.stringify({ content: doc });
+      // A refused or failed request outside the live path leaves the edit
+      // dirty: a page restored from the back-forward cache, or the next
+      // save, sends it again. Cleared first, it was marked saved for good.
+      const again = (r?: Response) => {
+        if (!r?.ok) dirty.current = true;
+      };
+      if (keepaliveFor(mode, new TextEncoder().encode(body).length)) {
+        // Leaving or closing, under the browser's limit: keepalive outlives
+        // a tab that closes now or right after this move.
+        void fetch(url, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body, keepalive: true }).then(again, () => again());
+        return;
       }
+      if (mode === 'closing') {
+        // Over the limit while the tab goes: a plain request is the only one
+        // a browser takes, and the tab may cancel it.
+        void fetch(url, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body }).then(again, () => again());
+        return;
+      }
+      api.updatePage(provider.pageId, { content: doc }, opts).catch((e: unknown) => {
+        if (mode === 'leaving') {
+          // A long page moving away (over the keepalive limit). Nobody is
+          // left to retry: the editor is gone. Said, unless the server
+          // refused on purpose, the session went, or no answer came. A
+          // doc_catching_up refusal may lose this copy (#1373).
+          if (toastLeavingFailure(e instanceof ApiError ? e.status : null, e instanceof ApiError ? e.code : '')) {
+            toastError(t('Page content not saved'));
+          }
+          return;
+        }
+        if (e instanceof ApiError && e.code === 'doc_replaced') {
+          // Replaced while our socket was down: reload onto the new document.
+          provider.replaced();
+          return;
+        }
+        if (e instanceof ApiError && e.code === 'body_shape_mismatch') {
+          // A copy converted for the new editor (spec 033): no save from
+          // here can succeed, so say why once and stop saving. What was
+          // typed is in the page's history (server/blockshape.go).
+          shapeRefused.current = true;
+          toastError(e.message);
+          return;
+        }
+        if (e instanceof ApiError && e.code === 'doc_catching_up') {
+          // An outside write is on its way into this live document (spec
+          // 030). Nothing is lost: save again once it has arrived (onGen).
+          // If it arrived while this request was out, onGen found nothing
+          // dirty and did nothing, so save again now.
+          dirty.current = true;
+          if (provider.gen !== null && opts.gen !== null && provider.gen > opts.gen) flush('live');
+          return;
+        }
+        dirty.current = true; // retry on next change / unmount flush
+        toastError(t('Page content not saved'));
+      });
     };
     const persist = () => {
       dirty.current = true;
