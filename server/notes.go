@@ -80,8 +80,13 @@ func collectInlineText(items []any, b *strings.Builder) {
 		// Table rows nest cells → arrays of inline items.
 		if cells, ok := it["cells"].([]any); ok {
 			for _, c := range cells {
-				if arr, ok := c.([]any); ok {
-					collectInlineText(arr, b)
+				switch cell := c.(type) {
+				case []any:
+					collectInlineText(cell, b)
+				case map[string]any:
+					// A tableCell object: its content, read below. Every cell
+					// of the new editor is one (it has ids, #1355).
+					collectInlineText([]any{cell}, b)
 				}
 			}
 		}

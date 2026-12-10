@@ -293,7 +293,12 @@ func renderTable(b *strings.Builder, raw json.RawMessage, indent string) {
 	for ri, row := range tc.Rows {
 		b.WriteString(indent + "|")
 		for _, c := range row.Cells {
-			b.WriteString(" " + strings.ReplaceAll(renderCell(c), "|", "\\|") + " |")
+			// A line inside a cell (a soft break, or the line between a cell's
+			// blocks, blockshape.go fromCell) would end the row: <br>, as
+			// GitHub's tables write it. An edit refuses such a table
+			// (notEditable), as <br> reads back as text.
+			cell := strings.ReplaceAll(renderCell(c), "|", "\\|")
+			b.WriteString(" " + strings.ReplaceAll(cell, "\n", "<br>") + " |")
 		}
 		b.WriteString("\n")
 		if ri == 0 {

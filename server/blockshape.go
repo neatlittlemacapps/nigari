@@ -583,7 +583,7 @@ func (c *plateConverter) block(b map[string]any, depth int) []any {
 					col[k] = v
 				}
 			}
-			if entry["empty"] == true {
+			if entry["empty"] == true && standIn(first) {
 				// The stand-in for an empty column: the column comes back with
 				// no blocks, and the stand-in takes no id.
 				col["children"] = []any{}
@@ -781,6 +781,19 @@ func cellIDs(td, obj map[string]any) map[string]any {
 	return td
 }
 
+// standIn reports whether a column's first block is still the empty
+// paragraph fromElement put in for an empty column. A writer that gave it
+// text or an id made it a block: converted like any other, not dropped.
+func standIn(b map[string]any) bool {
+	if str(b["type"]) != "paragraph" || !onlyKeys(b, "type", "props", "content", "children") {
+		return false
+	}
+	props, _ := b["props"].(map[string]any)
+	content, _ := b["content"].([]any)
+	children, _ := b["children"].([]any)
+	return len(props) == 0 && len(content) == 0 && len(children) == 0
+}
+
 // plateCell rebuilds a cell fromCell wrote as cellType: its type, its own
 // fields, and its blocks. The content is split where cellBlocks says, at the
 // lines fromCell put between the blocks; content that no longer splits that
@@ -788,14 +801,16 @@ func cellIDs(td, obj map[string]any) map[string]any {
 // fields, rather than blocks with the wrong text.
 func (c *plateConverter) plateCell(ct any, props map[string]any, content any) (map[string]any, string) {
 	typ, _ := ct.(string)
-	if typ != "td" && typ != "th" {
+	if typ == "" || typ == "tr" || typ == "table" {
 		return nil, "table cell type " + strconv.Quote(typ)
 	}
 	td := map[string]any{"type": typ}
 	for k, v := range props {
-		switch k {
-		case "cellType", "cellBlocks":
-		case "type", "children":
+		switch {
+		case k == "cellType" || k == "cellBlocks":
+		case plateStructural[k]:
+			// Ids sit beside the props (cellIDs); these are the mapping's
+			// own, as on the other path.
 			return nil, "table cell prop " + strconv.Quote(k)
 		default:
 			td[k] = v
@@ -1269,11 +1284,12 @@ func fromCell(td map[string]any) any {
 		}
 	}
 	props := fields
-	if typ == "th" {
-		props["cellType"] = "th"
-	} else {
-		props["cellType"] = "td"
+	// Its own type, a th or a cell type a later editor adds, so it comes back
+	// as that type; a cell without one is a td.
+	if typ == "" {
+		typ = "td"
 	}
+	props["cellType"] = typ
 	inline := []any{}
 	blocks := []any{}
 	for i, raw := range kids {

@@ -291,20 +291,29 @@ func renderTableHTML(b *strings.Builder, raw json.RawMessage) {
 	if json.Unmarshal(raw, &tc) != nil || len(tc.Rows) == 0 {
 		return
 	}
-	renderCell := func(c json.RawMessage) string {
+	// A cell's text, and its tag and spans: a header cell of the new editor
+	// is a th, as on the public page (#1355), and a line in a cell a <br>.
+	renderCell := func(c json.RawMessage) (string, string) {
 		var obj struct {
 			Content json.RawMessage `json:"content"`
+			Props   map[string]any  `json:"props"`
 		}
 		if err := json.Unmarshal(c, &obj); err == nil && len(obj.Content) > 0 {
-			return inlineHTML(obj.Content)
+			tag := "td"
+			if obj.Props["cellType"] == "th" {
+				tag = "th"
+			}
+			return strings.ReplaceAll(inlineHTML(obj.Content), "\n", "<br>"), tag + cellSpans(obj.Props)
 		}
-		return inlineHTML(c)
+		return strings.ReplaceAll(inlineHTML(c), "\n", "<br>"), "td"
 	}
 	b.WriteString("<table>")
 	for _, row := range tc.Rows {
 		b.WriteString("<tr>")
 		for _, c := range row.Cells {
-			b.WriteString("<td>" + renderCell(c) + "</td>")
+			text, open := renderCell(c)
+			tag, _, _ := strings.Cut(open, " ")
+			b.WriteString("<" + open + ">" + text + "</" + tag + ">")
 		}
 		b.WriteString("</tr>")
 	}

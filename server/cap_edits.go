@@ -395,7 +395,8 @@ func carryIDsMap(o, n map[string]any) {
 // carryLayoutIDs hands the ids the new editor keeps beside a table's or a
 // columns block's props (blockshape.go, fromCell, fromElement) to the block
 // an edit rebuilt from Markdown, by position, as carryIDsMap does for
-// children: a row's, a cell's and its paragraph's, a column's. Without it an
+// children, while the grid is the same: a row's, a cell's and its
+// paragraph's, a column's. Without it an
 // agent's fix of one word gave every row and cell of the table new ids
 // (#1355). A plain cell keeps its cellType mark, so it comes back a td of the
 // new editor and not one BlockNote marked.
@@ -415,6 +416,22 @@ func carryLayoutIDs(o, n map[string]any) {
 	nt, _ := n["content"].(map[string]any)
 	orows, _ := ot["rows"].([]any)
 	nrows, _ := nt["rows"].([]any)
+	// Only onto the same grid: an edit that adds or removes a row or a cell
+	// would hand each id after it to its neighbour, and a comment on a cell
+	// to another cell. A changed grid gets new ids where it changed (the
+	// editor's), which is what a new row is.
+	if len(orows) != len(nrows) {
+		return
+	}
+	for i := range orows {
+		or, _ := orows[i].(map[string]any)
+		nr, _ := nrows[i].(map[string]any)
+		oc, _ := or["cells"].([]any)
+		nc, _ := nr["cells"].([]any)
+		if len(oc) != len(nc) {
+			return
+		}
+	}
 	for i := 0; i < len(orows) && i < len(nrows); i++ {
 		or, _ := orows[i].(map[string]any)
 		nr, _ := nrows[i].(map[string]any)
@@ -527,6 +544,11 @@ func notEditable(raw json.RawMessage, blk mdBlock) string {
 	if why := unsupportedFormatting(v); why != "" {
 		return why
 	}
+	if blk.Type == "table" && cellHasLine(v) {
+		// Written as <br> (renderTable), which reads back as text: the edit
+		// would turn the line into those four characters.
+		return "a cell holds a line break"
+	}
 	var b strings.Builder
 	renderBlocks(&b, []mdBlock{blk}, 0)
 	md := b.String()
@@ -550,6 +572,35 @@ func notEditable(raw json.RawMessage, blk mdBlock) string {
 		return "it reads back as a different kind of block"
 	}
 	return ""
+}
+
+// cellHasLine reports whether any text in a table's cells holds a line break.
+func cellHasLine(v any) bool {
+	b, _ := v.(map[string]any)
+	tc, _ := b["content"].(map[string]any)
+	rows, _ := tc["rows"].([]any)
+	var walk func(any) bool
+	walk = func(x any) bool {
+		switch t := x.(type) {
+		case map[string]any:
+			if s, ok := t["text"].(string); ok && strings.Contains(s, "\n") {
+				return true
+			}
+			for _, y := range t {
+				if walk(y) {
+					return true
+				}
+			}
+		case []any:
+			for _, y := range t {
+				if walk(y) {
+					return true
+				}
+			}
+		}
+		return false
+	}
+	return walk(rows)
 }
 
 func sameTypes(a, b mdBlock) bool {
