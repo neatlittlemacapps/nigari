@@ -8,6 +8,7 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 	"unicode/utf8"
 )
@@ -159,19 +160,17 @@ func (s *Server) trashRetentionDays() int {
 
 // startCleanup runs periodic maintenance until stopCleanup is closed.
 func (s *Server) startCleanup() {
-	s.cleanupDone = make(chan struct{})
-	// Cancelled by Close, so a shutdown does not wait out the update check's
-	// network timeout before Close can return.
+	// Cancelled once Close signals the stop, so a shutdown does not wait out
+	// the update check's network timeout, nor the long steps after it.
 	ctx, cancel := context.WithCancel(context.Background())
+	s.background.Add(2)
 	go func() {
-		select {
-		case <-s.stopCleanup:
-		case <-s.cleanupDone:
-		}
+		defer s.background.Done()
+		<-s.stopCleanup
 		cancel()
 	}()
 	go func() {
-		defer close(s.cleanupDone)
+		defer s.background.Done()
 		ticker := time.NewTicker(30 * time.Minute)
 		defer ticker.Stop()
 		for {
@@ -185,12 +184,13 @@ func (s *Server) startCleanup() {
 	}()
 }
 
-// cleanupStarted lets a test hold the cleanup mid-write (#1360).
-var cleanupStarted func(*Server)
+// cleanupStarted lets a test hold the cleanup mid-write (#1360). Atomic,
+// because servers of earlier tests may still be running their loops.
+var cleanupStarted atomic.Pointer[func(*Server)]
 
 func (s *Server) runCleanup(ctx context.Context) {
-	if cleanupStarted != nil {
-		cleanupStarted(s)
+	if hook := cleanupStarted.Load(); hook != nil {
+		(*hook)(s)
 	}
 	s.deleteExpiredSessions()
 	s.deleteExpiredTasks()
@@ -205,6 +205,11 @@ func (s *Server) runCleanup(ctx context.Context) {
 	// Once a day at most, and it returns immediately on the other 47 ticks.
 	// Inline rather than in its own goroutine so it cannot outlive shutdown.
 	s.checkForUpdate(ctx)
+	// Close waits for this pass: the steps below can be long, so a shutdown
+	// skips them rather than running into systemd's stop timeout.
+	if ctx.Err() != nil {
+		return
+	}
 	if days := s.trashRetentionDays(); days > 0 {
 		cutoff := time.Now().UTC().AddDate(0, 0, -days).Format(time.RFC3339Nano)
 		s.db.Exec(`DELETE FROM pages WHERE trashed_at IS NOT NULL AND trashed_at < ?`, cutoff)

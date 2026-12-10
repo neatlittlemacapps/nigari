@@ -15,18 +15,24 @@ import (
 func TestCloseWaitsForTheCleanupItStarted(t *testing.T) {
 	dir := t.TempDir()
 	writing := make(chan struct{})
-	cleanupStarted = func(s *Server) {
+	hook := func(s *Server) {
+		if s.dataDir != dir {
+			return // a server another test left running
+		}
+		defer close(writing)
 		tx, err := s.db.Begin()
 		if err != nil {
 			t.Error(err)
 			return
 		}
-		tx.Exec(`INSERT INTO app_settings (key, value) VALUES ('close_test', '1') ON CONFLICT(key) DO UPDATE SET value = excluded.value`)
-		close(writing)
+		if _, err := tx.Exec(`INSERT INTO app_settings (key, value) VALUES ('close_test', '1') ON CONFLICT(key) DO UPDATE SET value = excluded.value`); err != nil {
+			t.Error(err)
+		}
 		time.Sleep(300 * time.Millisecond)
 		tx.Commit()
 	}
-	t.Cleanup(func() { cleanupStarted = nil })
+	cleanupStarted.Store(&hook)
+	t.Cleanup(func() { cleanupStarted.Store(nil) })
 
 	s, err := New(dir, fstest.MapFS{"index.html": {Data: []byte("<html></html>")}})
 	if err != nil {
@@ -45,6 +51,12 @@ func TestCloseWaitsForTheCleanupItStarted(t *testing.T) {
 // would skip the next start's check for a day (#1360).
 func TestAnUpdateCheckCutOffByAShutdownStoresNothing(t *testing.T) {
 	s := testServer(t)
+	// Stop the loop New started, whose own first check would race this one,
+	// and clear what it stored.
+	close(s.stopCleanup)
+	s.background.Wait()
+	s.db.Exec(`DELETE FROM app_settings WHERE key IN (?, ?)`, updateKeyChecked, updateKeyErr)
+
 	stopped, cancel := context.WithCancel(context.Background())
 	cancel()
 	s.checkForUpdate(stopped)

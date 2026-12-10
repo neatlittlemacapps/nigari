@@ -51,12 +51,13 @@ type Server struct {
 	formRate    *rateLimiter
 	sharePwRate *rateLimiter
 	stopCleanup chan struct{}
-	// cleanupDone is closed when the cleanup loop has returned. Close waits
-	// for it before closing the database: database/sql's Close does not wait
-	// for a connection in use, so a cleanup write still running kept its lock
-	// after Close returned, and convert-blocks run right after a stop took it
-	// for a running server (#1360).
-	cleanupDone chan struct{}
+	// background counts the loops that stop on stopCleanup (cleanup, the
+	// cloudflared check). Close waits for them before closing the database:
+	// database/sql's Close does not wait for a connection in use, so a cleanup
+	// write still running kept its lock after Close returned, and
+	// convert-blocks run right after a stop took it for a running server
+	// (#1360).
+	background sync.WaitGroup
 	// webhookTransport overrides how webhook deliveries reach the network. Nil
 	// in every real build; set only by tests, whose receiver lives on an address
 	// safeDial refuses by design (see webhooks.go).
@@ -75,6 +76,9 @@ type Server struct {
 // Close stops background maintenance and releases the database. Call on
 // graceful shutdown so WAL is checkpointed and the sole connection is returned
 // cleanly.
+// closeWait is how long Close waits for the background loops.
+const closeWait = 2 * time.Second
+
 func (s *Server) Close() error {
 	// NOT StopTunnel: that is the admin's deliberate "off" switch and therefore
 	// clears `tunnel_autostart`. Close() however runs on EVERY orderly shutdown
@@ -87,8 +91,15 @@ func (s *Server) Close() error {
 	default:
 		close(s.stopCleanup)
 	}
-	if s.cleanupDone != nil {
-		<-s.cleanupDone
+	// Bounded: main's stop budget (12 s drain, 4 s tunnel) has to stay under
+	// systemd's 20 s. A single long write past this is left to finish on its
+	// own, as before.
+	done := make(chan struct{})
+	go func() { s.background.Wait(); close(done) }()
+	select {
+	case <-done:
+	case <-time.After(closeWait):
+		log.Printf("stop: background work still running after %s; closing the database anyway", closeWait)
 	}
 	s.rdb.Close()
 	return s.db.Close()
