@@ -5,6 +5,7 @@ import { api, ApiError, type Page } from '../api';
 import { t } from '../i18n';
 import { NigariProvider } from '../collab/provider';
 import { TextSurface } from '../ui/TextSurface';
+import { KeyboardBar } from '../ui/KeyboardBar';
 import { PageInfoProvider } from './blocks/pageContext';
 import { editorPlugins, forgetLeaving, markLeaving, setMenuOpen } from './kit';
 import { Paragraph } from './nodes';
@@ -262,13 +263,13 @@ function Content({ canEdit, phone }: { canEdit: boolean; phone: boolean }) {
       {canEdit && link.menu}
       {canEdit && !phone && <FloatingToolbar focused={focused} />}
       {canEdit && phone && (
-        <div
-          className="sticky bottom-0"
-          onFocus={() => setBarFocused(true)}
-          onBlur={(e) => setBarFocused(e.currentTarget.contains(e.relatedTarget))}
-        >
-          <PhoneBar shown={focused || barFocused} onAddBlock={addBlock} />
-        </div>
+        // Above the keyboard (#1357): it was sticky under the text, mid-screen
+        // on a short page and behind the keyboard on iOS.
+        <KeyboardBar>
+          <div onFocus={() => setBarFocused(true)} onBlur={(e) => setBarFocused(e.currentTarget.contains(e.relatedTarget))}>
+            <PhoneBar shown={focused || barFocused} onAddBlock={addBlock} />
+          </div>
+        </KeyboardBar>
       )}
     </>
   );

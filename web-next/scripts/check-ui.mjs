@@ -31,6 +31,9 @@
 // set `gridTemplateColumns`, and nothing else, as an object literal. A
 // column layout's widths (70/30) are stored data, not a look, and no token
 // or class can hold every split a person can drag to.
+// And src/ui/KeyboardBar.tsx may set `bottom` (owner, 2026-12-10, #1357):
+// the on-screen keyboard's height, measured from the device, which no token
+// can hold either.
 //
 // And every component in src/ui/ is shown and described: the catalogue
 // (catalog/main.tsx) imports it, so its states are drawn, photographed and
@@ -193,9 +196,12 @@ function cvaGroups(call, sf) {
   });
 }
 
-// The one style allowed (see the head of this file): the file, and the one
+// The styles allowed (see the head of this file): each file, and the one
 // property it may set.
-const STYLE_EXCEPTION = { file: 'src/ui/ColumnRow.tsx', property: 'gridTemplateColumns' };
+const STYLE_EXCEPTIONS = [
+  { file: 'src/ui/ColumnRow.tsx', property: 'gridTemplateColumns' },
+  { file: 'src/ui/KeyboardBar.tsx', property: 'bottom' },
+];
 
 /** Whether a style attribute is `{{ <property>: … }}` and nothing else: no
  *  spread, no second property, no object built elsewhere. */
@@ -218,7 +224,7 @@ function readTsx(file, rel, inUi, classes, findings, groups = []) {
       for (const attr of node.attributes.properties) {
         if (!ts.isJsxAttribute(attr)) continue;
         const name = attr.name.getText(sf);
-        if (name === 'style' && !(rel.endsWith(STYLE_EXCEPTION.file) && onlyProperty(attr, STYLE_EXCEPTION.property, sf))) {
+        if (name === 'style' && !STYLE_EXCEPTIONS.some((x) => rel.endsWith(x.file) && onlyProperty(attr, x.property, sf))) {
           refuse(attr, `style on <${tag}>: a style is a literal; the look comes from token classes`);
         }
         else if (name === 'className' && component && !inUi) refuse(attr, `className on <${tag}>: a component owns its look; a variation is a prop`);
@@ -392,6 +398,11 @@ const CASES = [
   ['src/ui/ColumnRow.tsx', 'const w = "1fr";\nexport const C = () => <div style={{ gridTemplateColumns: w, color: "red" }} />;', /style on <div>/],
   ['src/ui/ColumnRow.tsx', 'const s = { color: "red" };\nexport const C = () => <div style={{ ...s }} />;', /style on <div>/],
   ['src/ui/Thing.tsx', 'const w = "1fr";\nexport const T = () => <div style={{ gridTemplateColumns: w }} />;', /style on <div>/],
+  // KeyboardBar's: `bottom` only, in that file only, and not ColumnRow's.
+  ['src/ui/KeyboardBar.tsx', 'const b = 0;\nexport const K = () => <div style={{ top: b }} />;', /style on <div>/],
+  ['src/ui/KeyboardBar.tsx', 'const b = 0;\nexport const K = () => <div style={{ bottom: b, left: b }} />;', /style on <div>/],
+  ['src/ui/Thing.tsx', 'const b = 0;\nexport const T = () => <div style={{ bottom: b }} />;', /style on <div>/],
+  ['src/ui/ColumnRow.tsx', 'const b = 0;\nexport const C = () => <div style={{ bottom: b }} />;', /style on <div>/],
   ['src/Screen.tsx', 'export const S = () => <button type="button" />;', /a raw <button>/],
   ['src/Screen.tsx', 'export const S = () => <input />;', /a raw <input>/],
   ['src/Screen.tsx', 'export const S = () => <select />;', /a raw <select>/],
@@ -430,6 +441,7 @@ const CASES = [
     null,
   ],
   ['src/ui/ColumnRow.tsx', 'const w = "minmax(0,70fr) minmax(0,30fr)";\nexport const C = () => <div className="grid" style={{ gridTemplateColumns: w }} />;', null],
+  ['src/ui/KeyboardBar.tsx', 'const b = 0;\nexport const K = () => <div className="fixed" style={{ bottom: b }} />;', null],
 ];
 
 async function selfTest() {

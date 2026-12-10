@@ -11,6 +11,7 @@ import { ColumnRow, Column } from '../src/ui/ColumnRow';
 import { Page } from '../src/ui/Page';
 import { Checkbox } from '../src/ui/Checkbox';
 import { Toolbar, ToolbarSeparator, ToolbarSpacer } from '../src/ui/Toolbar';
+import { KeyboardBar } from '../src/ui/KeyboardBar';
 import { Floating } from '../src/ui/Floating';
 import { OptionList, type OptionGroup } from '../src/ui/OptionList';
 import { Avatar, AvatarStack, TONES as AVATAR_TONES } from '../src/ui/Avatar';
@@ -273,6 +274,20 @@ function Catalog() {
             <Button inToolbar keepFocus emphasis="low" size="touch" icon={CHEVRON_DOWN} label="Close the keyboard" onClick={() => setLast('close')} />
           </Toolbar>
         </Row>
+      </Section>
+
+      <Section id="keyboard-bar" title="KeyboardBar">
+        {/* On a page it is fixed to the bottom of the screen, above the
+            keyboard; contain-layout holds it inside this section instead. */}
+        <div className="contain-layout">
+          <KeyboardBar>
+            <Toolbar label="Text on a phone, above the keyboard" surface="bar">
+              <Button inToolbar keepFocus emphasis="low" size="touch" icon={DOT} label="Add a block" onClick={() => setLast('add above keyboard')} />
+              <ToolbarSpacer />
+              <Button inToolbar keepFocus emphasis="low" size="touch" icon={CHEVRON_DOWN} label="Close the keyboard" onClick={() => setLast('close above keyboard')} />
+            </Toolbar>
+          </KeyboardBar>
+        </div>
       </Section>
 
       <Section id="option-list" title="OptionList">

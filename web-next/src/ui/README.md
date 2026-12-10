@@ -94,7 +94,18 @@ beside it trade width, never under 15 %; the split shows on it while it
 moves (`splitLabel`), and `onResize` gets the new widths once, when it ends.
 A row narrower than 480 px (a phone) puts them one under the other with
 no dividers; `stacked` forces it.
-The only component with a `style`: the grid's tracks, from the widths.
+One of the two components with a `style`: the grid's tracks, from the widths.
+
+## KeyboardBar
+
+A band at the bottom of the screen, held above the on-screen keyboard: the
+editor's phone toolbar (a `Toolbar` with `surface="bar"`) goes in it. It is
+fixed, and lifted by the keyboard's height, read from `window.visualViewport`
+whenever that resizes or scrolls (`keyboardInset.ts`); iOS Safari's keyboard
+shrinks only the visual viewport, so a plain bottom bar sat behind it
+(#1357). A spacer with the bar's box stays in the page, so the last line of
+text scrolls clear of it. The other component with a `style`: `bottom`, the
+keyboard's height (owner, 2026-12-10).
 
 ## Tabs
 

@@ -7,6 +7,25 @@ entries are not edited away.
 
 ---
 
+## 2026-12-10 — A second style in web-next: ui/KeyboardBar's `bottom`, the keyboard's height
+
+The new editor's phone toolbar (owner's C3: above the keyboard) was `sticky
+bottom-0` under the text (#1357): on a page shorter than the screen it sat
+mid-screen, and on iOS Safari a bar at the bottom of the layout viewport is
+behind the keyboard, which shrinks only the visual viewport. Holding it
+above the keyboard on iOS takes the keyboard's height at runtime, from
+`window.visualViewport`; that is a measurement of the device, which no token
+or class can hold. The owner allowed a second exception to check-ui's
+"no style" rule (2026-12-10): `src/ui/KeyboardBar.tsx` may set `bottom`,
+alone, as ColumnRow sets its grid tracks; the self-test proves another
+property, or `bottom` in another file, is still refused. Turned down: the
+viewport meta's `interactive-widget=resizes-content` and CSS
+`env(keyboard-inset-height)` (Chrome only; iOS has neither); a CSS variable
+set through a ref (check-ui refuses a variable that is not a token, and it
+would get round the check instead of changing it in the open). The room
+under the text is a spacer with the bar's own box, so nothing is measured
+for it.
+
 ## 2026-12-09 — One style in web-next: ui/ColumnRow's grid tracks; the slice-3 blocks' other choices
 
 `web-next/scripts/check-ui.mjs` refused `style` everywhere ("nothing needs

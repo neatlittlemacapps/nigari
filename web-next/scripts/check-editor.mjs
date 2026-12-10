@@ -40,6 +40,14 @@ try {
   const { svgSize, svgDataURI } = await load('src/editor/blocks/mermaid.ts');
   const { safeHref, storedHref } = await load('src/editor/href.ts');
   const { toggleChoice, summarizeFilters } = await load('src/editor/blocks/databaseFilters.ts');
+  const { keyboardInset } = await load('src/ui/keyboardInset.ts');
+
+  // ---- keyboardInset.ts (#1357): the phone bar is lifted by the keyboard
+  check('no keyboard: the bar sits at the bottom', keyboardInset(664, 664, 0), 0);
+  check('a keyboard: the bar is lifted by its height', keyboardInset(664, 364, 0), 300);
+  check('the page scrolled under the keyboard: still above it', keyboardInset(664, 364, 120), 180);
+  check('a visual viewport taller than the layout (zoom out): never below 0', keyboardInset(664, 700, 0), 0);
+  check('a fractional zoom moves it by whole pixels', keyboardInset(664, 363.6, 0), 300);
 
   // ---- body.ts
   const blocks = [{ type: 'p', id: 'a', children: [{ text: 'Hello' }] }];
