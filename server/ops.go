@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"errors"
 	"net"
 	"net/http"
@@ -158,11 +159,23 @@ func (s *Server) trashRetentionDays() int {
 
 // startCleanup runs periodic maintenance until stopCleanup is closed.
 func (s *Server) startCleanup() {
+	s.cleanupDone = make(chan struct{})
+	// Cancelled by Close, so a shutdown does not wait out the update check's
+	// network timeout before Close can return.
+	ctx, cancel := context.WithCancel(context.Background())
 	go func() {
+		select {
+		case <-s.stopCleanup:
+		case <-s.cleanupDone:
+		}
+		cancel()
+	}()
+	go func() {
+		defer close(s.cleanupDone)
 		ticker := time.NewTicker(30 * time.Minute)
 		defer ticker.Stop()
 		for {
-			s.runCleanup()
+			s.runCleanup(ctx)
 			select {
 			case <-s.stopCleanup:
 				return
@@ -172,7 +185,13 @@ func (s *Server) startCleanup() {
 	}()
 }
 
-func (s *Server) runCleanup() {
+// cleanupStarted lets a test hold the cleanup mid-write (#1360).
+var cleanupStarted func(*Server)
+
+func (s *Server) runCleanup(ctx context.Context) {
+	if cleanupStarted != nil {
+		cleanupStarted(s)
+	}
 	s.deleteExpiredSessions()
 	s.deleteExpiredTasks()
 	// Idempotency keys are only useful for a short retry window.
@@ -185,7 +204,7 @@ func (s *Server) runCleanup() {
 	s.sweepOAuth()
 	// Once a day at most, and it returns immediately on the other 47 ticks.
 	// Inline rather than in its own goroutine so it cannot outlive shutdown.
-	s.checkForUpdate()
+	s.checkForUpdate(ctx)
 	if days := s.trashRetentionDays(); days > 0 {
 		cutoff := time.Now().UTC().AddDate(0, 0, -days).Format(time.RFC3339Nano)
 		s.db.Exec(`DELETE FROM pages WHERE trashed_at IS NOT NULL AND trashed_at < ?`, cutoff)

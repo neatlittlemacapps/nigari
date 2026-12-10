@@ -144,7 +144,7 @@ func (s *Server) latestReleaseTag(ctx context.Context) (string, error) {
 // logged: on a machine with no internet this would otherwise print the same
 // line forever, and an admin who wants to know can read it back from the
 // endpoint.
-func (s *Server) checkForUpdate() {
+func (s *Server) checkForUpdate(stop context.Context) {
 	if !s.updateCheckEnabled() {
 		return
 	}
@@ -158,10 +158,15 @@ func (s *Server) checkForUpdate() {
 		}
 	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), updateTimeout)
+	ctx, cancel := context.WithTimeout(stop, updateTimeout)
 	defer cancel()
 
 	tag, err := s.latestReleaseTag(ctx)
+	// Cut off by a shutdown: nothing was learned, so nothing is stored. Marking
+	// it checked would skip the next start's check for a day.
+	if stop.Err() != nil {
+		return
+	}
 	s.setSetting(updateKeyChecked, now())
 	if err != nil {
 		s.setSetting(updateKeyErr, err.Error())

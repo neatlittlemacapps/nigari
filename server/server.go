@@ -51,6 +51,12 @@ type Server struct {
 	formRate    *rateLimiter
 	sharePwRate *rateLimiter
 	stopCleanup chan struct{}
+	// cleanupDone is closed when the cleanup loop has returned. Close waits
+	// for it before closing the database: database/sql's Close does not wait
+	// for a connection in use, so a cleanup write still running kept its lock
+	// after Close returned, and convert-blocks run right after a stop took it
+	// for a running server (#1360).
+	cleanupDone chan struct{}
 	// webhookTransport overrides how webhook deliveries reach the network. Nil
 	// in every real build; set only by tests, whose receiver lives on an address
 	// safeDial refuses by design (see webhooks.go).
@@ -80,6 +86,9 @@ func (s *Server) Close() error {
 	case <-s.stopCleanup:
 	default:
 		close(s.stopCleanup)
+	}
+	if s.cleanupDone != nil {
+		<-s.cleanupDone
 	}
 	s.rdb.Close()
 	return s.db.Close()
