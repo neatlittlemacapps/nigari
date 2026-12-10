@@ -2089,7 +2089,13 @@ function BlockContent({
   // converted for the new editor, and no save from this tab can land.
   const shapeRefused = useRef(false);
   useEffect(() => {
-    const flush = (keepalive: boolean) => {
+    // 'live': the editor stays and hears how the save went. 'leaving': it is
+    // unmounting (a move to another page in the app), which does not cancel a
+    // plain request. 'closing': the tab is going (pagehide), so the request
+    // must outlive it: keepalive, only then. Browsers refuse a keepalive body
+    // over 64 KiB, and the unmount used to send one, so a long page's last
+    // edit never reached the stored body (#1359; web-next has the same split).
+    const flush = (mode: 'live' | 'leaving' | 'closing') => {
       if (seedFailed.current || shapeRefused.current || !dirty.current) return;
       // The document was replaced from outside the editor (an agent's rewrite,
       // a restore, an import): this copy is of the old one. The 4001 that says
@@ -2108,18 +2114,29 @@ function BlockContent({
       // Named so the server can refuse a copy of a replaced document even when
       // the 4001 never reached this tab (server/docgen.go).
       const opts = { materialize: true, gen: provider.gen, replaced: provider.replacedDoc };
-      if (keepalive) {
-        // Unmount (e.g. following a link chip): a normal fetch would be
-        // cancelled, so use keepalive to guarantee the write — otherwise the
-        // just-inserted @-mention's backlink would never be recorded.
+      if (mode === 'closing') {
+        // The page itself is going: only a keepalive request outlives it. A
+        // long page's body is over the browser's 64 KiB limit and refused
+        // here; the live document still holds the edit, and the next save
+        // stores it.
         void fetch(`/api/pages/${provider.pageId}${materializeQuery(opts)}`, {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ content: doc }),
           keepalive: true,
-        });
+        }).catch(() => undefined);
       } else {
         api.updatePage(provider.pageId, { content: doc }, opts).catch((e: unknown) => {
+          if (mode === 'leaving') {
+            // Nobody is left to hear it or to retry: the editor is gone. Say
+            // so, unless the server refused on purpose (a replaced document,
+            // the other shape, an outside write on its way in): its history
+            // keeps what was sent.
+            if (!(e instanceof ApiError && ['doc_replaced', 'body_shape_mismatch', 'doc_catching_up'].includes(e.code))) {
+              toastError(t('Page content not saved'));
+            }
+            return;
+          }
           if (e instanceof ApiError && e.code === 'doc_replaced') {
             // Replaced while our socket was down: reload onto the new document.
             provider.replaced();
@@ -2139,7 +2156,7 @@ function BlockContent({
             // If it arrived while this request was out, onGen found nothing
             // dirty and did nothing, so save again now.
             dirty.current = true;
-            if (provider.gen !== null && opts.gen !== null && provider.gen > opts.gen) flush(false);
+            if (provider.gen !== null && opts.gen !== null && provider.gen > opts.gen) flush('live');
             return;
           }
           dirty.current = true; // retry on next change / unmount flush
@@ -2150,18 +2167,24 @@ function BlockContent({
     const persist = () => {
       dirty.current = true;
       window.clearTimeout(matTimer.current);
-      matTimer.current = window.setTimeout(() => flush(false), 1500);
+      matTimer.current = window.setTimeout(() => flush('live'), 1500);
     };
     const unsub = editor.onChange?.(persist);
     // The live document caught up with an outside write: an autosave that
     // was told to wait goes now, under the new generation.
     provider.onGen = () => {
-      if (dirty.current) flush(false);
+      if (dirty.current) flush('live');
     };
+    // Closing the tab unmounts nothing, so an edit inside the debounce
+    // reached the stored body only with the next edit. pagehide is the last
+    // moment a keepalive write still goes out.
+    const onHide = () => flush('closing');
+    window.addEventListener('pagehide', onHide);
     return () => {
+      window.removeEventListener('pagehide', onHide);
       provider.onGen = null;
       window.clearTimeout(matTimer.current);
-      flush(true); // flush any pending edit before this editor unmounts
+      flush('leaving'); // a pending edit goes before this editor unmounts
       if (typeof unsub === 'function') unsub();
     };
   }, [editor, provider, hadContent]);

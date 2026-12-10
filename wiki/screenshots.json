@@ -89,7 +89,7 @@
       ],
       "takenAt": {
         "web/src/components/Sidebar.tsx": "85f70bf8bd09",
-        "web/src/components/Editor.tsx": "c6aa24c80170",
+        "web/src/components/Editor.tsx": "fc1b3ff17134",
         "web/src/App.tsx": "7dc62800c3f9",
         "web/src/tokens.css": "0b6a1a4a174c",
         "web/src/theme.css": "3feaedbcede5"
@@ -154,7 +154,7 @@
         }
       ],
       "takenAt": {
-        "web/src/components/Editor.tsx": "c6aa24c80170",
+        "web/src/components/Editor.tsx": "fc1b3ff17134",
         "web/src/tokens.css": "0b6a1a4a174c",
         "web/src/theme.css": "3feaedbcede5"
       }
@@ -700,7 +700,7 @@
       ],
       "takenAt": {
         "server/public.go": "cbfeead97f66",
-        "web/src/components/Editor.tsx": "c6aa24c80170",
+        "web/src/components/Editor.tsx": "fc1b3ff17134",
         "web/src/tokens.css": "0b6a1a4a174c",
         "web/src/theme.css": "3feaedbcede5"
       }
