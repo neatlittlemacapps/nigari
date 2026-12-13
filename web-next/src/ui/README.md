@@ -166,6 +166,18 @@ focus, opening or closing, because the person keeps typing in the editor that
 drives it. `anchor` returns the rectangle it hangs from; `side` is `top` or
 `bottom`; Escape or a press outside calls `onDismiss`.
 
+## Menu
+
+A list of commands that takes focus: the block menu. The arrow keys move
+through it, Enter runs an item, Escape closes it; `onClose` says whether
+Escape did, and focus goes nowhere on its own, so the editor puts the caret
+back in its block. `MenuItem` has an icon, a label, a muted `hint` (a
+shortcut), `checked` and `danger`; `MenuSubmenu` opens beside it;
+`MenuSeparator` parts groups. With `sheet` it is a phone's sheet along the
+bottom of the screen, from Base UI's dialog, with rows a finger can hit, and a
+submenu replaces the rows under a Back row. Not `OptionList`, which leaves
+focus in the editor while the person types.
+
 ## IconPicker
 
 A symbol picker (spec 033, callouts; the owner's mockup of 2026-12-08). A

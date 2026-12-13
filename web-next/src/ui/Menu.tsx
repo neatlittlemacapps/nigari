@@ -1,0 +1,262 @@
+import { createContext, useContext, useState, type ReactNode } from 'react';
+import { Menu as BaseMenu } from '@base-ui/react/menu';
+import { Dialog } from '@base-ui/react/dialog';
+import { cva } from 'class-variance-authority';
+
+// A list of commands that takes focus (spec 033, T060; the block menu, mockup
+// approved 2026-12-10). The arrow keys move through it, Enter runs an item,
+// Escape closes it. Not OptionList: that one leaves focus in the editor while
+// the person types to filter; a menu is opened to choose, and nothing is
+// typed meanwhile.
+//
+// Two forms, one set of items:
+// - beside a point on the screen (`anchor`), from Base UI's menu, with
+//   submenus that open to the side;
+// - with `sheet`, a sheet along the bottom of a phone's screen, from Base
+//   UI's dialog: rows a finger can hit (the touch height), and a submenu that
+//   replaces the rows with its own, under a Back row. A popup beside a point
+//   would open under the person's thumb and off the narrow screen.
+//
+// Focus goes into it on opening. On closing it goes nowhere on its own
+// (`onClose` says how it closed): the editor that opened it puts the caret
+// back in the block it was opened for.
+//
+// Owns its look: no className or style from where it is used.
+
+const Sheet = createContext<null | { open: (key: string) => void; close: () => void }>(null);
+
+export type MenuProps = {
+  open: boolean;
+  /** Closed by Escape, a press outside, or an item that ran. */
+  onClose: (by: 'escape' | 'other') => void;
+  /** Once it has finished closing and left the page: the moment focus can
+   *  go back to where it was opened from. Before that, the closing popup
+   *  still holds focus and takes it back. */
+  onClosed?: () => void;
+  /** Where it hangs (a handle's rectangle), read when it is placed. Unused
+   *  by a sheet. */
+  anchor: () => DOMRect | null;
+  /** On a phone. */
+  sheet?: boolean;
+  /** Its accessible name, already translated. */
+  label: string;
+  /** The muted line at the top: what it acts on ("Text", "3 blocks"). */
+  title?: string;
+  /** In a sheet: the label of the row that leaves a submenu, translated. */
+  backLabel: string;
+  children: ReactNode;
+};
+
+const item = cva('flex w-full cursor-pointer items-center gap-200 rounded-sm px-150 text-left outline-none data-highlighted:bg-hover', {
+  variants: {
+    danger: { true: 'text-danger', false: 'text-text-default' },
+    touch: { true: 'h-button-height-touch text-md', false: 'h-button-height-md text-md' },
+  },
+});
+
+export function Menu({ open, onClose, onClosed, anchor, sheet, label, title, backLabel, children }: MenuProps) {
+  // The sheet's open submenu, by its key; null shows the first rows.
+  const [sub, setSub] = useState<string | null>(null);
+  if (sheet) {
+    return (
+      <Dialog.Root
+        open={open}
+        onOpenChange={(next, details) => {
+          if (next) return;
+          setSub(null);
+          onClose(details.reason === 'escape-key' ? 'escape' : 'other');
+        }}
+        onOpenChangeComplete={(o) => {
+          if (!o) onClosed?.();
+        }}
+      >
+        <Dialog.Portal>
+          <Dialog.Backdrop className="fixed inset-0 z-(--dialog-layer) bg-dialog-backdrop" />
+          <Dialog.Popup
+            aria-label={label}
+            finalFocus={false}
+            className="fixed inset-x-0 bottom-0 z-(--dialog-layer) flex flex-col overflow-y-auto rounded-t-lg bg-surface-raised p-100 pb-300 text-text-default shadow-overlay"
+          >
+            {/* A plain line, not Dialog.Title: a title would name the sheet
+                (aria-labelledby wins over aria-label), and a screen reader
+                would hear "Text" where the pointer form says "Block menu". */}
+            {title && <div className="px-150 pt-50 pb-100 text-sm text-text-muted">{title}</div>}
+            <Sheet.Provider value={{ open: setSub, close: () => setSub(null) }}>
+              <div role="menu" aria-label={label} className="flex flex-col">
+                {sub ? (
+                  <SubRows which={sub} backLabel={backLabel}>
+                    {children}
+                  </SubRows>
+                ) : (
+                  children
+                )}
+              </div>
+            </Sheet.Provider>
+          </Dialog.Popup>
+        </Dialog.Portal>
+      </Dialog.Root>
+    );
+  }
+  const virtual = { getBoundingClientRect: () => anchor() ?? new DOMRect(-9999, -9999, 0, 0) };
+  return (
+    <BaseMenu.Root
+      open={open}
+      modal={false}
+      onOpenChange={(next, details) => {
+        if (!next) onClose(details.reason === 'escape-key' ? 'escape' : 'other');
+      }}
+      onOpenChangeComplete={(o) => {
+        if (!o) onClosed?.();
+      }}
+    >
+      <BaseMenu.Portal>
+        <BaseMenu.Positioner anchor={virtual} side="bottom" align="start" sideOffset={4} collisionPadding={8} className="z-(--popover-layer)">
+          <BaseMenu.Popup aria-label={label} finalFocus={false} className="flex w-popover-width flex-col rounded-lg bg-surface-raised p-100 text-text-default shadow-overlay outline-none">
+            {title && <div className="px-150 pt-50 pb-100 text-sm text-text-muted">{title}</div>}
+            {children}
+          </BaseMenu.Popup>
+        </BaseMenu.Positioner>
+      </BaseMenu.Portal>
+    </BaseMenu.Root>
+  );
+}
+
+// In a sheet, a submenu's rows stand in for the first rows: the children are
+// walked for the MenuSubmenu whose key is open, and its own children shown.
+function SubRows({ which, backLabel, children }: { which: string; backLabel: string; children: ReactNode }) {
+  const sheet = useContext(Sheet);
+  return (
+    <SubFilter.Provider value={which}>
+      <button type="button" role="menuitem" className={item({ danger: false, touch: true })} onClick={() => sheet?.close()}>
+        <span aria-hidden="true" className="flex size-menu-icon-size items-center justify-center text-text-muted">
+          ‹
+        </span>
+        <span className="mr-auto">{backLabel}</span>
+      </button>
+      <MenuSeparator />
+      {children}
+    </SubFilter.Provider>
+  );
+}
+
+// Set while a sheet shows one submenu's rows: every other item hides.
+const SubFilter = createContext<string | null>(null);
+
+export type MenuItemProps = {
+  /** The function's icon (menuIcons.tsx in the editor). */
+  icon: ReactNode;
+  /** Already translated. */
+  label: string;
+  /** A keyboard shortcut, shown muted at the right edge on a pointer. */
+  hint?: string;
+  /** A ticked choice: the current kind among the kinds a block can become. */
+  checked?: boolean;
+  danger?: boolean;
+  onClick: () => void;
+};
+
+export function MenuItem({ icon, label, hint, checked, danger, onClick }: MenuItemProps) {
+  const sheet = useContext(Sheet);
+  const filter = useContext(SubFilter);
+  const inSub = useContext(InSub);
+  if (sheet) {
+    // The first rows hide while a submenu shows, and a submenu's rows hide
+    // until it does.
+    if ((filter === null) !== (inSub === null) || (filter !== null && inSub !== filter)) return null;
+    return (
+      <button type="button" role="menuitem" className={item({ danger: !!danger, touch: true })} onClick={onClick}>
+        <Icon>{icon}</Icon>
+        <span className="mr-auto">{label}</span>
+        {checked && <Tick />}
+      </button>
+    );
+  }
+  return (
+    <BaseMenu.Item className={item({ danger: !!danger, touch: false })} onClick={onClick}>
+      <Icon>{icon}</Icon>
+      <span className="mr-auto">{label}</span>
+      {hint && <kbd className="font-mono text-xs text-text-muted">{hint}</kbd>}
+      {checked && <Tick />}
+    </BaseMenu.Item>
+  );
+}
+
+// Which submenu an item sits in, for the sheet's filter.
+const InSub = createContext<string | null>(null);
+
+export type MenuSubmenuProps = {
+  /** Names it among its siblings, for the sheet. */
+  id: string;
+  icon: ReactNode;
+  label: string;
+  children: ReactNode;
+};
+
+export function MenuSubmenu({ id, icon, label, children }: MenuSubmenuProps) {
+  const sheet = useContext(Sheet);
+  const filter = useContext(SubFilter);
+  if (sheet) {
+    if (filter === id) return <InSub.Provider value={id}>{children}</InSub.Provider>;
+    if (filter !== null) return null;
+    return (
+      <button type="button" role="menuitem" aria-haspopup="menu" className={item({ danger: false, touch: true })} onClick={() => sheet.open(id)}>
+        <Icon>{icon}</Icon>
+        <span className="mr-auto">{label}</span>
+        <Chevron />
+      </button>
+    );
+  }
+  return (
+    <BaseMenu.SubmenuRoot>
+      <BaseMenu.SubmenuTrigger className={item({ danger: false, touch: false })}>
+        <Icon>{icon}</Icon>
+        <span className="mr-auto">{label}</span>
+        <Chevron />
+      </BaseMenu.SubmenuTrigger>
+      <BaseMenu.Portal>
+        <BaseMenu.Positioner side="right" align="start" sideOffset={4} collisionPadding={8} className="z-(--popover-layer)">
+          <BaseMenu.Popup className="flex w-popover-width flex-col rounded-lg bg-surface-raised p-100 text-text-default shadow-overlay outline-none">
+            {children}
+          </BaseMenu.Popup>
+        </BaseMenu.Positioner>
+      </BaseMenu.Portal>
+    </BaseMenu.SubmenuRoot>
+  );
+}
+
+/** A line between groups. */
+export function MenuSeparator() {
+  const sheet = useContext(Sheet);
+  const filter = useContext(SubFilter);
+  const inSub = useContext(InSub);
+  if (sheet && filter !== null && inSub !== filter) return null;
+  return <div role="separator" className="mx-100 my-50 h-(--border-width-hairline) bg-border-default" />;
+}
+
+function Icon({ children }: { children: ReactNode }) {
+  return (
+    <span aria-hidden="true" className="flex size-menu-icon-size items-center justify-center text-text-muted">
+      {children}
+    </span>
+  );
+}
+
+function Chevron() {
+  return (
+    <span aria-hidden="true" className="flex text-text-muted">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="size-menu-icon-size">
+        <path d="M9 6l6 6-6 6" />
+      </svg>
+    </span>
+  );
+}
+
+function Tick() {
+  return (
+    <span aria-hidden="true" className="flex text-accent-default">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="size-menu-icon-size">
+        <path d="M5 12l5 5 9-10" />
+      </svg>
+    </span>
+  );
+}

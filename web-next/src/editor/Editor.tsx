@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { KEYS, type Value } from 'platejs';
+import { KEYS, type TElement, type Value } from 'platejs';
 import { Plate, createPlateEditor, useEditorRef, type PlateEditor } from 'platejs/react';
 import { api, ApiError, type Page } from '../api';
 import { t } from '../i18n';
@@ -20,6 +20,9 @@ import { useLinkMenu } from './LinkMenu';
 import { FloatingToolbar, PhoneBar } from './TextToolbar';
 import { renderLeaf, useRemoteCursors } from './cursors';
 import { useOutsideWrites } from './outside';
+import { BlockHandlePlugin, HandleContext, type HandleActions } from './BlockHandle';
+import { BlockMenu, handlePath, type BlockMenuTarget } from './BlockMenu';
+import { duplicateBlocks, moveBlocks } from './blockOps';
 
 // The new editor (spec 033, T034–T038): Plate on the live document nigari's
 // own socket carries, with the slash menu, the text toolbar, other people's
@@ -127,7 +130,7 @@ type LiveProps = EditorProps & {
 function Live({ provider, seedBlocks, storedBlocks, hadContent, me, canEdit, phone, onSaveState, onError, page }: LiveProps) {
   const editor = useMemo(() => {
     const e = createPlateEditor({
-      plugins: [...editorPlugins, yjsPlugin(provider, me)],
+      plugins: [...editorPlugins, BlockHandlePlugin, yjsPlugin(provider, me)],
       components: { [KEYS.p]: Paragraph },
       // Blocks get ids; a page link inside a line does not. Plate's insert
       // path tells inline from block by an `inline` field the link does not
@@ -229,8 +232,78 @@ function Content({ canEdit, phone }: { canEdit: boolean; phone: boolean }) {
     editor.tf.focus();
   };
 
+  // The block menu (T060), for the blocks it was opened on.
+  const [blockMenu, setBlockMenu] = useState<BlockMenuTarget | null>(null);
+  // The block the caret is in, as its handle stands for it.
+  const caretBlock = () => {
+    const at = editor.selection?.anchor.path;
+    const entry = at && editor.api.node<TElement>(handlePath(editor, at));
+    return entry && typeof entry[0].id === 'string' ? { id: entry[0].id, node: entry[0] } : null;
+  };
+  const blockRect = (node: object) => () => {
+    try {
+      return editor.api.toDOMNode(node as never)?.getBoundingClientRect() ?? null;
+    } catch {
+      return null; // gone from the page meanwhile
+    }
+  };
+  const openCaretMenu = () => {
+    const b = caretBlock();
+    if (b) setBlockMenu({ ids: [b.id], anchor: blockRect(b.node) });
+    return !!b;
+  };
+  const handles: HandleActions = {
+    shown: canEdit && !phone,
+    openMenu: (id, anchor) => setBlockMenu({ ids: [id], anchor }),
+    // + adds an empty line below the block and opens the slash menu on it,
+    // as the phone bar's + does.
+    addBelow: (id) => {
+      const entry = editor.api.node({ at: [], match: (n) => (n as { id?: unknown }).id === id, block: true });
+      if (!entry) return;
+      const path = entry[1];
+      editor.tf.insertNodes({ type: KEYS.p, id: newId(), children: [{ text: '' }] }, { at: [...path.slice(0, -1), path[path.length - 1] + 1], select: true });
+      editor.tf.focus();
+      editor.tf.insertText('/');
+    },
+  };
+  // Escape, or an action that ran: the caret goes back to the text, in the
+  // block it was opened for (or where the action left it), once the menu has
+  // left the page.
+  const closeBlockMenu = () => setBlockMenu(null);
+  // A frame later still: Base UI reports the close before its popup has left
+  // the page, and focus given then went back to the popup on Escape.
+  // Plate's own focus() did nothing after Escape (Slate still counted the
+  // text as focused), so the text's element takes it and the selection,
+  // which Slate keeps across a blur, is put back.
+  const blockMenuClosed = () =>
+    requestAnimationFrame(() => {
+      const at = editor.selection;
+      editor.api.toDOMNode(editor)?.focus({ preventScroll: true });
+      if (at) editor.tf.select(at);
+    });
+
+  // The block's chords (T060; shown beside the items in its menu): ⌘/ opens
+  // the menu on the caret's block, as web/ does (#818), ⌘D duplicates it,
+  // ⌘⇧↑ and ⌘⇧↓ move it. True when one ran.
+  const blockKeys = (e: React.KeyboardEvent) => {
+    const mod = e.metaKey || e.ctrlKey;
+    if (!mod || e.altKey) return false;
+    if (e.key === '/' && !e.shiftKey) return openCaretMenu();
+    const b = caretBlock();
+    if (!b) return false;
+    if ((e.key === 'd' || e.key === 'D') && !e.shiftKey) {
+      duplicateBlocks(editor, [b.id]);
+      return true;
+    }
+    if (e.shiftKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+      moveBlocks(editor, [b.id], e.key === 'ArrowUp' ? -1 : 1);
+      return true;
+    }
+    return false;
+  };
+
   return (
-    <>
+    <HandleContext.Provider value={handles}>
       <TextSurface
         aria-label={t('Page text')}
         aria-keyshortcuts={canEdit && !phone ? 'Alt+F10' : undefined}
@@ -243,6 +316,10 @@ function Content({ canEdit, phone }: { canEdit: boolean; phone: boolean }) {
         onKeyDown={(e) => {
           slash.onKeyDown(e);
           link.onKeyDown(e);
+          if (canEdit && !e.defaultPrevented && blockKeys(e)) {
+            e.preventDefault();
+            return;
+          }
           // Escape is the way out (kit.ts, LeaveOnShiftTab) from a caret
           // only. An Escape that closed a menu is not one, nor one with text
           // selected: that Escape closes the text toolbar, which hears it on
@@ -270,11 +347,12 @@ function Content({ canEdit, phone }: { canEdit: boolean; phone: boolean }) {
         // on a short page and behind the keyboard on iOS.
         <KeyboardBar ref={phoneBar}>
           <div onFocus={() => setBarFocused(true)} onBlur={(e) => setBarFocused(e.currentTarget.contains(e.relatedTarget))}>
-            <PhoneBar shown={focused || barFocused} onAddBlock={addBlock} />
+            <PhoneBar shown={focused || barFocused} onAddBlock={addBlock} onBlockMenu={openCaretMenu} />
           </div>
         </KeyboardBar>
       )}
-    </>
+      {canEdit && <BlockMenu target={blockMenu} sheet={phone} onClose={closeBlockMenu} onClosed={blockMenuClosed} />}
+    </HandleContext.Provider>
   );
 }
 
