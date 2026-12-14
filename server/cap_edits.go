@@ -148,9 +148,10 @@ func (s *Server) editPageContent(u *user, pageID string, req editRequest) ([]int
 	// Written only if nothing else wrote in between: the generation catches an
 	// outside write, updated_at an editor's autosave. A quote applied to text
 	// the caller never read is the guess this feature exists to avoid.
+	stored := string(s.storeEdited([]byte(content), []byte(joinBlocks(blocks))))
 	res, err := s.db.Exec(`UPDATE pages SET content = ?, updated_at = ?, `+bumpDocGen+`
 		WHERE id = ? AND doc_gen = ? AND updated_at = ? AND trashed_at IS NULL`,
-		string(s.storeEdited([]byte(content), []byte(joinBlocks(blocks)))), now(), pageID, gen, updatedAt)
+		stored, now(), pageID, gen, updatedAt)
 	if err != nil {
 		return nil, err
 	}
@@ -162,8 +163,12 @@ func (s *Server) editPageContent(u *user, pageID string, req editRequest) ([]int
 	// person typing elsewhere on the page is no longer reloaded by an
 	// agent's one-word fix, which spec 003 (FR-008) left for #26.
 	// The guard above makes the pair exact: the body replaced is the one read
-	// at gen, and the write made gen+1.
-	s.outsideWrite(pageID, outsideChange{gen: gen + 1, before: content, after: joinBlocks(blocks)})
+	// at gen, and the write made gen+1. Both as stored, in the instance's
+	// shape: the after was the BlockNote array the edits were applied to,
+	// which a converted instance's editor cannot apply, so every
+	// find-and-replace there reset the page under the person typing (found
+	// by spec 033's T068).
+	s.outsideWrite(pageID, outsideChange{gen: gen + 1, before: content, after: stored})
 	s.reindexPage(pageID)
 	s.pagesChanged()
 	s.fireWebhook("page.updated", pageID)
