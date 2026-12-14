@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { Menu as BaseMenu } from '@base-ui/react/menu';
 import { Dialog } from '@base-ui/react/dialog';
 import { cva } from 'class-variance-authority';
@@ -28,7 +28,9 @@ const Sheet = createContext<null | { open: (key: string) => void; close: () => v
 export type MenuProps = {
   open: boolean;
   /** Closed by Escape, a press outside, or an item that ran. */
-  onClose: (by: 'escape' | 'other') => void;
+  /** How it closed: Escape, a press or focus outside it, or anything else
+   *  (an item that ran and closed it). */
+  onClose: (by: 'escape' | 'outside' | 'other') => void;
   /** Once it has finished closing and left the page: the moment focus can
    *  go back to where it was opened from. Before that, the closing popup
    *  still holds focus and takes it back. */
@@ -54,9 +56,18 @@ const item = cva('flex w-full cursor-pointer items-center gap-200 rounded-sm px-
   },
 });
 
+const closedBy = (reason: string): 'escape' | 'outside' | 'other' =>
+  reason === 'escape-key' ? 'escape' : reason === 'outside-press' || reason === 'focus-out' ? 'outside' : 'other';
+
 export function Menu({ open, onClose, onClosed, anchor, sheet, label, title, backLabel, children }: MenuProps) {
   // The sheet's open submenu, by its key; null shows the first rows.
   const [sub, setSub] = useState<string | null>(null);
+  // A sheet opens on its first rows: the caller may close it itself (an
+  // item that ran), which Base UI does not report through onOpenChange, so
+  // the open submenu is forgotten whenever it closes.
+  useEffect(() => {
+    if (!open) setSub(null);
+  }, [open]);
   if (sheet) {
     return (
       <Dialog.Root
@@ -64,7 +75,7 @@ export function Menu({ open, onClose, onClosed, anchor, sheet, label, title, bac
         onOpenChange={(next, details) => {
           if (next) return;
           setSub(null);
-          onClose(details.reason === 'escape-key' ? 'escape' : 'other');
+          onClose(closedBy(details.reason));
         }}
         onOpenChangeComplete={(o) => {
           if (!o) onClosed?.();
@@ -103,7 +114,7 @@ export function Menu({ open, onClose, onClosed, anchor, sheet, label, title, bac
       open={open}
       modal={false}
       onOpenChange={(next, details) => {
-        if (!next) onClose(details.reason === 'escape-key' ? 'escape' : 'other');
+        if (!next) onClose(closedBy(details.reason));
       }}
       onOpenChangeComplete={(o) => {
         if (!o) onClosed?.();

@@ -58,7 +58,10 @@
   "Link to the video": "Enlace al vídeo",
   "Loading…": "Cargando…",
   "Media": "Multimedia",
-  "Menu for {count} blocks": "Menú de {count} bloques",
+  "Menu for {n} blocks": {
+    "one": "Menú de {n} bloque",
+    "other": "Menú de {n} bloques"
+  },
   "Move down": "Bajar",
   "Move up": "Subir",
   "New page": "Nueva página",
@@ -123,7 +126,10 @@
   "Wrong code. Try again.": "Código incorrecto. Inténtalo de nuevo.",
   "Wrong email or wrong password.": "Correo electrónico o contraseña incorrectos.",
   "Yellow": "Amarillo",
-  "{count} blocks": "{count} bloques",
+  "{n} blocks": {
+    "one": "{n} bloque",
+    "other": "{n} bloques"
+  },
   "{left} / {right}": "{left} / {right}",
   "Yes": "Sí",
   "{n} filters": {

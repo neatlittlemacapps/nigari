@@ -126,6 +126,7 @@ try {
   const undo = () => page.keyboard.press(`${MOD}+z`);
   // Focus returns to the text a frame after the menu closes; a key pressed
   // before that would reach nothing.
+  const gripOf = (pg, text) => editorOf(pg).locator('div.relative', { hasText: text }).last().getByRole('button', { name: 'Block menu' });
   const backInText = () => eventually(() => page.evaluate(() => document.activeElement?.getAttribute('aria-label') === 'Page text'));
 
   await page.goto(`${base}/p/${doc.id}`);
@@ -160,12 +161,26 @@ try {
   await undo();
   await editorOf(page).locator('p', { hasText: 'Second line' }).waitFor();
 
+  // A press outside the menu closes it and leaves focus where it went: the
+  // caret is not pulled back into the text (T060's review).
+  await editorOf(page).getByText('Second line', { exact: true }).click();
+  await page.keyboard.press(`${MOD}+/`);
+  await menu().waitFor();
+  await page.mouse.click(600, 18);
+  await eventually(async () => (await menu().count()) === 0);
+  await page.waitForTimeout(100);
+  assert.notEqual(await page.evaluate(() => document.activeElement?.getAttribute('aria-label')), 'Page text', 'a press outside keeps focus out of the text');
+
   // ---- By keyboard: ⌘/ on the caret's block, Escape back to the text.
   await editorOf(page).getByText('Third line').click();
   await page.keyboard.press('End');
+  // Slate has the caret once the line's handle shows (the caret's block
+  // keeps one): a click reaches Slate's selection up to 100 ms later.
+  await page.mouse.move(0, 0);
+  await gripOf(page, 'Third line').waitFor();
   await page.keyboard.press(`${MOD}+/`);
   await menu().waitFor();
-  assert(await menu().evaluate((m) => m.contains(document.activeElement)), 'the menu has focus');
+  await eventually(() => menu().evaluate((m) => m.contains(document.activeElement)));
   await page.keyboard.press('Escape');
   await eventually(async () => (await menu().count()) === 0);
   await backInText();
@@ -258,7 +273,6 @@ try {
 
   // ---- Dragging by the grip (T062): the line shows where the block lands,
   // the drop puts it there, one undo takes it back; into and out of columns.
-  const gripOf = (pg, text) => editorOf(pg).locator('div.relative', { hasText: text }).last().getByRole('button', { name: 'Block menu' });
   // Press the grip of `text`, move in steps to (x, y), and wait there.
   const dragTo = async (pg, text, x, y, rest = 0) => {
     // The pointer comes in from outside, as a person's would, not from where
@@ -377,6 +391,11 @@ try {
   await sheet.getByRole('menuitem', { name: 'Back' }).waitFor();
   await sheet.getByRole('menuitem', { name: 'To-do' }).click();
   await eventually(async () => (await api('GET', `/api/pages/${doc.id}`)).content.blocks[0].listStyleType === 'todo');
+  // Opened again, the sheet shows its first rows, not the Turn into list it
+  // was closed from (T060's review).
+  await eventually(async () => (await sheet.count()) === 0);
+  await barGrip.click();
+  await sheet.getByRole('menuitem', { name: 'Duplicate' }).waitFor();
   await phone.close();
 
   console.log('The block menu opens by pointer, by keyboard and on a phone, and each action undoes in one step.');

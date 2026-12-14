@@ -51,10 +51,10 @@ const editorBox = (editor: SlateEditor) => {
 function decide(editor: SlateEditor, ids: readonly string[], x: number, y: number): Target | null {
   const items = pageItems(editor);
   const wide = (editorBox(editor)?.getBoundingClientRect().width ?? 0) >= NARROW;
-  const plain = dropTarget(items, x, y, ids);
+  const plain = dropTarget(items, x, y, ids, { flatColumns: true });
   let target = plain;
   if (wide) {
-    const side = dropTarget(items, x, y, ids, { sideways: true });
+    const side = dropTarget(items, x, y, ids, { sideways: true, flatColumns: true });
     const sideways = side && (side.kind === 'column' || side.kind === 'beside');
     const key = sideways ? JSON.stringify(side) : null;
     if (dwell.ready(key, performance.now())) target = side;

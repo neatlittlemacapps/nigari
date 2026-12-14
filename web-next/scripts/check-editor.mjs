@@ -261,14 +261,15 @@ export { blocksInRange, selectedBlocks } from ${JSON.stringify(join(root, 'src/e
   writeFileSync(
     dropEntry,
     `export { createSlateEditor } from 'platejs';
-export { dropBlocks } from ${JSON.stringify(join(root, 'src/editor/blockDrop.ts'))};`,
+export { dropBlocks } from ${JSON.stringify(join(root, 'src/editor/blockDrop.ts'))};
+export { deleteBlocks, duplicateBlocks } from ${JSON.stringify(join(root, 'src/editor/blockOps.ts'))};`,
   );
   const dropBundle = join(tmp, 'drop.mjs');
   execFileSync(join(root, 'node_modules/esbuild/bin/esbuild'), [dropEntry, '--bundle', '--format=esm', '--platform=node', '--outfile=' + dropBundle], {
     stdio: ['ignore', 'ignore', 'pipe'],
     env: { ...process.env, NODE_PATH: join(root, 'node_modules') },
   });
-  const { createSlateEditor: makeEditor, dropBlocks } = await import(dropBundle);
+  const { createSlateEditor: makeEditor, dropBlocks, deleteBlocks, duplicateBlocks } = await import(dropBundle);
   const page = (widths = '') =>
     makeEditor({
       value: [
@@ -320,6 +321,19 @@ export { dropBlocks } from ${JSON.stringify(join(root, 'src/editor/blockDrop.ts'
   pg = page();
   dropBlocks(pg, ['l'], { kind: 'before', id: 'g', head: false });
   check('before a layout the drag unwrapped: before the blocks that took its place', shape(pg), 'a b l r r2 z');
+  // The block menu's Delete and Duplicate around a layout (T062's review).
+  pg = page();
+  deleteBlocks(pg, ['l']);
+  check('deleting a column\'s only block closes it, and one column unwraps', shape(pg), 'a b r r2 z');
+  pg = page();
+  deleteBlocks(pg, ['r']);
+  check('deleting one of a column\'s blocks leaves the column', shape(pg), 'a b [l|r2] z');
+  pg = page();
+  const copies = duplicateBlocks(pg, ['b', 'l']);
+  check('duplicating across a layout: each copy beside its own', shape(pg).replace(copies[0], 'B').replace(copies[1], 'L'), 'a b B [l L|r r2] z');
+  pg = page();
+  const runCopies = duplicateBlocks(pg, ['r', 'r2']);
+  check('a run is copied after its last, in order', pg.children[2].children[1].children.map((b) => b.id), ['r', 'r2', ...runCopies]);
   pg = page();
   dropBlocks(pg, ['g'], { kind: 'after', id: 'z', head: false });
   check('a whole layout moves as one', shape(pg), 'a b z [l|r r2]');

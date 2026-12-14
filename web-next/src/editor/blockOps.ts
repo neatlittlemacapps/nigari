@@ -1,4 +1,5 @@
 import type { SlateEditor, TElement, TNode, Path } from 'platejs';
+import { equalWidths, formatWidths, parseWidths, removeColumnWidths } from '../../../web/src/columnWidths';
 import { newId } from './ids';
 import { TEXT_KINDS, turnInto, turnTargets, type TextKind } from './turnInto';
 
@@ -52,16 +53,32 @@ export function withNewIds<T extends TNode>(node: T): T {
   return copy as T;
 }
 
-/** Puts a copy of the blocks after the last of them, in their order, and
- *  returns the copies' ids. */
+/** Puts a copy of the blocks after them, in their order, and returns the
+ *  copies' ids. Blocks side by side are copied as one run, after its last;
+ *  each run stays among its own siblings, so a selection from the page into
+ *  a column puts no copy of a page block inside the column. */
 export function duplicateBlocks(editor: SlateEditor, ids: readonly string[]): string[] {
   const blocks = blocksById(editor, ids);
   if (blocks.length === 0) return [];
-  const copies = blocks.map(([n]) => withNewIds(n));
-  const last = blocks[blocks.length - 1][1];
-  const at = [...last.slice(0, -1), last[last.length - 1] + 1];
-  editor.tf.insertNodes(copies, { at });
-  return copies.map((c) => c.id as string);
+  // Runs of neighbours under one parent, in document order.
+  const runs: Entry[][] = [];
+  for (const b of blocks) {
+    const run = runs[runs.length - 1];
+    const prev = run?.[run.length - 1][1];
+    const p = b[1];
+    const next = prev && prev.length === p.length && prev.slice(0, -1).every((x, i) => x === p[i]) && prev[prev.length - 1] + 1 === p[p.length - 1];
+    if (next) run.push(b);
+    else runs.push([b]);
+  }
+  const copies = runs.map((run) => run.map(([n]) => withNewIds(n)));
+  editor.tf.withoutNormalizing(() => {
+    // From the last run back, so an earlier run's path still holds.
+    for (let r = runs.length - 1; r >= 0; r--) {
+      const last = runs[r][runs[r].length - 1][1];
+      editor.tf.insertNodes(copies[r], { at: [...last.slice(0, -1), last[last.length - 1] + 1] });
+    }
+  });
+  return copies.flat().map((c) => c.id as string);
 }
 
 /** Whether the blocks can move one step that way: all among the same
@@ -96,12 +113,16 @@ export function moveBlocks(editor: SlateEditor, ids: readonly string[], dir: -1 
   }
 }
 
-/** Deletes the blocks. A page never ends up with no block: an empty one is
- *  left where the text was, as deleting the last character does. */
+/** Deletes the blocks. A column they empty closes, and a layout left with
+ *  one column becomes its blocks again, as a drag leaves it (blockDrop.ts).
+ *  A page never ends up with no block: an empty one is left where the text
+ *  was, as deleting the last character does. */
 export function deleteBlocks(editor: SlateEditor, ids: readonly string[]) {
   const blocks = blocksById(editor, ids);
+  const layouts = new Set(blocks.filter(([, p]) => p.length === 3).map(([, p]) => (editor.children[p[0]] as TElement).id as string));
   editor.tf.withoutNormalizing(() => {
     for (const [, path] of [...blocks].reverse()) editor.tf.removeNodes({ at: path });
+    for (const id of layouts) closeEmptied(editor, id, false);
     if (editor.children.length === 0) editor.tf.insertNodes({ type: 'p', id: newId(), children: [{ text: '' }] }, { at: [0] });
   });
 }
@@ -117,4 +138,40 @@ export function handlePath(editor: { api: { node: (p: number[]) => unknown } }, 
   const top = editor.api.node([path[0]]) as [TElement] | undefined;
   if (top?.[0].type === 'column_group' && path.length >= 3) return path.slice(0, 3);
   return path.slice(0, 1);
+}
+
+export type Group = TElement & { widths?: string; count?: number };
+
+export const pathOfId = (editor: SlateEditor, id: string): Path | null => {
+  const entry = editor.api.node<TElement>({ at: [], match: (n) => (n as TElement).id === id, block: true });
+  return entry ? entry[1] : null;
+};
+
+export const widthsOf = (group: Group) => parseWidths(group.widths, group.children.length) ?? equalWidths(group.children.length);
+
+/** Closes the layout's empty columns, their room going to their neighbours.
+ *  A layout left with one column becomes its blocks again (their ids are
+ *  returned), unless it is the one a new column is about to join (`keep`:
+ *  its widths are returned instead). */
+export function closeEmptied(editor: SlateEditor, id: string, keep: boolean): { kept?: number[]; replaced?: string[] } {
+  const at = pathOfId(editor, id);
+  if (!at) return {};
+  let group = editor.api.node<Group>(at)![0];
+  let w = widthsOf(group);
+  for (let i = group.children.length - 1; i >= 0; i--) {
+    if ((group.children[i] as TElement).children.length > 0) continue;
+    editor.tf.removeNodes({ at: [...at, i] });
+    w = removeColumnWidths(w, i);
+    group = editor.api.node<Group>(at)![0];
+  }
+  if (keep) return { kept: w };
+  if (group.children.length >= 2) {
+    editor.tf.setNodes({ widths: formatWidths(w), count: w.length }, { at });
+    return {};
+  }
+  // One column, or none: its blocks take the layout's place.
+  const blocks = group.children.flatMap((c) => (c as TElement).children as TElement[]);
+  editor.tf.removeNodes({ at });
+  if (blocks.length) editor.tf.insertNodes(blocks, { at });
+  return { replaced: blocks.map((b) => b.id as string) };
 }

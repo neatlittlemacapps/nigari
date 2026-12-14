@@ -23,7 +23,7 @@ import { useOutsideWrites } from './outside';
 import { BlockHandlePlugin, HandleContext, type HandleActions } from './BlockHandle';
 import { selectedBlocks } from './selection';
 import { startBlockDrag } from './blockDragging';
-import { BlockMenu, type BlockMenuTarget } from './BlockMenu';
+import { BlockMenu, IS_MAC, type BlockMenuTarget } from './BlockMenu';
 import { duplicateBlocks, handlePath, moveBlocks } from './blockOps';
 
 // The new editor (spec 033, T034–T038): Plate on the live document nigari's
@@ -262,7 +262,9 @@ function Content({ canEdit, phone }: { canEdit: boolean; phone: boolean }) {
     if (b) setBlockMenu({ ids: caretBlocks(), anchor: blockRect(b.node) });
     return !!b;
   };
-  const handles: HandleActions = {
+  // One object while nothing it holds changes: every block's wrapper reads
+  // it, and a new one each render drew every block again.
+  const handles = useMemo<HandleActions>(() => ({
     shown: canEdit && !phone,
     menuFor: blockMenu?.ids ?? [],
     // A grip on a selected block opens the menu for the whole selection; on
@@ -287,17 +289,32 @@ function Content({ canEdit, phone }: { canEdit: boolean; phone: boolean }) {
       editor.tf.focus();
       editor.tf.insertText('/');
     },
-  };
+  }), [canEdit, phone, blockMenu, editor]);
   // Escape, or an action that ran: the caret goes back to the text, in the
   // block it was opened for (or where the action left it), once the menu has
   // left the page.
-  const closeBlockMenu = () => setBlockMenu(null);
+  // A press or focus outside the menu leaves focus where it went (the title,
+  // the sidebar, a comment): the caret is not pulled back into the text.
+  const refocus = useRef(true);
+  const closeBlockMenu = (by: 'escape' | 'outside' | 'other') => {
+    refocus.current = by !== 'outside';
+    // Slate kept the old selection after a press outside: a later click in
+    // the text did not replace it (measured: a Backspace after that click
+    // deleted at the old caret), and the next menu opened on the old block.
+    // Dropped and blurred, the next click sets a fresh one.
+    if (by === 'outside') {
+      editor.tf.deselect();
+      editor.tf.blur();
+    }
+    setBlockMenu(null);
+  };
   // A frame later still: Base UI reports the close before its popup has left
   // the page, and focus given then went back to the popup on Escape.
   // Plate's own focus() did nothing after Escape (Slate still counted the
   // text as focused), so the text's element takes it and the selection,
   // which Slate keeps across a blur, is put back.
   const blockMenuClosed = () =>
+    refocus.current &&
     requestAnimationFrame(() => {
       const at = editor.selection;
       editor.api.toDOMNode(editor)?.focus({ preventScroll: true });
@@ -307,10 +324,14 @@ function Content({ canEdit, phone }: { canEdit: boolean; phone: boolean }) {
   // The block's chords (T060; shown beside the items in its menu): ⌘/ opens
   // the menu on the caret's block, as web/ does (#818), ⌘D duplicates it,
   // ⌘⇧↑ and ⌘⇧↓ move it. True when one ran.
+  // ⌘ on a Mac, Ctrl elsewhere, as the menu writes them (chordLabel): on a
+  // Mac, Ctrl+D deletes forward and stays the text's.
   const blockKeys = (e: React.KeyboardEvent) => {
-    const mod = e.metaKey || e.ctrlKey;
+    const mod = IS_MAC ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey;
     if (!mod || e.altKey) return false;
-    if (e.key === '/' && !e.shiftKey) return openCaretMenu();
+    // Whatever Shift typing / needs (⌘⇧7 on a German keyboard); not ⌘? on
+    // a US one.
+    if (e.key === '/' || (e.code === 'Slash' && !e.shiftKey)) return openCaretMenu();
     const ids = caretBlocks();
     if (ids.length === 0) return false;
     if ((e.key === 'd' || e.key === 'D') && !e.shiftKey) {

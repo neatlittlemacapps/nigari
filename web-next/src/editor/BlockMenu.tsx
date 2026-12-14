@@ -1,7 +1,7 @@
 import { Fragment, useRef, type ReactNode } from 'react';
 import { useEditorRef } from 'platejs/react';
 import type { TElement } from 'platejs';
-import { t } from '../i18n';
+import { plural, t } from '../i18n';
 import { Menu, MenuItem, MenuSeparator, MenuSubmenu } from '../ui/Menu';
 import { blockMenuSections, type BlockAction } from '../actions/block';
 import { MenuIcon } from './menuIcons';
@@ -21,7 +21,7 @@ export type BlockMenuTarget = {
   anchor: () => DOMRect | null;
 };
 
-const IS_MAC = typeof navigator !== 'undefined' && /Mac|iP(hone|ad|od)/.test(navigator.platform);
+export const IS_MAC = typeof navigator !== 'undefined' && /Mac|iP(hone|ad|od)/.test(navigator.platform);
 
 /** A chord as the person's keyboard writes it: ⌘⇧↑ on a Mac, Ctrl+Shift+↑
  *  elsewhere. */
@@ -45,7 +45,7 @@ export function chordLabel(keys: string, mac = IS_MAC): string {
   return mac ? parts.join('') : parts.join('+');
 }
 
-export function BlockMenu({ target, sheet, onClose, onClosed }: { target: BlockMenuTarget | null; sheet: boolean; onClose: (by: 'escape' | 'other') => void; onClosed: () => void }) {
+export function BlockMenu({ target, sheet, onClose, onClosed }: { target: BlockMenuTarget | null; sheet: boolean; onClose: (by: 'escape' | 'outside' | 'other') => void; onClosed: () => void }) {
   const editor = useEditorRef();
   // While it closes it still shows what it was opened on, not "0 blocks".
   const last = useRef<BlockMenuTarget | null>(null);
@@ -55,7 +55,7 @@ export function BlockMenu({ target, sheet, onClose, onClosed }: { target: BlockM
   const blocks = shownTarget ? blocksById(editor, ids).map(([n]) => n) : [];
   const done = () => onClose('other');
   // For several blocks the title counts them; for one it names it.
-  const title = blocks.length === 1 ? blockName(blocks[0]) : t('{count} blocks', { count: String(blocks.length) });
+  const title = blocks.length === 1 ? blockName(blocks[0]) : plural(blocks.length, '{n} block', '{n} blocks');
 
   const item = (a: BlockAction): ReactNode => {
     const hint = sheet || !a.keys ? undefined : chordLabel(a.keys);
@@ -133,9 +133,6 @@ export function BlockMenu({ target, sheet, onClose, onClosed }: { target: BlockM
           <MenuItem
             icon={<MenuIcon fn="delete" />}
             label={t('Delete')}
-            // In the text, Delete takes a letter: the chord is the selected
-            // blocks' alone (T061).
-            hint={blocks.length > 1 ? hint : undefined}
             danger
             onClick={() => {
               deleteBlocks(editor, ids);
@@ -159,7 +156,7 @@ export function BlockMenu({ target, sheet, onClose, onClosed }: { target: BlockM
       onClosed={onClosed}
       anchor={shownTarget?.anchor ?? (() => null)}
       sheet={sheet}
-      label={blocks.length === 1 ? t('Block menu') : t('Menu for {count} blocks', { count: String(blocks.length) })}
+      label={blocks.length === 1 ? t('Block menu') : plural(blocks.length, 'Menu for {n} block', 'Menu for {n} blocks')}
       title={title}
       backLabel={t('Back')}
     >

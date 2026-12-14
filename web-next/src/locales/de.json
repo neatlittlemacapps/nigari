@@ -58,7 +58,10 @@
   "Link to the video": "Link zum Video",
   "Loading…": "Wird geladen…",
   "Media": "Medien",
-  "Menu for {count} blocks": "Menü für {count} Blöcke",
+  "Menu for {n} blocks": {
+    "one": "Menü für {n} Block",
+    "other": "Menü für {n} Blöcke"
+  },
   "Move down": "Nach unten verschieben",
   "Move up": "Nach oben verschieben",
   "New page": "Neue Seite",
@@ -123,7 +126,10 @@
   "Wrong code. Try again.": "Falscher Code. Nochmal versuchen.",
   "Wrong email or wrong password.": "Falsche E-Mail oder falsches Passwort.",
   "Yellow": "Gelb",
-  "{count} blocks": "{count} Blöcke",
+  "{n} blocks": {
+    "one": "{n} Block",
+    "other": "{n} Blöcke"
+  },
   "{left} / {right}": "{left} / {right}",
   "Choose a database": "Datenbank wählen",
   "Clear filters": "Filter löschen",

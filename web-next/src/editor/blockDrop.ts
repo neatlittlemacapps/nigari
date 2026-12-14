@@ -1,8 +1,8 @@
-import type { Path, SlateEditor, TElement } from 'platejs';
-import { equalWidths, formatWidths, insertColumnWidths, parseWidths, removeColumnWidths } from '../../../web/src/columnWidths';
+import type { SlateEditor, TElement } from 'platejs';
+import { formatWidths, insertColumnWidths } from '../../../web/src/columnWidths';
 import type { Box, Item, Line, Target } from '../../../web/src/dropTarget';
 import { newId } from './ids';
-import { blocksById } from './blockOps';
+import { blocksById, closeEmptied, pathOfId, widthsOf, type Group } from './blockOps';
 
 // A block dragged by its handle (spec 033, T062; mockup C4): where it lands,
 // and the change that puts it there.
@@ -19,8 +19,6 @@ import { blocksById } from './blockOps';
 // first, the "head"), so no line here is a head; a list is a paragraph with
 // a listStyleType, not a list type, and is given web/'s list type so no
 // layout is made beside it.
-
-type Group = TElement & { widths?: string; count?: number };
 
 const isGroup = (n: unknown): n is Group => (n as TElement | undefined)?.type === 'column_group';
 
@@ -60,13 +58,6 @@ export function pageItems(editor: SlateEditor): Item[] {
   }
   return items;
 }
-
-const pathOfId = (editor: SlateEditor, id: string): Path | null => {
-  const entry = editor.api.node<TElement>({ at: [], match: (n) => (n as TElement).id === id, block: true });
-  return entry ? entry[1] : null;
-};
-
-const widthsOf = (group: Group) => parseWidths(group.widths, group.children.length) ?? equalWidths(group.children.length);
 
 /**
  * Moves the blocks to the target, in document order, as one change (one
@@ -137,31 +128,4 @@ export function dropBlocks(editor: SlateEditor, ids: readonly string[], target: 
     }
   });
   return true;
-}
-
-/** Closes the layout's empty columns, their room going to their neighbours.
- *  A layout left with one column becomes its blocks again (their ids are
- *  returned), unless it is the one a new column is about to join (`keep`:
- *  its widths are returned instead). */
-function closeEmptied(editor: SlateEditor, id: string, keep: boolean): { kept?: number[]; replaced?: string[] } {
-  const at = pathOfId(editor, id);
-  if (!at) return {};
-  let group = editor.api.node<Group>(at)![0];
-  let w = widthsOf(group);
-  for (let i = group.children.length - 1; i >= 0; i--) {
-    if ((group.children[i] as TElement).children.length > 0) continue;
-    editor.tf.removeNodes({ at: [...at, i] });
-    w = removeColumnWidths(w, i);
-    group = editor.api.node<Group>(at)![0];
-  }
-  if (keep) return { kept: w };
-  if (group.children.length >= 2) {
-    editor.tf.setNodes({ widths: formatWidths(w), count: w.length }, { at });
-    return {};
-  }
-  // One column, or none: its blocks take the layout's place.
-  const blocks = group.children.flatMap((c) => (c as TElement).children as TElement[]);
-  editor.tf.removeNodes({ at });
-  if (blocks.length) editor.tf.insertNodes(blocks, { at });
-  return { replaced: blocks.map((b) => b.id as string) };
 }

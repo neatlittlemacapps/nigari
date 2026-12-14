@@ -58,7 +58,10 @@
   "Link to the video": "Link naar de video",
   "Loading…": "Laden…",
   "Media": "Media",
-  "Menu for {count} blocks": "Menu voor {count} blokken",
+  "Menu for {n} blocks": {
+    "one": "Menu voor {n} blok",
+    "other": "Menu voor {n} blokken"
+  },
   "Move down": "Omlaag verplaatsen",
   "Move up": "Omhoog verplaatsen",
   "New page": "Nieuwe pagina",
@@ -123,7 +126,10 @@
   "Wrong code. Try again.": "Verkeerde code. Probeer het opnieuw.",
   "Wrong email or wrong password.": "Verkeerd e-mailadres of wachtwoord.",
   "Yellow": "Geel",
-  "{count} blocks": "{count} blokken",
+  "{n} blocks": {
+    "one": "{n} blok",
+    "other": "{n} blokken"
+  },
   "{left} / {right}": "{left} / {right}",
   "Yes": "Ja",
   "{n} filters": {

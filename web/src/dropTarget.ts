@@ -84,6 +84,11 @@ export type Target =
 export interface Options {
   /** Sideways targets are offered (not on a narrow page, FR-010). */
   sideways?: boolean;
+  /** A column's blocks are siblings, and its first does not carry the rest
+   *  (web-next; BlockNote nested them under the first, the "head"): a column
+   *  counts as dragged only when every one of its blocks is (spec 033 T062's
+   *  review). */
+  flatColumns?: boolean;
 }
 
 /** How far from an edge (px) the pointer still means "at the edge". */
@@ -122,7 +127,9 @@ export function openEdges(n: number): number[] {
 }
 
 /** A new column at the edge under the pointer, if it is one that may open. */
-function columnEdge(layout: Layout, x: number, dragged: readonly string[]): Target | 'refuse' | null {
+function columnEdge(layout: Layout, x: number, dragged: readonly string[], flat = false): Target | 'refuse' | null {
+  // The whole column moves with the drag: its head, or (flat) all its blocks.
+  const whole = (c: { lines: Line[] }) => c.lines.length > 0 && (flat ? c.lines.every((l) => dragged.includes(l.id)) : dragged.includes(c.lines[0].id));
   const cols = layout.columns;
   const n = cols.length;
   if (n < 2 || !sideBySide(layout)) return null;
@@ -137,10 +144,10 @@ function columnEdge(layout: Layout, x: number, dragged: readonly string[]): Targ
     else hit = x >= cols[at - 1].box.right - EDGE && x <= cols[at].box.left + EDGE;
     if (!hit) continue;
     // Every column dragged: nothing would be left to add a column to.
-    if (cols.every((c) => c.lines.length > 0 && dragged.includes(c.lines[0].id))) return 'refuse';
+    if (cols.every(whole)) return 'refuse';
     // A whole column dragged (its first block, which carries the rest) to
     // one of its own edges: no change, no line.
-    const own = cols.findIndex((c) => c.lines.length > 0 && dragged.includes(c.lines[0].id));
+    const own = cols.findIndex(whole);
     if (own >= 0 && (at === own || at === own + 1)) return 'refuse';
     // Its count disagrees with its columns: ColumnsBlock draws no opening
     // there, so no edge is offered that would show only a line (#863's review).
@@ -185,7 +192,7 @@ export function dropTarget(items: Item[], x: number, y: number, dragged: readonl
         if (draggingLayout) return null;
         // A layout carried in from outside would sit in this one's column.
         if (carrying && !dragged.every((id) => pathOf(items, id)?.[0] === item.layout.id)) return null;
-        const edge = sideways ? columnEdge(item.layout, x, dragged) : null;
+        const edge = sideways ? columnEdge(item.layout, x, dragged, !!options.flatColumns) : null;
         if (edge === 'refuse') return null;
         target = edge ?? inLayout(item.layout, x, y);
         break;

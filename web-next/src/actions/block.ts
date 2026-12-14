@@ -40,7 +40,9 @@ export const BLOCK_ACTIONS: readonly BlockAction[] = [
   { id: 'comment', fn: 'comment', group: 'share', oneOnly: true },
   { id: 'moveUp', fn: 'moveUp', group: 'move', keys: 'mod+shift+ArrowUp' },
   { id: 'moveDown', fn: 'moveDown', group: 'move', keys: 'mod+shift+ArrowDown' },
-  { id: 'delete', fn: 'delete', group: 'danger', keys: 'Delete' },
+  // No chord: in the text Delete takes a letter, and a selection across
+  // blocks is text a person may delete or replace (selection.ts).
+  { id: 'delete', fn: 'delete', group: 'danger' },
 ];
 
 /** The menu for `count` selected blocks, in groups: a separator goes
