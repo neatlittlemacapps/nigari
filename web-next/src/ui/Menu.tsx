@@ -49,7 +49,10 @@ export type MenuProps = {
   children: ReactNode;
 };
 
-const item = cva('flex w-full cursor-pointer items-center gap-200 rounded-sm px-150 text-left outline-none data-highlighted:bg-hover', {
+// The keyboard's item also gets the focus ring (T065's audit): the hover
+// tint alone is 1.09:1 against the menu (1.4.11 asks 3:1). Offset and width
+// together (4 px) fit the menu's padding (p-100), so its edge cuts nothing.
+const item = cva('flex w-full cursor-pointer items-center gap-200 rounded-sm px-150 text-left outline-none data-highlighted:bg-hover focus-visible:outline-(length:--focus-width) focus-visible:outline-solid focus-visible:outline-focus focus-visible:outline-offset-(length:--focus-offset)', {
   variants: {
     danger: { true: 'text-danger', false: 'text-text-default' },
     touch: { true: 'h-button-height-touch text-md', false: 'h-button-height-md text-md' },

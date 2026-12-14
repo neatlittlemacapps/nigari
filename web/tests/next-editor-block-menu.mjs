@@ -330,6 +330,10 @@ try {
     // while the pointer crosses the divider to it.
     const right = editorOf(page).getByText('Right side', { exact: true });
     await right.hover();
+    // One grip, the hovered block's: the layout draws none of its own
+    // (T065's audit found one beside the first column, unreachable under
+    // that column's grip).
+    await eventually(async () => (await page.getByRole('button', { name: 'Block menu' }).filter({ visible: true }).count()) === 1);
     const r = await right.boundingBox();
     const at = (x) => page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest('button,[role=separator]')?.getAttribute('aria-label') ?? null, { x, y: r.y + r.height / 2 });
     assert.equal(await at(r.x - 8), 'Column width', 'the gap is the divider\'s');

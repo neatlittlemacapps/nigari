@@ -54,7 +54,7 @@ function caretBlockId(editor: Parameters<Parameters<typeof useEditorSelector>[0]
  *  leaves it: long enough to cross the divider to the handle. */
 const GRACE_MS = 300;
 
-function WithHandle({ id, later, children }: { id: string; later: boolean; children: ReactNode }) {
+function WithHandle({ id, later, layout, children }: { id: string; later: boolean; layout: boolean; children: ReactNode }) {
   const actions = useContext(HandleContext);
   // A boolean per block: only the block the caret leaves and the one it
   // enters draw again.
@@ -89,29 +89,36 @@ function WithHandle({ id, later, children }: { id: string; later: boolean; child
       onMouseEnter={enter}
       onMouseLeave={leave}
     >
-      <div
-        contentEditable={false}
-        data-shown={hover || caret || undefined}
-        data-later={later || undefined}
-        className="invisible absolute top-0 right-full mr-50 flex select-none data-later:mr-600 data-shown:visible"
-      >
-        <Button emphasis="low" size="xs" keepFocus icon={<MenuIcon fn="addBlock" />} label={t('Add a block below')} onClick={() => actions.addBelow(id)} />
-        <Button
-          ref={grip}
-          emphasis="low"
-          size="xs"
-          // Not keepFocus: a mousedown kept from its default never starts
-          // the drag. Slate keeps the selection while the grip has focus,
-          // and the menu gives the text its focus back when it closes.
-          icon={<MenuIcon fn="blockMenu" />}
-          label={t('Block menu')}
-          aria-haspopup="menu"
-          draggable
-          onDragStart={(e) => actions.drag(id, e, box.current)}
-          onDragEnd={endBlockDrag}
-          onClick={() => actions.openMenu(id, () => grip.current?.getBoundingClientRect() ?? null)}
-        />
-      </div>
+      {/* A layout draws no grip of its own (T065's audit): its grip sat 2 px
+          from its first column's, under it, so it could not be reached, and
+          showed as a stray grip beside the first column while the pointer was
+          in a later one. Its wrapper stays for the tint, the dimming and the
+          drop line before and after it. */}
+      {!layout && (
+        <div
+          contentEditable={false}
+          data-shown={hover || caret || undefined}
+          data-later={later || undefined}
+          className="invisible absolute top-0 right-full mr-50 flex select-none data-later:mr-600 data-shown:visible"
+        >
+          <Button emphasis="low" size="xs" keepFocus icon={<MenuIcon fn="addBlock" />} label={t('Add a block below')} onClick={() => actions.addBelow(id)} />
+          <Button
+            ref={grip}
+            emphasis="low"
+            size="xs"
+            // Not keepFocus: a mousedown kept from its default never starts
+            // the drag. Slate keeps the selection while the grip has focus,
+            // and the menu gives the text its focus back when it closes.
+            icon={<MenuIcon fn="blockMenu" />}
+            label={t('Block menu')}
+            aria-haspopup="menu"
+            draggable
+            onDragStart={(e) => actions.drag(id, e, box.current)}
+            onDragEnd={endBlockDrag}
+            onClick={() => actions.openMenu(id, () => grip.current?.getBoundingClientRect() ?? null)}
+          />
+        </div>
+      )}
       {children}
       {drop && <DropLine edge={drop} />}
     </div>
@@ -127,7 +134,7 @@ const withHandle: RenderNodeWrapper = ({ editor, element, path }) => {
   if (own.length !== path.length) return;
   return function Handled({ children }) {
     return (
-      <WithHandle id={id} later={own.length === 3 && own[1] > 0}>
+      <WithHandle id={id} later={own.length === 3 && own[1] > 0} layout={element.type === 'column_group'}>
         {children}
       </WithHandle>
     );
