@@ -150,9 +150,9 @@ instance is not touched until #1214.
 
 **Independent Test**: spec 030's browser tests against the new editor (SC-004).
 
-- [ ] T066 [US4] [ui] `web-next/src/editor/outsideWrite.ts`: port of `web/src/outsideWrite.ts`: diff `before`/`after` (new shape) by block id and content, apply as one Yjs transaction with an origin the undo manager does not track, answer with `answerOutside`; a failure answers `applyFailed`. Its comments carried over.
-- [ ] T067 [US4] [backend] `web/scripts/check-outside-write.mjs`: also checks the new applier matches blocks by id and content (the Outside writes surface).
-- [ ] T068 [US4] [test] `web/tests/`: spec 030's outside-write specs run against the new editor: one block changes, the cursor stays, undo does not reverse it; several writes apply in commit order; a readers-only room and a timeout reset as today (SC-004).
+- [x] T066 [US4] [ui] `web-next/src/editor/outsideWrite.ts` (built as `outside.ts`, importing web/'s planner rather than copying it): port of `web/src/outsideWrite.ts`: diff `before`/`after` (new shape) by block id and content, apply as one Yjs transaction with an origin the undo manager does not track, answer with `answerOutside`; a failure answers `applyFailed`. Its comments carried over.
+- [x] T067 [US4] [backend] `web/scripts/check-outside-write.mjs`: also checks the new applier matches blocks by id and content (the Outside writes surface).
+- [x] T068 [US4] [test] `web/tests/`: spec 030's outside-write specs run against the new editor: one block changes, the cursor stays, undo does not reverse it; several writes apply in commit order; a readers-only room and a timeout reset as today (SC-004).
 - [ ] T069 [US4] [test] Slice 5's pull request.
 
 ## Phase 9: Comments (slice 6, US1)
