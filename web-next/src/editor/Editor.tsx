@@ -413,6 +413,16 @@ function useAutosave(
 ) {
   const dirty = useRef(false);
   const shapeRefused = useRef(false);
+  // Whether this editor has held content (#1382). A failed seed never has,
+  // so the guard below still keeps its empty copy off a full page; a page a
+  // person emptied had content first, and is stored empty.
+  const shown = useRef(false);
+  // Runs after Live's connect(), declared before this hook: the document's
+  // first value is in the editor by now. Content that arrives later comes
+  // through persist.
+  useEffect(() => {
+    if (!isEffectivelyEmpty(editor.children as Value)) shown.current = true;
+  }, [editor]);
   const timer = useRef<number | undefined>(undefined);
 
   // 'live': the editor stays, and hears how the save went. 'leaving': it is
@@ -432,8 +442,9 @@ function useAutosave(
         return;
       }
       const blocks = editor.children as Value;
-      // Never an empty copy over a page that had content (a failed seed).
-      if (hadContent && isEffectivelyEmpty(blocks)) return;
+      // Never an empty copy over a page that had content (a failed seed),
+      // unless this editor showed that content and someone emptied it.
+      if (hadContent && !shown.current && isEffectivelyEmpty(blocks)) return;
       dirty.current = false;
       const gen = provider.gen;
       const req = api.saveBody(pageId, writeBody(blocks), gen, provider.replacedDoc, keepalive);
@@ -474,10 +485,13 @@ function useAutosave(
   );
 
   const persist = useCallback(() => {
+    // A change from a peer or the server counts too: the content was shown.
+    // The emptying change itself does not set it; content before it did.
+    if (!shown.current && !isEffectivelyEmpty(editor.children as Value)) shown.current = true;
     dirty.current = true;
     window.clearTimeout(timer.current);
     timer.current = window.setTimeout(() => flush('live'), 1500);
-  }, [flush]);
+  }, [editor, flush]);
 
   useEffect(() => {
     if (!canEdit) return;

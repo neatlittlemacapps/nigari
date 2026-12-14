@@ -35,7 +35,9 @@ type Node = { text?: unknown; children?: unknown; type?: unknown };
  *  guard against a failed seed wiping a page, with web/'s own rule). It was
  *  broader at first (any number of empty paragraphs and list items), and
  *  then a page a person had emptied on purpose was never saved: the review
- *  of slice 2 found it. */
+ *  of slice 2 found it. The guard holds only until the editor has shown
+ *  content (useAutosave): after that an empty page is one a person made,
+ *  and is stored (#1382). */
 export function isEffectivelyEmpty(blocks: Value): boolean {
   if (!Array.isArray(blocks) || blocks.length === 0) return true;
   if (blocks.length > 1) return false;
