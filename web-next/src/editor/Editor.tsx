@@ -12,9 +12,9 @@ import { editorPlugins, forgetLeaving, markLeaving, setMenuOpen } from './kit';
 import { Paragraph } from './nodes';
 import { newId } from './ids';
 import { connect, disconnect, emptyValue, seed, yjsPlugin, type CursorData } from './yjs';
-import { isEffectivelyEmpty, readBody, writeBody } from './body';
+import { isEffectivelyEmpty, mayStore, readBody, writeBody } from './body';
 import { idRepairs } from './repairIds';
-import { YHistoryEditor } from '@slate-yjs/core';
+import { YHistoryEditor, type YjsEditor } from '@slate-yjs/core';
 import { useSlashMenu } from './SlashMenu';
 import { useLinkMenu } from './LinkMenu';
 import { FloatingToolbar, PhoneBar } from './TextToolbar';
@@ -152,9 +152,13 @@ function Live({ provider, seedBlocks, storedBlocks, hadContent, me, canEdit, pho
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [provider]);
 
+  const { persist, noteShown } = useAutosave(editor, provider, page.id, hadContent, canEdit, onSaveState, onError);
   const [connected, setConnected] = useState(false);
   useEffect(() => {
     connect(editor);
+    // The document is in the editor now: if it holds the page's content,
+    // emptying it later is a person's doing (#1382).
+    noteShown();
     // Once, with the document in the editor: a page #1364 damaged gets its
     // ids back before anyone edits it (repairIds.ts). A reader's change
     // would not be accepted, so only an editor that may write repairs.
@@ -168,7 +172,6 @@ function Live({ provider, seedBlocks, storedBlocks, hadContent, me, canEdit, pho
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editor]);
 
-  const persist = useAutosave(editor, provider, page.id, hadContent, canEdit, onSaveState, onError);
   useOutsideWrites(editor, provider, page.id, canEdit);
 
   if (!connected) return null;
@@ -413,16 +416,27 @@ function useAutosave(
 ) {
   const dirty = useRef(false);
   const shapeRefused = useRef(false);
-  // Whether this editor has held content (#1382). A failed seed never has,
-  // so the guard below still keeps its empty copy off a full page; a page a
-  // person emptied had content first, and is stored empty.
+  // Whether the shared document has put content in this editor (#1382). A
+  // failed seed never has, so mayStore (body.ts) still keeps its empty copy
+  // off a full page; a page a person emptied had content first, and is
+  // stored empty. Only content from the document counts: on connecting
+  // (noteShown, called by Live) and with a change from a peer or the server.
+  // Not the person's own typing: a character typed into a failed seed's
+  // empty copy and deleted again would otherwise let that copy wipe the
+  // page (found by the review of #1382).
   const shown = useRef(false);
-  // Runs after Live's connect(), declared before this hook: the document's
-  // first value is in the editor by now. Content that arrives later comes
-  // through persist.
-  useEffect(() => {
-    if (!isEffectivelyEmpty(editor.children as Value)) shown.current = true;
+  const noteShown = useCallback(() => {
+    if (!shown.current && !isEffectivelyEmpty(editor.children as Value)) shown.current = true;
   }, [editor]);
+  useEffect(() => {
+    // 'update' comes after the transaction's observers, so a remote change
+    // is already in the editor here.
+    const onUpdate = (_: Uint8Array, origin: unknown) => {
+      if (!(editor as unknown as YjsEditor).isLocalOrigin(origin)) noteShown();
+    };
+    provider.doc.on('update', onUpdate);
+    return () => provider.doc.off('update', onUpdate);
+  }, [editor, provider, noteShown]);
   const timer = useRef<number | undefined>(undefined);
 
   // 'live': the editor stays, and hears how the save went. 'leaving': it is
@@ -442,9 +456,7 @@ function useAutosave(
         return;
       }
       const blocks = editor.children as Value;
-      // Never an empty copy over a page that had content (a failed seed),
-      // unless this editor showed that content and someone emptied it.
-      if (hadContent && !shown.current && isEffectivelyEmpty(blocks)) return;
+      if (!mayStore(blocks, hadContent, shown.current)) return;
       dirty.current = false;
       const gen = provider.gen;
       const req = api.saveBody(pageId, writeBody(blocks), gen, provider.replacedDoc, keepalive);
@@ -485,13 +497,10 @@ function useAutosave(
   );
 
   const persist = useCallback(() => {
-    // A change from a peer or the server counts too: the content was shown.
-    // The emptying change itself does not set it; content before it did.
-    if (!shown.current && !isEffectivelyEmpty(editor.children as Value)) shown.current = true;
     dirty.current = true;
     window.clearTimeout(timer.current);
     timer.current = window.setTimeout(() => flush('live'), 1500);
-  }, [editor, flush]);
+  }, [flush]);
 
   useEffect(() => {
     if (!canEdit) return;
@@ -511,5 +520,5 @@ function useAutosave(
     };
   }, [provider, canEdit, flush]);
 
-  return persist;
+  return { persist, noteShown };
 }

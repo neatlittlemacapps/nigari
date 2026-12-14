@@ -34,7 +34,7 @@ async function load(file) {
 }
 
 try {
-  const { readBody, writeBody, isEffectivelyEmpty } = await load('src/editor/body.ts');
+  const { readBody, writeBody, isEffectivelyEmpty, mayStore } = await load('src/editor/body.ts');
   const { slashQuery } = await load('src/editor/slash.ts');
   const { linkQuery } = await load('src/editor/linkQuery.ts');
   const { svgSize, svgDataURI } = await load('src/editor/blocks/mermaid.ts');
@@ -68,6 +68,13 @@ try {
   check('text deep in a block is not empty', isEffectivelyEmpty([{ type: 'table', children: [{ type: 'tr', children: [{ type: 'td', children: [{ type: 'p', children: [{ text: 'x' }] }] }] }] }]), false);
   check('a divider is something', isEffectivelyEmpty([{ type: 'hr', children: [{ text: '' }] }]), false);
   check('an image without text is something', isEffectivelyEmpty([{ type: 'img', url: 'https://a.test/x.png', children: [{ text: '' }] }]), false);
+  // #1382: a failed seed's empty copy stays off a full page; a page a person
+  // emptied after the document showed its content is stored.
+  const blank = [{ type: 'p', children: [{ text: '' }] }];
+  check('a failed seed never stores its empty copy over content', mayStore(blank, true, false), false);
+  check('a page emptied after its content was shown is stored', mayStore(blank, true, true), true);
+  check('an empty page that had nothing is stored', mayStore(blank, false, false), true);
+  check('content is stored before anything was shown', mayStore(blocks, true, false), true);
 
   // ---- slash.ts
   check('a slash at the start of a block opens the menu', slashQuery('/'), '');

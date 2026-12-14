@@ -35,9 +35,7 @@ type Node = { text?: unknown; children?: unknown; type?: unknown };
  *  guard against a failed seed wiping a page, with web/'s own rule). It was
  *  broader at first (any number of empty paragraphs and list items), and
  *  then a page a person had emptied on purpose was never saved: the review
- *  of slice 2 found it. The guard holds only until the editor has shown
- *  content (useAutosave): after that an empty page is one a person made,
- *  and is stored (#1382). */
+ *  of slice 2 found it. */
 export function isEffectivelyEmpty(blocks: Value): boolean {
   if (!Array.isArray(blocks) || blocks.length === 0) return true;
   if (blocks.length > 1) return false;
@@ -46,4 +44,13 @@ export function isEffectivelyEmpty(blocks: Value): boolean {
   // A list, to-do or indent field is something a person chose.
   if (Object.keys(b).some((k) => k !== 'type' && k !== 'id' && k !== 'children')) return false;
   return (b.children as Node[]).every((c) => c.text === '' && Object.keys(c).length === 1);
+}
+
+/** Whether the autosave may store these blocks. Never an empty copy over a
+ *  page that had content (a failed seed), unless the shared document had put
+ *  content in the editor first (`shown`): then a person emptied the page,
+ *  and the empty page is stored. Without that exception such a page kept
+ *  its old blocks in the store and got them back on a reload (#1382). */
+export function mayStore(blocks: Value, hadContent: boolean, shown: boolean): boolean {
+  return !hadContent || shown || !isEffectivelyEmpty(blocks);
 }
