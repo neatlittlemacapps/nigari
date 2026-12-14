@@ -21,8 +21,9 @@ import { FloatingToolbar, PhoneBar } from './TextToolbar';
 import { renderLeaf, useRemoteCursors } from './cursors';
 import { useOutsideWrites } from './outside';
 import { BlockHandlePlugin, HandleContext, type HandleActions } from './BlockHandle';
-import { BlockMenu, handlePath, type BlockMenuTarget } from './BlockMenu';
-import { duplicateBlocks, moveBlocks } from './blockOps';
+import { selectedBlocks } from './selection';
+import { BlockMenu, type BlockMenuTarget } from './BlockMenu';
+import { duplicateBlocks, handlePath, moveBlocks } from './blockOps';
 
 // The new editor (spec 033, T034–T038): Plate on the live document nigari's
 // own socket carries, with the slash menu, the text toolbar, other people's
@@ -247,14 +248,27 @@ function Content({ canEdit, phone }: { canEdit: boolean; phone: boolean }) {
       return null; // gone from the page meanwhile
     }
   };
+  // The blocks an action from the caret acts on: those a selection across
+  // several blocks touches (T061), else the caret's own.
+  const caretBlocks = (): string[] => {
+    const several = selectedBlocks(editor);
+    if (several.length) return several;
+    const b = caretBlock();
+    return b ? [b.id] : [];
+  };
   const openCaretMenu = () => {
     const b = caretBlock();
-    if (b) setBlockMenu({ ids: [b.id], anchor: blockRect(b.node) });
+    if (b) setBlockMenu({ ids: caretBlocks(), anchor: blockRect(b.node) });
     return !!b;
   };
   const handles: HandleActions = {
     shown: canEdit && !phone,
-    openMenu: (id, anchor) => setBlockMenu({ ids: [id], anchor }),
+    // A grip on a selected block opens the menu for the whole selection; on
+    // any other block, for that block alone.
+    openMenu: (id, anchor) => {
+      const several = selectedBlocks(editor);
+      setBlockMenu({ ids: several.includes(id) ? several : [id], anchor });
+    },
     // + adds an empty line below the block and opens the slash menu on it,
     // as the phone bar's + does.
     addBelow: (id) => {
@@ -289,14 +303,14 @@ function Content({ canEdit, phone }: { canEdit: boolean; phone: boolean }) {
     const mod = e.metaKey || e.ctrlKey;
     if (!mod || e.altKey) return false;
     if (e.key === '/' && !e.shiftKey) return openCaretMenu();
-    const b = caretBlock();
-    if (!b) return false;
+    const ids = caretBlocks();
+    if (ids.length === 0) return false;
     if ((e.key === 'd' || e.key === 'D') && !e.shiftKey) {
-      duplicateBlocks(editor, [b.id]);
+      duplicateBlocks(editor, ids);
       return true;
     }
     if (e.shiftKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
-      moveBlocks(editor, [b.id], e.key === 'ArrowUp' ? -1 : 1);
+      moveBlocks(editor, ids, e.key === 'ArrowUp' ? -1 : 1);
       return true;
     }
     return false;

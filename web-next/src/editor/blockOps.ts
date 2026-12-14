@@ -110,3 +110,11 @@ export function deleteBlocks(editor: SlateEditor, ids: readonly string[]) {
 export function blockLink(id: string, location: { origin: string; pathname: string; search: string } = window.location): string {
   return `${location.origin}${location.pathname}${location.search}#${encodeURIComponent(id)}`;
 }
+
+/** The block a handle stands for at `path`: the top-level block, or the
+ *  block inside a column (a column row's blocks each have their own). */
+export function handlePath(editor: { api: { node: (p: number[]) => unknown } }, path: number[]): number[] {
+  const top = editor.api.node([path[0]]) as [TElement] | undefined;
+  if (top?.[0].type === 'column_group' && path.length >= 3) return path.slice(0, 3);
+  return path.slice(0, 1);
+}

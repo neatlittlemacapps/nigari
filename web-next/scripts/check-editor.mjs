@@ -213,6 +213,46 @@ export const menu = Object.fromEntries(Object.entries(MENU_ICONS).map(([k, C]) =
   check('no two icons in icons.tsx draw the same', twins(drawn), []);
   check('no two menu functions share an icon', twins(menu), []);
   check('every block action has its icon', BLOCK_ACTIONS.filter((a) => !menu[a.fn]).map((a) => a.id), []);
+
+  // ---- selection.ts (T061): which blocks a selection across several takes.
+  // Wrong, the menu acts on a block nobody chose (a triple-click reaches the
+  // next block's start) or misses one.
+  const selEntry = join(tmp, 'selection-entry.ts');
+  writeFileSync(
+    selEntry,
+    `export { createSlateEditor } from 'platejs';
+export { blocksInRange, selectedBlocks } from ${JSON.stringify(join(root, 'src/editor/selection.ts'))};`,
+  );
+  const selBundle = join(tmp, 'selection.mjs');
+  execFileSync(join(root, 'node_modules/esbuild/bin/esbuild'), [selEntry, '--bundle', '--format=esm', '--platform=node', '--outfile=' + selBundle], {
+    stdio: ['ignore', 'ignore', 'pipe'],
+    env: { ...process.env, NODE_PATH: join(root, 'node_modules') },
+  });
+  const { createSlateEditor, blocksInRange, selectedBlocks } = await import(selBundle);
+  const para = (id, text) => ({ type: 'p', id, children: [{ text }] });
+  const ed = createSlateEditor({
+    value: [
+      para('a', 'One'),
+      { type: 'ul', id: 'list', children: [{ type: 'li', id: 'li1', children: [{ type: 'lic', id: 'lic1', children: [{ text: 'Item' }] }] }] },
+      { type: 'column_group', id: 'cols', children: [{ type: 'column', id: 'c1', children: [para('l', 'Left')] }, { type: 'column', id: 'c2', children: [para('r', 'Right')] }] },
+      para('z', 'Last'),
+    ],
+  });
+  const at = (path, offset) => ({ path, offset });
+  const range = (a, b) => blocksInRange(ed, { anchor: a, focus: b });
+  check('text inside one block: one block', range(at([0, 0], 0), at([0, 0], 3)), ['a']);
+  check('across two blocks: both', range(at([0, 0], 1), at([1, 0, 0, 0], 2)), ['a', 'list']);
+  check('backwards across blocks: still in page order', range(at([1, 0, 0, 0], 2), at([0, 0], 1)), ['a', 'list']);
+  check('a list is one block, not its item and line', range(at([1, 0, 0, 0], 0), at([3, 0], 1)), ['list', 'l', 'r', 'z']);
+  check('each block inside a column is a block of its own', range(at([2, 0, 0, 0], 1), at([2, 1, 0, 0], 1)), ['l', 'r']);
+  check('ending at the next block\'s start (a triple-click) leaves that block out', range(at([0, 0], 0), at([1, 0, 0, 0], 0)), ['a']);
+  check('starting at a block\'s very end leaves that block out', range(at([0, 0], 3), at([3, 0], 2)), ['list', 'l', 'r', 'z']);
+  ed.tf.select({ anchor: at([0, 0], 1), focus: at([0, 0], 2) });
+  check('a selection inside one block selects no blocks', selectedBlocks(ed), []);
+  ed.tf.select({ anchor: at([0, 0], 1), focus: at([3, 0], 2) });
+  check('a selection across blocks selects them all', selectedBlocks(ed), ['a', 'list', 'l', 'r', 'z']);
+  ed.tf.collapse();
+  check('a caret selects no blocks', selectedBlocks(ed), []);
 } finally {
   rmSync(tmp, { recursive: true, force: true });
 }

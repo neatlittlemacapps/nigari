@@ -200,6 +200,62 @@ try {
   await undo();
   await eventually(async () => JSON.stringify(await stored()) === JSON.stringify(['First line', 'Second line', 'Third line']));
 
+  // ---- Several blocks (T061): a selection across blocks takes each block it
+  // touches; the menu acts on all of them, each action one undo.
+  const menu3 = () => page.getByRole('menu', { name: 'Menu for 3 blocks' });
+  const tinted = () => editorOf(page).locator('[data-selected]').count();
+  const storedKinds = async () => (await api('GET', `/api/pages/${doc.id}`)).content.blocks.map((b) => b.listStyleType ?? b.type);
+  // Shift-click: from the first line's start to inside the third.
+  await editorOf(page).getByText('First line').click();
+  await page.keyboard.press('Home');
+  await editorOf(page).getByText('Third line').click({ modifiers: ['Shift'] });
+  await eventually(async () => (await tinted()) === 3);
+  await page.keyboard.press(`${MOD}+/`);
+  await menu3().waitFor();
+  assert.equal(await menu3().locator('..').getByText('3 blocks', { exact: true }).count(), 1, 'the menu counts the blocks');
+  assert.equal(await menu3().getByRole('menuitem', { name: 'Copy link' }).count(), 0, 'Copy link is for one block');
+  await menu3().getByRole('menuitem', { name: 'Turn into' }).click();
+  await page.getByRole('menuitem', { name: 'To-do' }).click();
+  await eventually(async () => JSON.stringify(await storedKinds()) === JSON.stringify(['todo', 'todo', 'todo']));
+  await backInText();
+  await undo();
+  await eventually(async () => JSON.stringify(await storedKinds()) === JSON.stringify(['p', 'p', 'p']));
+  // ⌘D duplicates the three after the last of them, in their order.
+  await eventually(async () => (await tinted()) === 3);
+  await page.keyboard.press(`${MOD}+d`);
+  await eventually(async () => JSON.stringify(await shown()) === JSON.stringify(['First line', 'Second line', 'Third line', 'First line', 'Second line', 'Third line']));
+  await undo();
+  await eventually(async () => (await shown()).length === 3);
+  // Shift with the arrows: from the first line's start, two lines down ends
+  // at the third line's start, which takes the first two and not the third.
+  await editorOf(page).getByText('First line').click();
+  await page.keyboard.press('Home');
+  await page.keyboard.press('Shift+ArrowDown');
+  await page.keyboard.press('Shift+ArrowDown');
+  await eventually(async () => (await tinted()) === 2);
+  // Dragging across: from inside the first line to inside the third. (A
+  // press inside a selection would drag its text, so the caret first.)
+  await page.keyboard.press('ArrowLeft');
+  await eventually(async () => (await tinted()) === 0);
+  const a = await editorOf(page).getByText('First line').boundingBox();
+  const c = await editorOf(page).getByText('Third line').boundingBox();
+  await page.mouse.move(a.x + 10, a.y + a.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(c.x + 20, c.y + c.height / 2, { steps: 8 });
+  await page.mouse.up();
+  await eventually(async () => (await tinted()) === 3);
+  // The grip of a selected block opens the menu for the whole selection.
+  await editorOf(page).locator('div.relative', { hasText: 'Second line' }).hover();
+  await editorOf(page).locator('div.relative', { hasText: 'Second line' }).getByRole('button', { name: 'Block menu' }).click();
+  await menu3().waitFor();
+  await menu3().getByRole('menuitem', { name: 'Delete' }).click();
+  // The page, not the store: the autosave does not store an emptied page
+  // over one that had content (body.ts, isEffectivelyEmpty; #1382).
+  await eventually(async () => (await editorOf(page).getByText(/^(First|Second|Third) line$/).count()) === 0);
+  await backInText();
+  await undo();
+  await eventually(async () => JSON.stringify(await shown()) === JSON.stringify(['First line', 'Second line', 'Third line']));
+
   // ---- A phone: no handle; the bar's grip opens the menu as a sheet.
   const phone = await browser.newContext({ ...devices['iPhone 13'], locale: 'en-US' });
   const mobile = await signIn(phone, base, owner);
