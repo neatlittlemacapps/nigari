@@ -159,6 +159,39 @@ try {
     check('equal blocks need one insert only', plan.steps.length, 1);
   }
 
+  // ---- the new editor's blocks (spec 033, T067) ----
+  // Elements, not BlockNote blocks: text in `children`, fields on the block.
+  // On a converted instance the server gives every block of an agent's
+  // Markdown a fresh id (toPlate), so a rewrite matches by content there.
+  {
+    const el = (id, text, extra = {}) => ({ id, type: 'p', ...extra, children: [{ text }] });
+    const elTexts = (doc) => doc.map((b) => (b.children ?? []).map((c) => c.text ?? '').join('')).join('|');
+    const before = [el('a', 'one'), el('b', 'two', { listStyleType: 'todo', checked: true }), el('c', 'three')];
+    const after = [el('x1', 'one'), el('x2', 'two', { listStyleType: 'todo', checked: true }), el('x3', 'three, edited')];
+    const live = [el('a', 'one, typed'), before[1], before[2]];
+    const plan = planOutsideWrite(before, after, live, newId);
+    check('new shape: a rewrite with fresh ids changes only the block it changed', plan.steps.map((s) => s.kind + ':' + s.id).join(','), 'replace:c');
+    const doc = apply(live, plan.steps);
+    check('new shape: typing in an untouched block stays', elTexts(doc), 'one, typed|two|three, edited');
+    check('new shape: every block keeps its id', ids(doc), 'a|b|c');
+    check('new shape: a field the write keeps is not a change', doc[1].checked, true);
+    check('new shape: typing elsewhere is no conflict', plan.conflict, false);
+    const typedThere = planOutsideWrite(before, after, [before[0], before[1], el('c', 'three, typed')], newId);
+    check('new shape: typing in the block the write changes is a conflict', typedThere.conflict, true);
+
+    // A layout is one top-level block: a change in a column replaces the
+    // layout, and a layout the write leaves alone is left alone.
+    const cols = (id, left, right) => ({
+      id, type: 'column_group', count: 2, widths: '',
+      children: [{ type: 'column', children: [el(id + 'l', left)] }, { type: 'column', children: [el(id + 'r', right)] }],
+    });
+    const lb = [el('t', 'top'), cols('g', 'left', 'right')];
+    const changed = planOutsideWrite(lb, [el('t2', 'top'), cols('g', 'left', 'right, edited')], lb, newId);
+    check('new shape: a change inside a column replaces its layout', changed.steps.map((s) => s.kind + ':' + s.id).join(','), 'replace:g');
+    const untouched = planOutsideWrite(lb, [el('t2', 'top, edited'), cols('g2', 'left', 'right')], lb, newId);
+    check('new shape: a layout the write leaves alone stays', untouched.steps.map((s) => s.kind + ':' + s.id).join(','), 'replace:t');
+  }
+
   // ---- a large page plans fast (SC-002 leaves no room for a slow plan) ----
   {
     const before = Array.from({ length: 3000 }, (_, i) => p('b' + i, 'paragraph ' + i));

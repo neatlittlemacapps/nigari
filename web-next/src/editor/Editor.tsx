@@ -414,6 +414,15 @@ function useAutosave(
   onSaveState: (s: SaveState) => void,
   onError: (m: string) => void,
 ) {
+  // The page screen's callbacks, read when a save ends. In a ref, so flush
+  // stays one function for the editor's life: it changed with each of them,
+  // and the page screen passes a new onError on every render (presence
+  // re-renders it with each key). The effect below then re-ran, and its
+  // cleanup saved at once: one whole-page save per key (#1386).
+  const report = useRef({ onSaveState, onError });
+  useLayoutEffect(() => {
+    report.current = { onSaveState, onError };
+  });
   const dirty = useRef(false);
   const shapeRefused = useRef(false);
   // Whether the shared document has put content in this editor (#1382). A
@@ -464,10 +473,10 @@ function useAutosave(
         req.catch(() => undefined); // the editor is going: nobody to tell
         return;
       }
-      onSaveState('saving');
+      report.current.onSaveState('saving');
       req
         .then(() => {
-          if (!dirty.current) onSaveState('saved');
+          if (!dirty.current) report.current.onSaveState('saved');
         })
         .catch((e: unknown) => {
           const code = e instanceof ApiError ? e.code : '';
@@ -479,8 +488,8 @@ function useAutosave(
             // The instance's pages are in the other shape: no save from here
             // can land, so say why once and stop.
             shapeRefused.current = true;
-            onSaveState('failed');
-            onError((e as Error).message);
+            report.current.onSaveState('failed');
+            report.current.onError((e as Error).message);
             return;
           }
           dirty.current = true;
@@ -490,10 +499,10 @@ function useAutosave(
             if (provider.gen !== null && gen !== null && provider.gen > gen) flush('live');
             return;
           }
-          onSaveState('failed');
+          report.current.onSaveState('failed');
         });
     },
-    [editor, provider, pageId, hadContent, onSaveState, onError],
+    [editor, provider, pageId, hadContent],
   );
 
   const persist = useCallback(() => {

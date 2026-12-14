@@ -556,3 +556,42 @@ func TestJoiningBetweenAWriteAndItsDeliveryResetsNobody(t *testing.T) {
 		t.Fatalf("the editor already open was closed (%d)", closed)
 	}
 }
+
+// On a converted instance an edit (find-and-replace) reaches the open editor
+// with both bodies in the new shape. Its after was the BlockNote array the
+// edits were applied to, which the new editor cannot apply: it answered that
+// it failed, and every find-and-replace reset the page under the person
+// typing (found by spec 033's T068).
+func TestAnEditReachesTheOpenEditorInTheInstancesShape(t *testing.T) {
+	s, tab, _ := newEditorTab(t)
+	plateInstance(s)
+	if _, err := s.db.Exec(`UPDATE pages SET content = ? WHERE id = ?`,
+		`{"format":"plate","blocks":[{"id":"a","type":"p","children":[{"text":"Keep this"}]},{"id":"b","type":"p","children":[{"text":"Fix the typo"}]}]}`, tab.page); err != nil {
+		t.Fatal(err)
+	}
+	c, _, err := tab.open("")
+	if err != nil {
+		t.Fatalf("editor did not sync: %v", err)
+	}
+	tab.typeInto(s, c)
+
+	if rec := requestAs(t, s, tab.cookie, "POST", "/api/pages/"+tab.page+"/edits", `{"edits":[{"old":"typo","new":"word"}]}`); rec.Code != 200 {
+		t.Fatalf("edit: HTTP %d %s", rec.Code, rec.Body.String())
+	}
+	msg, closed := nextText(t, c, "outside")
+	if msg == nil {
+		t.Fatalf("the open editor was closed (%d) instead of asked to apply the edit", closed)
+	}
+	out := msg["outside"].(map[string]any)
+	for _, side := range []string{"before", "after"} {
+		body, ok := out[side].(map[string]any)
+		if !ok || body["format"] != plateFormat {
+			got, _ := json.Marshal(out[side])
+			t.Fatalf("%s is not in the new shape: %s", side, got)
+		}
+	}
+	a, _ := json.Marshal(out["after"])
+	if !strings.Contains(string(a), "Fix the word") || !strings.Contains(string(a), `"id":"a"`) {
+		t.Fatalf("after does not carry the edit, or lost the untouched block's id: %s", a)
+	}
+}
