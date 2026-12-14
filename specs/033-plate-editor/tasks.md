@@ -140,8 +140,8 @@ instance is not touched until #1214.
 - [X] T060 [US3] [ui] `web-next/src/editor/BlockHandle.tsx` and `BlockMenu.tsx`: the handle beside the hovered or focused block, its menu from T059, a keyboard chord to open it on the block with the cursor, Escape back to the block.
 - [X] T061 [US3] [ui] `web-next/src/editor/selection.ts`: selecting several blocks by dragging across them, Shift with the arrows, and Shift-click; the menu then acts on all of them, in order, as one undo step.
 - [X] T062 [US3] [ui] Drag and drop by the handle, with the drop line, into and out of columns; the 12 BlockNote-era decisions in `docs/decisions.md` (dragging, handle, columns) are read first and each is kept, changed or dropped with a line in `docs/decisions.md`.
-- [ ] T063 [P] [US3] [i18n] Strings of T059–T062 in de, es, nl.
-- [ ] T064 [US3] [test] `web/tests/next-editor-block-menu.mjs`: menu by pointer and by keyboard; three blocks turned into to-dos, duplicated, deleted, each undone in one step; a drag into a column lands where the line showed.
+- [X] T063 [P] [US3] [i18n] Strings of T059–T062 in de, es, nl.
+- [X] T064 [US3] [test] `web/tests/next-editor-block-menu.mjs`: menu by pointer and by keyboard; three blocks turned into to-dos, duplicated, deleted, each undone in one step; a drag into a column lands where the line showed.
 - [ ] T065 [US3] [test] `ux-ui-audit` on the handle, menu and selection, light and dark, 1280 and 390 px; slice 4's pull request with US2.
 
 ## Phase 8: User Story 4 - An agent's edit arrives in the open editor (P1)
