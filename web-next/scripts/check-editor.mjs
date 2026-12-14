@@ -253,6 +253,76 @@ export { blocksInRange, selectedBlocks } from ${JSON.stringify(join(root, 'src/e
   check('a selection across blocks selects them all', selectedBlocks(ed), ['a', 'list', 'l', 'r', 'z']);
   ed.tf.collapse();
   check('a caret selects no blocks', selectedBlocks(ed), []);
+
+  // ---- blockDrop.ts (T062): what a drop does to the page. Wrong, a block
+  // lands somewhere other than the line showed, a column is left empty, or a
+  // block comes back with a new id (its comments lost).
+  const dropEntry = join(tmp, 'drop-entry.ts');
+  writeFileSync(
+    dropEntry,
+    `export { createSlateEditor } from 'platejs';
+export { dropBlocks } from ${JSON.stringify(join(root, 'src/editor/blockDrop.ts'))};`,
+  );
+  const dropBundle = join(tmp, 'drop.mjs');
+  execFileSync(join(root, 'node_modules/esbuild/bin/esbuild'), [dropEntry, '--bundle', '--format=esm', '--platform=node', '--outfile=' + dropBundle], {
+    stdio: ['ignore', 'ignore', 'pipe'],
+    env: { ...process.env, NODE_PATH: join(root, 'node_modules') },
+  });
+  const { createSlateEditor: makeEditor, dropBlocks } = await import(dropBundle);
+  const page = (widths = '') =>
+    makeEditor({
+      value: [
+        para('a', 'A'),
+        para('b', 'B'),
+        { type: 'column_group', id: 'g', count: 2, widths, children: [{ type: 'column', children: [para('l', 'L')] }, { type: 'column', children: [para('r', 'R'), para('r2', 'R2')] }] },
+        para('z', 'Z'),
+      ],
+    });
+  // The page as a short string: ids in order, a layout as [col|col] with its widths.
+  const shape = (e) =>
+    e.children
+      .map((n) => (n.type === 'column_group' ? `[${n.children.map((c) => c.children.map((b) => b.id).join(' ')).join('|')}]${n.widths ? '(' + n.widths + ')' : ''}${n.count !== n.children.length ? '!count' : ''}` : n.id))
+      .join(' ');
+  let pg = page();
+  dropBlocks(pg, ['z'], { kind: 'before', id: 'a', head: false });
+  check('a block dropped before another lands there', shape(pg), 'z a b [l|r r2]');
+  pg = page();
+  dropBlocks(pg, ['a', 'b'], { kind: 'after', id: 'z', head: false });
+  check('several blocks keep their order', shape(pg), '[l|r r2] z a b');
+  pg = page();
+  dropBlocks(pg, ['z'], { kind: 'after', id: 'l', head: false });
+  check('into a column', shape(pg), 'a b [l z|r r2]');
+  pg = page();
+  dropBlocks(pg, ['r'], { kind: 'before', id: 'a', head: false });
+  check('out of a column that keeps a block', shape(pg), 'r a b [l|r2] z');
+  pg = page();
+  dropBlocks(pg, ['l'], { kind: 'after', id: 'z', head: false });
+  check('a column emptied by a drag closes, and one column left unwraps', shape(pg), 'a b r r2 z l');
+  pg = page();
+  dropBlocks(pg, ['a'], { kind: 'column', id: 'g', at: 2, before: null });
+  check('a new column at the right edge, equal widths', shape(pg), 'b [l|r r2|a] z');
+  pg = page('70,30');
+  dropBlocks(pg, ['a'], { kind: 'column', id: 'g', at: 0, before: 'l' });
+  check('a new column takes its share by the width rule', shape(pg), 'b [a|l|r r2](33,47,20) z');
+  pg = page();
+  dropBlocks(pg, ['l'], { kind: 'column', id: 'g', at: 2, before: null });
+  check('a column moved to its layout\'s other edge: the emptied one closes', shape(pg), 'a b [r r2|l] z');
+  pg = page();
+  dropBlocks(pg, ['z'], { kind: 'beside', id: 'a', edge: 'left' });
+  check('beside a block: the two side by side', shape(pg).replace(/^\[z\|a\]/, 'ok'), 'ok b [l|r r2]');
+  pg = page();
+  dropBlocks(pg, ['z'], { kind: 'beside', id: 'a', edge: 'right' });
+  check('beside on the right', shape(pg).split(' ')[0], '[a|z]');
+  pg = page();
+  const before = JSON.stringify(pg.children);
+  check('a target that is gone changes nothing', [dropBlocks(pg, ['z'], { kind: 'before', id: 'gone', head: false }), JSON.stringify(pg.children) === before], [false, true]);
+  check('a block dropped on itself changes nothing', dropBlocks(pg, ['z'], { kind: 'before', id: 'z', head: false }), false);
+  pg = page();
+  dropBlocks(pg, ['l'], { kind: 'before', id: 'g', head: false });
+  check('before a layout the drag unwrapped: before the blocks that took its place', shape(pg), 'a b l r r2 z');
+  pg = page();
+  dropBlocks(pg, ['g'], { kind: 'after', id: 'z', head: false });
+  check('a whole layout moves as one', shape(pg), 'a b z [l|r r2]');
 } finally {
   rmSync(tmp, { recursive: true, force: true });
 }

@@ -13,6 +13,7 @@ import { Checkbox } from '../src/ui/Checkbox';
 import { Toolbar, ToolbarSeparator, ToolbarSpacer } from '../src/ui/Toolbar';
 import { KeyboardBar } from '../src/ui/KeyboardBar';
 import { Floating } from '../src/ui/Floating';
+import { DropLine } from '../src/ui/DropLine';
 import { Menu, MenuItem, MenuSeparator, MenuSubmenu } from '../src/ui/Menu';
 import { OptionList, type OptionGroup } from '../src/ui/OptionList';
 import { Avatar, AvatarStack, TONES as AVATAR_TONES } from '../src/ui/Avatar';
@@ -342,6 +343,17 @@ function Catalog() {
             <MenuSeparator />
             <MenuItem icon="×" label="Delete" danger onClick={() => setLast('menu delete')} />
           </Menu>
+        </Row>
+      </Section>
+
+      <Section id="drop-line" title="DropLine">
+        <Row label="at each edge of the box it stands in: above, below, left, right">
+          {(['top', 'bottom', 'left', 'right'] as const).map((edge) => (
+            <div key={edge} className="relative rounded-md p-300 text-sm text-text-default">
+              A block
+              <DropLine edge={edge} />
+            </div>
+          ))}
         </Row>
       </Section>
 

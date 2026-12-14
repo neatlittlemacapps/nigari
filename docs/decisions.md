@@ -7,6 +7,92 @@ entries are not edited away.
 
 ---
 
+## 2026-12-14 — The new editor's drag, handle and columns: web/'s decisions, made again for Plate (spec 033 T060–T062)
+
+The 2026-12-05 entry said the decisions about BlockNote's dragging, handle
+and columns would be made again. Each, by its entry:
+
+- **One decision for the line and the drop** (2026-11-21, `dropTarget.ts`):
+  **kept, the same module.** web-next imports web/'s pure `dropTarget.ts`,
+  `columnWidths.ts`, `sidewaysDwell.ts` and `dragScroll.ts` as they are
+  (`blockDrop.ts` reads the page into its terms; `Columns.tsx` already
+  imported the widths). Two readings for this editor's shape: a column's
+  blocks are siblings (BlockNote nested them under the first, the "head"),
+  and a list is a paragraph with a `listStyleType`, given web/'s list type
+  so no layout is made beside one. Turned down: a copy in web-next (two to
+  keep in step until web/ goes).
+- **A drop commits the line it showed** (2026-11-23, #820): **kept.** Decided
+  at the drop only when no dragover came first.
+- **The line is nigari's, 2px, the focus colour** (2026-11-20, 2026-11-21):
+  **kept**, as `ui/DropLine`, drawn inside the target block's wrapper or a
+  `Column`, so it needs no coordinates and no `style`. Changed: a new column's
+  line stands at the column's edge; web/ grew an empty grid track in 150 ms
+  and drew the line in it (`openingCentre`). The grid tracks are ColumnRow's
+  one style, and an opening would animate them for a drop that may not come.
+- **The drop is taken over from the editor** (2026-11-21, capture listener):
+  **changed** to Plate's own handlers (`BlockHandlePlugin`), which run before
+  Slate's and stop them; the grip's dragstart stops Slate putting the
+  selected text in the drag. Only the editor a drag started in takes it,
+  as in web/. **Dropped:** a copy with Alt or Ctrl (Duplicate does it, and
+  the menu says so).
+- **Sideways: a new column up to four, two blocks side by side, not under
+  480 px, not beside a list item, the left margin reorders** (2026-11-21):
+  **kept**, by the same `dropTarget`.
+- **A sideways drop waits for a 0.4 s rest** (2026-11-24): **kept**
+  (`sidewaysDwell`), with a timer for browsers that repeat dragover slowly.
+- **Widths, an emptied column closes, one column unwraps, all or nothing**
+  (2026-11-21): **kept.** The emptied columns close first, then the drop
+  lands, as web/'s `columnMoves.ts` does: a column moved to its layout's
+  other edge keeps 50/50, and a drop next to a layout the drag unwrapped
+  lands next to the blocks that took its place. A target that is gone by
+  the drop changes nothing.
+- **The page scrolls while a block is held at its edge, on a frame loop**
+  (2026-11-24): **kept** (`dragScroll`).
+- **The handle holds still while the pointer is on it** (2026-11-20,
+  `sideMenuHold.ts`) and **BlockNote's plugin views are corrected** (2026-11-23,
+  #825/#826): **dropped.** Each block draws its own handle in a wrapper
+  (T060); nothing follows the pointer, so there is nothing to hold or correct.
+- **Handle size B, muted icons** (2026-11-20): **changed** to `ui/Button`
+  size xs, low emphasis: the design system's, measured in T065's audit.
+- **The column gap belongs to the width divider** (2026-11-24): **kept.** A
+  block in a later column puts its handle one divider further left, and keeps
+  it 0.3 s after the pointer leaves, so the pointer crosses the divider to it
+  (web/ held BlockNote's side menu for that). Measured: the gap's middle hits
+  "Column width"; the grip is reached across it.
+- **The block an open menu acts on is tinted; ⌘/ opens it** (2026-11-24):
+  **kept** (T060, T061): the accent tint of mockup C3 (`bg-accent-soft`).
+  **Dropped:** the thin ring for a block chosen with the keys (#943): it
+  was for ProseMirror's node selection, which only the keys made; here the
+  keys select text, and the browser draws that selection.
+- **The column layouts are a "Column layout" submenu and / entries**
+  (2026-11-21): **not in the new editor's menu**: the approved menu (C2)
+  has no layout item, and the divider sets widths (T051). A layout preset
+  can come back as its own task if it is missed.
+- **#810, slow in Safari** (2026-11-20): **not carried**: it was not
+  reproduced, and this drag is new code. The browser tests run in Chromium
+  only, here too.
+- A dragged block is **dimmed in place** while the browser draws its copy
+  under the pointer (mockup C4): a new token, `editor.dragged.opacity` (0.4).
+
+---
+
+## 2026-12-14 — Several blocks selected are the text selection, read per block (spec 033 T061)
+
+- **A selection that reaches into more than one block selects every block it
+  touches** (`selection.ts`): they are tinted (mockup C3), and the block
+  menu, ⌘D, ⌘⇧↑/↓ and a drag by a selected block's grip act on all of them.
+  Dragging across, Shift with the arrows and Shift-click make one already,
+  and the browser, Slate and the collaboration keep it through remote edits
+  and undo. A range that only touches a block's edge does not take it: a
+  triple-click ends at the next block's start.
+- **Turned down: a second selection of whole blocks** (Notion's model, where
+  a text selection turns into a block selection at a block's edge). It needs
+  its own arrow and Shift-arrow keys, its own copy, cut and paste, and its own
+  repair when a collaborator deletes a selected block, for the same result in
+  the menu.
+
+---
+
 ## 2026-12-10 — The new editor's block menu: one list, no Colour, four groups (spec 033 T058–T059)
 
 The owner approved the slice 4 mockups ("Ok", the private Design canvas

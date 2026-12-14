@@ -1,5 +1,6 @@
 import { createContext, forwardRef, useContext, useEffect, useRef, useState, type HTMLAttributes, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
 import { gridTemplate, moveDivider } from '../../../web/src/columnWidths';
+import { DropLine, type DropEdge } from './DropLine';
 
 // Blocks side by side (spec 033, T051): a row of 2 to 4 columns whose widths
 // are percents of the row (70/30), the stored layout web/ reads too
@@ -143,10 +144,12 @@ export const ColumnRow = forwardRef<HTMLDivElement, ColumnRowProps>(function Col
 export type ColumnProps = {
   /** Which column of the row this is, from 0. */
   index: number;
+  /** A dragged block would open a new column at this edge: the line there. */
+  drop?: DropEdge | null;
   children: ReactNode;
 } & Omit<HTMLAttributes<HTMLDivElement>, 'className' | 'style' | 'children'>;
 
-export const Column = forwardRef<HTMLDivElement, ColumnProps>(function Column({ index, children, ...rest }, ref) {
+export const Column = forwardRef<HTMLDivElement, ColumnProps>(function Column({ index, drop, children, ...rest }, ref) {
   const row = useContext(RowCtx);
   const last = !row || index >= row.widths.length - 1;
   const left = row?.widths[index] ?? 0;
@@ -165,6 +168,7 @@ export const Column = forwardRef<HTMLDivElement, ColumnProps>(function Column({ 
   return (
     <div {...rest} ref={ref} className="relative min-w-0">
       {children}
+      {drop && <DropLine edge={drop} />}
       {!last && row?.start && (
         // Sits in the gap after this column (the outer box, as wide as the
         // gap) and is 24px wide itself: the gap alone (16px) was under WCAG

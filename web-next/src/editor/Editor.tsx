@@ -22,6 +22,7 @@ import { renderLeaf, useRemoteCursors } from './cursors';
 import { useOutsideWrites } from './outside';
 import { BlockHandlePlugin, HandleContext, type HandleActions } from './BlockHandle';
 import { selectedBlocks } from './selection';
+import { startBlockDrag } from './blockDragging';
 import { BlockMenu, type BlockMenuTarget } from './BlockMenu';
 import { duplicateBlocks, handlePath, moveBlocks } from './blockOps';
 
@@ -263,11 +264,18 @@ function Content({ canEdit, phone }: { canEdit: boolean; phone: boolean }) {
   };
   const handles: HandleActions = {
     shown: canEdit && !phone,
+    menuFor: blockMenu?.ids ?? [],
     // A grip on a selected block opens the menu for the whole selection; on
     // any other block, for that block alone.
     openMenu: (id, anchor) => {
       const several = selectedBlocks(editor);
       setBlockMenu({ ids: several.includes(id) ? several : [id], anchor });
+    },
+    // A drag by a selected block's grip moves the whole selection, as its
+    // menu acts on it; any other block's moves alone (T062).
+    drag: (id, e, el) => {
+      const several = selectedBlocks(editor);
+      startBlockDrag(editor, several.includes(id) ? several : [id], e, el);
     },
     // + adds an empty line below the block and opens the slash menu on it,
     // as the phone bar's + does.

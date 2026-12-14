@@ -178,6 +178,15 @@ bottom of the screen, from Base UI's dialog, with rows a finger can hit, and a
 submenu replaces the rows under a Back row. Not `OptionList`, which leaves
 focus in the editor while the person types.
 
+## DropLine
+
+Where a dragged block will land: a 2px line in the focus colour along one
+`edge` of the box it is drawn in (top, bottom, left, right). The box is
+positioned and the line follows it, so it needs no coordinates of its own:
+a block's wrapper draws it above or below the block, a `Column` at its side
+for a new column. Hidden from assistive technology; the drop itself is what
+changes the page.
+
 ## IconPicker
 
 A symbol picker (spec 033, callouts; the owner's mockup of 2026-12-08). A

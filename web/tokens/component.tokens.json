@@ -387,6 +387,13 @@
         }
       }
     },
+    "dragged": {
+      "$description": "A block being dragged by its handle stays in place, dimmed, while the browser's copy follows the pointer (spec 033 T062, mockup C4).",
+      "opacity": {
+        "$type": "number",
+        "$value": 0.4
+      }
+    },
     "drop-line": {
       "$description": "Where a dragged block will land (#809). BlockNote's default is a fixed #ddeeff, 1.13:1 on the light page: there, but unseen, which made dragging feel stuck. Its colour is --color-focus, read directly (Editor.tsx), because a component token aliasing a themed role is flattened to the light value.",
       "width": {

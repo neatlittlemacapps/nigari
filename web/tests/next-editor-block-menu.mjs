@@ -256,6 +256,107 @@ try {
   await undo();
   await eventually(async () => JSON.stringify(await shown()) === JSON.stringify(['First line', 'Second line', 'Third line']));
 
+  // ---- Dragging by the grip (T062): the line shows where the block lands,
+  // the drop puts it there, one undo takes it back; into and out of columns.
+  const gripOf = (pg, text) => editorOf(pg).locator('div.relative', { hasText: text }).last().getByRole('button', { name: 'Block menu' });
+  // Press the grip of `text`, move in steps to (x, y), and wait there.
+  const dragTo = async (pg, text, x, y, rest = 0) => {
+    // The pointer comes in from outside, as a person's would, not from where
+    // the last drop left it.
+    await pg.mouse.move(0, 0);
+    await editorOf(pg).getByText(text, { exact: true }).hover();
+    const g = await gripOf(pg, text).boundingBox();
+    await pg.mouse.move(g.x + g.width / 2, g.y + g.height / 2);
+    await pg.mouse.down();
+    await pg.mouse.move(x, y, { steps: 12 });
+    if (rest) {
+      await pg.waitForTimeout(rest);
+      await pg.mouse.move(x, y + 1);
+    }
+  };
+  const lineAt = (pg) => pg.locator('[data-drop-line]').evaluateAll((ls) => ls.map((l) => `${l.parentElement.innerText.trim().split('\n')[0]}:${l.dataset.dropLine}`));
+  {
+    const first = await editorOf(page).getByText('First line', { exact: true }).boundingBox();
+    // A caret, not the three blocks the last steps left selected (a
+    // selected block's grip drags the whole selection).
+    await editorOf(page).getByText('Second line', { exact: true }).click();
+    await dragTo(page, 'Third line', first.x + 40, first.y + 2);
+    assert.deepEqual(await lineAt(page), ['First line:top'], 'the line shows above the first line');
+    assert.equal(await editorOf(page).locator('[data-dragged]').count(), 1, 'the dragged block is dimmed in place');
+    await page.mouse.up();
+    await eventually(async () => JSON.stringify(await shown()) === JSON.stringify(['Third line', 'First line', 'Second line']));
+    assert.equal(await page.locator('[data-drop-line]').count(), 0, 'the line goes with the drop');
+    assert.deepEqual((await api('GET', `/api/pages/${doc.id}`)).content.blocks.map((b) => b.id).length, 3);
+    await eventually(async () => JSON.stringify((await api('GET', `/api/pages/${doc.id}`)).content.blocks.map((b) => b.id)) === JSON.stringify(['three', 'one', 'two']));
+    await editorOf(page).getByText('Second line', { exact: true }).click();
+    await undo();
+    await eventually(async () => JSON.stringify(await shown()) === JSON.stringify(['First line', 'Second line', 'Third line']));
+  }
+
+  // Columns: a page with a layout of two between two lines.
+  const cols = await api('POST', '/api/pages', { title: 'Columns', workspaceId: workspace.id });
+  const para = (id, text) => ({ type: 'p', id, children: [{ text }] });
+  await api('PATCH', `/api/pages/${cols.id}`, {
+    content: {
+      format: 'plate',
+      blocks: [
+        para('top', 'Top line'),
+        { type: 'column_group', id: 'grid', count: 2, widths: '', children: [{ type: 'column', children: [para('left', 'Left side')] }, { type: 'column', children: [para('right', 'Right side')] }] },
+        para('bottom', 'Bottom line'),
+      ],
+    },
+  });
+  const layout = async () =>
+    (await api('GET', `/api/pages/${cols.id}`)).content.blocks.map((b) => (b.type === 'column_group' ? `[${b.children.map((c) => c.children.map((x) => x.id).join(' ')).join('|')}]` : b.id)).join(' ');
+  await page.goto(`${base}/p/${cols.id}`);
+  await editorOf(page).waitFor();
+  {
+    // The gap between columns is the width divider's (web/'s decision of
+    // 2026-11-24): a later column's handle stands clear of it, and stays
+    // while the pointer crosses the divider to it.
+    const right = editorOf(page).getByText('Right side', { exact: true });
+    await right.hover();
+    const r = await right.boundingBox();
+    const at = (x) => page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest('button,[role=separator]')?.getAttribute('aria-label') ?? null, { x, y: r.y + r.height / 2 });
+    assert.equal(await at(r.x - 8), 'Column width', 'the gap is the divider\'s');
+    const g = await gripOf(page, 'Right side').boundingBox();
+    await page.mouse.move(g.x + g.width / 2, g.y + g.height / 2, { steps: 6 });
+    await gripOf(page, 'Right side').click();
+    await menu().waitFor();
+    await page.keyboard.press('Escape');
+    await eventually(async () => (await menu().count()) === 0);
+  }
+  {
+    // Into a column: under its line.
+    const left = await editorOf(page).getByText('Left side', { exact: true }).boundingBox();
+    await dragTo(page, 'Top line', left.x + 20, left.y + left.height - 2);
+    assert.deepEqual(await lineAt(page), ['Left side:bottom'], 'the line shows under the column\'s line');
+    await page.mouse.up();
+    await eventually(async () => (await layout()) === '[left top|right] bottom');
+    // Out of it again, below the layout.
+    const bottom = await editorOf(page).getByText('Bottom line', { exact: true }).boundingBox();
+    await dragTo(page, 'Top line', bottom.x + 40, bottom.y + bottom.height - 2);
+    await page.mouse.up();
+    await eventually(async () => (await layout()) === '[left|right] bottom top');
+    // A new column: rest at the layout's right edge.
+    const right = await editorOf(page).getByText('Right side', { exact: true }).locator('xpath=ancestor::*[@data-slate-node="element"][2]').boundingBox();
+    await dragTo(page, 'Bottom line', right.x + right.width - 4, right.y + 6, 600);
+    assert.deepEqual(await lineAt(page), ['Right side:right'], 'after a rest at the edge, the line stands at the column\'s side');
+    await page.mouse.up();
+    await eventually(async () => (await layout()) === '[left|right|bottom] top');
+    // A column emptied by a drag closes; one column left unwraps.
+    const topLine = await editorOf(page).getByText('Top line', { exact: true }).boundingBox();
+    await dragTo(page, 'Bottom line', topLine.x + 40, topLine.y + topLine.height - 2);
+    await page.mouse.up();
+    await eventually(async () => (await layout()) === '[left|right] top bottom');
+    await dragTo(page, 'Left side', topLine.x + 40, (await editorOf(page).getByText('Bottom line', { exact: true }).boundingBox()).y + 20);
+    await page.mouse.up();
+    await eventually(async () => (await layout()) === 'right top bottom left');
+    await editorOf(page).getByText('Top line', { exact: true }).click();
+    await undo();
+    await eventually(async () => (await layout()) === '[left|right] top bottom');
+  }
+
   // ---- A phone: no handle; the bar's grip opens the menu as a sheet.
   const phone = await browser.newContext({ ...devices['iPhone 13'], locale: 'en-US' });
   const mobile = await signIn(phone, base, owner);
