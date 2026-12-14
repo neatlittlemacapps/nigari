@@ -264,12 +264,14 @@ try {
   await editorOf(page).locator('div.relative', { hasText: 'Second line' }).getByRole('button', { name: 'Block menu' }).click();
   await menu3().waitFor();
   await menu3().getByRole('menuitem', { name: 'Delete' }).click();
-  // The page, not the store: the autosave does not store an emptied page
-  // over one that had content (body.ts, isEffectivelyEmpty; #1382).
+  // Stored empty (#1382): the guard against a failed seed's empty copy let
+  // a page a person had emptied keep its old blocks in the store.
   await eventually(async () => (await editorOf(page).getByText(/^(First|Second|Third) line$/).count()) === 0);
+  await eventually(async () => (await stored()).join('') === '');
   await backInText();
   await undo();
   await eventually(async () => JSON.stringify(await shown()) === JSON.stringify(['First line', 'Second line', 'Third line']));
+  await eventually(async () => JSON.stringify(await stored()) === JSON.stringify(['First line', 'Second line', 'Third line']));
 
   // ---- Dragging by the grip (T062): the line shows where the block lands,
   // the drop puts it there, one undo takes it back; into and out of columns.

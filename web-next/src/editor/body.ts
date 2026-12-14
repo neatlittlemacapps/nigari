@@ -45,3 +45,12 @@ export function isEffectivelyEmpty(blocks: Value): boolean {
   if (Object.keys(b).some((k) => k !== 'type' && k !== 'id' && k !== 'children')) return false;
   return (b.children as Node[]).every((c) => c.text === '' && Object.keys(c).length === 1);
 }
+
+/** Whether the autosave may store these blocks. Never an empty copy over a
+ *  page that had content (a failed seed), unless the shared document had put
+ *  content in the editor first (`shown`): then a person emptied the page,
+ *  and the empty page is stored. Without that exception such a page kept
+ *  its old blocks in the store and got them back on a reload (#1382). */
+export function mayStore(blocks: Value, hadContent: boolean, shown: boolean): boolean {
+  return !hadContent || shown || !isEffectivelyEmpty(blocks);
+}
