@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import type { PeekMode } from '../peek';
 import {
   useCreateBlockNote,
@@ -15,7 +15,8 @@ import { guardBlockNote } from '../blockNoteGuards';
 import { followInput } from '../inputModality';
 import { noSelectionOnLoad } from '../noSelectionOnLoad';
 import { openBlockMenu } from '../blockMenuKey';
-import { isEffectivelyEmpty, mayStore } from '../storeGuard';
+import { mayStore } from '../storeGuard';
+import { useShownContent } from '../useShownContent';
 import { en as coreEn } from '@blocknote/core/locales';
 import { BlockNoteView } from '@blocknote/mantine';
 import { api, ApiError, materializeQuery } from '../api';
@@ -2061,15 +2062,8 @@ function BlockContent({
   // over the real stored content.
   const seededRef = useRef(false);
   const seedFailed = useRef(false);
-  // Whether the editor has shown content: the seed's or the shared
-  // document's. Only then is an empty document a person emptying the page,
-  // and stored (storeGuard.ts, #1384). Local typing does not count: an
-  // empty copy typed into and cleared again would otherwise wipe the page
-  // (the same rule as web-next's, found by the review of #1382).
-  const shown = useRef(false);
-  const noteShown = useCallback(() => {
-    if (!shown.current && !isEffectivelyEmpty(editor.document)) shown.current = true;
-  }, [editor]);
+  // Whether the editor has shown the page's content (#1384).
+  const { shown, noteShown } = useShownContent(editor, provider.doc);
   useEffect(() => {
     if (seededRef.current || !seed || seed.length === 0) return;
     seededRef.current = true;
@@ -2084,15 +2078,6 @@ function BlockContent({
     }
     noteShown();
   }, [editor, provider, seed, noteShown]);
-  useEffect(() => {
-    // 'update' comes after the transaction's observers, so a change from
-    // another tab is already in the editor here.
-    const onUpdate = (_u: Uint8Array, origin: unknown) => {
-      if (origin === 'remote') noteShown();
-    };
-    provider.doc.on('update', onUpdate);
-    return () => provider.doc.off('update', onUpdate);
-  }, [provider, noteShown]);
 
   // Persist a materialized copy to pages.content so search, export, backlinks
   // and the Markdown/MCP API see current text. Debounced; skips the CRDT reset.

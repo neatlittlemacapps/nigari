@@ -14,8 +14,15 @@ await withFixture(async ({ page, api, base, workspace }) => {
   const doc = await api('POST', '/api/pages', { title: 'To empty', workspaceId: workspace.id });
   await api('PATCH', `/api/pages/${doc.id}`, { content: [para('e1', 'FIRSTMARK'), para('e2', 'SECONDMARK')] });
 
+  // Opened once before, so the second open starts from the stored shared
+  // document with no seed: the usual case, and the one the first version of
+  // this fix missed (found by its review).
   await page.goto(`${base}/p/${doc.id}`);
   const first = page.locator('.bn-block-outer[data-id="e1"] .bn-inline-content');
+  await first.waitFor();
+  await page.goto(`${base}/`);
+  await page.waitForTimeout(500);
+  await page.goto(`${base}/p/${doc.id}`);
   await first.waitFor();
   await first.click();
   // Select the whole document and delete it.
@@ -34,5 +41,5 @@ await withFixture(async ({ page, api, base, workspace }) => {
   await page.waitForTimeout(500);
   const text = (await page.locator('.bn-editor').innerText()).trim();
   assert.equal(text, '', `the emptied page came back after a reload: ${JSON.stringify(text)}`);
-  console.log('A page emptied in the editor was stored empty and stayed empty after a reload.');
+  console.log('A page opened before and emptied in the editor was stored empty and stayed empty after a reload.');
 });
