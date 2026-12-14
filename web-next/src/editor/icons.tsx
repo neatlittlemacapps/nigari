@@ -199,3 +199,47 @@ export const PageLinkIcon = () => (
     <path d="M9 15l6-6M11 9h4v4" />
   </Icon>
 );
+
+// The block menu's functions (spec 033, T059; menuIcons.tsx pairs each
+// function with one of these).
+export const GripIcon = () => (
+  <Icon>
+    <path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01" />
+  </Icon>
+);
+export const TurnIntoIcon = () => (
+  <Icon>
+    <path d="M4 7h13l-3-3M20 17H7l3 3" />
+  </Icon>
+);
+export const DuplicateIcon = () => (
+  <Icon>
+    <rect x="8" y="8" width="12" height="12" rx="2" />
+    <path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3M14 11v6M11 14h6" />
+  </Icon>
+);
+export const CopyLinkIcon = () => (
+  <Icon>
+    <path d="M9 17H7a5 5 0 0 1 0-10h2M15 7h2a5 5 0 0 1 0 10h-2M8 12h8" />
+  </Icon>
+);
+export const CommentIcon = () => (
+  <Icon>
+    <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+  </Icon>
+);
+export const MoveUpIcon = () => (
+  <Icon>
+    <path d="M12 19V5M6 11l6-6 6 6" />
+  </Icon>
+);
+export const MoveDownIcon = () => (
+  <Icon>
+    <path d="M12 5v14M6 13l6 6 6-6" />
+  </Icon>
+);
+export const DeleteIcon = () => (
+  <Icon>
+    <path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" />
+  </Icon>
+);

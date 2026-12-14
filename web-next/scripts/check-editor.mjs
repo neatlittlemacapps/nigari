@@ -12,7 +12,7 @@
 // meant for the text.
 
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -172,6 +172,171 @@ try {
     { path: [1], id: 'b', dropMark: false },
     { path: [1, 0], id: 'new1', dropMark: false },
   ]);
+
+  // ---- The block's actions (T059): one list, one icon per function.
+  // Both menus come from blockMenuSections; an icon drawn twice, or an action
+  // without one, would show a person two things that look alike.
+  const { BLOCK_ACTIONS, blockMenuSections } = await load('src/actions/block.ts');
+  const ids = (sections) => sections.map((s) => s.map((a) => a.id));
+  check('one block: four groups, delete last', ids(blockMenuSections(1)), [['turnInto', 'duplicate'], ['copyLink', 'comment'], ['moveUp', 'moveDown'], ['delete']]);
+  check('several blocks: no link or comment, and no empty group', ids(blockMenuSections(3)), [['turnInto', 'duplicate'], ['moveUp', 'moveDown'], ['delete']]);
+  check('no blocks: no menu', blockMenuSections(0), []);
+  check(
+    'no group of more than 3 without a submenu (Content actions)',
+    [1, 3].flatMap((n) => blockMenuSections(n)).filter((s) => s.length > 3).length,
+    0,
+  );
+  const entry = join(tmp, 'icons-entry.tsx');
+  writeFileSync(
+    entry,
+    `import { renderToStaticMarkup } from ${JSON.stringify(join(root, 'node_modules/react-dom/server.browser.js'))};
+import { createElement } from ${JSON.stringify(join(root, 'node_modules/react/index.js'))};
+import * as I from ${JSON.stringify(join(root, 'src/editor/icons.tsx'))};
+import { MENU_ICONS } from ${JSON.stringify(join(root, 'src/editor/menuIcons.tsx'))};
+export const drawn = Object.fromEntries(Object.entries(I).map(([k, C]) => [k, renderToStaticMarkup(createElement(C))]));
+export const menu = Object.fromEntries(Object.entries(MENU_ICONS).map(([k, C]) => [k, renderToStaticMarkup(createElement(C))]));`,
+  );
+  const iconsBundle = join(tmp, 'icons.mjs');
+  execFileSync(join(root, 'node_modules/esbuild/bin/esbuild'), [entry, '--bundle', '--format=esm', '--platform=node', '--jsx=automatic', '--outfile=' + iconsBundle], {
+    stdio: ['ignore', 'ignore', 'pipe'],
+  });
+  const { drawn, menu } = await import(iconsBundle);
+  const twins = (table) => {
+    const seen = new Map();
+    const pairs = [];
+    for (const [k, svg] of Object.entries(table)) {
+      if (seen.has(svg)) pairs.push(`${seen.get(svg)} = ${k}`);
+      else seen.set(svg, k);
+    }
+    return pairs;
+  };
+  check('no two icons in icons.tsx draw the same', twins(drawn), []);
+  check('no two menu functions share an icon', twins(menu), []);
+  check('every block action has its icon', BLOCK_ACTIONS.filter((a) => !menu[a.fn]).map((a) => a.id), []);
+
+  // ---- selection.ts (T061): which blocks a selection across several takes.
+  // Wrong, the menu acts on a block nobody chose (a triple-click reaches the
+  // next block's start) or misses one.
+  const selEntry = join(tmp, 'selection-entry.ts');
+  writeFileSync(
+    selEntry,
+    `export { createSlateEditor } from 'platejs';
+export { blocksInRange, selectedBlocks } from ${JSON.stringify(join(root, 'src/editor/selection.ts'))};`,
+  );
+  const selBundle = join(tmp, 'selection.mjs');
+  execFileSync(join(root, 'node_modules/esbuild/bin/esbuild'), [selEntry, '--bundle', '--format=esm', '--platform=node', '--outfile=' + selBundle], {
+    stdio: ['ignore', 'ignore', 'pipe'],
+    env: { ...process.env, NODE_PATH: join(root, 'node_modules') },
+  });
+  const { createSlateEditor, blocksInRange, selectedBlocks } = await import(selBundle);
+  const para = (id, text) => ({ type: 'p', id, children: [{ text }] });
+  const ed = createSlateEditor({
+    value: [
+      para('a', 'One'),
+      { type: 'ul', id: 'list', children: [{ type: 'li', id: 'li1', children: [{ type: 'lic', id: 'lic1', children: [{ text: 'Item' }] }] }] },
+      { type: 'column_group', id: 'cols', children: [{ type: 'column', id: 'c1', children: [para('l', 'Left')] }, { type: 'column', id: 'c2', children: [para('r', 'Right')] }] },
+      para('z', 'Last'),
+    ],
+  });
+  const at = (path, offset) => ({ path, offset });
+  const range = (a, b) => blocksInRange(ed, { anchor: a, focus: b });
+  check('text inside one block: one block', range(at([0, 0], 0), at([0, 0], 3)), ['a']);
+  check('across two blocks: both', range(at([0, 0], 1), at([1, 0, 0, 0], 2)), ['a', 'list']);
+  check('backwards across blocks: still in page order', range(at([1, 0, 0, 0], 2), at([0, 0], 1)), ['a', 'list']);
+  check('a list is one block, not its item and line', range(at([1, 0, 0, 0], 0), at([3, 0], 1)), ['list', 'l', 'r', 'z']);
+  check('each block inside a column is a block of its own', range(at([2, 0, 0, 0], 1), at([2, 1, 0, 0], 1)), ['l', 'r']);
+  check('ending at the next block\'s start (a triple-click) leaves that block out', range(at([0, 0], 0), at([1, 0, 0, 0], 0)), ['a']);
+  check('starting at a block\'s very end leaves that block out', range(at([0, 0], 3), at([3, 0], 2)), ['list', 'l', 'r', 'z']);
+  ed.tf.select({ anchor: at([0, 0], 1), focus: at([0, 0], 2) });
+  check('a selection inside one block selects no blocks', selectedBlocks(ed), []);
+  ed.tf.select({ anchor: at([0, 0], 1), focus: at([3, 0], 2) });
+  check('a selection across blocks selects them all', selectedBlocks(ed), ['a', 'list', 'l', 'r', 'z']);
+  ed.tf.collapse();
+  check('a caret selects no blocks', selectedBlocks(ed), []);
+
+  // ---- blockDrop.ts (T062): what a drop does to the page. Wrong, a block
+  // lands somewhere other than the line showed, a column is left empty, or a
+  // block comes back with a new id (its comments lost).
+  const dropEntry = join(tmp, 'drop-entry.ts');
+  writeFileSync(
+    dropEntry,
+    `export { createSlateEditor } from 'platejs';
+export { dropBlocks } from ${JSON.stringify(join(root, 'src/editor/blockDrop.ts'))};
+export { deleteBlocks, duplicateBlocks } from ${JSON.stringify(join(root, 'src/editor/blockOps.ts'))};`,
+  );
+  const dropBundle = join(tmp, 'drop.mjs');
+  execFileSync(join(root, 'node_modules/esbuild/bin/esbuild'), [dropEntry, '--bundle', '--format=esm', '--platform=node', '--outfile=' + dropBundle], {
+    stdio: ['ignore', 'ignore', 'pipe'],
+    env: { ...process.env, NODE_PATH: join(root, 'node_modules') },
+  });
+  const { createSlateEditor: makeEditor, dropBlocks, deleteBlocks, duplicateBlocks } = await import(dropBundle);
+  const page = (widths = '') =>
+    makeEditor({
+      value: [
+        para('a', 'A'),
+        para('b', 'B'),
+        { type: 'column_group', id: 'g', count: 2, widths, children: [{ type: 'column', children: [para('l', 'L')] }, { type: 'column', children: [para('r', 'R'), para('r2', 'R2')] }] },
+        para('z', 'Z'),
+      ],
+    });
+  // The page as a short string: ids in order, a layout as [col|col] with its widths.
+  const shape = (e) =>
+    e.children
+      .map((n) => (n.type === 'column_group' ? `[${n.children.map((c) => c.children.map((b) => b.id).join(' ')).join('|')}]${n.widths ? '(' + n.widths + ')' : ''}${n.count !== n.children.length ? '!count' : ''}` : n.id))
+      .join(' ');
+  let pg = page();
+  dropBlocks(pg, ['z'], { kind: 'before', id: 'a', head: false });
+  check('a block dropped before another lands there', shape(pg), 'z a b [l|r r2]');
+  pg = page();
+  dropBlocks(pg, ['a', 'b'], { kind: 'after', id: 'z', head: false });
+  check('several blocks keep their order', shape(pg), '[l|r r2] z a b');
+  pg = page();
+  dropBlocks(pg, ['z'], { kind: 'after', id: 'l', head: false });
+  check('into a column', shape(pg), 'a b [l z|r r2]');
+  pg = page();
+  dropBlocks(pg, ['r'], { kind: 'before', id: 'a', head: false });
+  check('out of a column that keeps a block', shape(pg), 'r a b [l|r2] z');
+  pg = page();
+  dropBlocks(pg, ['l'], { kind: 'after', id: 'z', head: false });
+  check('a column emptied by a drag closes, and one column left unwraps', shape(pg), 'a b r r2 z l');
+  pg = page();
+  dropBlocks(pg, ['a'], { kind: 'column', id: 'g', at: 2, before: null });
+  check('a new column at the right edge, equal widths', shape(pg), 'b [l|r r2|a] z');
+  pg = page('70,30');
+  dropBlocks(pg, ['a'], { kind: 'column', id: 'g', at: 0, before: 'l' });
+  check('a new column takes its share by the width rule', shape(pg), 'b [a|l|r r2](33,47,20) z');
+  pg = page();
+  dropBlocks(pg, ['l'], { kind: 'column', id: 'g', at: 2, before: null });
+  check('a column moved to its layout\'s other edge: the emptied one closes', shape(pg), 'a b [r r2|l] z');
+  pg = page();
+  dropBlocks(pg, ['z'], { kind: 'beside', id: 'a', edge: 'left' });
+  check('beside a block: the two side by side', shape(pg).replace(/^\[z\|a\]/, 'ok'), 'ok b [l|r r2]');
+  pg = page();
+  dropBlocks(pg, ['z'], { kind: 'beside', id: 'a', edge: 'right' });
+  check('beside on the right', shape(pg).split(' ')[0], '[a|z]');
+  pg = page();
+  const before = JSON.stringify(pg.children);
+  check('a target that is gone changes nothing', [dropBlocks(pg, ['z'], { kind: 'before', id: 'gone', head: false }), JSON.stringify(pg.children) === before], [false, true]);
+  check('a block dropped on itself changes nothing', dropBlocks(pg, ['z'], { kind: 'before', id: 'z', head: false }), false);
+  pg = page();
+  dropBlocks(pg, ['l'], { kind: 'before', id: 'g', head: false });
+  check('before a layout the drag unwrapped: before the blocks that took its place', shape(pg), 'a b l r r2 z');
+  // The block menu's Delete and Duplicate around a layout (T062's review).
+  pg = page();
+  deleteBlocks(pg, ['l']);
+  check('deleting a column\'s only block closes it, and one column unwraps', shape(pg), 'a b r r2 z');
+  pg = page();
+  deleteBlocks(pg, ['r']);
+  check('deleting one of a column\'s blocks leaves the column', shape(pg), 'a b [l|r2] z');
+  pg = page();
+  const copies = duplicateBlocks(pg, ['b', 'l']);
+  check('duplicating across a layout: each copy beside its own', shape(pg).replace(copies[0], 'B').replace(copies[1], 'L'), 'a b B [l L|r r2] z');
+  pg = page();
+  const runCopies = duplicateBlocks(pg, ['r', 'r2']);
+  check('a run is copied after its last, in order', pg.children[2].children[1].children.map((b) => b.id), ['r', 'r2', ...runCopies]);
+  pg = page();
+  dropBlocks(pg, ['g'], { kind: 'after', id: 'z', head: false });
+  check('a whole layout moves as one', shape(pg), 'a b z [l|r r2]');
 } finally {
   rmSync(tmp, { recursive: true, force: true });
 }
@@ -182,4 +347,4 @@ if (failed.length) {
   console.error(`check-editor: ${failed.length} of ${out.length} failed`);
   process.exit(1);
 }
-console.log(`  check-editor: ${out.length} cases (stored body, slash menu, link addresses)`);
+console.log(`  check-editor: ${out.length} cases (stored body, slash menu, link addresses, block actions)`);

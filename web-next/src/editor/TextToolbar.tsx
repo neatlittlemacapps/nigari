@@ -183,7 +183,7 @@ export function FloatingToolbar({ focused }: { focused: boolean }) {
 }
 
 /** Under the page, on a phone, while the editor has the keyboard. */
-export function PhoneBar({ shown, onAddBlock }: { shown: boolean; onAddBlock: () => void }) {
+export function PhoneBar({ shown, onAddBlock, onBlockMenu }: { shown: boolean; onAddBlock: () => void; onBlockMenu: () => void }) {
   const editor = useEditorRef();
   const [linkAt, setLinkAt] = useState<TRange | null>(null);
   if (!shown && !linkAt) return null;
@@ -191,6 +191,8 @@ export function PhoneBar({ shown, onAddBlock }: { shown: boolean; onAddBlock: ()
   return (
     <Toolbar label={t('Text')} surface="bar">
       <Button inToolbar keepFocus emphasis="low" size="touch" icon={<I.Plus />} label={t('Add a block')} onClick={onAddBlock} />
+      {/* The block menu on a phone (mockup C5): no handle shows there. */}
+      <Button inToolbar keepFocus emphasis="low" size="touch" icon={<I.GripIcon />} label={t('Block menu')} aria-haspopup="menu" onClick={onBlockMenu} />
       <ToolbarSeparator />
       <MarkButtons editor={editor} size="touch" only={PHONE_MARKS} />
       <Button

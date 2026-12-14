@@ -3,6 +3,7 @@ import { useEditorRef, useReadOnly, type PlateElementProps } from 'platejs/react
 import { equalWidths, formatWidths, parseWidths } from '../../../../web/src/columnWidths';
 import { t } from '../../i18n';
 import { Column, ColumnRow } from '../../ui/ColumnRow';
+import { useColumnDrop } from '../dragStore';
 
 // Blocks side by side (spec 033, T051): a `column_group` holding 2 to 4
 // `column`s, each holding blocks, the shape the server converts to and from
@@ -38,8 +39,12 @@ export function ColumnGroup({ attributes, children, element }: PlateElementProps
 export function ColumnElement({ attributes, children, element }: PlateElementProps) {
   const editor = useEditorRef();
   const path = editor.api.findPath(element);
+  const index = path ? path[path.length - 1] : 0;
+  const group = path ? editor.api.node<GroupElement>(path.slice(0, -1))?.[0] : undefined;
+  // A block dragged to this column's edge opens a new column there (T062).
+  const drop = useColumnDrop(group?.id as string | undefined, index, group?.children.length ?? 0);
   return (
-    <Column {...attributes} index={path ? path[path.length - 1] : 0}>
+    <Column {...attributes} index={index} drop={drop}>
       {children}
     </Column>
   );

@@ -33,7 +33,16 @@ the current version" rule):
 3. **Custom blocks**: callout, table of contents, sub-pages, bookmark,
    database embed, columns, mermaid, page link.
 4. **Block menu and Turn into** (R7): one menu, selection of several blocks,
-   drag and drop, the Notion test. Mockups of the menu first.
+   drag and drop, the Notion test. Mockups of the menu first: approved by
+   the owner on 2026-12-10 ("Ok"), the private Design canvas "Block menu
+   mockup (spec 033 slice 4)", with C1 (+ and grip in the margin; the grip
+   or ⌘/ opens the menu, Escape back to the block), C2 (Turn into,
+   Duplicate, Copy link, Comment; Move up, Move down; Delete; no Colour),
+   C3 (an accent tint per selected block; Copy link and Comment are for one
+   block), C4 (the original dimmed, a copy under the pointer, one drop
+   line) and C5 (on a phone no handle: a grip button in the bar above the
+   keyboard opens the menu as a sheet; Move up and down stand in for
+   dragging) as proposed.
 5. **Outside writes** (R8): the applier ported; spec 030's browser tests on
    the new editor.
 6. **Comments** on blocks, in the new screen.

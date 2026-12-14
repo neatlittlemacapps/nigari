@@ -163,6 +163,12 @@ try {
   check('the margin left of a plain block: a line, not beside', dropTarget(duo, 60, 10, ['x'], side), before('top'));
   check('the margin left of a layout: no new first column', dropTarget(duo, 60, 100, ['top'], side).kind, 'before');
   check('every column of a layout dragged to its edge: nothing', dropTarget(duo, 695, 100, ['d', 'e'], side), null);
+  // web-next (spec 033 T062's review): a column's first block carries nothing,
+  // so the column moves only when all its blocks do.
+  const flat = { sideways: true, flatColumns: true };
+  check('flat: a column\'s first block alone at its own edge: a new column', dropTarget(duo, 400, 100, ['d'], flat), col('duo', 1, 'e'));
+  check('flat: every column\'s first block, not every block: a new column', dropTarget(duo, 695, 100, ['d', 'e'], flat), col('duo', 2, null));
+  check('flat: all of a column\'s blocks at its own edge: nothing', dropTarget(duo, 400, 100, ['d', 'd1', 'd2', 'd3'], flat), null);
   check('beside a plain block: right', dropTarget(duo, 695, 10, ['x'], side), { kind: 'beside', id: 'top', edge: 'right' });
   check('beside a plain block, over its text: a line', dropTarget(duo, 300, 5, ['x'], side), before('top'));
   check('beside itself: nothing beside', dropTarget(duo, 695, 10, ['top'], side).kind, 'before');

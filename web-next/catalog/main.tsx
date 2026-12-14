@@ -13,6 +13,8 @@ import { Checkbox } from '../src/ui/Checkbox';
 import { Toolbar, ToolbarSeparator, ToolbarSpacer } from '../src/ui/Toolbar';
 import { KeyboardBar } from '../src/ui/KeyboardBar';
 import { Floating } from '../src/ui/Floating';
+import { DropLine } from '../src/ui/DropLine';
+import { Menu, MenuItem, MenuSeparator, MenuSubmenu } from '../src/ui/Menu';
 import { OptionList, type OptionGroup } from '../src/ui/OptionList';
 import { Avatar, AvatarStack, TONES as AVATAR_TONES } from '../src/ui/Avatar';
 import { RemoteCaret, RemoteSelection } from '../src/ui/RemoteCursor';
@@ -130,6 +132,8 @@ function Catalog() {
   const [open, setOpen] = useState(false);
   const [floating, setFloating] = useState(false);
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+  const [menuAt, setMenuAt] = useState<HTMLElement | null>(null);
+  const [menu, setMenu] = useState<'' | 'beside' | 'sheet'>('');
   const [symbol, setSymbol] = useState('lucide:TriangleAlert:yellow');
   const [tint, setTint] = useState<Hue | undefined>('yellow');
   return (
@@ -313,6 +317,43 @@ function Catalog() {
               <Button inToolbar keepFocus emphasis="low" size="sm" pressed={false} icon="B" label="Bold" onClick={() => setLast('floating bold')} />
             </Toolbar>
           </Floating>
+        </Row>
+      </Section>
+
+      <Section id="menu" title="Menu">
+        <Row label="beside a button, with a submenu, a shortcut, a ticked choice and a danger item; as a phone's sheet">
+          <span ref={setMenuAt}>
+            <Button onClick={() => setMenu('beside')}>Open the menu</Button>
+          </span>
+          <Button onClick={() => setMenu('sheet')}>Open as a sheet</Button>
+          <Menu
+            open={menu !== ''}
+            sheet={menu === 'sheet'}
+            onClose={() => setMenu('')}
+            anchor={() => menuAt?.getBoundingClientRect() ?? null}
+            label="Block menu"
+            title="Text"
+            backLabel="Back"
+          >
+            <MenuSubmenu id="turn" icon="⇄" label="Turn into">
+              <MenuItem icon="T" label="Text" checked onClick={() => setLast('menu text')} />
+              <MenuItem icon="H" label="Heading 1" onClick={() => setLast('menu heading')} />
+            </MenuSubmenu>
+            <MenuItem icon="+" label="Duplicate" hint="Ctrl+D" onClick={() => setLast('menu duplicate')} />
+            <MenuSeparator />
+            <MenuItem icon="×" label="Delete" danger onClick={() => setLast('menu delete')} />
+          </Menu>
+        </Row>
+      </Section>
+
+      <Section id="drop-line" title="DropLine">
+        <Row label="at each edge of the box it stands in: above, below, left, right">
+          {(['top', 'bottom', 'left', 'right'] as const).map((edge) => (
+            <div key={edge} className="relative rounded-md p-300 text-sm text-text-default">
+              A block
+              <DropLine edge={edge} />
+            </div>
+          ))}
         </Row>
       </Section>
 

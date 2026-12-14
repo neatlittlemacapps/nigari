@@ -6,7 +6,7 @@ import { t } from '../i18n';
 import type { OptionGroup } from '../ui/OptionList';
 import * as I from './icons';
 import { newId } from './ids';
-import { TEXT_KINDS, turnInto, type TextKind } from './turnInto';
+import { TEXT_KINDS, isKind, turnInto, type TextKind } from './turnInto';
 
 // The blocks the slash menu makes (spec 033, T035): every default block of
 // data-model.md, in groups as web/'s menu has them, each with its Markdown
@@ -86,6 +86,40 @@ export function blockGroups(query: string): OptionGroup[] {
     { label: t('Layout'), options: pick(LAYOUT) },
     { label: t('Media'), options: pick(MEDIA) },
   ];
+}
+
+/** A text kind's name and icon, as the slash menu shows them: the block
+ *  menu's Turn into lists the same (T060). */
+export function textEntry(kind: TextKind): { label: string; icon: ReactNode } {
+  const e = TEXT.find((x) => x.kind === kind)!;
+  return { label: e.label(), icon: e.icon };
+}
+
+// A stored type that is not a text kind, and the slash menu's name for it.
+const TYPE_KIND: Record<string, BlockKind> = {
+  code_block: 'code',
+  table: 'table',
+  hr: 'hr',
+  toc: 'toc',
+  subpages: 'subpages',
+  column_group: 'columns',
+  database: 'database',
+  img: 'img',
+  video: 'video',
+  audio: 'audio',
+  file: 'file',
+  bookmark: 'bookmark',
+  mermaid: 'mermaid',
+};
+
+/** What a block is called, as the slash menu calls it: the block menu's
+ *  title for one block. */
+export function blockName(node: TElement): string {
+  const text = TEXT_KINDS.find((k) => isKind(node, k));
+  if (text) return textEntry(text).label;
+  const kind = TYPE_KIND[node.type as string];
+  const e = kind && [...LAYOUT, ...MEDIA, ...TEXT].find((x) => x.kind === kind);
+  return e ? e.label() : t('Block');
 }
 
 /** The kinds in the order the menu shows them, for the arrow keys. */
