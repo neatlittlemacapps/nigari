@@ -73,13 +73,20 @@ export function useOutsideWrites(editor: PlateEditor, provider: NigariProvider, 
         // The change goes out on the socket before the answer, which the
         // server needs in that order (contracts/collab-socket.md).
         YjsEditor.flushLocalChanges(editor as never);
-        // The write is an undo boundary, as in web/: undo takes back the
-        // typing since it arrived, not that and the typing before it, which
-        // Yjs groups into one step when both fall within its 500 ms (T068).
-        (editor as unknown as YHistoryEditor).undoManager.stopCapturing();
       } catch (e) {
         console.error('nigari: could not apply an outside write', e);
         ok = false;
+      }
+      // The write is an undo boundary, as in web/: undo takes back the
+      // typing since it arrived, not that and the typing before it, which
+      // Yjs groups into one step when both fall within its 500 ms (T068).
+      // Outside the try: the write is applied and sent by now, and a
+      // failure here must not answer that it failed, which would reset the
+      // page (found by the review of slice 5).
+      try {
+        (editor as unknown as YHistoryEditor).undoManager.stopCapturing();
+      } catch {
+        /* undo keeps its grouping: nothing else depends on it */
       }
       provider.answerOutside(gen, ok);
     };
