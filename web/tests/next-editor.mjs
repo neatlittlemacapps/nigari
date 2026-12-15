@@ -269,6 +269,22 @@ try {
     return body?.format === 'plate' && body.blocks.some((b) => b.type === 'table') && JSON.stringify(body).includes('First cell');
   });
 
+  // A table of four columns with no stored widths fits the text column, as
+  // in web/ (#1394): each cell's floor was the popover's 320 px, and the
+  // fourth column was out of sight until the table was scrolled sideways.
+  const wideCell = (text) => ({ type: 'td', children: [{ type: 'p', children: [{ text }] }] });
+  const wideRow = (...texts) => ({ type: 'tr', children: texts.map(wideCell) });
+  const wide = await makePage('Four columns', [
+    { type: 'table', id: 'w0', children: [wideRow('On site', 'In episode', 'Segment', 'What happens'), wideRow('09:00', '-', 'Setup', 'Meet the owner')] },
+  ]);
+  await pageA.goto(`${base}/p/${wide.id}`);
+  await editorOf(pageA).waitFor();
+  const fit = await pageA.locator('table').first().evaluate((t) => ({
+    table: t.getBoundingClientRect().width,
+    box: t.parentElement.clientWidth,
+  }));
+  assert(fit.table <= fit.box, `a four-column table fits the page (${fit.table} px in ${fit.box} px)`);
+  await pageA.getByText('What happens').waitFor();
   // A nested list item's bullet moves with its text (#1395): the indent was a
   // margin on the block inside the marker, so every level's bullet stayed in
   // the first column. An indented paragraph keeps its own margin.

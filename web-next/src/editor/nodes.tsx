@@ -118,7 +118,7 @@ export function TableRow({ attributes, children }: El) {
 
 export function TableCell({ attributes, children }: El) {
   return (
-    <td {...attributes} className="min-w-popover-width border-(length:--border-width-hairline) border-border-default px-150 py-50 align-top">
+    <td {...attributes} className="min-w-editor-table-cell-min-width border-(length:--border-width-hairline) border-border-default px-150 py-50 align-top">
       {children}
     </td>
   );
@@ -126,7 +126,7 @@ export function TableCell({ attributes, children }: El) {
 
 export function TableHeaderCell({ attributes, children }: El) {
   return (
-    <th {...attributes} className="border-(length:--border-width-hairline) border-border-default bg-surface-sidebar px-150 py-50 text-left font-button">
+    <th {...attributes} className="min-w-editor-table-cell-min-width border-(length:--border-width-hairline) border-border-default bg-surface-sidebar px-150 py-50 text-left font-button">
       {children}
     </th>
   );

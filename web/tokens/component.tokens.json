@@ -434,6 +434,16 @@
         "$type": "dimension",
         "$value": "{space.50}"
       }
+    },
+    "table": {
+      "cell-min-width": {
+        "$type": "dimension",
+        "$value": {
+          "value": 120,
+          "unit": "px"
+        },
+        "$description": "The floor of a table column in the new editor (web-next, #1394), BlockNote's own --default-cell-min-width, so a table without stored widths fits the page as it does in web/. It was the popover's 320 px, and a table of four columns hid its last one."
+      }
     }
   },
   "chart": {
