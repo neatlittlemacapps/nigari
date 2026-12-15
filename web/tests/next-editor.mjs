@@ -285,6 +285,32 @@ try {
   }));
   assert(fit.table <= fit.box, `a four-column table fits the page (${fit.table} px in ${fit.box} px)`);
   await pageA.getByText('What happens').waitFor();
+  // A nested list item's bullet moves with its text (#1395): the indent was a
+  // margin on the block inside the marker, so every level's bullet stayed in
+  // the first column. An indented paragraph keeps its own margin.
+  const bullet = (id, text, indent) => ({ type: 'p', id, listStyleType: 'disc', indent, children: [{ text }] });
+  const nested = await makePage('Nested', [
+    bullet('n1', 'Top item', 1),
+    bullet('n2', 'Second level', 2),
+    bullet('n3', 'Third level', 3),
+    { type: 'p', id: 'n4', indent: 1, children: [{ text: 'Indented paragraph' }] },
+  ]);
+  await pageA.goto(`${base}/p/${nested.id}`);
+  await editorOf(pageA).waitFor();
+  await pageA.getByText('Third level').waitFor();
+  const geometry = await pageA.evaluate(() => {
+    const at = (text) => [...document.querySelectorAll('[data-slate-node="element"]')].find((n) => n.textContent === text);
+    const left = (n) => Math.round(n.getBoundingClientRect().left);
+    return ['Top item', 'Second level', 'Third level'].map((text) => {
+      const el = at(text);
+      return { list: left(el.closest('ul')), text: left(el) };
+    }).concat([{ text: left(at('Indented paragraph')), list: left(document.querySelector('[data-slate-editor]')) }]);
+  });
+  const [top, second, third, indented] = geometry;
+  assert.equal(second.list - top.list, 24, `a second-level bullet sits one gutter in (${JSON.stringify(geometry)})`);
+  assert.equal(third.list - second.list, 24, 'and a third-level one another');
+  for (const level of [top, second, third]) assert.equal(level.text - level.list, 24, 'the text one gutter after its own bullet');
+  assert.equal(indented.text - indented.list, 24, 'an indented paragraph keeps its indent');
 
   // --- Opening a page again and editing it keeps every block's id (#1364).
   // The shared document got each split before Plate gave the new block its

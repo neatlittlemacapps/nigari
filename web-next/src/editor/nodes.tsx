@@ -229,9 +229,33 @@ export function Media(props: El) {
 // The marker's gutter is the same for all three, 24px: a bullet's or a
 // number's padding, and a to-do's 16px box with its 8px gap, so the texts of
 // a mixed list start in one line (they were 10px apart).
+//
+// The indent moves the whole item, marker and all (#1395). IndentPlugin put
+// it on the block inside as a margin, 24px a level, which moved the text away
+// from a bullet that stayed in the first column: three levels read as one list
+// with odd gaps. Now IndentPlugin leaves list blocks alone (kit.ts), and the
+// marker's wrapper sits in one gutter (ml-600, the marker's own 24px) for
+// each level past the first (a list item's indent is 1 at the top). Nested
+// rather than one margin of n gutters, because a class names one token and the
+// depth has no upper bound.
 const listLook = cva('pl-600', {
   variants: { ordered: { true: 'list-decimal', false: 'list-disc' } },
 });
+
+/** The item's level below the first (0 at the top), from its indent. */
+function depthOf(element: El['element']): number {
+  return typeof element.indent === 'number' && element.indent > 1 ? element.indent - 1 : 0;
+}
+
+/** `children` moved in by `depth` marker gutters. */
+function Indented({ depth, children }: { depth: number; children: ReactNode }) {
+  if (depth <= 0) return children;
+  return (
+    <div className="ml-600">
+      <Indented depth={depth - 1}>{children}</Indented>
+    </div>
+  );
+}
 
 function TodoMarker({ element }: El) {
   const state = useTodoListElementState({ element });
@@ -253,28 +277,29 @@ function TodoMarker({ element }: El) {
 function ListItem(props: El & { children: ReactNode }) {
   const { element, children } = props;
   const type = element.listStyleType as string;
+  let marked: ReactNode;
   if (type === 'todo') {
     const done = element.checked === true;
-    return (
+    marked = (
       <div className="flex gap-200">
         <TodoMarker {...props} />
         <div className={done ? 'text-text-muted line-through' : ''}>{children}</div>
       </div>
     );
-  }
-  const ordered = type === 'decimal' || type === 'lower-alpha' || type === 'upper-alpha' || type === 'lower-roman' || type === 'upper-roman';
-  const start = typeof element.listStart === 'number' ? element.listStart : undefined;
-  if (ordered)
-    return (
+  } else {
+    const ordered = type === 'decimal' || type === 'lower-alpha' || type === 'upper-alpha' || type === 'lower-roman' || type === 'upper-roman';
+    const start = typeof element.listStart === 'number' ? element.listStart : undefined;
+    marked = ordered ? (
       <ol className={listLook({ ordered })} start={start}>
         <li value={start}>{children}</li>
       </ol>
+    ) : (
+      <ul className={listLook({ ordered })}>
+        <li>{children}</li>
+      </ul>
     );
-  return (
-    <ul className={listLook({ ordered })}>
-      <li>{children}</li>
-    </ul>
-  );
+  }
+  return <Indented depth={depthOf(element)}>{marked}</Indented>;
 }
 
 /** ListPlugin's `render.aboveNodes`: the marker around a block in a list,
