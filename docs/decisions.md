@@ -7,6 +7,21 @@ entries are not edited away.
 
 ---
 
+## 2026-12-15 — A nested bullet keeps one shape at every depth in the new editor (#1395)
+
+In web-next a nested list item now moves in with its bullet: the bullet
+followed the text one gutter (24 px) a level. Whether the bullet also changes
+shape per level, as web/ does (disc, circle, square), was put to the owner.
+Decided (owner, 2026-12-15: "No change based on depth"): **one shape, the disc,
+at every depth**; the level is shown by the indent alone.
+
+Turned down: the three shapes of web/. web-next's classes name tokens and
+take no inline style, and a bullet shape is a CSS keyword, not a dimension or
+colour the token build knows, so it would have needed a new kind of token in
+`build-tokens.mjs` for a difference the indent already shows.
+
+---
+
 ## 2026-12-14 — The new editor's drag, handle and columns: web/'s decisions, made again for Plate (spec 033 T060–T062)
 
 The 2026-12-05 entry said the decisions about BlockNote's dragging, handle
