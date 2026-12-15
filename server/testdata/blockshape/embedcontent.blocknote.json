@@ -1,0 +1,4 @@
+[
+ {"id":"e1","type":"database","props":{"collectionId":"fedcba9876543210fedcba9876543210","local":"{\"open\":\"v1\",\"views\":[{\"id\":\"v1\",\"type\":\"table\"}]}"},"content":[],"children":[]},
+ {"id":"e2","type":"divider","props":{},"content":null,"children":[]}
+]

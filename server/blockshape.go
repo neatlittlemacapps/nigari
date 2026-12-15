@@ -626,7 +626,11 @@ func (c *plateConverter) block(b map[string]any, depth int) []any {
 		el["type"] = "table"
 		el["children"] = rows
 	case bnVoidTypes[typ] != "":
-		if hasContent {
+		// An empty content array is no content: the embed_database tool wrote
+		// `"content": []` on every database block it made, and 74 embeds in
+		// the owner's trial were kept whole for it, which the new editor
+		// cannot show (T074). Anything in it is still kept.
+		if hasContent && !emptyContent(content) {
 			return keep("content on a block that has none")
 		}
 		el["type"] = bnVoidTypes[typ]
@@ -1432,4 +1436,13 @@ func numProp(m map[string]any, key string, fallback int) int {
 		return v
 	}
 	return fallback
+}
+
+// emptyContent says whether a block's content holds nothing: null or [].
+func emptyContent(v any) bool {
+	if v == nil {
+		return true
+	}
+	a, ok := v.([]any)
+	return ok && len(a) == 0
 }

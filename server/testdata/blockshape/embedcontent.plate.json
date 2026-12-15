@@ -1,0 +1,4 @@
+{"format":"plate","blocks":[
+ {"id":"e1","type":"database","collectionId":"fedcba9876543210fedcba9876543210","local":"{\"open\":\"v1\",\"views\":[{\"id\":\"v1\",\"type\":\"table\"}]}","children":[{"text":""}]},
+ {"id":"e2","type":"hr","children":[{"text":""}]}
+]}
