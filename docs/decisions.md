@@ -7,6 +7,66 @@ entries are not edited away.
 
 ---
 
+## 2026-12-15 — The editor on Plate: the stored shape, the conversion and the editor's parts (spec 033)
+
+Spec 033 moved the editor to Plate in `web-next/`, behind `NIGARI_NEXT=1`, on
+an instance converted by `nigari convert-blocks`. Its decisions, from
+`specs/033-plate-editor/spec.md` (Q1–Q3, the owner's, 2026-12-08) and
+`research.md` (R1–R10), with the options turned down:
+
+- **The new shape is marked, not guessed** (R1). A converted body is
+  `{"format":"plate","blocks":[…]}`; a BlockNote body stays a JSON array, and
+  the server tells them apart by the first byte. Turned down: guessing from
+  the blocks (an empty or paragraph-only page looks the same in both), and a
+  `pages.format` column (a second place that can disagree with the body, and
+  revisions would need one too).
+- **One reader for both shapes** (R2). Every server reader goes through
+  `readBody`, which gives the blocks the readers already work on; a corpus in
+  both shapes holds every reader's output equal. Turned down: teaching each
+  reader both shapes (the mapping written seven times), and turning Plate
+  back into BlockNote text per read (BlockNote stays the server's model).
+- **A converted page is written in its own shape** (Q1, R3). Writers make
+  blocks as before and the converter turns them into the new shape; blocks a
+  write does not touch are kept byte for byte, so Turn into's kept fields
+  survive an agent's edit. Turned down: always writing BlockNote's shape and
+  converting in the editor (a page would flip between shapes), and a second
+  Markdown-to-Plate writer in Go (two paths that drift).
+- **One run converts the whole instance, with a report** (Q2, R4): a command
+  on a stopped instance, a transaction per page, the live document reset and
+  the generation moved, `block_format = plate` set; run again it converts
+  only what is left. The current frontend refuses a converted instance and
+  the new one an unconverted one. Revisions are not rewritten; they are read
+  through `readBody`. Turned down: converting each page when it is first
+  opened (mixed shapes, a report of only the opened pages), an upgrade step
+  (it would convert the real instance before the switch, #1214), converting
+  in the browser, and converting at start behind `NIGARI_NEXT=1` (a frontend
+  setting would rewrite data).
+- **Only what was saved is converted** (Q3, R5). The run does not read the
+  old live documents; it lists every page that had one. The new version runs
+  on its own copy and the real data is migrated once at the switch ("Make it
+  easy on yourself"). Turned down: a Yjs reader in Go (turned down
+  2026-12-05) and a browser step in the run (against one binary).
+- **Collaboration keeps nigari's socket** (R6): the provider moves to
+  `web-next/` unchanged and is handed to Plate as a custom provider. Turned
+  down: Plate's ready-made providers (a second server, or peer to peer).
+- **Turn into keeps every field on the element** (R7) and changes only
+  `type`; a field another type reads under another name is mapped in one
+  table the editor and the converter share; a Turn into that would lose
+  content is not offered. Turned down: hidden fields under a separate key
+  (two places for one value).
+- **Outside writes: spec 030's applier ported, not redesigned** (R8).
+- **A minimal page screen** (R9): a list, then a page with title, icon,
+  editor and comments; new `ui/` components follow spec 032, and the
+  structural ones went to the owner as mockups first.
+- **The editor is a lazy chunk** (R10), under its own cap
+  (`nextEditorGzip`), the main chunk under `nextBundleGzip`.
+
+The trial on the owner's data (slice 7, #1396) converted 254 pages and 3,569
+blocks with no difference in their Markdown, after one fix: an empty
+`content` on a database embed had kept 74 embeds whole.
+
+---
+
 ## 2026-12-14 — The new editor's drag, handle and columns: web/'s decisions, made again for Plate (spec 033 T060–T062)
 
 The 2026-12-05 entry said the decisions about BlockNote's dragging, handle
