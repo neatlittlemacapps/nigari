@@ -176,6 +176,10 @@
   --spacing-dialog-title-size: var(--dialog-title-size);
   --color-dialog-backdrop: var(--dialog-backdrop);
   --spacing-side-panel-width: var(--side-panel-width);
+  --spacing-comments-panel-width: var(--comments-panel-width);
+  --spacing-comments-panel-top: var(--comments-panel-top);
+  --spacing-comments-panel-page-gutter: var(--comments-panel-page-gutter);
+  --spacing-comments-panel-sheet-gap: var(--comments-panel-sheet-gap);
   --spacing-center-panel-width: var(--center-panel-width);
   --spacing-button-height-sm: var(--button-height-sm);
   --spacing-button-height-md: var(--button-height-md);

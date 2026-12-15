@@ -24,6 +24,8 @@ import type { Hue } from '../src/ui/hues';
 import { Tabs } from '../src/ui/Tabs';
 import { DataTable } from '../src/ui/DataTable';
 import { ChipPopover } from '../src/ui/ChipPopover';
+import { TextArea } from '../src/ui/TextArea';
+import { SidePanel } from '../src/ui/SidePanel';
 import { Plate, usePlateEditor } from 'platejs/react';
 
 // The component catalogue of web-next/ (spec 032, R6). Every component in
@@ -136,6 +138,9 @@ function Catalog() {
   const [menu, setMenu] = useState<'' | 'beside' | 'sheet'>('');
   const [symbol, setSymbol] = useState('lucide:TriangleAlert:yellow');
   const [tint, setTint] = useState<Hue | undefined>('yellow');
+  const [note, setNote] = useState('A second line\nmakes the box grow.');
+  const [panel, setPanel] = useState(true);
+  const [sheet, setSheet] = useState(false);
   return (
     <div className="mx-auto flex max-w-dialog-width-lg flex-col px-400 py-600">
       <h1 className="text-xl font-button text-text-default">nigari components (next)</h1>
@@ -248,6 +253,38 @@ function Catalog() {
               Clear the filter
             </Button>
           </ChipPopover>
+        </Row>
+      </Section>
+
+      <Section id="text-area" title="TextArea">
+        <Row label="empty, with text">
+          <TextArea label="Comment" placeholder="Write a comment…" value="" onChange={() => setLast('text area typed')} />
+          <TextArea label="Comment with text" value={note} onChange={(e) => setNote(e.target.value)} />
+        </Row>
+      </Section>
+
+      <Section id="side-panel" title="SidePanel">
+        <Row label="beside the page (held in this box), and as a phone's sheet">
+          {/* contain-layout makes this box the panel's frame: it is fixed to
+              the window in the app. */}
+          <div className="relative h-popover-list-height w-full contain-layout overflow-hidden border-(length:--border-width-hairline) border-border-default">
+            <SidePanel
+              open={panel}
+              sheet={false}
+              title="Comments"
+              count="3"
+              closeLabel="Close comments"
+              onClose={() => setPanel(false)}
+              bar={<Checkbox checked={false} onCheckedChange={() => setLast('show resolved')} label="Show 1 resolved" />}
+              foot={<TextArea label="Comment on the page" placeholder="Comment on the page…" value="" onChange={() => setLast('panel box typed')} />}
+            >
+              <p className="px-100 text-sm text-text-muted">The body scrolls; the foot stays.</p>
+            </SidePanel>
+          </div>
+          <Button onClick={() => setSheet(true)}>Open as a sheet</Button>
+          <SidePanel open={sheet} sheet title="Comments" count="3" closeLabel="Close comments" onClose={() => setSheet(false)}>
+            <p className="px-100 text-sm text-text-muted">A phone's form, over the page.</p>
+          </SidePanel>
         </Row>
       </Section>
 

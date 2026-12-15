@@ -83,6 +83,40 @@
       "$description": "Above sticky headers (layer.sticky 50) so the view's headers pass under it; below dialogs (dialog.layer 100) and menus (layer.dropdown 200), because both open from inside the peek and must draw over it."
     }
   },
+  "comments-panel": {
+    "width": {
+      "$type": "dimension",
+      "$value": {
+        "value": 360,
+        "unit": "px"
+      },
+      "$description": "The comments panel beside a page in web-next (spec 033 slice 6, mockup C1): room for a comment's avatar, name and a line of text; the page makes room for it."
+    },
+    "top": {
+      "$type": "dimension",
+      "$value": {
+        "value": 48,
+        "unit": "px"
+      },
+      "$description": "Where the comments panel starts: under web-next's page header, which is this tall (spec 033 slice 6). The header takes its height from this token, so the two cannot drift apart."
+    },
+    "page-gutter": {
+      "$type": "dimension",
+      "$value": {
+        "value": 56,
+        "unit": "px"
+      },
+      "$description": "With the comments panel open, or on a phone with comments on blocks, the page keeps this much room at its sides for a block's handle (left) and its comment mark (right): the window's margin no longer holds them (spec 033 slice 6)."
+    },
+    "sheet-gap": {
+      "$type": "dimension",
+      "$value": {
+        "value": 96,
+        "unit": "px"
+      },
+      "$description": "On a phone the comments panel is a sheet from the bottom (mockup C1); this much of the page stays visible above it, so it reads as over the page, not a new screen."
+    }
+  },
   "center-panel": {
     "width": {
       "$type": "dimension",

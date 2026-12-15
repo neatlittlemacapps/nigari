@@ -157,9 +157,9 @@ instance is not touched until #1214.
 
 ## Phase 9: Comments (slice 6, US1)
 
-- [ ] T070 [US1] [ui] `web-next/src/pages/Comments.tsx`: the page's comments by block from the existing routes (list, add, reply, resolve, edit, delete, reactions as `web/` offers), opened from the block menu's Comment (T059); a mark on blocks that have comments.
-- [ ] T071 [P] [US1] [i18n] Strings of T070 in de, es, nl.
-- [ ] T072 [US1] [test] `web/tests/next-editor-comments.mjs`: comment on a block, reply, resolve; after Turn into the comment stays on the block; `ux-ui-audit`; slice 6's pull request.
+- [X] T070 [US1] [ui] `web-next/src/pages/Comments.tsx`: the page's comments by block from the existing routes (list, add, reply, resolve, edit, delete, reactions as `web/` offers), opened from the block menu's Comment (T059); a mark on blocks that have comments. No reply: `web/` and the server have none (mockup C5).
+- [X] T071 [P] [US1] [i18n] Strings of T070 in de, es, nl.
+- [X] T072 [US1] [test] `web/tests/next-editor-comments.mjs`: comment on a block, reply, resolve; after Turn into the comment stays on the block; `ux-ui-audit`; slice 6's pull request. Filed while testing: #1391 (next-frontend.mjs fails on main).
 
 ## Phase 10: The trial on real data (slice 7, US5)
 

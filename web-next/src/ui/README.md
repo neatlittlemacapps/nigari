@@ -142,6 +142,25 @@ The shell's page: one centred column with the page's one heading and its
 content, spaced from the tokens, so a screen needs no layout classes yet.
 Later screens bring their own layouts (#1211).
 
+## TextArea
+
+A box for a few lines of text: a comment. It grows with what is written, from
+two lines up to a popover list's height, then scrolls, and has Field's look
+(the edge in the accent when focused). `label` is read out, not shown: the box
+sits under what it is about. Not `Field`, which is one line with a visible
+label.
+
+## SidePanel
+
+A panel beside the page: the comments. On a wide screen it stands at the
+right under the page header (`comments-panel.top`), `comments-panel.width`
+wide, and the page makes room for it; it takes no focus and closes by its
+button. With `sheet` it is a phone's sheet from the bottom, from Base UI's
+dialog: focus goes in, Escape or a press on the page closes it. A head with
+`title`, a muted `count` and the close button; an optional `bar` (a filter);
+the body, which scrolls; an optional `foot` that stays (the box for a new
+comment).
+
 ## Checkbox
 
 A box to tick, from Base UI's checkbox: Space toggles it, `data-checked`

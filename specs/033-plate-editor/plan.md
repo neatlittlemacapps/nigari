@@ -45,7 +45,17 @@ the current version" rule):
    dragging) as proposed.
 5. **Outside writes** (R8): the applier ported; spec 030's browser tests on
    the new editor.
-6. **Comments** on blocks, in the new screen.
+6. **Comments** on blocks, in the new screen. Mockup first: approved by the
+   owner on 2026-12-15 ("Ok"), the private Design canvas "Comments mockup
+   (spec 033 slice 6)", with C1 (a panel at the right that the page makes
+   room for; a sheet on a phone; the top bar's Comments button with the open
+   count), C2 (the page's own comments first, then one group per block in
+   page order headed by its first line, then "On a removed block"), C3 (a
+   mark with the open count beside a block; resolved ones behind "Show n
+   resolved"), C4 (Comment in the block menu opens the block's group with
+   its box focused; block and group share the accent tint) and C5 (resolve,
+   edit, delete, six reactions and earlier versions as `web/` has them; no
+   replies, which neither `web/` nor the server has) as proposed.
 7. **The trial on real data** (FR-008): the owner's copy converted, the
    report in the pull request, losses fixed or filed as bugs under #1215.
 

@@ -1,19 +1,26 @@
-import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { api, type Me, type Page } from '../api';
-import { t } from '../i18n';
+import { plural, t } from '../i18n';
 import { follow, useTouch } from '../router';
 import { readBody } from '../editor/body';
 import type { Peer, SaveState } from '../editor/Editor';
 import { Alert } from '../ui/Alert';
 import { AvatarStack } from '../ui/Avatar';
+import { Button } from '../ui/Button';
 import * as I from '../editor/icons';
+import type { CommentMarks } from '../editor/commentsContext';
+import type { OutlineEntry } from '../comments/outline';
+import { openCounts, useComments } from '../comments/useComments';
 
 // A page (spec 033, T036; mockup frames 2–5, owner's C1): a top bar with the
 // way back to the list, the page's title, whether it is saved and who else is
-// here, then the editor. Comments come in slice 6.
+// here, then the editor. Comments (slice 6, C1): the top bar's Comments
+// button opens a panel beside the page, a sheet on a phone (Comments.tsx).
 //
 // The editor is its own chunk (T040): the page list never loads it.
 const Editor = lazy(() => import('../editor/Editor'));
+// The comments panel too, once it is first opened.
+const CommentsPanel = lazy(() => import('./Comments'));
 
 type User = NonNullable<Me['user']>;
 
@@ -27,6 +34,38 @@ export function PageScreen({ id, me }: { id: string; me: User }) {
   const [save, setSave] = useState<SaveState>('saved');
   const [saveError, setSaveError] = useState('');
   const touch = useTouch();
+  const comments = useComments(id);
+  const [panel, setPanel] = useState(false);
+  // Kept once opened, so the sheet can play its closing and the chunk is
+  // not asked for again.
+  const [panelLoaded, setPanelLoaded] = useState(false);
+  useEffect(() => {
+    if (panel) setPanelLoaded(true);
+  }, [panel]);
+  // The group the panel's box is on: a block's id, '' for the page, null for
+  // none (opened to read).
+  const [focus, setFocus] = useState<string | null>(null);
+  const [blocks, setBlocks] = useState<OutlineEntry[]>([]);
+  // The editor reports its blocks on every change; the panel re-renders only
+  // when their order or first lines changed, not on every keystroke elsewhere.
+  const onOutline = useCallback(
+    (next: OutlineEntry[]) =>
+      setBlocks((prev) => (prev.length === next.length && prev.every((b, i) => b.id === next[i].id && b.text === next[i].text) ? prev : next)),
+    [],
+  );
+  const counts = useMemo(() => openCounts(comments.list), [comments.list]);
+  const marks = useMemo<CommentMarks>(
+    () => ({
+      counts,
+      focus: panel ? focus : null,
+      open: (blockId) => {
+        setFocus(blockId);
+        setPanel(true);
+      },
+    }),
+    [counts, panel, focus],
+  );
+  const openCount = comments.list.filter((c) => !c.resolvedAt).length;
 
   useEffect(() => {
     let alive = true;
@@ -59,7 +98,7 @@ export function PageScreen({ id, me }: { id: string; me: User }) {
   return (
     <>
       <header className="sticky top-0 z-(--layer-sticky) border-b-(length:--border-width-hairline) border-border-default bg-surface-default">
-        <div className="mx-auto flex max-w-page-width items-center gap-200 px-300 py-150">
+        <div className="mx-auto flex h-comments-panel-top max-w-page-width items-center gap-200 px-300">
           <a
             href="/"
             onClick={follow}
@@ -79,9 +118,33 @@ export function PageScreen({ id, me }: { id: string; me: User }) {
             label={t('On this page: {names}', { names: people.map((p) => p.name).join(', ') })}
             people={people}
           />
+          {page && shape !== 'blocknote' && (
+            <Button
+              emphasis="low"
+              size="sm"
+              pressed={panel}
+              // The comment function's icon (menuIcons.tsx), named directly: the
+              // table would bring every menu icon into the first load.
+              icon={<I.CommentIcon />}
+              aria-label={openCount > 0 ? plural(openCount, 'Comments, {n} open', 'Comments, {n} open') : t('Comments')}
+              onClick={() => {
+                if (panel) setPanel(false);
+                else {
+                  // From the top bar, the page's own box (web/'s rule).
+                  setFocus(canEdit ? '' : null);
+                  setPanel(true);
+                }
+              }}
+            >
+              {openCount > 0 ? `${t('Comments')} ${openCount}` : t('Comments')}
+            </Button>
+          )}
         </div>
       </header>
-      <main className="mx-auto flex max-w-page-width flex-col gap-300 px-400 py-400">
+      {/* The panel takes its width from the page on a desktop (C1), and a
+          block's mark stands right of the block, in the page's gutter (C3). */}
+      <div data-panel={(panel && !touch) || undefined} className="data-panel:pr-comments-panel-width">
+      <main className="mx-auto flex max-w-page-width flex-col gap-300 px-comments-panel-page-gutter py-400">
         {error && <Alert>{error}</Alert>}
         {saveError && <Alert>{saveError}</Alert>}
         {shape === 'blocknote' && (
@@ -101,6 +164,8 @@ export function PageScreen({ id, me }: { id: string; me: User }) {
               onReset={onReset}
               onPeers={setPeers}
               onSaveState={setSave}
+              comments={marks}
+              onOutline={onOutline}
               onError={(message) => {
                 // The server refused the body's shape: an instance not
                 // converted, on a page that was empty, so no refusal showed
@@ -114,6 +179,24 @@ export function PageScreen({ id, me }: { id: string; me: User }) {
           </Suspense>
         )}
       </main>
+      </div>
+      {page && shape !== 'blocknote' && panelLoaded && (
+        <Suspense fallback={null}>
+        <CommentsPanel
+          pageId={page.id}
+          me={{ id: me.id, name: me.name || me.email, avatar: me.avatar }}
+          list={comments.list}
+          reload={comments.reload}
+          blocks={blocks}
+          canWrite={canEdit}
+          open={panel}
+          sheet={touch}
+          focus={focus}
+          onFocus={setFocus}
+          onClose={() => setPanel(false)}
+        />
+        </Suspense>
+      )}
     </>
   );
 }

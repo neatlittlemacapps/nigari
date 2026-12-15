@@ -243,3 +243,26 @@ export const DeleteIcon = () => (
     <path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" />
   </Icon>
 );
+
+// A comment's commands (spec 033 slice 6, T070); delete is the block menu's.
+export const ReactIcon = () => (
+  <Icon>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M8 14s1.5 2 4 2 4-2 4-2M9 9h.01M15 9h.01" />
+  </Icon>
+);
+export const ResolveIcon = () => (
+  <Icon>
+    <path d="M5 12l5 5L20 7" />
+  </Icon>
+);
+export const ReopenIcon = () => (
+  <Icon>
+    <path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5" />
+  </Icon>
+);
+export const EditIcon = () => (
+  <Icon>
+    <path d="M4 20h4L19 9l-4-4L4 16v4zM13 7l4 4" />
+  </Icon>
+);

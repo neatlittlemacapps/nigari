@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useRef, useState, type DragEvent, type ReactNode } from 'react';
 import { createPlatePlugin, useEditorSelector, type RenderNodeWrapper } from 'platejs/react';
 import type { TElement } from 'platejs';
-import { t } from '../i18n';
+import { plural, t } from '../i18n';
 import { Button } from '../ui/Button';
 import { MenuIcon } from './menuIcons';
 import { handlePath } from './blockOps';
@@ -9,6 +9,7 @@ import { selectedBlocks } from './selection';
 import { DropLine } from '../ui/DropLine';
 import { blockDragOver, blockDrop, endBlockDrag } from './blockDragging';
 import { useDragged, useDropEdge } from './dragStore';
+import { CommentsContext } from './commentsContext';
 
 // The handle beside a block (spec 033, T060; mockup C1): + and a grip in the
 // margin, on the block under the pointer and on the block with the caret.
@@ -79,11 +80,44 @@ function WithHandle({ id, later, layout, children }: { id: string; later: boolea
     if (later) grace.current = window.setTimeout(() => setHover(false), GRACE_MS);
     else setHover(false);
   };
-  if (!actions?.shown) return <>{children}</>;
+  // Comments on the block (slice 6, mockup C3): a mark with the open count
+  // to the right of it, for readers too, and the block tinted while the
+  // panel's box is on it (C4). Readers and phones get a wrapper for it only
+  // while there is a mark or a tint: a block in a wrapper takes the page's
+  // selection into Slate a little later, and next-editor-phone-bar.mjs,
+  // which presses Bold the moment after Shift+Home, then failed on every
+  // block.
+  const comments = useContext(CommentsContext);
+  const count = comments?.counts.get(id) ?? 0;
+  const focused = comments?.focus === id;
+  const mark = count > 0 && comments && (
+    <div contentEditable={false} className="absolute top-0 left-full ml-100 select-none">
+      <Button
+        emphasis="low"
+        size="xs"
+        pressed={focused}
+        icon={<MenuIcon fn="comment" />}
+        aria-label={plural(count, '{n} comment', '{n} comments')}
+        onClick={() => comments.open(id)}
+      >
+        {count}
+      </Button>
+    </div>
+  );
+  if (!actions?.shown) {
+    if (!mark && !focused) return <>{children}</>;
+    return (
+      <div data-comment-block={id} data-selected={focused || undefined} className="relative rounded-md data-selected:bg-accent-soft">
+        {children}
+        {mark}
+      </div>
+    );
+  }
   return (
     <div
       ref={box}
-      data-selected={selected || actions.menuFor.includes(id) || undefined}
+      data-comment-block={id}
+      data-selected={selected || focused || actions.menuFor.includes(id) || undefined}
       data-dragged={dragged || undefined}
       className="relative rounded-md data-dragged:opacity-(--editor-dragged-opacity) data-selected:bg-accent-soft"
       onMouseEnter={enter}
@@ -120,6 +154,7 @@ function WithHandle({ id, later, layout, children }: { id: string; later: boolea
         </div>
       )}
       {children}
+      {mark}
       {drop && <DropLine edge={drop} />}
     </div>
   );

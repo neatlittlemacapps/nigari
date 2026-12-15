@@ -1,4 +1,4 @@
-import { Fragment, useRef, type ReactNode } from 'react';
+import { Fragment, useContext, useRef, type ReactNode } from 'react';
 import { useEditorRef } from 'platejs/react';
 import type { TElement } from 'platejs';
 import { plural, t } from '../i18n';
@@ -8,11 +8,13 @@ import { MenuIcon } from './menuIcons';
 import { blockName, textEntry } from './blocks';
 import { blockLink, blocksById, canMove, deleteBlocks, duplicateBlocks, moveBlocks, turnBlocks, turnChoices } from './blockOps';
 import { isKind, TEXT_KINDS } from './turnInto';
+import { IS_MAC } from '../platform';
+import { CommentsContext } from './commentsContext';
 
 // The block menu (spec 033, T060; mockup C2, C3): drawn from the list in
 // actions/block.ts for the blocks it was opened on, one or several. An
 // action that cannot run now is left out at that moment (Move up on the
-// first block, Turn into on an image, Comment until slice 6 brings the
+// first block, Turn into on an image, Comment where the page screen shows no
 // comments): that is availability, not the list's decision.
 
 export type BlockMenuTarget = {
@@ -20,8 +22,6 @@ export type BlockMenuTarget = {
   /** The handle it was opened from, or the block itself for ⌘/. */
   anchor: () => DOMRect | null;
 };
-
-export const IS_MAC = typeof navigator !== 'undefined' && /Mac|iP(hone|ad|od)/.test(navigator.platform);
 
 /** A chord as the person's keyboard writes it: ⌘⇧↑ on a Mac, Ctrl+Shift+↑
  *  elsewhere. */
@@ -47,6 +47,7 @@ export function chordLabel(keys: string, mac = IS_MAC): string {
 
 export function BlockMenu({ target, sheet, onClose, onClosed }: { target: BlockMenuTarget | null; sheet: boolean; onClose: (by: 'escape' | 'outside' | 'other') => void; onClosed: () => void }) {
   const editor = useEditorRef();
+  const comments = useContext(CommentsContext);
   // While it closes it still shows what it was opened on, not "0 blocks".
   const last = useRef<BlockMenuTarget | null>(null);
   if (target) last.current = target;
@@ -110,8 +111,19 @@ export function BlockMenu({ target, sheet, onClose, onClosed }: { target: BlockM
           />
         );
       case 'comment':
-        // The page's comments arrive with slice 6 (T070).
-        return null;
+        // Opens the panel at the block, its box focused (slice 6, C4). The
+        // menu closes without giving the caret back: focus is the box's.
+        if (!comments) return null;
+        return (
+          <MenuItem
+            icon={<MenuIcon fn="comment" />}
+            label={t('Comment')}
+            onClick={() => {
+              comments.open(ids[0]);
+              onClose('outside');
+            }}
+          />
+        );
       case 'moveUp':
       case 'moveDown': {
         const dir = a.id === 'moveUp' ? -1 : 1;

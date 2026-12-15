@@ -165,7 +165,9 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       ref={ref}
       type={type}
       {...rest}
-      aria-label={iconOnly ? label : undefined}
+      // With a visible label, a caller's aria-label still names it when the
+      // label alone says too little: a comment mark's "2" is "2 comments".
+      aria-label={iconOnly ? label : rest['aria-label']}
       title={iconOnly ? label : undefined}
       aria-pressed={pressed}
       onMouseDown={(e) => {
