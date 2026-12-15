@@ -595,3 +595,35 @@ func TestAnEditReachesTheOpenEditorInTheInstancesShape(t *testing.T) {
 		t.Fatalf("after does not carry the edit, or lost the untouched block's id: %s", a)
 	}
 }
+
+// #1373: an editor's last save, sent as it leaves the page, is refused while
+// an outside write is on its way and held on the room. The write then
+// arrives and the editor goes; nobody is left to save the live document, so
+// the stored body lacks what it typed. The room closing keeps the held save
+// as a copy, the way a reset does.
+func TestACatchingUpAutosaveIsKeptWhenTheLastEditorLeaves(t *testing.T) {
+	s, tab, c := liveEditor(t)
+	gen0, _, _ := gensOf(s, tab.page)
+	outsideRewrite(t, s, tab.page, "agent fix")
+	nextText(t, c, "outside")
+	if code, reason := tab.patch("?materialize=1&gen="+strconv.FormatInt(gen0, 10), "typed as it left"); reason != "doc_catching_up" {
+		t.Fatalf("HTTP %d %q, want doc_catching_up", code, reason)
+	}
+	tab.typeInto(s, c)
+	say(t, c, `{"applied":`+strconv.FormatInt(gen0+1, 10)+`}`)
+	if note, closed := nextText(t, c, "gen"); note == nil {
+		t.Fatalf("no {\"gen\"} after the answer (closed %d)", closed)
+	}
+	c.Close(websocket.StatusNormalClosure, "")
+	kept := 0
+	for i := 0; i < 100 && kept == 0; i++ {
+		time.Sleep(20 * time.Millisecond)
+		s.db.QueryRow(`SELECT COUNT(*) FROM page_revisions WHERE page_id = ? AND content LIKE '%typed as it left%'`, tab.page).Scan(&kept)
+	}
+	if kept != 1 {
+		t.Fatalf("%d copies of the held autosave in the history after the last editor left, want 1", kept)
+	}
+	if yjsRowCount(s, tab.page) == 0 {
+		t.Fatal("the live document was thrown away; leaving is not a reset")
+	}
+}
