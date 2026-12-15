@@ -192,7 +192,7 @@ try {
   await eventually(async () => (await panel().getByText('Check this').count()) === 0);
   await eventually(async () => (await blockOf(page, 'Second line').getByRole('button', { name: /comment/ }).count()) === 0);
   await page.getByRole('button', { name: 'Comments', exact: true }).waitFor();
-  await panel().getByRole('checkbox', { name: 'Show 1 resolved' }).click();
+  await panel().getByRole('button', { name: 'Show 1 resolved' }).click();
   await panel().getByText('Check this').waitFor();
   await panel().getByRole('button', { name: 'Reopen' }).click();
   await eventually(async () => JSON.stringify(await stored()) === JSON.stringify(['two:Check this']));

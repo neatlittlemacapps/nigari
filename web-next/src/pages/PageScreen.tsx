@@ -130,13 +130,17 @@ export function PageScreen({ id, me }: { id: string; me: User }) {
               onClick={() => {
                 if (panel) setPanel(false);
                 else {
-                  // From the top bar, the page's own box (web/'s rule).
-                  setFocus(canEdit ? '' : null);
+                  // From the top bar, the page's own box (web/'s rule); on a
+                  // phone not focused, which would raise the keyboard over
+                  // the comments the sheet was opened to read (audit).
+                  setFocus(canEdit && !touch ? '' : null);
                   setPanel(true);
                 }
               }}
             >
-              {openCount > 0 ? `${t('Comments')} ${openCount}` : t('Comments')}
+              {/* The count alone on a phone: the word took the title's room
+                  ("Launch p…" at 390 px, audit). */}
+              {touch ? (openCount > 0 ? String(openCount) : null) : openCount > 0 ? `${t('Comments')} ${openCount}` : t('Comments')}
             </Button>
           )}
         </div>
@@ -144,7 +148,7 @@ export function PageScreen({ id, me }: { id: string; me: User }) {
       {/* The panel takes its width from the page on a desktop (C1), and a
           block's mark stands right of the block, in the page's gutter (C3). */}
       <div data-panel={(panel && !touch) || undefined} className="data-panel:pr-comments-panel-width">
-      <main className="mx-auto flex max-w-page-width flex-col gap-300 px-comments-panel-page-gutter py-400">
+      <main data-touch={touch || undefined} className="mx-auto flex max-w-page-width flex-col gap-300 px-comments-panel-page-gutter py-400 data-touch:pl-400">
         {error && <Alert>{error}</Alert>}
         {saveError && <Alert>{saveError}</Alert>}
         {shape === 'blocknote' && (

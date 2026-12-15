@@ -5,7 +5,6 @@ import { plural, t } from '../i18n';
 import { formatRelative } from '../format';
 import { Avatar, toneFor } from '../ui/Avatar';
 import { Button } from '../ui/Button';
-import { Checkbox } from '../ui/Checkbox';
 import { Menu, MenuItem } from '../ui/Menu';
 import { SidePanel } from '../ui/SidePanel';
 import { TextArea } from '../ui/TextArea';
@@ -91,7 +90,11 @@ export default function CommentsPanel({
       onClose={onClose}
       bar={
         resolved > 0 ? (
-          <Checkbox checked={showResolved} onCheckedChange={setShowResolved} label={plural(resolved, 'Show {n} resolved', 'Show {n} resolved')} />
+          // A toggle that says what it does: the Checkbox has no visible
+          // label, and a bare box above the list read as nothing (audit).
+          <Button emphasis="low" size="xs" pressed={showResolved} onClick={() => setShowResolved((v) => !v)}>
+            {plural(resolved, 'Show {n} resolved', 'Show {n} resolved')}
+          </Button>
         ) : undefined
       }
       foot={
@@ -131,6 +134,8 @@ export default function CommentsPanel({
                 <Button
                   emphasis="low"
                   size="xs"
+                  // The whole first line, where the head cuts it (audit).
+                  title={g.text || undefined}
                   onClick={() => {
                     document.querySelector(`[data-comment-block="${CSS.escape(g.blockId)}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
                     onFocus(g.blockId);
