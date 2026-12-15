@@ -7,7 +7,7 @@ import * as I from './icons';
 // check-editor.mjs draws every icon in icons.tsx and fails when two draw the
 // same, and when a block action (actions/block.ts) has no icon here.
 //
-// Only the block menu's functions are here so far (spec 033, T059); the slash
+// The block menu's functions (spec 033, T059) and a comment's (slice 6); the slash
 // menu still names its icons per block in blocks.tsx, each drawn once.
 
 export const MENU_ICONS = {
@@ -20,6 +20,10 @@ export const MENU_ICONS = {
   moveUp: I.MoveUpIcon,
   moveDown: I.MoveDownIcon,
   delete: I.DeleteIcon,
+  react: I.ReactIcon,
+  resolve: I.ResolveIcon,
+  reopen: I.ReopenIcon,
+  edit: I.EditIcon,
 } as const satisfies Record<string, () => ReactElement>;
 
 export type MenuFunction = keyof typeof MENU_ICONS;

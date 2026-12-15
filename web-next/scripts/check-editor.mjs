@@ -344,6 +344,23 @@ export { deleteBlocks, duplicateBlocks } from ${JSON.stringify(join(root, 'src/e
   pg = page();
   dropBlocks(pg, ['g'], { kind: 'after', id: 'z', head: false });
   check('a whole layout moves as one', shape(pg), 'a b z [l|r r2]');
+
+  // The comments panel's order (slice 6, C2): the page's own first, then
+  // block by block in page order, columns included, then removed blocks.
+  const { outline, groupComments } = await load('src/comments/outline.ts');
+  const cpara = (id, text) => ({ id, type: 'p', children: [{ text }] });
+  const doc = [
+    cpara('a', ' First line '),
+    { id: 'g', type: 'column_group', children: [{ id: 'c1', type: 'column', children: [cpara('l', 'Left')] }, { id: 'c2', type: 'column', children: [cpara('r', 'Right'), cpara('r2', '')] }] },
+    cpara('z', 'Last'),
+  ];
+  const order = outline(doc);
+  check('the outline lists the blocks a handle stands for, columns opened, text trimmed', order.map((b) => `${b.id}:${b.text}`), ['a:First line', 'l:Left', 'r:Right', 'r2:', 'z:Last']);
+  const cm = (id, blockId) => ({ id, blockId });
+  const groups = groupComments([cm(1, 'z'), cm(2, ''), cm(3, 'gone'), cm(4, 'l'), cm(5, 'z')], order);
+  check('comments group page first, then by block in page order, then removed blocks', groups.map((g) => `${g.blockId}=${g.comments.map((c) => c.id).join(',')}`), ['=2', 'l=4', 'z=1,5', '?=3']);
+  check('the block about to be commented on gets a group of its own', groupComments([cm(1, 'z')], order, ['r']).map((g) => g.blockId), ['r', 'z']);
+  check('no comments, no groups', groupComments([], order), []);
 } finally {
   rmSync(tmp, { recursive: true, force: true });
 }
@@ -354,4 +371,4 @@ if (failed.length) {
   console.error(`check-editor: ${failed.length} of ${out.length} failed`);
   process.exit(1);
 }
-console.log(`  check-editor: ${out.length} cases (stored body, slash menu, link addresses, block actions)`);
+console.log(`  check-editor: ${out.length} cases (stored body, slash menu, link addresses, block actions, comment order)`);

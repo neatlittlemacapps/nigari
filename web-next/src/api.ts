@@ -3,7 +3,8 @@ import type { ViewDef } from '../../web/src/types';
 
 // The existing routes the new frontend uses: the shell's three (spec 031,
 // FR-005), and since spec 033 the page list, a page, its workspaces, the
-// editor's autosave and a database embed's config and rows. No route is added for it.
+// editor's autosave and a database embed's config and rows, and since slice 6
+// a page's comments (spec 017's routes). No route is added for it.
 
 export type Me = {
   setupRequired: boolean;
@@ -51,6 +52,22 @@ export type CollectionConfig = { schema: PropDef[]; views: ViewDef[] };
 export type Row = { id: string; title: string; icon: string; props: Record<string, unknown> };
 export type RowFilter = { property: string; op?: string; value: string; values?: string[]; value2?: string };
 
+/** A comment as GET /api/pages/{id}/comments gives it (server/comments.go,
+ *  commentJSON). blockId is empty for a comment on the whole page. */
+export type Comment = {
+  id: string;
+  blockId: string;
+  authorId: string;
+  authorName: string;
+  authorAvatar?: string;
+  body: string;
+  createdAt: string;
+  resolvedAt: string | null;
+  editedAt: string | null;
+  reactions: { reaction: string; count: number; users: { id: string; name: string }[]; mine: boolean }[];
+};
+export type CommentVersion = { body: string; replacedAt: string };
+
 export type Workspace = { id: string; name: string; role: 'admin' | 'member' | 'viewer' };
 
 /** The query an editor's autosave carries, as web/src/api.ts writes it: the
@@ -63,7 +80,7 @@ export function materializeQuery(gen: number | null, replaced: boolean): string 
   return `?materialize=1&gen=${gen}${replaced ? '&replaced=1' : ''}`;
 }
 
-async function send<T>(method: string, url: string, body?: unknown, keepalive = false): Promise<T> {
+export async function send<T>(method: string, url: string, body?: unknown, keepalive = false): Promise<T> {
   const res = await fetch(url, {
     method,
     keepalive,
@@ -108,6 +125,7 @@ export const api = {
     if (sort) p.set('sort', `${sort.property}:${sort.dir}`);
     return send<{ rows: Row[]; total: number }>('GET', `/api/collections/${encodeURIComponent(id)}/rows?${p}`);
   },
+  comments: (pageId: string) => send<Comment[]>('GET', `/api/pages/${encodeURIComponent(pageId)}/comments`),
   /** The editor's autosave. keepalive for the one sent as the page closes,
    *  which a normal request would lose. */
   saveBody: (id: string, content: unknown, gen: number | null, replaced: boolean, keepalive = false) =>

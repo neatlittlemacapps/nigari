@@ -23,8 +23,11 @@ import { useOutsideWrites } from './outside';
 import { BlockHandlePlugin, HandleContext, type HandleActions } from './BlockHandle';
 import { selectedBlocks } from './selection';
 import { startBlockDrag } from './blockDragging';
-import { BlockMenu, IS_MAC, type BlockMenuTarget } from './BlockMenu';
+import { BlockMenu, type BlockMenuTarget } from './BlockMenu';
+import { IS_MAC } from '../platform';
 import { duplicateBlocks, handlePath, moveBlocks } from './blockOps';
+import { CommentsContext, type CommentMarks } from './commentsContext';
+import { outline, type OutlineEntry } from '../comments/outline';
 
 // The new editor (spec 033, T034–T038): Plate on the live document nigari's
 // own socket carries, with the slash menu, the text toolbar, other people's
@@ -53,6 +56,11 @@ export type EditorProps = {
   onSaveState: (state: SaveState) => void;
   /** A save refused for a reason the person should read. */
   onError: (message: string) => void;
+  /** The page's comments as its blocks show them (slice 6). */
+  comments: CommentMarks;
+  /** The blocks a comment can hang on, in page order, after every change:
+   *  the comments panel groups by them (comments/outline.ts). */
+  onOutline: (blocks: OutlineEntry[]) => void;
 };
 
 export default function Editor(props: EditorProps) {
@@ -129,7 +137,7 @@ type LiveProps = EditorProps & {
   hadContent: boolean;
 };
 
-function Live({ provider, seedBlocks, storedBlocks, hadContent, me, canEdit, phone, onSaveState, onError, page }: LiveProps) {
+function Live({ provider, seedBlocks, storedBlocks, hadContent, me, canEdit, phone, onSaveState, onError, page, comments, onOutline }: LiveProps) {
   const editor = useMemo(() => {
     const e = createPlateEditor({
       plugins: [...editorPlugins, BlockHandlePlugin, yjsPlugin(provider, me)],
@@ -163,6 +171,7 @@ function Live({ provider, seedBlocks, storedBlocks, hadContent, me, canEdit, pho
     // ids back before anyone edits it (repairIds.ts). A reader's change
     // would not be accepted, so only an editor that may write repairs.
     if (canEdit) repairIds(editor, storedBlocks);
+    onOutline(outline(editor.children));
     setConnected(true);
     return () => {
       setConnected(false);
@@ -178,9 +187,18 @@ function Live({ provider, seedBlocks, storedBlocks, hadContent, me, canEdit, pho
   return (
     // Every change to the value, the person's or a remote one, as web/ does:
     // either way the stored copy is behind.
-    <Plate editor={editor} readOnly={!canEdit} onValueChange={canEdit ? persist : undefined}>
+    <Plate
+      editor={editor}
+      readOnly={!canEdit}
+      onValueChange={({ value }) => {
+        if (canEdit) persist();
+        onOutline(outline(value));
+      }}
+    >
       <PageInfoProvider pageId={page.id}>
-        <Content canEdit={canEdit} phone={phone} />
+        <CommentsContext.Provider value={comments}>
+          <Content canEdit={canEdit} phone={phone} />
+        </CommentsContext.Provider>
       </PageInfoProvider>
     </Plate>
   );
@@ -260,9 +278,15 @@ function Content({ canEdit, phone }: { canEdit: boolean; phone: boolean }) {
     const b = caretBlock();
     return b ? [b.id] : [];
   };
+  // The opening the menu is on: the first close of it decides (below).
+  const openMenu = useRef<BlockMenuTarget | null>(null);
+  const openBlockMenu = (target: BlockMenuTarget) => {
+    openMenu.current = target;
+    setBlockMenu(target);
+  };
   const openCaretMenu = () => {
     const b = caretBlock();
-    if (b) setBlockMenu({ ids: caretBlocks(), anchor: blockRect(b.node) });
+    if (b) openBlockMenu({ ids: caretBlocks(), anchor: blockRect(b.node) });
     return !!b;
   };
   // One object while nothing it holds changes: every block's wrapper reads
@@ -274,7 +298,7 @@ function Content({ canEdit, phone }: { canEdit: boolean; phone: boolean }) {
     // any other block, for that block alone.
     openMenu: (id, anchor) => {
       const several = selectedBlocks(editor);
-      setBlockMenu({ ids: several.includes(id) ? several : [id], anchor });
+      openBlockMenu({ ids: several.includes(id) ? several : [id], anchor });
     },
     // A drag by a selected block's grip moves the whole selection, as its
     // menu acts on it; any other block's moves alone (T062).
@@ -299,7 +323,15 @@ function Content({ canEdit, phone }: { canEdit: boolean; phone: boolean }) {
   // A press or focus outside the menu leaves focus where it went (the title,
   // the sidebar, a comment): the caret is not pulled back into the text.
   const refocus = useRef(true);
+  // The first close of an opening decides: Comment closes the menu as
+  // 'outside' (focus goes to the comment box), and Base UI's own close for
+  // the item press follows in the same event as 'other', which would pull
+  // the caret back over the box (found by next-editor-comments.mjs).
+  // Set when the menu opens (not at render, where a close in the same tick
+  // as the open would find it empty and be dropped: code review).
   const closeBlockMenu = (by: 'escape' | 'outside' | 'other') => {
+    if (!openMenu.current) return;
+    openMenu.current = null;
     refocus.current = by !== 'outside';
     // Slate kept the old selection after a press outside: a later click in
     // the text did not replace it (measured: a Backspace after that click

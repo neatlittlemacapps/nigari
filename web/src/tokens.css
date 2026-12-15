@@ -582,6 +582,10 @@
   --dialog-backdrop: rgba(0, 0, 0, 0.35);
   --side-panel-width: 720px;
   --side-panel-layer: 90;
+  --comments-panel-width: 360px;
+  --comments-panel-top: 48px;
+  --comments-panel-page-gutter: 56px;
+  --comments-panel-sheet-gap: 96px;
   --center-panel-width: 900px;
   --center-panel-layer: 90;
   --button-height-sm: 28px;

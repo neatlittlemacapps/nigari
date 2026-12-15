@@ -35,8 +35,7 @@ export const BLOCK_ACTIONS: readonly BlockAction[] = [
   { id: 'turnInto', fn: 'turnInto', group: 'edit', choice: true },
   { id: 'duplicate', fn: 'duplicate', group: 'edit', keys: 'mod+d' },
   { id: 'copyLink', fn: 'copyLink', group: 'share', oneOnly: true },
-  // Opens the page's comments on the block; there until slice 6 brings them,
-  // and left out at that moment by the menu, which has no handler yet.
+  // Opens the page's comments at the block, its box focused (slice 6).
   { id: 'comment', fn: 'comment', group: 'share', oneOnly: true },
   { id: 'moveUp', fn: 'moveUp', group: 'move', keys: 'mod+shift+ArrowUp' },
   { id: 'moveDown', fn: 'moveDown', group: 'move', keys: 'mod+shift+ArrowDown' },
