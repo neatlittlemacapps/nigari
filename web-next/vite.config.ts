@@ -1,4 +1,4 @@
-import { readdirSync, rmSync } from 'node:fs';
+import { existsSync, readdirSync, rmSync } from 'node:fs';
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
@@ -13,6 +13,10 @@ const keepDist = (): Plugin => ({
   name: 'keep-dist',
   apply: 'build',
   buildStart() {
+    // No dist/ at all is nothing to clear: the image build's context leaves
+    // it out (.dockerignore), and reading it there threw, so no image was
+    // published from 2026-12-06 on (#1375). Vite creates it.
+    if (!existsSync(dist)) return;
     for (const name of readdirSync(dist)) {
       if (name !== '.gitkeep') rmSync(new URL(name, dist), { recursive: true, force: true });
     }
