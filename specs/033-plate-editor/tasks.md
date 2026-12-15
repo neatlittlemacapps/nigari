@@ -163,9 +163,9 @@ instance is not touched until #1214.
 
 ## Phase 10: The trial on real data (slice 7, US5)
 
-- [ ] T073 [US5] [test] The owner provides a copy of the real data (the cloud session has none). `backup` of the copy, then `convert-blocks`; the report, with page and block counts and every difference, goes into the pull request (FR-008, SC-002, SC-003).
-- [ ] T074 [US5] [test] Each loss in the report is fixed in the converter, with a corpus case for it (T001), or filed as a bug under #1215 labelled `bug`, added as a sub-issue first (so the board sets P1).
-- [ ] T075 [US5] [test] The test instance started on the converted copy with `NIGARI_NEXT=1`; ten pages the owner picks opened and compared with the current version side by side; slice 7's pull request.
+- [X] T073 [US5] [test] The owner provides a copy of the real data (the cloud session has none). `backup` of the copy, then `convert-blocks`; the report, with page and block counts and every difference, goes into the pull request (FR-008, SC-002, SC-003).
+- [X] T074 [US5] [test] Each loss in the report is fixed in the converter, with a corpus case for it (T001), or filed as a bug under #1215 labelled `bug`, added as a sub-issue first (so the board sets P1).
+- [X] T075 [US5] [test] The test instance started on the converted copy with `NIGARI_NEXT=1`; ten pages the owner picks opened and compared with the current version side by side; slice 7's pull request.
 
 ## Phase 11: Polish
 
