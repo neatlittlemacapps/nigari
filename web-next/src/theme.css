@@ -221,6 +221,7 @@
   --spacing-editor-side-menu-button-width: var(--editor-side-menu-button-width);
   --spacing-editor-side-menu-icon-size: var(--editor-side-menu-icon-size);
   --spacing-editor-drop-line-width: var(--editor-drop-line-width);
+  --spacing-editor-table-cell-min-width: var(--editor-table-cell-min-width);
   --spacing-chart-height-small: var(--chart-height-small);
   --spacing-chart-height-medium: var(--chart-height-medium);
   --spacing-chart-height-large: var(--chart-height-large);
