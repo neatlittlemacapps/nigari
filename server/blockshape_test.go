@@ -68,6 +68,11 @@ func canonBlockNote(v any) any {
 			if _, ok := x["children"]; !ok {
 				x["children"] = []any{}
 			}
+			// An empty content on a block that has none is no content: the
+			// converter drops it (emptyContent), so it reads back absent.
+			if c, ok := x["content"]; ok && bnVoidTypes[str(x["type"])] != "" && emptyContent(c) {
+				delete(x, "content")
+			}
 		}
 		if x["type"] == "text" {
 			if _, ok := x["styles"]; !ok {

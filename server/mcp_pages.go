@@ -417,8 +417,10 @@ func (s *Server) mcpEmbedDatabase(u *user, pageID, databaseID, viewID string) (s
 	embedID := newID()
 	props := map[string]any{"collectionId": databaseID,
 		"local": encodeEmbedLocal(view["id"].(string), []map[string]any{view})}
+	// No "content": the database block has none (web/src/blocks.tsx), and an
+	// empty one made the block converter keep every such embed whole (T074).
 	blockJSON, err := json.Marshal(map[string]any{"id": embedID, "type": "database", "props": props,
-		"content": []any{}, "children": []any{}})
+		"children": []any{}})
 	if err != nil {
 		return "", err
 	}
