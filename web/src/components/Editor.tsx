@@ -15,6 +15,8 @@ import { guardBlockNote } from '../blockNoteGuards';
 import { followInput } from '../inputModality';
 import { noSelectionOnLoad } from '../noSelectionOnLoad';
 import { openBlockMenu } from '../blockMenuKey';
+import { mayStore } from '../storeGuard';
+import { useShownContent } from '../useShownContent';
 import { en as coreEn } from '@blocknote/core/locales';
 import { BlockNoteView } from '@blocknote/mantine';
 import { api, ApiError, materializeQuery } from '../api';
@@ -1678,14 +1680,6 @@ function CollabEditor({ page, user, theme, canEdit, onReset, ...rest }: CollabPr
   );
 }
 
-// A BlockNote document counts as "empty" when it's a single empty paragraph.
-function isEffectivelyEmpty(doc: unknown[]): boolean {
-  if (!Array.isArray(doc) || doc.length === 0) return true;
-  if (doc.length > 1) return false;
-  const b = doc[0] as { type?: string; content?: unknown[] };
-  return b?.type === 'paragraph' && (!b.content || b.content.length === 0);
-}
-
 function BlockContent({
   provider,
   pageId,
@@ -2068,6 +2062,8 @@ function BlockContent({
   // over the real stored content.
   const seededRef = useRef(false);
   const seedFailed = useRef(false);
+  // Whether the editor has shown the page's content (#1384).
+  const { shown, noteShown } = useShownContent(editor, provider.doc);
   useEffect(() => {
     if (seededRef.current || !seed || seed.length === 0) return;
     seededRef.current = true;
@@ -2080,7 +2076,8 @@ function BlockContent({
         console.error('nigari: failed to seed page content', e);
       }
     }
-  }, [editor, provider, seed]);
+    noteShown();
+  }, [editor, provider, seed, noteShown]);
 
   // Persist a materialized copy to pages.content so search, export, backlinks
   // and the Markdown/MCP API see current text. Debounced; skips the CRDT reset.
@@ -2105,8 +2102,9 @@ function BlockContent({
         return;
       }
       const doc = editor.document;
-      // Guard against clobbering stored content with an accidentally-empty doc.
-      if (hadContent && isEffectivelyEmpty(doc)) return;
+      // Never an empty copy the editor did not fill over stored content; a
+      // page a person emptied is stored (storeGuard.ts, #1384).
+      if (!mayStore(doc, hadContent, shown.current)) return;
       dirty.current = false;
       // Named so the server can refuse a copy of a replaced document even when
       // the 4001 never reached this tab (server/docgen.go).
