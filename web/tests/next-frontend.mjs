@@ -122,12 +122,34 @@ try {
   // new frontend, and its worker removes the current one.
   await stop(server);
   server = await start(binary, port, true);
+  // The new worker reloads every page it takes over, once it has removed
+  // itself, and that comes a moment after this reload, not during it: the
+  // browser installs the worker only after checking for it. Acting before
+  // that second load lost the page under the test's next step ("Execution
+  // context was destroyed", #1391), so the test counts the loads and goes on
+  // after the worker's.
+  let loads = 0;
+  const counted = frame => { if (frame === page.mainFrame()) loads++; };
+  page.on('framenavigated', counted);
   await page.reload();
-  const heading = page.getByRole('heading', { name: 'New version', exact: true });
+  await eventually(async () => (await page.evaluate(() => navigator.serviceWorker.getRegistrations().then(r => r.length))) === 0);
+  await eventually(async () => loads >= 2);
+  page.off('framenavigated', counted);
+  await page.waitForLoadState('load');
+  // The reload keeps the address the current frontend was on, the welcome
+  // page, and since spec 033 (e322078) the new frontend opens a page there:
+  // on an instance not converted, its screen says what to run instead of
+  // opening an editor. Back from it, signed in, is the page list. This waited
+  // for "New version", the heading of spec 031's signed-in screen, which only
+  // the sign-in and not-set-up screens carry now: the switch worked, and the
+  // test timed out looking for the old screen (#1391).
+  await page.getByText('This page is stored for the current editor. Stop nigari, run nigari convert-blocks, then start it again to open pages here.').waitFor();
+  await page.getByRole('link', { name: 'Pages' }).click();
+  const heading = page.getByRole('heading', { name: 'Pages', exact: true });
   await heading.waitFor();
   await page.getByText('Signed in as Next Tester').waitFor();
-  await page.getByText(/^Version /).waitFor();
-  await eventually(async () => (await page.evaluate(() => navigator.serviceWorker.getRegistrations().then(r => r.length))) === 0);
+  // One footer line since spec 033 slice 1: "Signed in as … · Version …".
+  await page.getByText(/ · Version \S+/).waitFor();
 
   // Sign out, a wrong password, then signing in again.
   await page.getByRole('button', { name: 'Sign out', exact: true }).click();
