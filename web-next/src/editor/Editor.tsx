@@ -278,9 +278,15 @@ function Content({ canEdit, phone }: { canEdit: boolean; phone: boolean }) {
     const b = caretBlock();
     return b ? [b.id] : [];
   };
+  // The opening the menu is on: the first close of it decides (below).
+  const openMenu = useRef<BlockMenuTarget | null>(null);
+  const openBlockMenu = (target: BlockMenuTarget) => {
+    openMenu.current = target;
+    setBlockMenu(target);
+  };
   const openCaretMenu = () => {
     const b = caretBlock();
-    if (b) setBlockMenu({ ids: caretBlocks(), anchor: blockRect(b.node) });
+    if (b) openBlockMenu({ ids: caretBlocks(), anchor: blockRect(b.node) });
     return !!b;
   };
   // One object while nothing it holds changes: every block's wrapper reads
@@ -292,7 +298,7 @@ function Content({ canEdit, phone }: { canEdit: boolean; phone: boolean }) {
     // any other block, for that block alone.
     openMenu: (id, anchor) => {
       const several = selectedBlocks(editor);
-      setBlockMenu({ ids: several.includes(id) ? several : [id], anchor });
+      openBlockMenu({ ids: several.includes(id) ? several : [id], anchor });
     },
     // A drag by a selected block's grip moves the whole selection, as its
     // menu acts on it; any other block's moves alone (T062).
@@ -321,8 +327,8 @@ function Content({ canEdit, phone }: { canEdit: boolean; phone: boolean }) {
   // 'outside' (focus goes to the comment box), and Base UI's own close for
   // the item press follows in the same event as 'other', which would pull
   // the caret back over the box (found by next-editor-comments.mjs).
-  const openMenu = useRef(blockMenu);
-  openMenu.current = blockMenu;
+  // Set when the menu opens (not at render, where a close in the same tick
+  // as the open would find it empty and be dropped: code review).
   const closeBlockMenu = (by: 'escape' | 'outside' | 'other') => {
     if (!openMenu.current) return;
     openMenu.current = null;

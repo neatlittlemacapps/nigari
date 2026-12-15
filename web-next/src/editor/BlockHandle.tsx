@@ -55,7 +55,7 @@ function caretBlockId(editor: Parameters<Parameters<typeof useEditorSelector>[0]
  *  leaves it: long enough to cross the divider to the handle. */
 const GRACE_MS = 300;
 
-function WithHandle({ id, later, layout, children }: { id: string; later: boolean; layout: boolean; children: ReactNode }) {
+function WithHandle({ id, later, layout, inColumn, children }: { id: string; later: boolean; layout: boolean; inColumn: boolean; children: ReactNode }) {
   const actions = useContext(HandleContext);
   // A boolean per block: only the block the caret leaves and the one it
   // enters draw again.
@@ -91,7 +91,10 @@ function WithHandle({ id, later, layout, children }: { id: string; later: boolea
   const count = comments?.counts.get(id) ?? 0;
   const focused = comments?.focus === id;
   const mark = count > 0 && comments && (
-    <div contentEditable={false} className="absolute top-0 left-full ml-100 select-none">
+    // In a column the mark stands inside the column, in room the block
+    // makes for it: beside the block it covered the next column's text
+    // (code review).
+    <div contentEditable={false} className={inColumn ? 'absolute top-0 right-0 select-none' : 'absolute top-0 left-full ml-100 select-none'}>
       <Button
         emphasis="low"
         size="xs"
@@ -107,7 +110,12 @@ function WithHandle({ id, later, layout, children }: { id: string; later: boolea
   if (!actions?.shown) {
     if (!mark && !focused) return <>{children}</>;
     return (
-      <div data-comment-block={id} data-selected={focused || undefined} className="relative rounded-md data-selected:bg-accent-soft">
+      <div
+        data-comment-block={id}
+        data-selected={focused || undefined}
+        data-column-mark={(inColumn && !!mark) || undefined}
+        className="relative rounded-md data-selected:bg-accent-soft data-column-mark:pr-comments-panel-page-gutter"
+      >
         {children}
         {mark}
       </div>
@@ -117,9 +125,10 @@ function WithHandle({ id, later, layout, children }: { id: string; later: boolea
     <div
       ref={box}
       data-comment-block={id}
+      data-column-mark={(inColumn && !!mark) || undefined}
       data-selected={selected || focused || actions.menuFor.includes(id) || undefined}
       data-dragged={dragged || undefined}
-      className="relative rounded-md data-dragged:opacity-(--editor-dragged-opacity) data-selected:bg-accent-soft"
+      className="relative rounded-md data-dragged:opacity-(--editor-dragged-opacity) data-selected:bg-accent-soft data-column-mark:pr-comments-panel-page-gutter"
       onMouseEnter={enter}
       onMouseLeave={leave}
     >
@@ -169,7 +178,7 @@ const withHandle: RenderNodeWrapper = ({ editor, element, path }) => {
   if (own.length !== path.length) return;
   return function Handled({ children }) {
     return (
-      <WithHandle id={id} later={own.length === 3 && own[1] > 0} layout={element.type === 'column_group'}>
+      <WithHandle id={id} later={own.length === 3 && own[1] > 0} layout={element.type === 'column_group'} inColumn={own.length === 3}>
         {children}
       </WithHandle>
     );

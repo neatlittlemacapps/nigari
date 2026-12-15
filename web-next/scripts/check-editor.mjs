@@ -359,7 +359,7 @@ export { deleteBlocks, duplicateBlocks } from ${JSON.stringify(join(root, 'src/e
   const cm = (id, blockId) => ({ id, blockId });
   const groups = groupComments([cm(1, 'z'), cm(2, ''), cm(3, 'gone'), cm(4, 'l'), cm(5, 'z')], order);
   check('comments group page first, then by block in page order, then removed blocks', groups.map((g) => `${g.blockId}=${g.comments.map((c) => c.id).join(',')}`), ['=2', 'l=4', 'z=1,5', '?=3']);
-  check('the block about to be commented on gets a group of its own', groupComments([cm(1, 'z')], order, 'r').map((g) => g.blockId), ['r', 'z']);
+  check('the block about to be commented on gets a group of its own', groupComments([cm(1, 'z')], order, ['r']).map((g) => g.blockId), ['r', 'z']);
   check('no comments, no groups', groupComments([], order), []);
 } finally {
   rmSync(tmp, { recursive: true, force: true });

@@ -216,6 +216,19 @@ try {
   const heads = () => panel().locator('section').evaluateAll((s) => s.map((x) => x.getAttribute('aria-label')).join(' / '));
   await eventually(async () => (await heads()) === 'On the page / “Second line”');
 
+  // ---- A comment being written stays when focus moves on (code review):
+  // the block's box keeps its text while the page's box is used.
+  await editorOf(page).getByText('Third line').hover();
+  await blockOf(page, 'Third line').getByRole('button', { name: 'Block menu' }).click();
+  await page.getByRole('menu', { name: 'Block menu' }).getByRole('menuitem', { name: 'Comment' }).click();
+  const thirdBox = panel().getByRole('region', { name: '“Third line”' }).getByRole('textbox', { name: 'Comment on this block' });
+  await eventually(() => thirdBox.evaluate((el) => el === document.activeElement));
+  await page.keyboard.type('Half a thought');
+  await panel().getByRole('textbox', { name: 'Comment on the page' }).click();
+  assert.equal(await thirdBox.inputValue(), 'Half a thought', 'the draft stays in its box');
+  await thirdBox.fill('');
+  await eventually(async () => (await panel().getByRole('region', { name: '“Third line”' }).count()) === 0);
+
   // ---- Edit and delete are the author's; the edit leaves "edited".
   await panel().getByRole('button', { name: 'Edit' }).first().click();
   const editBox = panel().getByRole('textbox', { name: 'Edit the comment' });

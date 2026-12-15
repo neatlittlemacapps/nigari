@@ -197,5 +197,7 @@
   "Show {n} resolved": "Mostrar {n} resueltos",
   "Smile": "Sonrisa",
   "Thumbs up": "Pulgar arriba",
-  "Until {when}: {text}": "Hasta {when}: {text}"
+  "Until {when}: {text}": "Hasta {when}: {text}",
+  "“{text}”": "«{text}»",
+  "That did not work. Try again.": "No ha funcionado. Inténtalo de nuevo."
 }

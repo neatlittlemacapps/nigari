@@ -55,13 +55,19 @@ export default function CommentsPanel({
   onClose: () => void;
 }) {
   const [showResolved, setShowResolved] = useState(false);
+  // What is being written, per box ('' the page's): a box leaves the panel
+  // when focus moves to another block, and its text must not go with it
+  // (code review). A block with a draft keeps its group and its box.
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const setDraft = (key: string, text: string) => setDrafts((d) => ({ ...d, [key]: text }));
   const boxes = useRef(new Map<string, HTMLTextAreaElement>());
   const groupsEl = useRef(new Map<string, HTMLElement>());
   const openOnes = list.filter((c) => !c.resolvedAt);
   const resolved = list.length - openOnes.length;
   const shown = showResolved ? list : openOnes;
   const blockFocus = focus && focus !== '' ? focus : null;
-  const groups = groupComments(shown, blocks, canWrite ? blockFocus : null);
+  const writing = Object.keys(drafts).filter((k) => k !== '' && drafts[k].trim());
+  const groups = groupComments(shown, blocks, canWrite ? [...(blockFocus ? [blockFocus] : []), ...writing] : []);
 
   // The box the panel was opened for takes focus, and its group comes into
   // view (C4); opened from the top bar, the page's own box (web/'s rule:
@@ -103,6 +109,8 @@ export default function CommentsPanel({
             label={t('Comment on the page')}
             placeholder={t('Comment on the page…')}
             boxRef={(el) => setBox(boxes.current, '', el)}
+            body={drafts[''] ?? ''}
+            onBody={(text) => setDraft('', text)}
             onFocus={() => onFocus('')}
             onSend={(body) => add('', body)}
           />
@@ -114,7 +122,8 @@ export default function CommentsPanel({
       ) : (
         groups.map((g) => {
           const active = g.blockId !== '' && g.blockId === focus;
-          const heading = g.blockId === '' ? t('On the page') : g.blockId === '?' ? t('On a removed block') : `“${g.text || t('An empty block')}”`;
+          // The quotes through t(): languages quote differently (code review).
+          const heading = g.blockId === '' ? t('On the page') : g.blockId === '?' ? t('On a removed block') : t('“{text}”', { text: g.text || t('An empty block') });
           return (
             <section
               key={g.blockId}
@@ -147,11 +156,13 @@ export default function CommentsPanel({
               {g.comments.map((c) => (
                 <CommentItem key={c.id} comment={c} me={me} canWrite={canWrite} sheet={sheet} onChanged={reload} />
               ))}
-              {active && canWrite && (
+              {(active || writing.includes(g.blockId)) && canWrite && (
                 <Compose
                   label={t('Comment on this block')}
                   placeholder={t('Comment on this block…')}
                   boxRef={(el) => setBox(boxes.current, g.blockId, el)}
+                  body={drafts[g.blockId] ?? ''}
+                  onBody={(text) => setDraft(g.blockId, text)}
                   onSend={(body) => add(g.blockId, body)}
                 />
               )}
@@ -175,16 +186,20 @@ function Compose({
   label,
   placeholder,
   boxRef,
+  body,
+  onBody: setBody,
   onFocus,
   onSend,
 }: {
   label: string;
   placeholder: string;
   boxRef: (el: HTMLTextAreaElement | null) => void;
+  /** The text, kept by the panel (its drafts). */
+  body: string;
+  onBody: (text: string) => void;
   onFocus?: () => void;
   onSend: (body: string) => Promise<void>;
 }) {
-  const [body, setBody] = useState('');
   const [error, setError] = useState('');
   const send = async () => {
     const text = body.trim();
@@ -245,12 +260,15 @@ function CommentItem({ comment: c, me, canWrite, sheet, onChanged }: { comment: 
   const [draft, setDraft] = useState(c.body);
   const [versions, setVersions] = useState<CommentVersion[] | null>(null);
   const [picker, setPicker] = useState(false);
+  const [error, setError] = useState('');
   const reactButton = useRef<HTMLButtonElement>(null);
   const mine = c.authorId === me.id;
-  const run = (p: Promise<unknown>) =>
-    void p
-      .catch(() => {})
-      .then(onChanged);
+  // A refusal is said, not swallowed (code review): the server's own
+  // message, under the comment. The list is read again either way.
+  const run = (p: Promise<unknown>) => {
+    setError('');
+    void p.catch((e: Error) => setError(e.message || t('That did not work. Try again.'))).then(onChanged);
+  };
 
   return (
     <article data-comment={c.id} data-resolved={c.resolvedAt ? true : undefined} className="flex gap-150 data-resolved:opacity-(--button-disabled-opacity)">
@@ -280,8 +298,16 @@ function CommentItem({ comment: c, me, canWrite, sheet, onChanged }: { comment: 
               e.preventDefault();
               const text = draft.trim();
               if (!text) return;
-              setEditing(false);
-              run(api.editComment(c.id, text));
+              // Closed only once saved: on a refusal the new text stays in
+              // the box with the reason (web/'s rule; code review).
+              setError('');
+              api.editComment(c.id, text).then(
+                () => {
+                  setEditing(false);
+                  void onChanged();
+                },
+                (e: Error) => setError(e.message || t('That did not work. Try again.')),
+              );
             }}
           >
             <TextArea
@@ -325,13 +351,19 @@ function CommentItem({ comment: c, me, canWrite, sheet, onChanged }: { comment: 
             {versions.length === 0 ? (
               <li className="text-xs text-text-muted">{t('No earlier texts.')}</li>
             ) : (
-              versions.map((v) => (
-                <li key={v.replacedAt} className="text-xs text-text-muted">
+              // Index too: two edits in one second share a time.
+              versions.map((v, i) => (
+                <li key={`${i}-${v.replacedAt}`} className="text-xs text-text-muted">
                   {t('Until {when}: {text}', { when: formatRelative(v.replacedAt), text: v.body })}
                 </li>
               ))
             )}
           </ol>
+        )}
+        {error && (
+          <p role="alert" className="m-0 text-xs text-danger">
+            {error}
+          </p>
         )}
         {(c.reactions.length > 0 || canWrite) && (
           <div className="flex flex-wrap items-center gap-50">

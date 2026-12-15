@@ -33,9 +33,10 @@ export function outline(blocks: readonly unknown[]): OutlineEntry[] {
 /** A comment's group, in page order: the page's own first (blockId ''),
  *  then the blocks in `order`, then comments on blocks no longer on the
  *  page, together at the end under blockId '?' (C2). Each list keeps the
- *  order it came in. `always`, a block on the page, gets a group even with
- *  no comments: the one a person is about to comment on (C4). */
-export function groupComments<C extends { blockId: string }>(comments: readonly C[], order: readonly OutlineEntry[], always: string | null = null): { blockId: string; text: string | null; comments: C[] }[] {
+ *  order it came in. The blocks in `always` get a group even with no
+ *  comments: the one a person is about to comment on (C4), and those with
+ *  a comment still being written. */
+export function groupComments<C extends { blockId: string }>(comments: readonly C[], order: readonly OutlineEntry[], always: readonly string[] = []): { blockId: string; text: string | null; comments: C[] }[] {
   const byBlock = new Map<string, C[]>();
   for (const c of comments) {
     const list = byBlock.get(c.blockId) ?? [];
@@ -49,7 +50,7 @@ export function groupComments<C extends { blockId: string }>(comments: readonly 
   for (const b of order) {
     known.add(b.id);
     const list = byBlock.get(b.id);
-    if (list || b.id === always) groups.push({ blockId: b.id, text: b.text, comments: list ?? [] });
+    if (list || always.includes(b.id)) groups.push({ blockId: b.id, text: b.text, comments: list ?? [] });
   }
   const gone = [...byBlock].filter(([id]) => id !== '' && !known.has(id)).flatMap(([, list]) => list);
   if (gone.length) groups.push({ blockId: '?', text: null, comments: gone });

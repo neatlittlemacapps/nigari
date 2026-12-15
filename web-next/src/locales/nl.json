@@ -197,5 +197,7 @@
   "Show {n} resolved": "{n} opgeloste tonen",
   "Smile": "Glimlach",
   "Thumbs up": "Duim omhoog",
-  "Until {when}: {text}": "Tot {when}: {text}"
+  "Until {when}: {text}": "Tot {when}: {text}",
+  "“{text}”": "‘{text}’",
+  "That did not work. Try again.": "Dat lukte niet. Probeer het opnieuw."
 }
