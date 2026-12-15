@@ -138,7 +138,23 @@ export const editorPlugins = [
   CodeLinePlugin.withComponent(N.CodeLine),
 
   // Lists are a field on a text block, drawn around it.
-  IndentPlugin.configure({ inject: { targetPlugins: TEXT_BLOCKS } }),
+  // A list item's indent is drawn by its marker's wrapper (nodes.tsx
+  // ListItem), so the margin is not put on the block inside as well: there it
+  // moved the text away from a bullet that stayed in the first column (#1395).
+  IndentPlugin.configure({
+    inject: {
+      targetPlugins: TEXT_BLOCKS,
+      nodeProps: {
+        nodeKey: 'indent',
+        styleKey: 'marginLeft',
+        query: ({ nodeProps }) => !nodeProps.element?.listStyleType,
+        transformNodeValue: ({ getOptions, nodeValue }) => {
+          const { offset = 24, unit = 'px' } = getOptions();
+          return nodeValue * offset + unit;
+        },
+      },
+    },
+  }),
   ListPlugin.configure({
     inject: { targetPlugins: TEXT_BLOCKS },
     // Drawn outside the block (nodes.tsx ListWrapper); Plate's own marker,
