@@ -269,6 +269,23 @@ try {
     return body?.format === 'plate' && body.blocks.some((b) => b.type === 'table') && JSON.stringify(body).includes('First cell');
   });
 
+  // A table of four columns with no stored widths fits the text column, as
+  // in web/ (#1394): each cell's floor was the popover's 320 px, and the
+  // fourth column was out of sight until the table was scrolled sideways.
+  const wideCell = (text) => ({ type: 'td', children: [{ type: 'p', children: [{ text }] }] });
+  const wideRow = (...texts) => ({ type: 'tr', children: texts.map(wideCell) });
+  const wide = await makePage('Four columns', [
+    { type: 'table', id: 'w0', children: [wideRow('On site', 'In episode', 'Segment', 'What happens'), wideRow('09:00', '-', 'Setup', 'Meet the owner')] },
+  ]);
+  await pageA.goto(`${base}/p/${wide.id}`);
+  await editorOf(pageA).waitFor();
+  const fit = await pageA.locator('table').first().evaluate((t) => ({
+    table: t.getBoundingClientRect().width,
+    box: t.parentElement.clientWidth,
+  }));
+  assert(fit.table <= fit.box, `a four-column table fits the page (${fit.table} px in ${fit.box} px)`);
+  await pageA.getByText('What happens').waitFor();
+
   // --- Opening a page again and editing it keeps every block's id (#1364).
   // The shared document got each split before Plate gave the new block its
   // own id, and each inserted block with Plate's `_id` mark: the next open
