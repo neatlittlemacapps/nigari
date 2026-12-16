@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
 import type { Me, PageMeta, Workspace } from '../api';
 import { t } from '../i18n';
 import { settings } from '../settings';
@@ -40,12 +40,12 @@ export type SidebarProps = {
   onNewPage: () => void;
   /** A desktop's «: folds the sidebar away. None in the drawer. */
   onCollapse?: () => void;
+  /** The « button, for focus when the sidebar comes back. */
+  collapseRef?: Ref<HTMLButtonElement>;
   me: User;
   /** The server's release, in the person's menu. */
   version: string;
   onSignOut: () => void;
-  /** A refused action (New page), said under it. */
-  error: string;
   touch: boolean;
 };
 
@@ -83,10 +83,13 @@ export function Sidebar(props: SidebarProps) {
     settings.setExpanded(wsId, ids);
   };
   // The page on screen is in view: its parents open, once it is known where
-  // it sits. Only added to, so a branch the person closed stays closed until
-  // they open a page inside it again.
+  // it sits. Once for each page opened, not on every reload of the tree (the
+  // window's focus reloads it), so a branch the person closed over the open
+  // page stays closed until they open a page again (code review).
+  const placed = useRef('');
   useEffect(() => {
-    if (!current) return;
+    if (!current || placed.current === `${wsId}/${current}` || !tree.parentOf.has(current)) return;
+    placed.current = `${wsId}/${current}`;
     const up = ancestors(tree.parentOf, current);
     setExpanded((cur) => {
       const missing = up.filter((id) => !cur.includes(id));
@@ -104,16 +107,9 @@ export function Sidebar(props: SidebarProps) {
         <div className="w-full min-w-0">
           <WorkspaceSwitcher workspaces={workspaces} current={workspace} onPick={props.onWorkspace} touch={touch} />
         </div>
-        {props.onCollapse && <Button emphasis="low" size="sm" icon={<CollapseIcon />} label={t('Hide sidebar')} onClick={props.onCollapse} />}
+        {props.onCollapse && <Button ref={props.collapseRef} emphasis="low" size="sm" icon={<CollapseIcon />} label={t('Hide sidebar')} onClick={props.onCollapse} />}
       </div>
-      <div className="flex flex-col gap-50">
-        <NavRow icon={<NewPageIcon />} label={t('New page')} touch={touch} onClick={props.onNewPage} />
-        {props.error && (
-          <p role="alert" className="m-0 px-100 text-sm text-danger">
-            {props.error}
-          </p>
-        )}
-      </div>
+      <NavRow icon={<NewPageIcon />} label={t('New page')} touch={touch} onClick={props.onNewPage} />
 
       {failed && pages === null && <p className="m-0 px-100 text-sm text-danger">{t('The pages could not be loaded. Try again.')}</p>}
 

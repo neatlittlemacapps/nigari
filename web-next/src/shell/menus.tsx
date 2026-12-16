@@ -51,7 +51,16 @@ export function PersonMenu({ name, version, onSignOut, ...m }: Common & { name: 
       onClose={m.onClose}
       onClosed={m.onClosed}
     >
-      <MenuItem icon={<SignOutIcon />} label={t('Sign out')} onClick={onSignOut} />
+      <MenuItem
+        icon={<SignOutIcon />}
+        label={t('Sign out')}
+        onClick={() => {
+          // Closed first: a refusal is said on the screen, which the open
+          // menu would cover (code review).
+          m.onClose();
+          onSignOut();
+        }}
+      />
     </Menu>
   );
 }

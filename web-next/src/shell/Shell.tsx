@@ -1,8 +1,9 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { api, type Me } from '../api';
 import { t } from '../i18n';
-import { navigate, pagePath, useRoute, useTouch } from '../router';
+import { navigate, pagePath, useNarrow, useRoute, useTouch } from '../router';
 import { settings } from '../settings';
+import { Alert } from '../ui/Alert';
 import { Button } from '../ui/Button';
 import { PageScreen } from '../pages/PageScreen';
 import { Home } from '../pages/Home';
@@ -32,16 +33,31 @@ type User = NonNullable<Me['user']>;
 // desktop never needs it, and Base UI's dialog is not in the first load (SC-005).
 const Drawer = lazy(() => import('../ui/Drawer').then((m) => ({ default: m.Drawer })));
 
-export function Shell({ me, version, onSignOut }: { me: User; version: string; onSignOut: () => void }) {
+export function Shell({ me, version, onSignOut, notice }: { me: User; version: string; onSignOut: () => void; notice?: string }) {
   const route = useRoute();
   const touch = useTouch();
+  // The drawer on a phone, and in any window too narrow for the sidebar
+  // beside the page, whatever points at it (code review: a desktop window
+  // made narrow kept a 320 px sidebar and an 80 px page).
+  const narrow = useNarrow();
+  const drawerForm = touch || narrow;
   const { pages, favorites, workspaces, failed, reload } = usePages();
   const [wsId, setWsId] = useState(settings.workspace);
   const workspace = workspaces.find((w) => w.id === wsId) ?? workspaces[0];
   const [collapsed, setCollapsed] = useState(settings.sidebarCollapsed);
   const [drawer, setDrawer] = useState(false);
   const [drawerUsed, setDrawerUsed] = useState(false);
+  // A refused New page: said over the screen, where it was pressed or
+  // whence the drawer closed (code review: said in the sidebar, it hid in a
+  // closed drawer or a folded sidebar). Gone with the next try or screen.
   const [error, setError] = useState('');
+  const where = route.name === 'page' ? route.id : '';
+  useEffect(() => setError(''), [where]);
+  const collapseButton = useRef<HTMLButtonElement>(null);
+  const expandButton = useRef<HTMLButtonElement>(null);
+  // Set when the person folds or unfolds the sidebar: focus then goes to the
+  // button that undoes it, as the one pressed has left the page (code review).
+  const toggled = useRef(false);
   const byId = useMemo(() => new Map((pages ?? []).map((p) => [p.id, p])), [pages]);
   const currentId = route.name === 'page' ? route.id : undefined;
   const meta = currentId ? byId.get(currentId) : undefined;
@@ -97,6 +113,7 @@ export function Shell({ me, version, onSignOut }: { me: User; version: string; o
   };
   const newPage = () => {
     setDrawer(false);
+    setError('');
     if (!workspace) return;
     api.createPage(workspace.id, '').then(
       (p) => {
@@ -107,9 +124,15 @@ export function Shell({ me, version, onSignOut }: { me: User; version: string; o
     );
   };
   const collapse = (on: boolean) => {
+    toggled.current = true;
     setCollapsed(on);
     settings.setSidebarCollapsed(on);
   };
+  useEffect(() => {
+    if (!toggled.current) return;
+    toggled.current = false;
+    (collapsed ? expandButton : collapseButton).current?.focus();
+  }, [collapsed]);
 
   const sidebar = (
     <Sidebar
@@ -122,24 +145,32 @@ export function Shell({ me, version, onSignOut }: { me: User; version: string; o
       current={currentId}
       onOpen={open}
       onNewPage={newPage}
-      onCollapse={touch ? undefined : () => collapse(true)}
+      onCollapse={drawerForm ? undefined : () => collapse(true)}
+      collapseRef={collapseButton}
       me={me}
       version={version}
-      onSignOut={onSignOut}
-      error={error}
+      onSignOut={() => {
+        setDrawer(false);
+        onSignOut();
+      }}
       touch={touch}
     />
   );
-  // The button at the start of every top bar: ☰ on a phone, » once the
-  // sidebar is folded away on a desktop.
-  const lead = touch ? (
-    <Button emphasis="low" size="finger" icon={<MenuIcon />} label={t('Open sidebar')} onClick={() => {
+  // The button at the start of every top bar: ☰ where the sidebar is a
+  // drawer, » once it is folded away on a desktop.
+  const lead = drawerForm ? (
+    <Button
+      emphasis="low"
+      size={touch ? 'finger' : 'sm'}
+      icon={<MenuIcon />}
+      label={t('Open sidebar')}
+      onClick={() => {
         setDrawerUsed(true);
         setDrawer(true);
       }}
     />
   ) : collapsed ? (
-    <Button emphasis="low" size="sm" icon={<ExpandIcon />} label={t('Show sidebar')} onClick={() => collapse(false)} />
+    <Button ref={expandButton} emphasis="low" size="sm" icon={<ExpandIcon />} label={t('Show sidebar')} onClick={() => collapse(false)} />
   ) : null;
 
   const recent = settings
@@ -148,6 +179,12 @@ export function Shell({ me, version, onSignOut }: { me: User; version: string; o
       const p = byId.get(id);
       return p && !p.trashed && p.workspaceId === workspace?.id ? [p] : [];
     });
+  const said = error || notice;
+  const alert = said ? (
+    <div className="px-300 pt-200">
+      <Alert>{said}</Alert>
+    </div>
+  ) : null;
   const screen =
     route.name === 'page' ? (
       meta?.type === 'collection' ? (
@@ -159,9 +196,10 @@ export function Shell({ me, version, onSignOut }: { me: User; version: string; o
       <Home recent={recent} onNewPage={newPage} lead={lead} />
     );
 
-  if (touch) {
+  if (drawerForm) {
     return (
       <>
+        {alert}
         {drawerUsed && (
           <Suspense fallback={null}>
             <Drawer open={drawer} onClose={() => setDrawer(false)} label={t('Sidebar')}>
@@ -184,6 +222,7 @@ export function Shell({ me, version, onSignOut }: { me: User; version: string; o
         </aside>
       )}
       <div data-sidebar={!collapsed || undefined} className="data-sidebar:pl-popover-width">
+        {alert}
         {screen}
       </div>
     </>

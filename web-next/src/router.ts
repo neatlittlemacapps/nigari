@@ -54,16 +54,23 @@ export function follow(e: MouseEvent<HTMLAnchorElement>) {
   navigate(e.currentTarget.pathname);
 }
 
-/** A phone or tablet: the main pointer is a finger, so the keyboard is on
- *  the screen (the text toolbar's bar, mockup frame 5). */
-export function useTouch(): boolean {
-  const query = '(pointer: coarse)';
-  const [touch, setTouch] = useState(() => matchMedia(query).matches);
+function useMedia(query: string): boolean {
+  const [on, setOn] = useState(() => matchMedia(query).matches);
   useEffect(() => {
     const m = matchMedia(query);
-    const update = () => setTouch(m.matches);
+    const update = () => setOn(m.matches);
+    update();
     m.addEventListener('change', update);
     return () => m.removeEventListener('change', update);
-  }, []);
-  return touch;
+  }, [query]);
+  return on;
 }
+
+/** A phone or tablet: the main pointer is a finger, so the keyboard is on
+ *  the screen (the text toolbar's bar, mockup frame 5). */
+export const useTouch = () => useMedia('(pointer: coarse)');
+
+/** A window too narrow for the sidebar beside the page, whatever points at
+ *  it (spec 034, T020: a desktop window made narrow gets the drawer too).
+ *  web/'s width: its App.tsx keeps the sidebar from 901 px on. */
+export const useNarrow = () => useMedia('(max-width: 900px)');

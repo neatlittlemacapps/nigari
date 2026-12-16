@@ -73,8 +73,17 @@ await withNextFixture(async ({ browser, base, owner }) => {
   await noAxeViolations(page, 'the shell, light');
   if (shots) await page.screenshot({ path: `${shots}/shell-1280-light.png` });
 
-  // A page opened from outside the tree (a link) opens its parents.
+  // A branch closed over the open page stays closed when the tree reloads
+  // (the window's focus reloads it; code review: it reopened on its own).
   await item('Project plan').press('ArrowLeft'); // closes Project plan
+  assert.equal(await item('Project plan').getAttribute('aria-expanded'), 'false');
+  const reloaded = page.waitForResponse((r) => r.url().endsWith('/api/pages'));
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await reloaded;
+  await page.waitForTimeout(300);
+  assert.equal(await item('Project plan').getAttribute('aria-expanded'), 'false', 'a reload of the tree reopened a branch the person closed');
+
+  // A page opened from outside the tree (a link) opens its parents.
   await page.goto(`${base}/p/${deep.id}`);
   await eventually(async () => (await item('Week one').getAttribute('aria-current')) === 'page');
 
@@ -137,10 +146,44 @@ await withNextFixture(async ({ browser, base, owner }) => {
   await page.getByText(/Signed in as Ann Writer · Version \S+/).waitFor();
   await page.keyboard.press('Escape');
 
-  // The sidebar folds away and comes back, kept between visits.
+  // A refused New page is said on the screen and gone with the next try
+  // (code review: it was said in the sidebar, hidden when that was folded
+  // away or in the phone's closed drawer, and never cleared).
+  await page.route('**/api/pages', (r) => (r.request().method() === 'POST' ? r.fulfill({ status: 403, contentType: 'application/json', body: '{"error":"refused"}' }) : r.fallback()));
+  await nav.getByRole('button', { name: 'New page', exact: true }).click();
+  const refused = page.getByRole('alert');
+  await refused.waitFor();
+  await page.unroute('**/api/pages');
+  await nav.getByRole('button', { name: 'New page', exact: true }).click();
+  await page.waitForURL(/\/p\//);
+  await refused.waitFor({ state: 'detached' });
+
+  // A refused sign-out closes the menu and is said on the screen.
+  await page.route('**/api/logout', (r) => r.fulfill({ status: 500, contentType: 'application/json', body: '{"error":"down"}' }));
+  await nav.getByRole('button', { name: owner.name, exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Sign out' }).click();
+  await page.getByRole('alert').waitFor();
+  assert.equal(await page.getByRole('menu').count(), 0, 'the menu is closed');
+  await page.unroute('**/api/logout');
+
+  // The sidebar folds away and comes back, kept between visits; focus goes
+  // to the button that undoes it (code review: it fell to the body).
+  await nav.getByRole('button', { name: 'Hide sidebar' }).focus();
+  await page.keyboard.press('Enter');
+  await eventually(() => page.evaluate(() => document.activeElement?.getAttribute('aria-label') === 'Show sidebar'));
+  await page.keyboard.press('Enter');
+  await eventually(() => page.evaluate(() => document.activeElement?.getAttribute('aria-label') === 'Hide sidebar'));
   await nav.getByRole('button', { name: 'Hide sidebar' }).click();
   await page.reload();
   await page.getByRole('button', { name: 'Show sidebar' }).click();
+  await nav.waitFor();
+
+  // A narrow window with a mouse gets the drawer, not a sidebar that leaves
+  // the page a sliver (code review).
+  await page.setViewportSize({ width: 600, height: 800 });
+  await page.getByRole('button', { name: 'Open sidebar' }).waitFor();
+  assert.equal(await nav.count(), 0, 'no sidebar beside the page at 600 px');
+  await page.setViewportSize({ width: 1280, height: 800 });
   await nav.waitFor();
 
   if (shots) {

@@ -55,13 +55,8 @@ export function App({ initial }: { initial: Me }) {
     }
     await refresh();
   };
-  return (
-    <>
-      {/* A refused sign-out: said over everything, as the page list's foot did. */}
-      {error && <Alert>{error}</Alert>}
-      <Shell me={me.user} version={me.version || __NIGARI_VERSION__} onSignOut={signOut} />
-    </>
-  );
+  // A refused sign-out is said over the screen, by the shell.
+  return <Shell me={me.user} version={me.version || __NIGARI_VERSION__} onSignOut={signOut} notice={error} />;
 }
 
 // Which field a refused sign-in is about (research R5). The code decides, not
