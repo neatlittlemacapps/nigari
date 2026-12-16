@@ -12,7 +12,7 @@ mutation-checked: switch off the code it guards, rebuild, see it fail, restore.
 Browser tests run on `withNextFixture` (`web/tests/fixture.mjs`) after
 `cd web-next && npm run build` on the branch.
 
-**Issues**: none yet
+**Issues**: parent #1409 (sub-issue of #1211); tasks T001–T045 are #1410–#1454
 
 **Delivery**: one pull request per slice (plan, Summary). Slice 1 is Phases 1–2;
 slice 2 is US1, US4 and US7; slice 3 is US2 and US5; slice 4 is US3 and US6;

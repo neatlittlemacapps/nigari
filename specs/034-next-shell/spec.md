@@ -6,7 +6,7 @@
 
 **Status**: Draft
 
-**Issues**: #1211 (step 5 of #1215), group 1 of 5
+**Issues**: #1409, group 1 of #1211 (step 5 of #1215)
 
 **Input**: Group 1 of #1211, agreed by the owner on 2026-12-16: the shell and
 navigation of the new frontend in `web-next/`, rebuilt from its design
