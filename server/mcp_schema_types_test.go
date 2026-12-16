@@ -174,3 +174,29 @@ func TestUpdateSchemaRenameKeepsTheType(t *testing.T) {
 		t.Errorf("named types: got %v, want stage multiselect and note text", types)
 	}
 }
+
+// The review of #733's fix: a property sent by name alone is a new one, even
+// when its name slugs to a stored id. normalizeSchema made "Stage" into
+// "stage" against the incoming list only, so it matched the stored select and
+// was merged into it as text instead of added beside it.
+func TestUpdateSchemaNameOnlyAddsBesideAStoredId(t *testing.T) {
+	s := testServer(t)
+	uid, _ := signedIn(t, s, "nameonly@example.test")
+	ws := s.firstWorkspaceOf(t, uid)
+	db := s.makeCollection(t, ws, uid, "Ideas", `[{"id":"stage","name":"Stage","type":"select","options":[{"id":"new","name":"New"}]}]`)
+	u := &user{ID: uid, Name: "Test", TokenKind: tokenKindAPI}
+
+	if _, err := callTool(t, s, u, "update_schema", `{"page_id":"`+db+`","properties":[{"name":"Stage"}]}`); err != nil {
+		t.Fatalf("update_schema: %v", err)
+	}
+	schema, _, _ := s.loadCollection(db)
+	if len(schema) != 2 {
+		t.Fatalf("a property by name alone was not added: %#v", schema)
+	}
+	if schema[0]["id"] != "stage" || schema[0]["type"] != "select" {
+		t.Errorf("the stored select changed: %#v", schema[0])
+	}
+	if schema[1]["id"] == "stage" || schema[1]["type"] != "text" {
+		t.Errorf("the new property: %#v, want a text property with its own id", schema[1])
+	}
+}

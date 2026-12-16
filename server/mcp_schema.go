@@ -270,6 +270,31 @@ func (s *Server) mcpUpdateSchema(pageID string, props json.RawMessage, remove []
 				untyped[id] = true
 			}
 		}
+		// A property sent without an id is a new one. Its id is made here,
+		// against the stored ids as well as the incoming ones: normalizeSchema
+		// knows only the incoming list, so "Stage" became "stage", matched the
+		// stored property of that id and was merged into it (as text) instead
+		// of being added beside it.
+		ids := map[string]bool{}
+		for _, p := range schema {
+			if id, _ := p["id"].(string); id != "" {
+				ids[id] = true
+			}
+		}
+		for _, p := range incoming {
+			if id, _ := p["id"].(string); id != "" {
+				ids[id] = true
+			}
+		}
+		for _, p := range incoming {
+			id, _ := p["id"].(string)
+			name, _ := p["name"].(string)
+			if id == "" && name != "" {
+				id = slugID(name, ids)
+				ids[id] = true
+				p["id"] = id
+			}
+		}
 		if incoming, err = normalizeSchema(incoming); err != nil {
 			return "", err
 		}
