@@ -17,7 +17,14 @@ Delivered in slices, each its own pull request to main:
 0. **Mockup** (structural change, owner's rule of 2026-11-26): desktop and
    phone, light and dark, of the sidebar with the tree in both modes, the
    tab bar, the Notes column, the search box, the trash and the user menu.
-   Built only after the owner approves it.
+   Approved by the owner on 2026-12-16 ("Ok"), the private Design canvas
+   "Shell mockup (spec 034)", with C1 (a 260 px sidebar: switcher and
+   collapse, Search, New page, Favourites, the tree in the workspace's mode,
+   Trash and the person at the foot), C2 (tabs above the top bar on a wide
+   screen; ‹ Pages goes), C3 (Notes as a 300 px column, Tags in the
+   sidebar), C4 (search and trash as dialogs in the middle; Delete forever
+   confirms), C5 (phone: no tabs, ☰ opens a drawer of 44 px rows) and C6 (a
+   database opens a "later version" page) as proposed.
 1. **Design-system pieces** (R1): `ui/Tree`, `ui/Drawer`, `ui/SearchBox`,
    `ui/DocTabs`, each with a catalogue section and a README entry, before
    any screen uses them.
