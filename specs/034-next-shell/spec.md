@@ -289,6 +289,8 @@ list, reload, still on; turn it off and the column is gone.
 - A deep tree on a phone: indent stops growing past a set depth so titles
   stay readable.
 - A page whose title is empty shows "Untitled".
+- On a phone, dragging is not offered (the current frontend has no touch
+  drag either); a page moves there through its menu.
 - An address that is neither `/` nor a page (a typo): the home screen,
   not a blank app.
 - Signing out in another tab: the next action returns to the sign-in.
@@ -302,7 +304,8 @@ list, reload, still on; turn it off and the column is gone.
   page tree, Trash, and the user menu.
 - **FR-002**: The tree MUST show the current workspace's pages that the
   person may read, nested as stored, in the stored order, with each page's
-  icon and title; databases appear in it as in the current frontend.
+  icon and title, and a mark on a page that is shared; databases appear in
+  it as in the current frontend.
 - **FR-003**: Which branches are expanded, whether the sidebar is collapsed,
   and the chosen workspace MUST be kept between visits on that browser.
 - **FR-004**: The tree, Favourites and Trash MUST follow changes made
@@ -407,6 +410,9 @@ list, reload, still on; turn it off and the column is gone.
 - The wiki is deferred to the switch (#1214); this spec adds its lines to
   the epic's "Wiki to write at the switch".
 - Favourites and Shared follow the current frontend's data.
+- The open tabs and Notes mode use the same stored settings as the current
+  frontend in that browser, as the theme does, so switching frontends keeps
+  them.
 - Theme and language already have stored settings the current frontend
   writes (the theme in the browser, which spec 032 already reads; the
   language in the person's preferences); the plan confirms both.
