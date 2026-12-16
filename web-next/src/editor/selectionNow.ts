@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { IS_ANDROID, RangeApi, type SlateEditor } from 'platejs';
+import { APPLE, keyMove } from './keyMove';
 
 // slate-react reads the browser's selection through a 100 ms throttle, and
 // after every render of the editor writes its own selection back into the
@@ -18,6 +19,21 @@ import { IS_ANDROID, RangeApi, type SlateEditor } from 'platejs';
 // taken at once, the diff would land in the wrong place (review). And only
 // editable text: a selection in a block's own controls, or in an editor
 // nested in the page, is not a place in this one, and Slate refuses it too.
+//
+// Keys the same (#1406). A selection key Slate leaves to the browser moves the
+// selection natively; when a render from the key before it lands in between,
+// Slate writes its selection back over the new one before the browser has
+// even announced it, so no listener can take it in. Shift+Home 40 ms after
+// End lost its selection in 3 of 20 tries on a slowed-down machine. Such keys
+// are done here as Slate does its word moves: Selection.modify, the move the
+// browser would make, then the result into the editor at once, so a render
+// in between writes back the same selection. After Slate's handler (bubble,
+// on the document): a key it handled is defaultPrevented and left alone, and
+// its flag that scrolls the caret into view after a navigation key is set.
+//
+// Up and Down stay native: done in code, the caret loses the column it keeps
+// across short lines. So do Page Up/Down, and Home/End on Apple devices,
+// where they scroll the page and do not move the caret (keyMove.ts).
 
 export function useSelectionNow(editor: SlateEditor, on: boolean) {
   useEffect(() => {
@@ -36,8 +52,22 @@ export function useSelectionNow(editor: SlateEditor, on: boolean) {
     document.addEventListener('pointerdown', down, true);
     document.addEventListener('pointerup', up, true);
     document.addEventListener('pointercancel', up, true);
+    const key = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.isComposing || editor.api.isComposing()) return;
+      if (!editor.api.hasEditableTarget(e.target)) return;
+      const move = keyMove(e, APPLE);
+      const sel = window.getSelection();
+      if (!move || !sel?.modify || !sel.rangeCount) return;
+      e.preventDefault();
+      sel.modify(...move);
+      // A range that does not map is read by Slate later, as a native move.
+      const range = editor.api.toSlateRange(sel, { exactMatch: false, suppressThrow: true });
+      if (range) editor.tf.select(range);
+    };
     document.addEventListener('selectionchange', change);
+    document.addEventListener('keydown', key);
     return () => {
+      document.removeEventListener('keydown', key);
       document.removeEventListener('pointerdown', down, true);
       document.removeEventListener('pointerup', up, true);
       document.removeEventListener('pointercancel', up, true);
