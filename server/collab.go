@@ -441,9 +441,26 @@ func (s *Server) leaveCollab(conn *collabConn, room *collabRoom) {
 	if room.applier == conn && !orphaned {
 		room.applier = nil
 	}
+	// The last editor gone with autosaves still held (#1373): the save
+	// refused while an outside write was on its way is often the one sent
+	// as the editor left the page, and nobody is left to save the live
+	// document again, so the stored body would lack that typing and no
+	// copy would say so. Kept the way resetRoom keeps them. leave() removed
+	// the room from the hub under the hub lock, so no one joins it again.
+	var kept []refusedCopy
+	if !orphaned && len(room.conns) == 0 {
+		for _, c := range room.catchingUp {
+			kept = append(kept, c)
+		}
+		room.catchingUp = nil
+	}
 	room.mu.Unlock()
 	if orphaned {
 		s.resetRoom(room.pageID, room)
+	}
+	// After room.mu is released: keepRefusedCopy writes to the database.
+	for _, c := range kept {
+		s.keepRefusedCopy(room.pageID, c.u, c.body)
 	}
 }
 

@@ -359,6 +359,12 @@ func (s *Server) holdCatchingUp(pageID string, u *user, body string) bool {
 	}
 	room.mu.Lock()
 	defer room.mu.Unlock()
+	// No editor left: the last one went (or a reset closed them all) between
+	// the hub lookup above and this lock, and nothing will save the live
+	// document or keep what is held here (#1373). The caller keeps the copy.
+	if len(room.conns) == 0 {
+		return false
+	}
 	if room.catchingUp == nil {
 		room.catchingUp = map[string]refusedCopy{}
 	}
