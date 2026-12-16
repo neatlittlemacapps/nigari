@@ -839,7 +839,7 @@
       ],
       "takenAt": {
         "web/src/components/AgentConnect.tsx": "f782d67997ca",
-        "server/mcp.go": "a8450a670bc5",
+        "server/mcp.go": "cda3f6b2ad59",
         "web/src/tokens.css": "3acafa4a945a",
         "web/src/theme.css": "3feaedbcede5"
       },
