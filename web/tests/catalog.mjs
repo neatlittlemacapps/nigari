@@ -320,7 +320,7 @@ try {
 
     // SearchBox (spec 034, T005): focus in the field, ↓ moves the active
     // row, Enter picks it, Escape closes and focus goes back.
-    const opener = page.getByRole('button', { name: 'Open search' });
+    const opener = page.getByRole('button', { name: 'Open search', exact: true });
     await opener.click();
     const field = page.getByRole('combobox', { name: 'Search pages' });
     await eventually(async () => field.evaluate((el) => el === document.activeElement)).catch(() => {

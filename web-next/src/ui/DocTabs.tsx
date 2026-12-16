@@ -71,7 +71,7 @@ export function DocTabs({ label, tabs, current, onSelect, onClose, closeLabel }:
               if (el) buttons.current.set(t.id, el);
               else buttons.current.delete(t.id);
             }}
-            className="flex min-w-0 cursor-pointer items-center gap-100 rounded-sm text-inherit focus-visible:outline-(length:--focus-width) focus-visible:outline-solid focus-visible:outline-focus"
+            className="flex min-w-0 cursor-pointer items-center gap-100 self-stretch rounded-sm text-inherit focus-visible:outline-(length:--focus-width) focus-visible:outline-solid focus-visible:outline-focus"
             onClick={() => onSelect(t.id)}
           >
             {t.icon && <span className="flex size-button-icon-size-sm shrink-0 items-center justify-center">{t.icon}</span>}

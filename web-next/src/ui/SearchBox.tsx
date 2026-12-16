@@ -53,10 +53,14 @@ export type SearchBoxProps = {
   actions?: (row: SearchRow) => ReactNode;
   /** The key hints along the foot. */
   keys?: SearchKey[];
+  /** On a phone: rows a finger can hit. */
+  touch?: boolean;
 };
 
-const rowLook = cva('flex w-full cursor-pointer items-center gap-200 rounded-md px-200 h-button-height-md text-left text-md text-text-default outline-none', {
+const rowLook = cva('flex w-full cursor-pointer items-center gap-200 rounded-md px-200 text-left text-md text-text-default outline-none', {
   variants: {
+    // A phone's rows are a finger high (44 px), as its menus' are.
+    touch: { true: 'h-button-height-finger', false: 'h-button-height-md' },
     active: { true: 'bg-hover', false: 'hover:bg-hover' },
     // The list form's row button: shares the row with its actions, and is
     // reached by focus, so it shows the ring.
@@ -69,7 +73,7 @@ const rowLook = cva('flex w-full cursor-pointer items-center gap-200 rounded-md 
 
 const optionId = (id: string) => `search-row-${id}`;
 
-export function SearchBox({ open, onClose, label, placeholder, query, onQueryChange, rows, onPick, heading, empty, actions, keys }: SearchBoxProps) {
+export function SearchBox({ open, onClose, label, placeholder, query, onQueryChange, rows, onPick, heading, empty, actions, keys, touch = false }: SearchBoxProps) {
   const [active, setActive] = useState(0);
   const field = useRef<HTMLInputElement>(null);
   const picks = useRef<(HTMLElement | null)[]>([]);
@@ -107,7 +111,8 @@ export function SearchBox({ open, onClose, label, placeholder, query, onQueryCha
   const inside = (row: SearchRow) => (
     <>
       {row.icon && <span className="flex size-button-icon-size-md shrink-0 items-center justify-center">{row.icon}</span>}
-      <span className="min-w-0 truncate">{row.title}</span>
+      {/* The title keeps its width; the hint gives way first. */}
+      <span className="max-w-full shrink-0 truncate">{row.title}</span>
       {row.hint && <span className="min-w-0 truncate text-sm text-text-muted">{row.hint}</span>}
     </>
   );
@@ -123,7 +128,7 @@ export function SearchBox({ open, onClose, label, placeholder, query, onQueryCha
         <Dialog.Backdrop className="fixed inset-0 z-(--dialog-layer) bg-dialog-backdrop" />
         {/* The popup is a frame the box hangs in: presses on its empty part
             fall through to the backdrop and close it. */}
-        <Dialog.Popup initialFocus={field} aria-label={label} className="pointer-events-none fixed inset-x-300 top-600 bottom-600 z-(--dialog-layer) mx-auto flex w-dialog-width-md max-w-full flex-col outline-none">
+        <Dialog.Popup initialFocus={field} aria-label={label} className="pointer-events-none fixed inset-x-0 top-600 bottom-600 z-(--dialog-layer) mx-auto flex w-dialog-width-md max-w-full flex-col px-300 outline-none">
           <div className="pointer-events-auto flex max-h-full min-h-0 flex-col overflow-hidden rounded-lg bg-surface-raised text-text-default shadow-overlay">
             <input
               ref={field}
@@ -151,7 +156,7 @@ export function SearchBox({ open, onClose, label, placeholder, query, onQueryCha
                       id={optionId(row.id)}
                       role="option"
                       aria-selected={i === at}
-                      className={rowLook({ active: i === at, button: false })}
+                      className={rowLook({ active: i === at, button: false, touch })}
                       onMouseMove={() => i !== at && setActive(i)}
                       onClick={() => onPick(row.id)}
                     >
@@ -169,7 +174,7 @@ export function SearchBox({ open, onClose, label, placeholder, query, onQueryCha
                         ref={(el) => {
                           picks.current[i] = el;
                         }}
-                        className={rowLook({ active: false, button: true })}
+                        className={rowLook({ active: false, button: true, touch })}
                         onKeyDown={(e) => onRowKey(e, i)}
                         onClick={() => onPick(row.id)}
                       >

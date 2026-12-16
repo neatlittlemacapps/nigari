@@ -166,7 +166,7 @@ function Catalog() {
   const [sheet, setSheet] = useState(false);
   const [treeOpen, setTreeOpen] = useState<string[]>(['handbook']);
   const [drawer, setDrawer] = useState(false);
-  const [search, setSearch] = useState<'' | 'search' | 'trash'>('');
+  const [search, setSearch] = useState<'' | 'search' | 'phone' | 'trash'>('');
   const [query, setQuery] = useState('');
   const [tabs, setTabs] = useState(['q4', 'onboarding', 'notes']);
   const [tabOn, setTabOn] = useState('onboarding');
@@ -367,7 +367,24 @@ function Catalog() {
       <Section id="search-box" title="SearchBox">
         <Row label="search (a listbox the field drives), and the trash (rows with their own buttons)">
           <Button onClick={() => setSearch('search')}>Open search</Button>
+          <Button onClick={() => setSearch('phone')}>Open search on a phone</Button>
           <Button onClick={() => setSearch('trash')}>Open the trash</Button>
+          <SearchBox
+            open={search === 'phone'}
+            onClose={() => setSearch('')}
+            label="Search pages on a phone"
+            placeholder="Search pages…"
+            query=""
+            onQueryChange={() => setLast('phone search typed')}
+            rows={SEARCH_ROWS}
+            onPick={(id) => {
+              setLast(`phone search pick ${id}`);
+              setSearch('');
+            }}
+            heading="Recently opened"
+            empty="No page matches"
+            touch
+          />
           <SearchBox
             open={search === 'search'}
             onClose={() => setSearch('')}

@@ -287,7 +287,9 @@ which scrolls, then an optional foot of key hints (`keys`). Without
 Enter picks it, and focus stays in the field. With `actions` (the trash) the
 rows are a list, each a button that picks it beside the row's own buttons;
 ↓ from the field and ↑ ↓ between rows move focus. `heading` sits over the
-list ("Recently opened"); `empty` shows when there is no row.
+list ("Recently opened"); `empty` shows when there is no row. With `touch`
+(a phone) the rows are a finger high. A row's title keeps its width and its
+`hint` gives way first.
 
 ## DocTabs
 

@@ -68,7 +68,7 @@ export type TreeProps = {
 };
 
 const row = cva(
-  'relative flex w-full cursor-pointer items-center gap-100 rounded-md pr-100 text-text-default outline-none hover:bg-hover focus-visible:outline-(length:--focus-width) focus-visible:outline-solid focus-visible:outline-focus',
+  'relative flex w-full cursor-pointer items-center gap-100 rounded-md pr-100 text-text-default hover:bg-hover',
   {
     variants: {
       touch: { true: 'h-button-height-finger text-md', false: 'h-button-height-sm text-sm' },
@@ -92,10 +92,13 @@ const tool = cva(
   },
 );
 
-const chevron = cva(
-  'flex size-button-height-xs shrink-0 cursor-pointer items-center justify-center rounded-sm text-text-muted hover:bg-hover hover:text-text-default',
-  { variants: { leaf: { true: 'invisible', false: '' } } },
-);
+// On touch the chevron is a finger's target (44 px), as the row is high.
+const chevron = cva('flex shrink-0 cursor-pointer items-center justify-center rounded-sm text-text-muted hover:bg-hover hover:text-text-default', {
+  variants: {
+    leaf: { true: 'invisible', false: '' },
+    touch: { true: 'size-button-height-finger', false: 'size-button-height-xs' },
+  },
+});
 
 const group = cva('m-0 list-none p-0', {
   variants: { indent: { true: 'pl-300', false: '' } },
@@ -229,7 +232,9 @@ export function Tree(props: TreeProps) {
           }}
           onBlur={(e) => e.target === e.currentTarget && setFocused((f) => (f === node.id ? null : f))}
           onKeyDown={(e) => onKey(e, at)}
-          className="outline-none"
+          // The ring is on the treeitem, which takes the focus; the row inside
+          // it only draws.
+          className="rounded-md outline-none focus-visible:outline-(length:--focus-width) focus-visible:outline-solid focus-visible:outline-focus"
         >
           <div
             className={row({ touch, current: node.id === current, inside: target === 'inside' })}
@@ -279,7 +284,7 @@ export function Tree(props: TreeProps) {
           >
             <span
               aria-hidden="true"
-              className={chevron({ leaf: !branch })}
+              className={chevron({ leaf: !branch, touch })}
               onClick={(e) => {
                 e.stopPropagation();
                 toggle(node.id, !isOpen);
