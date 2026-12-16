@@ -14,7 +14,7 @@ Browser tests run on `withNextFixture` (`web/tests/fixture.mjs`) after
 
 **Issues**: parent #1409 (sub-issue of #1211); tasks T001–T045 are #1410–#1454
 
-**Delivery**: one pull request per slice (plan, Summary). Slice 1 is Phases 1–2;
+**Delivery**: one pull request per slice (plan, Summary). Slice 1 is T002 to T007; T001 goes with slice 3;
 slice 2 is US1, US4 and US7; slice 3 is US2 and US5; slice 4 is US3 and US6;
 slice 5 is US8 and US9; the last phase rides with slice 5. Each slice ends with
 the gate, `/code-review`, CodeGraph `sync` and `callers` on what it added, and
@@ -24,18 +24,18 @@ the gate, `/code-review`, CodeGraph `sync` and `callers` on what it added, and
 
 ## Phase 1: Setup
 
-- [ ] T001 [test] `web/scripts/check-content-actions.mjs` and `web/scripts/check-menu-icons.mjs`: also read `web-next/src/` (R5): an action list in `web-next/src/actions/` is held to the same rules, and every `ui/Menu` item in `web-next/` names its function's icon. Mutation-check each: a page menu item outside the list, and two icons for one function, must fail.
-- [ ] T002 [P] [ui] `web-next/src/settings.ts`: the browser settings shared with `web/` (R3): read and write `nigari-ws`, `nigari-tabs`, `nigari-recents`, `nigari-notes-mode`, `nigari-sidebar-collapsed` with the same value shapes `web/src/App.tsx` uses, and the new `nigari-expanded` (page ids per workspace). A browser that refuses storage falls back to defaults, as `main.tsx` does for the theme. Head comment: why the keys are shared and that the shapes must not change.
+- [ ] T001 [test] `web-next/scripts/check-editor.mjs`: the page actions list (`web-next/src/actions/page.ts`, T022) held to the block list's rules: every action has its icon in `web-next/src/editor/menuIcons.tsx`, one function one icon, a left-out action names its reason (R5). Built in slice 3, with T022. Mutation-check: an action without an icon, and a left-out action without a reason, must fail.
+- [x] T002 [P] [ui] `web-next/src/settings.ts`: the browser settings shared with `web/` (R3): read and write `nigari-ws`, `nigari-tabs`, `nigari-recents`, `nigari-notes-mode`, `nigari-sidebar-collapsed` with the same value shapes `web/src/App.tsx` uses, and the new `nigari-expanded` (page ids per workspace). A browser that refuses storage falls back to defaults, as `main.tsx` does for the theme. Head comment: why the keys are shared and that the shapes must not change.
 
 ## Phase 2: Foundational (blocking): the design-system pieces (R1)
 
 **Purpose**: the four components every screen uses, each with a catalogue section in `web-next/catalog/main.tsx` and a `## Name` entry in `web-next/src/ui/README.md`, under `check-ui.mjs`.
 
-- [ ] T003 [P] [ui] `web-next/src/ui/Tree.tsx`: rows with indent, chevron, icon, title, an optional trailing mark ("Shared", "Collection"), and on hover or focus + and ⋯; the rows it is given, nothing fetched. Arrow keys move, Right and Left expand and collapse, Enter opens; focus visible. Drop zones before, inside and after with `ui/DropLine` and a tint (R4), only when not on touch. Indent stops growing past a set depth on a phone. Renders expanded branches only.
-- [ ] T004 [P] [ui] `web-next/src/ui/Drawer.tsx`: a panel from the left over the page on a phone (85% wide, from Base UI's dialog): focus goes in, Escape or a press outside closes it, focus returns to the button that opened it (C5).
-- [ ] T005 [P] [ui] `web-next/src/ui/SearchBox.tsx`: a dialog in the middle of the screen with a field and a list; ↑ ↓ move, Enter picks, Escape closes and focus returns; an optional heading over the list ("Recently opened"); a footer of key hints (C4). Also serves the trash's dialog (its own field and rows with actions).
-- [ ] T006 [P] [ui] `web-next/src/ui/DocTabs.tsx`: the row of open pages above the top bar (C2): active tab marked, close button with its name ("Close tab {title}"), middle-click closes, overflow scrolls sideways.
-- [ ] T007 [test] `web/tests/catalog.mjs web-next` covers the four new sections (it runs every catalogue section); add a keyboard step for Tree and SearchBox in the catalogue test if the existing per-section checks do not reach them.
+- [x] T003 [P] [ui] `web-next/src/ui/Tree.tsx`: rows with indent, chevron, icon, title, an optional trailing mark ("Shared", "Collection"), and on hover or focus + and ⋯; the rows it is given, nothing fetched. Arrow keys move, Right and Left expand and collapse, Enter opens; focus visible. Drop zones before, inside and after with `ui/DropLine` and a tint (R4), only when not on touch. Indent stops growing past a set depth on a phone. Renders expanded branches only.
+- [x] T004 [P] [ui] `web-next/src/ui/Drawer.tsx`: a panel from the left over the page on a phone (`popover.width`, 320 px, never wider than the screen; from Base UI's dialog): focus goes in, Escape or a press outside closes it, focus returns to the button that opened it (C5).
+- [x] T005 [P] [ui] `web-next/src/ui/SearchBox.tsx`: a dialog in the middle of the screen with a field and a list; ↑ ↓ move, Enter picks, Escape closes and focus returns; an optional heading over the list ("Recently opened"); a footer of key hints (C4). Also serves the trash's dialog (its own field and rows with actions).
+- [x] T006 [P] [ui] `web-next/src/ui/DocTabs.tsx`: the row of open pages above the top bar (C2): active tab marked, close button with its name ("Close tab {title}"), middle-click closes, overflow scrolls sideways.
+- [x] T007 [test] `web/tests/catalog.mjs web-next` covers the four new sections (it runs every catalogue section); add a keyboard step for Tree and SearchBox in the catalogue test if the existing per-section checks do not reach them.
 
 **Checkpoint**: slice 1 pull request.
 

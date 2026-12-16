@@ -286,6 +286,59 @@ try {
     assert.equal(await wrong.evaluate((el) => el.labels?.length), 1, 'Field: the input has no label');
     const desc = await page.getByLabel('Shares the next field\'s error').getAttribute('aria-describedby');
     assert.equal(desc && (await page.locator(`#${desc}`).textContent()), 'Wrong email or password', "Field: errorFrom does not describe the field by the other field's message");
+
+    // Tree (spec 034, T003): one row in the tab order, the current page; the
+    // arrows move, → opens a branch and ← closes it, Enter opens the page,
+    // Shift+F10 opens the row's menu.
+    const tree = page.getByRole('tree', { name: 'Pages', exact: true });
+    const item = (name) => tree.getByRole('treeitem', { name, exact: true });
+    assert.equal(await tree.locator('[role=treeitem][tabindex="0"]').count(), 1, 'Tree: not exactly one row in the tab order');
+    assert.equal(await item('Onboarding').getAttribute('tabindex'), '0', 'Tree: the current page is not the row in the tab order');
+    await item('Onboarding').focus();
+    await page.keyboard.press('ArrowRight');
+    await eventually(async () => (await item('Onboarding').getAttribute('aria-expanded')) === 'true').catch(() => {
+      assert.fail('Tree: → did not open a closed branch');
+    });
+    await page.keyboard.press('ArrowRight');
+    assert(await item('First week').evaluate((el) => el === document.activeElement), 'Tree: → on an open branch did not step into it');
+    await page.keyboard.press('ArrowLeft');
+    assert(await item('Onboarding').evaluate((el) => el === document.activeElement), 'Tree: ← on a leaf did not step out to its parent');
+    await page.keyboard.press('ArrowLeft');
+    await eventually(async () => (await item('Onboarding').getAttribute('aria-expanded')) === 'false').catch(() => {
+      assert.fail('Tree: ← did not close an open branch');
+    });
+    await page.keyboard.press('ArrowDown');
+    assert(await item('Holidays Shared').evaluate((el) => el === document.activeElement), 'Tree: ↓ did not move to the next row shown');
+    await page.keyboard.press('Enter');
+    await eventually(async () => (await last.textContent()) === 'tree open holidays').catch(() => {
+      assert.fail('Tree: Enter did not open the page');
+    });
+    await page.keyboard.press('Shift+F10');
+    await eventually(async () => (await last.textContent()) === 'tree menu holidays').catch(() => {
+      assert.fail("Tree: Shift+F10 did not open the row's menu");
+    });
+
+    // SearchBox (spec 034, T005): focus in the field, ↓ moves the active
+    // row, Enter picks it, Escape closes and focus goes back.
+    const opener = page.getByRole('button', { name: 'Open search' });
+    await opener.click();
+    const field = page.getByRole('combobox', { name: 'Search pages' });
+    await eventually(async () => field.evaluate((el) => el === document.activeElement)).catch(() => {
+      assert.fail('SearchBox: focus did not go to the field');
+    });
+    await page.keyboard.press('ArrowDown');
+    const activeId = await field.getAttribute('aria-activedescendant');
+    assert.equal(activeId && (await page.locator(`#${activeId}`).textContent())?.startsWith('Onboarding'), true, 'SearchBox: ↓ did not make the second row active');
+    await page.keyboard.press('Enter');
+    await eventually(async () => (await last.textContent()) === 'search pick onboarding').catch(() => {
+      assert.fail('SearchBox: Enter did not pick the active row');
+    });
+    await opener.click();
+    await eventually(async () => field.evaluate((el) => el === document.activeElement));
+    await page.keyboard.press('Escape');
+    await eventually(async () => opener.evaluate((el) => el === document.activeElement)).catch(() => {
+      assert.fail('SearchBox: Escape did not close it and give focus back');
+    });
     throw 'done';
   }
 
