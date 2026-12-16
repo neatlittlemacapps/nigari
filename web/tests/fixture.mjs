@@ -159,14 +159,15 @@ export async function withFixture(test) {
 /** The account withNextFixture sets the instance up with. */
 export const nextOwner = { name: 'Ann Writer', email: 'ann@example.test', password: 'next-editor-test-1' };
 
-/** Signs `who` in on the new frontend and waits for the page list. */
+/** Signs `who` in on the new frontend and waits for the home screen (spec
+ *  034: a fresh browser has opened no page yet, so "/" stays there). */
 export async function signIn(context, base, who) {
   const page = await context.newPage();
   await page.goto(base);
   await page.getByLabel('Email').fill(who.email);
   await page.getByLabel('Password').fill(who.password);
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await page.getByRole('heading', { name: 'Pages' }).waitFor();
+  await page.getByRole('heading', { name: 'Home' }).waitFor();
   return page;
 }
 

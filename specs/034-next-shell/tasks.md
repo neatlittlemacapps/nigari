@@ -45,30 +45,30 @@ the gate, `/code-review`, CodeGraph `sync` and `callers` on what it added, and
 
 **Independent Test**: open a page three levels deep from the tree, reload, same branches open and the page marked.
 
-- [ ] T008 [US1] [ui] `web-next/src/shell/Shell.tsx`: the layout (C1): the 260 px sidebar beside the screen, `PageScreen` and the other screens inside it; collapse with «, a button brings it back, kept in `nigari-sidebar-collapsed`. `web-next/src/App.tsx` renders the shell for a signed-in person.
-- [ ] T009 [US1] [ui] `web-next/src/shell/usePages.ts`: pages, favourites and workspaces loaded once and kept current from `/api/events` (R6): a `pages` event reloads after 250 ms, every reconnect reloads, 60 s of silence rebuilds the stream; one stream for the shell.
-- [ ] T010 [US1] [ui] `web-next/src/shell/Sidebar.tsx`: Search and New page buttons (wired in US3 and US2), Favourites, and the tree from `ui/Tree`: Documents and Collections as two sections, or one Pages tree, by the workspace's `treeMode`, through `childrenForSection` and `topLevelForDocs` imported from `web/src/treeMode.ts` (R2); counts as `web/` shows them; expanded branches kept in `nigari-expanded`; the open page marked and its parents expanded.
-- [ ] T011 [US1] [ui] `web-next/src/router.ts`: `/` opens the active tab, else the last opened page, else the home screen (R7); unknown addresses go to `/`; `web-next/src/pages/Home.tsx` with New page and the recently opened list.
-- [ ] T012 [US1] [ui] `web-next/src/pages/NotYet.tsx`: a database, or another screen not yet built, opens its title and "This opens in a later version of the new frontend." (C6, FR-010).
-- [ ] T013 [US1] [ui] Remove `web-next/src/pages/PageList.tsx` and its strings; the page screen's ‹ Pages link goes (C2), `PageScreen` keeps its other top-bar controls.
-- [ ] T014 [P] [US1] [i18n] `web-next/src/locales/{de,es,nl}.json`: every new string of US1, with `web/`'s wording where the meaning is the same.
-- [ ] T015 [US1] [test] `web/tests/next-shell.mjs`: nested pages in both tree modes; open a deep page from the tree; reload keeps branches and mark; a database under a document shows in exactly one place in each mode; a change in a second tab (and over REST, as an agent would) shows within 2 s (SC-002); a database opens the "later version" page; keyboard path through the tree.
-- [ ] T016 [US1] [perf] Measure SC-003 on a seeded instance of 5,000 pages: time from the pages answer to the tree drawn, median of five; record it in the pull request.
+- [x] T008 [US1] [ui] `web-next/src/shell/Shell.tsx`: the layout (C1): the 260 px sidebar beside the screen, `PageScreen` and the other screens inside it; collapse with «, a button brings it back, kept in `nigari-sidebar-collapsed`. `web-next/src/App.tsx` renders the shell for a signed-in person.
+- [x] T009 [US1] [ui] `web-next/src/shell/usePages.ts`: pages, favourites and workspaces loaded once and kept current from `/api/events` (R6): a `pages` event reloads after 250 ms, every reconnect reloads, 60 s of silence rebuilds the stream; one stream for the shell.
+- [x] T010 [US1] [ui] `web-next/src/shell/Sidebar.tsx`: Search and New page buttons (wired in US3 and US2), Favourites, and the tree from `ui/Tree`: Documents and Collections as two sections, or one Pages tree, by the workspace's `treeMode`, through `childrenForSection` and `topLevelForDocs` imported from `web/src/treeMode.ts` (R2); counts as `web/` shows them; expanded branches kept in `nigari-expanded`; the open page marked and its parents expanded.
+- [x] T011 [US1] [ui] `web-next/src/router.ts`: `/` opens the active tab, else the last opened page, else the home screen (R7); unknown addresses go to `/`; `web-next/src/pages/Home.tsx` with New page and the recently opened list.
+- [x] T012 [US1] [ui] `web-next/src/pages/NotYet.tsx`: a database, or another screen not yet built, opens its title and "This opens in a later version of the new frontend." (C6, FR-010).
+- [x] T013 [US1] [ui] Remove `web-next/src/pages/PageList.tsx` and its strings; the page screen's ‹ Pages link goes (C2), `PageScreen` keeps its other top-bar controls.
+- [x] T014 [P] [US1] [i18n] `web-next/src/locales/{de,es,nl}.json`: every new string of US1, with `web/`'s wording where the meaning is the same.
+- [x] T015 [US1] [test] `web/tests/next-shell.mjs`: nested pages in both tree modes; open a deep page from the tree; reload keeps branches and mark; a database under a document shows in exactly one place in each mode; a change in a second tab (and over REST, as an agent would) shows within 2 s (SC-002); a database opens the "later version" page; keyboard path through the tree.
+- [x] T016 [US1] [perf] Measure SC-003 on a seeded instance of 5,000 pages: time from the pages answer to the tree drawn, median of five; record it in the pull request.
 
 ## Phase 4: User Story 4 - Switching workspaces (P2)
 
 **Goal**: the switcher at the top of the sidebar.
 
-- [ ] T017 [US4] [ui] `web-next/src/shell/WorkspaceSwitcher.tsx`: picture and name with a chevron, a `ui/Menu` of the person's workspaces; the choice kept in `nigari-ws`; a page opened from another workspace switches the sidebar to it; the open page never shows the other workspace's content.
-- [ ] T018 [P] [US4] [i18n] `web-next/src/locales/{de,es,nl}.json`: US4's strings.
-- [ ] T019 [US4] [test] `web/tests/next-shell.mjs`: two workspaces, switch, reload keeps it; a link into the other workspace switches.
+- [x] T017 [US4] [ui] `web-next/src/shell/WorkspaceSwitcher.tsx`: picture and name with a chevron, a `ui/Menu` of the person's workspaces; the choice kept in `nigari-ws`; a page opened from another workspace switches the sidebar to it; the open page never shows the other workspace's content.
+- [x] T018 [P] [US4] [i18n] `web-next/src/locales/{de,es,nl}.json`: US4's strings.
+- [x] T019 [US4] [test] `web/tests/next-shell.mjs`: two workspaces, switch, reload keeps it; a link into the other workspace switches.
 
 ## Phase 5: User Story 7 - On a phone (P1)
 
 **Goal**: the sidebar as a drawer below the phone width.
 
-- [ ] T020 [US7] [ui] `web-next/src/shell/Shell.tsx` and `web-next/src/pages/PageScreen.tsx`: below the phone width, ☰ at the left of the top bar opens the sidebar in `ui/Drawer`; picking a page closes it; every control 44 × 44 (`finger`); no dragging on touch (C5).
-- [ ] T021 [US7] [test] `web/tests/next-shell.mjs` at 390 px: open the drawer, expand, open a child, drawer closed and child shown; Escape and a tap outside close it, focus returns to ☰; rows measure at least 44 px.
+- [x] T020 [US7] [ui] `web-next/src/shell/Shell.tsx` and `web-next/src/pages/PageScreen.tsx`: below the phone width, ☰ at the left of the top bar opens the sidebar in `ui/Drawer`; picking a page closes it; every control 44 × 44 (`finger`); no dragging on touch (C5).
+- [x] T021 [US7] [test] `web/tests/next-shell.mjs` at 390 px: open the drawer, expand, open a child, drawer closed and child shown; Escape and a tap outside close it, focus returns to ☰; rows measure at least 44 px.
 
 **Checkpoint**: slice 2 pull request (US1, US4, US7).
 

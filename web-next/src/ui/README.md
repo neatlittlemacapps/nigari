@@ -221,6 +221,14 @@ icon's form. Icons are web/'s curated Lucide set and emoji web/'s list, each
 loaded the first time it is needed (`lucide.ts`). `SymbolGlyph` draws a
 stored symbol at the size of a line of text. Every word comes in `labels`.
 
+## SymbolGlyph
+
+A stored symbol drawn at the size of a line of body text: an emoji, or a
+Lucide icon (`lucide:Name[:hue]`) in its hue, an empty box of the same size
+until the icon set has loaded. Its own file so a screen that draws many icons
+(the sidebar) does not load `IconPicker`'s popover; shown in the catalogue's
+IconPicker section with every hue.
+
 ## OptionList
 
 A list of choices driven from elsewhere: the slash menu. Focus stays in the
@@ -270,6 +278,16 @@ Indent is nesting (each open branch's rows sit in a padded group);
 (not on touch): the upper quarter of a row drops before it, the lower after
 it (`DropLine`), the middle inside it (a tint); never into itself or below.
 A row can be dragged from one tree into another (a workspace's two sections).
+
+## NavRow
+
+A command row of the sidebar (spec 034): New page, Search, Trash, the
+workspace switcher, the person at the foot. Full width, its icon, label and a
+muted `hint` (a shortcut) on the tree's left edge and at a tree row's height,
+so the sidebar reads as one list; a `Button` is centred and as wide as its
+label. `current` marks the screen it leads to; `menu` makes it open a menu
+(read out as such, a select's arrows at the right, `expanded` while open);
+`strong` for the workspace's name; `touch` a finger high.
 
 ## Drawer
 

@@ -35,6 +35,8 @@ export type PageMeta = {
   parentId?: string;
   /** Its place among its siblings. */
   position?: number;
+  /** A public link is live: the tree marks it "Shared". */
+  shared?: boolean;
 };
 
 /** A page with its body. On a converted instance the body is the new
@@ -68,7 +70,16 @@ export type Comment = {
 };
 export type CommentVersion = { body: string; replacedAt: string };
 
-export type Workspace = { id: string; name: string; role: 'admin' | 'member' | 'viewer' };
+export type Workspace = {
+  id: string;
+  name: string;
+  role: 'admin' | 'member' | 'viewer';
+  /** Its symbol, as a page icon is stored; '' for none. */
+  icon?: string;
+  /** 'mixed' files documents and databases in one tree; anything else is
+   *  web/'s default, Documents and Collections apart. */
+  treeMode?: string;
+};
 
 /** The query an editor's autosave carries, as web/src/api.ts writes it: the
  *  server holds the save to the document generation it descends from and
@@ -111,6 +122,8 @@ export const api = {
   pages: () => send<PageMeta[]>('GET', '/api/pages'),
   page: (id: string) => send<Page>('GET', `/api/pages/${encodeURIComponent(id)}`),
   workspaces: () => send<Workspace[]>('GET', '/api/workspaces'),
+  /** The person's favourite pages, in their order (ids). */
+  favorites: () => send<string[]>('GET', '/api/favorites'),
   /** A new page at the top of a workspace: the page-link menu's "Create". */
   createPage: (workspaceId: string, title: string) => send<PageMeta>('POST', '/api/pages', { workspaceId, title }),
   /** A database embed's columns and views, and its rows under the open

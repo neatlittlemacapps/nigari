@@ -72,9 +72,9 @@ await withNextFixture(async ({ browser, base, owner }) => {
 
   const doc = await makePage('Written together', [para('a1', 'First line from the server.')]);
 
-  // --- The page list opens the page; the stored body is the editor's text.
+  // --- The sidebar opens the page (spec 034; the page list's link before); the stored body is the editor's text.
   await pageA.reload();
-  await pageA.getByRole('link', { name: /Written together/ }).click();
+  await pageA.getByRole('treeitem', { name: 'Written together' }).click();
   await editorOf(pageA).waitFor();
   await eventually(async () => (await textOf(pageA)).includes('First line from the server.'));
   await pageB.goto(`${base}/p/${doc.id}`);
@@ -271,8 +271,10 @@ await withNextFixture(async ({ browser, base, owner }) => {
   assert.equal(firstIds.length, 4, `four blocks stored: ${JSON.stringify(firstIds)}`);
   assert.equal(new Set(firstIds).size, 4, `every block has an id of its own: ${JSON.stringify(firstIds)}`);
   // Opened again, from the shared document the server keeps.
+  // Away from the page and back (spec 034: "/" reopens the last page, so
+  // the sidebar, not the page list, says the app is up).
   await pageA.goto(base);
-  await pageA.getByRole('heading', { name: 'Pages' }).waitFor();
+  await pageA.getByRole('navigation', { name: 'Sidebar' }).waitFor();
   await pageA.goto(`${base}/p/${idsPage.id}`);
   await editorOf(pageA).waitFor();
   await eventually(async () => (await textOf(pageA)).includes('three'));

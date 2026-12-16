@@ -9,6 +9,7 @@ import { Button } from './Button';
 import { HUE_ORDER, inkClass, inkFillClass, tintClass, type Hue } from './hues';
 import { iconRef, parseSymbol } from './symbol';
 import { useLucide } from './lucide';
+import { SymbolGlyph } from './SymbolGlyph';
 
 // A symbol picker (spec 033, T046; the owner's mockup of 2026-12-08): a
 // button showing the symbol, which opens a panel with an Emoji and an Icons
@@ -56,17 +57,8 @@ export type IconPickerProps = {
   labels: IconPickerLabels;
 };
 
-/** Draws a stored symbol at the size of a line of body text. */
-export function SymbolGlyph({ value }: { value: string }) {
-  const sym = parseSymbol(value);
-  const lucide = useLucide();
-  if (sym.kind === 'emoji') return <span className="text-lg leading-none">{sym.emoji}</span>;
-  if (sym.kind === 'none') return null;
-  const Icon = lucide?.icons[sym.name];
-  // Until the set is in, an empty box of the icon's size, so nothing jumps.
-  if (!Icon) return <span className="size-button-icon-size-md" />;
-  return <Icon className={['size-button-icon-size-md', sym.hue ? inkClass[sym.hue] : 'text-text-default'].join(' ')} aria-hidden="true" />;
-}
+// The glyph lives in SymbolGlyph.tsx; named here too for the editor's imports.
+export { SymbolGlyph };
 
 const tab = cva(
   [
