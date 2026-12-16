@@ -592,10 +592,12 @@
   --button-height-md: 32px;
   --button-height-xs: 24px;
   --button-height-touch: 30px;
+  --button-height-finger: 44px;
   --button-padding-x-sm: 8px;
   --button-padding-x-md: 12px;
   --button-padding-x-xs: 8px;
   --button-padding-x-touch: 10px;
+  --button-padding-x-finger: 10px;
   --button-gap: 6px;
   --button-group-inset: 2px;
   --button-radius: 6px;
@@ -605,6 +607,7 @@
   --button-font-size-md: 13px;
   --button-font-size-xs: 12px;
   --button-font-size-touch: 13px;
+  --button-font-size-finger: 13px;
   --button-icon-size-sm: 14px;
   --button-icon-size-md: 16px;
   --button-disabled-opacity: 0.5;

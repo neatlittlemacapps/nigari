@@ -185,10 +185,12 @@
   --spacing-button-height-md: var(--button-height-md);
   --spacing-button-height-xs: var(--button-height-xs);
   --spacing-button-height-touch: var(--button-height-touch);
+  --spacing-button-height-finger: var(--button-height-finger);
   --spacing-button-padding-x-sm: var(--button-padding-x-sm);
   --spacing-button-padding-x-md: var(--button-padding-x-md);
   --spacing-button-padding-x-xs: var(--button-padding-x-xs);
   --spacing-button-padding-x-touch: var(--button-padding-x-touch);
+  --spacing-button-padding-x-finger: var(--button-padding-x-finger);
   --spacing-button-gap: var(--button-gap);
   --spacing-button-group-inset: var(--button-group-inset);
   --radius-button: var(--button-radius);
@@ -198,6 +200,7 @@
   --text-button-md: var(--button-font-size-md);
   --text-button-xs: var(--button-font-size-xs);
   --text-button-touch: var(--button-font-size-touch);
+  --text-button-finger: var(--button-font-size-finger);
   --spacing-button-icon-size-sm: var(--button-icon-size-sm);
   --spacing-button-icon-size-md: var(--button-icon-size-md);
   --spacing-control-height: var(--control-height);

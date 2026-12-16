@@ -160,6 +160,13 @@
           "unit": "px"
         },
         "$description": "xs on a touch screen that cannot hover (spec 026): big enough for a thumb inside a phone's row; CellAction adds the 44px tap area around it."
+      },
+      "finger": {
+        "$value": {
+          "value": 44,
+          "unit": "px"
+        },
+        "$description": "A button pressed by a finger on a phone, in the editor's toolbar above the keyboard (#1380): 44px, Apple's minimum for a finger and WCAG 2.5.5; an icon alone is as wide, and the toolbar's seven fit a 360px screen (337px). touch stays 30px: the current frontend draws it inside a table row and adds its tap area round it."
       }
     },
     "padding": {
@@ -175,6 +182,9 @@
           "$value": "{space.200}"
         },
         "touch": {
+          "$value": "{space.250}"
+        },
+        "finger": {
           "$value": "{space.250}"
         }
       }
@@ -224,6 +234,9 @@
           "$value": "{font.size.xs}"
         },
         "touch": {
+          "$value": "{font.size.sm}"
+        },
+        "finger": {
           "$value": "{font.size.sm}"
         }
       }

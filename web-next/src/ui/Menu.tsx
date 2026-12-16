@@ -13,8 +13,9 @@ import { cva } from 'class-variance-authority';
 // - beside a point on the screen (`anchor`), from Base UI's menu, with
 //   submenus that open to the side;
 // - with `sheet`, a sheet along the bottom of a phone's screen, from Base
-//   UI's dialog: rows a finger can hit (the touch height), and a submenu that
-//   replaces the rows with its own, under a Back row. A popup beside a point
+//   UI's dialog: rows a finger can hit (the finger height, 44px, as the
+//   phone toolbar's buttons: #1380), and a submenu that replaces the rows
+//   with its own, under a Back row. A popup beside a point
 //   would open under the person's thumb and off the narrow screen.
 //
 // Focus goes into it on opening. On closing it goes nowhere on its own
@@ -55,7 +56,7 @@ export type MenuProps = {
 const item = cva('flex w-full cursor-pointer items-center gap-200 rounded-sm px-150 text-left outline-none data-highlighted:bg-hover focus-visible:outline-(length:--focus-width) focus-visible:outline-solid focus-visible:outline-focus focus-visible:outline-offset-(length:--focus-offset)', {
   variants: {
     danger: { true: 'text-danger', false: 'text-text-default' },
-    touch: { true: 'h-button-height-touch text-md', false: 'h-button-height-md text-md' },
+    touch: { true: 'h-button-height-finger text-md', false: 'h-button-height-md text-md' },
   },
 });
 

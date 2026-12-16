@@ -31,8 +31,9 @@ export type ButtonEmphasis = 'high' | 'medium' | 'low';
 export type ButtonTone = 'neutral' | 'primary' | 'destructive';
 /** md lines up with inputs (control.height); sm for toolbars and dense rows;
  *  xs for an icon inside a line of text (a toggle's arrow); touch for a
- *  finger (the phone's text toolbar). */
-export type ButtonSize = 'xs' | 'sm' | 'md' | 'touch';
+ *  thumb inside a phone's dense row; finger for the phone's text toolbar
+ *  above the keyboard, 44px (#1380). */
+export type ButtonSize = 'xs' | 'sm' | 'md' | 'touch' | 'finger';
 
 // Colours are set once per emphasis and tone, never as a default that a
 // variant overrides: with no tailwind-merge, two classes for one property both
@@ -58,6 +59,7 @@ const look = cva(
         sm: 'h-button-height-sm text-button-sm',
         md: 'h-button-height-md text-button-md',
         touch: 'h-button-height-touch text-button-touch',
+        finger: 'h-button-height-finger text-button-finger',
       },
       iconOnly: { true: '', false: '' },
     },
@@ -70,10 +72,12 @@ const look = cva(
       { iconOnly: false, size: 'sm', class: 'px-button-padding-x-sm' },
       { iconOnly: false, size: 'md', class: 'px-button-padding-x-md' },
       { iconOnly: false, size: 'touch', class: 'px-button-padding-x-touch' },
+      { iconOnly: false, size: 'finger', class: 'px-button-padding-x-finger' },
       { iconOnly: true, size: 'xs', class: 'w-button-height-xs' },
       { iconOnly: true, size: 'sm', class: 'w-button-height-sm' },
       { iconOnly: true, size: 'md', class: 'w-button-height-md' },
       { iconOnly: true, size: 'touch', class: 'w-button-height-touch' },
+      { iconOnly: true, size: 'finger', class: 'w-button-height-finger' },
       // High: filled. Neutral is the ink pill, the loudest thing on a page of
       // ink on paper.
       {
