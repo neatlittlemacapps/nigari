@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"math/rand/v2"
+	"net/http"
 	"net/http/httptest"
 	"os"
 	"strconv"
@@ -288,7 +289,16 @@ func sharedBenchWorld(b *testing.B, pages, rows int) *benchWorld {
 }
 
 func TestMain(m *testing.M) {
+	// No test asks GitHub (#1376). Every server a test starts runs an update
+	// check at once; this stub answers it as the release page does, with a
+	// redirect to a release tag older than any test build.
+	stub := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		updateStubHits.Add(1)
+		http.Redirect(w, r, "/"+updateRepo+"/releases/tag/"+updateStubTag, http.StatusFound)
+	}))
+	updateLatest = stub.URL + "/" + updateRepo + "/releases/latest"
 	code := m.Run()
+	stub.Close()
 	for _, w := range benchWorlds {
 		w.s.Close()
 		os.RemoveAll(w.dir)

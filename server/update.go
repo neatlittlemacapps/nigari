@@ -26,7 +26,6 @@ const (
 	// This fork's releases (#265): every push to main is one. Asking upstream
 	// told a fork instance about releases that are not its own.
 	updateRepo    = "neatlittlemacapps/nigari"
-	updateLatest  = "https://github.com/" + updateRepo + "/releases/latest"
 	updateEvery   = 24 * time.Hour
 	updateTimeout = 10 * time.Second
 
@@ -36,6 +35,12 @@ const (
 	updateKeyErr     = "update_last_error"
 	updateKeySwitch  = "update_check"
 )
+
+// updateLatest is the page asked. A variable, not a constant, only so the Go
+// tests can point it at a stub (TestMain): every server a test starts runs a
+// check at once, and the suite asked GitHub on each, depending on the network
+// and racing the tests that read the update settings (#1376).
+var updateLatest = "https://github.com/" + updateRepo + "/releases/latest"
 
 // updateInfo is what an admin's browser gets. `Available` is the only field the
 // banner needs; the rest is there so the answer can be read by a person with

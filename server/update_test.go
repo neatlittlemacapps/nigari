@@ -1,6 +1,17 @@
 package server
 
-import "testing"
+import (
+	"context"
+	"strings"
+	"sync/atomic"
+	"testing"
+)
+
+// The stub TestMain points updateLatest at (#1376): a release older than any
+// test build, and how often it was asked.
+const updateStubTag = "v0.0.1"
+
+var updateStubHits atomic.Int64
 
 // The comparison is the whole feature: get it wrong in one direction and every
 // instance nags forever about the version it is already running, get it wrong
@@ -45,5 +56,31 @@ func TestReleaseVersionRejectsJunk(t *testing.T) {
 		if _, ok := releaseVersion(s); !ok {
 			t.Errorf("releaseVersion(%q) rejected it, want accepted", s)
 		}
+	}
+}
+
+// #1376: the suite never asks GitHub. A server a test starts asks the stub,
+// which answers as the release page does, and the check reads the tag out of
+// the redirect and stores it.
+func TestTheUpdateCheckAsksTheStubNotGitHub(t *testing.T) {
+	if !strings.HasPrefix(updateLatest, "http://127.0.0.1:") {
+		t.Fatalf("update check asks %s, want the local stub", updateLatest)
+	}
+	s := testServer(t)
+	// Stop the loop New started, whose own first check would race this one.
+	close(s.stopCleanup)
+	s.background.Wait()
+	s.db.Exec(`DELETE FROM app_settings WHERE key IN (?, ?, ?)`, updateKeyChecked, updateKeyErr, updateKeyTag)
+
+	before := updateStubHits.Load()
+	s.checkForUpdate(context.Background())
+	if updateStubHits.Load() == before {
+		t.Fatal("the check did not ask the stub")
+	}
+	if tag := s.setting(updateKeyTag, ""); tag != updateStubTag {
+		t.Errorf("stored tag %q, want %q", tag, updateStubTag)
+	}
+	if v := s.setting(updateKeyErr, ""); v != "" {
+		t.Errorf("stored error %q, want none", v)
 	}
 }
