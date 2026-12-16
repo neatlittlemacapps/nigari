@@ -31,36 +31,70 @@ export async function openTableRow(scope, title) {
 
 // Always build and start our own loopback server with disposable data. There is
 // intentionally no URL or data-directory override pointing at an existing site.
+//
+// One harness for every browser test (#1388): build the binary, find a free
+// port, start an instance on a throwaway data directory and stop it. The new
+// editor's tests each carried a copy of this, so a change to how an instance
+// starts reached some tests and not others.
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
+
+/** The environment without any NIGARI_ setting of the machine the tests run on. */
+const cleanEnv = () => Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('NIGARI_')));
+
+function buildBinary(temp) {
+  const binary = join(temp, process.platform === 'win32' ? 'nigari.exe' : 'nigari');
+  const build = spawnSync(process.env.GO_BINARY || 'go', ['build', '-o', binary, '.'], {
+    cwd: root, encoding: 'utf8',
+  });
+  assert.equal(build.status, 0, build.stderr || String(build.error || 'Build failed'));
+  return binary;
+}
+
+async function freePort() {
+  const listener = createServer();
+  listener.listen(0, '127.0.0.1');
+  await once(listener, 'listening');
+  const port = listener.address().port;
+  await new Promise(resolve => listener.close(resolve));
+  return port;
+}
+
+async function startServer(binary, data, port, extraEnv = {}) {
+  const server = spawn(binary, [], {
+    env: { ...cleanEnv(), NIGARI_DATA: data, NIGARI_ADDR: `127.0.0.1:${port}`, ...extraEnv },
+    stdio: 'ignore',
+  });
+  await eventually(async () => {
+    if (server.exitCode !== null) throw new Error('Test server exited before becoming ready');
+    try { return (await fetch(`http://127.0.0.1:${port}/api/health`)).ok; } catch { return false; }
+  });
+  return server;
+}
+
+async function stopServer(server) {
+  if (!server || server.exitCode !== null) return;
+  const exited = once(server, 'exit');
+  server.kill('SIGTERM');
+  const timer = setTimeout(() => server.kill('SIGKILL'), 2000);
+  await exited;
+  clearTimeout(timer);
+}
+
+const launchBrowser = () => chromium.launch({
+  headless: true,
+  ...(process.env.PLAYWRIGHT_CHANNEL ? { channel: process.env.PLAYWRIGHT_CHANNEL } : {}),
+});
+
 export async function withFixture(test) {
-  const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
   const temp = await mkdtemp(join(tmpdir(), 'nigari-browser-test-'));
   let server;
   let browser;
   try {
-    const binary = join(temp, process.platform === 'win32' ? 'nigari.exe' : 'nigari');
-    const build = spawnSync(process.env.GO_BINARY || 'go', ['build', '-o', binary, '.'], {
-      cwd: root, encoding: 'utf8',
-    });
-    assert.equal(build.status, 0, build.stderr || String(build.error || 'Build failed'));
-    const listener = createServer();
-    listener.listen(0, '127.0.0.1');
-    await once(listener, 'listening');
-    const port = listener.address().port;
-    await new Promise(resolve => listener.close(resolve));
-    const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('NIGARI_')));
-    server = spawn(binary, [], {
-      env: { ...env, NIGARI_DATA: join(temp, 'data'), NIGARI_ADDR: `127.0.0.1:${port}` },
-      stdio: 'ignore',
-    });
+    const binary = buildBinary(temp);
+    const port = await freePort();
+    server = await startServer(binary, join(temp, 'data'), port);
     const base = `http://127.0.0.1:${port}`;
-    await eventually(async () => {
-      if (server.exitCode !== null) throw new Error('Test server exited before becoming ready');
-      try { return (await fetch(`${base}/api/health`)).ok; } catch { return false; }
-    });
-    browser = await chromium.launch({
-      headless: true,
-      ...(process.env.PLAYWRIGHT_CHANNEL ? { channel: process.env.PLAYWRIGHT_CHANNEL } : {}),
-    });
+    browser = await launchBrowser();
     // The language is pinned: the interface follows the browser's, and these
     // tests find buttons by their English names. On a German machine they
     // looked for "Properties" in an interface that said "Eigenschaften".
@@ -117,13 +151,55 @@ export async function withFixture(test) {
     await test({ page, context, api, base, workspace, path, open, chip, field, read, assertRows, schema });
   } finally {
     await browser?.close();
-    if (server && server.exitCode === null) {
-      const exited = once(server, 'exit');
-      server.kill('SIGTERM');
-      const timer = setTimeout(() => server.kill('SIGKILL'), 2000);
-      await exited;
-      clearTimeout(timer);
-    }
+    await stopServer(server);
+    await rm(temp, { recursive: true, force: true });
+  }
+}
+
+/** The account withNextFixture sets the instance up with. */
+export const nextOwner = { name: 'Ann Writer', email: 'ann@example.test', password: 'next-editor-test-1' };
+
+/** Signs `who` in on the new frontend and waits for the page list. */
+export async function signIn(context, base, who) {
+  const page = await context.newPage();
+  await page.goto(base);
+  await page.getByLabel('Email').fill(who.email);
+  await page.getByLabel('Password').fill(who.password);
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.getByRole('heading', { name: 'Pages' }).waitFor();
+  return page;
+}
+
+// The new editor's instance (spec 033): set up with nextOwner by the current
+// frontend, stopped, converted with `nigari convert-blocks`, and started
+// again with NIGARI_NEXT=1. Needs web-next/dist built (make build). The test
+// gets the browser and the address and makes its own contexts: some need a
+// phone, a second person or clipboard permissions.
+export async function withNextFixture(test) {
+  const temp = await mkdtemp(join(tmpdir(), 'nigari-next-test-'));
+  const data = join(temp, 'data');
+  let server;
+  let browser;
+  try {
+    const binary = buildBinary(temp);
+    const port = await freePort();
+    const base = `http://127.0.0.1:${port}`;
+    server = await startServer(binary, data, port);
+    const setup = await fetch(`${base}/api/setup`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Origin: base },
+      body: JSON.stringify(nextOwner),
+    });
+    assert(setup.ok, `setup: HTTP ${setup.status}`);
+    await stopServer(server);
+    const convert = spawnSync(binary, ['convert-blocks'], { env: { ...cleanEnv(), NIGARI_DATA: data }, encoding: 'utf8' });
+    assert.equal(convert.status, 0, convert.stderr || convert.stdout);
+    server = await startServer(binary, data, port, { NIGARI_NEXT: '1' });
+    browser = await launchBrowser();
+    await test({ browser, base, owner: nextOwner });
+  } finally {
+    await browser?.close();
+    await stopServer(server);
     await rm(temp, { recursive: true, force: true });
   }
 }
