@@ -56,7 +56,10 @@ action of a screen), `medium` an outline (the default), `low` a background
 on hover only. `tone` is what it does: `neutral`, `primary`, or
 `destructive` for what cannot simply be undone. `size` is `md`, the height
 of a field (`button.height.md`), `sm` for toolbars and dense rows, `xs` for an
-icon inside a line of text (a toggle's arrow), or `touch` for a finger. `type`
+icon inside a line of text (a toggle's arrow), `touch` for a thumb in a
+phone's dense row (30px), or `finger` for the phone's toolbar above the
+keyboard (44px high; an icon alone 40px wide, so eight fit a 360px screen,
+#1380). `type`
 is `button` unless given, so a button in a form submits only when asked.
 
 It is the only button (owner, 2026-12-08): what other interfaces make a
@@ -174,7 +177,7 @@ A row of commands, from Base UI's toolbar: one Tab stop, the arrow keys move
 between its buttons. `surface` is `floating` inside a `Floating` (the text
 toolbar over a selection) or `bar`, a band across the screen (on a phone,
 above the keyboard). Its buttons are `Button` with `inToolbar` (`size="sm"`
-for a pointer, `touch` for a finger). `ToolbarSeparator` parts groups; `ToolbarSpacer` sends what follows
+for a pointer, `finger` for a finger). `ToolbarSeparator` parts groups; `ToolbarSpacer` sends what follows
 to the far end of a `bar`.
 
 ## Floating

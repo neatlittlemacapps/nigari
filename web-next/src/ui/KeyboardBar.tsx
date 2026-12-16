@@ -17,7 +17,7 @@ import { keyboardInset } from './keyboardInset';
 // device, not a look, so no token can hold it; check-ui allows it here only.
 //
 // A spacer in the flow of the page has the bar's box (its padding, border
-// and a touch button's height) so the text's last line can scroll clear of
+// and a finger button's height) so the text's last line can scroll clear of
 // the bar without anything being measured; it is there while the bar is
 // empty too (an editable page on a phone, the text not focused), a band of
 // blank page at the end. The bar has the raised surface behind whatever it
@@ -56,7 +56,7 @@ export const KeyboardBar = forwardRef<HTMLDivElement, KeyboardBarProps>(function
   return (
     <>
       <div aria-hidden="true" className="py-100 border-t-(length:--border-width-hairline) border-transparent">
-        <div className="h-button-height-touch" />
+        <div className="h-button-height-finger" />
       </div>
       <div ref={ref} className="fixed inset-x-0 z-(--layer-sticky) bg-surface-raised" style={{ bottom: inset }}>
         {children}
