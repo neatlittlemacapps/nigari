@@ -166,7 +166,7 @@
           "value": 44,
           "unit": "px"
         },
-        "$description": "A button pressed by a finger on a phone, in the editor's toolbar above the keyboard (#1380): 44px high, Apple's minimum for a finger and WCAG 2.5.5. touch stays 30px: the current frontend draws it inside a table row and adds its tap area round it."
+        "$description": "A button pressed by a finger on a phone, in the editor's toolbar above the keyboard (#1380): 44px, Apple's minimum for a finger and WCAG 2.5.5; an icon alone is as wide, and the toolbar's seven fit a 360px screen (337px). touch stays 30px: the current frontend draws it inside a table row and adds its tap area round it."
       }
     },
     "padding": {
@@ -262,16 +262,6 @@
       "opacity": {
         "$type": "number",
         "$value": 0.5
-      }
-    },
-    "width": {
-      "$type": "dimension",
-      "finger": {
-        "$value": {
-          "value": 40,
-          "unit": "px"
-        },
-        "$description": "An icon-only finger button's width (#1380): narrower than its height so the phone toolbar's eight buttons fit a 360px screen in one row (44 wide would need 383px)."
       }
     }
   },

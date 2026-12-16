@@ -58,8 +58,7 @@ on hover only. `tone` is what it does: `neutral`, `primary`, or
 of a field (`button.height.md`), `sm` for toolbars and dense rows, `xs` for an
 icon inside a line of text (a toggle's arrow), `touch` for a thumb in a
 phone's dense row (30px), or `finger` for the phone's toolbar above the
-keyboard (44px high; an icon alone 40px wide, so eight fit a 360px screen,
-#1380). `type`
+keyboard (44px, a finger's minimum; its seven fit a 360px screen, #1380). `type`
 is `button` unless given, so a button in a form submits only when asked.
 
 It is the only button (owner, 2026-12-08): what other interfaces make a

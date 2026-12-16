@@ -32,7 +32,7 @@ export type ButtonTone = 'neutral' | 'primary' | 'destructive';
 /** md lines up with inputs (control.height); sm for toolbars and dense rows;
  *  xs for an icon inside a line of text (a toggle's arrow); touch for a
  *  thumb inside a phone's dense row; finger for the phone's text toolbar
- *  above the keyboard, 44px high and, as an icon alone, 40px wide (#1380). */
+ *  above the keyboard, 44px (#1380). */
 export type ButtonSize = 'xs' | 'sm' | 'md' | 'touch' | 'finger';
 
 // Colours are set once per emphasis and tone, never as a default that a
@@ -77,7 +77,7 @@ const look = cva(
       { iconOnly: true, size: 'sm', class: 'w-button-height-sm' },
       { iconOnly: true, size: 'md', class: 'w-button-height-md' },
       { iconOnly: true, size: 'touch', class: 'w-button-height-touch' },
-      { iconOnly: true, size: 'finger', class: 'w-button-width-finger' },
+      { iconOnly: true, size: 'finger', class: 'w-button-height-finger' },
       // High: filled. Neutral is the ink pill, the loudest thing on a page of
       // ink on paper.
       {

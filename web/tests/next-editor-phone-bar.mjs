@@ -136,9 +136,8 @@ try {
   await page.evaluate(() => window.__keyboard(0));
   await eventually(async () => (await bottom()) === screen);
 
-  // Every button is for a finger: 44px high and 40px wide (#1380; they were
-  // 30 x 30), and all of them fit in one row on a 360px phone as well as on
-  // this 390px one.
+  // Every button is for a finger: 44 x 44 (#1380; they were 30 x 30), and
+  // all of them fit in one row on a 360px phone as well as on this 390px one.
   for (const width of [390, 360]) {
     await page.setViewportSize({ width, height: screen });
     const boxes = await bar.getByRole('button').evaluateAll((els) => els.map((el) => {
@@ -148,7 +147,7 @@ try {
     assert.equal(boxes.length, 7, `${boxes.length} buttons in the bar, want 7`);
     for (const b of boxes) {
       assert.equal(b.h, 44, `${b.name} is ${b.h}px high at ${width}px, want 44`);
-      assert.equal(b.w, 40, `${b.name} is ${b.w}px wide at ${width}px, want 40`);
+      assert.equal(b.w, 44, `${b.name} is ${b.w}px wide at ${width}px, want 44`);
       assert(b.left >= 0 && b.right <= width, `${b.name} runs past the screen at ${width}px: ${b.left}–${b.right}`);
     }
   }
