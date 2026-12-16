@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, type PageMeta, type Workspace } from '../api';
 
 // The shell's pages, favourites and workspaces, kept current (spec 034, T009,
+// named apart from the editor's usePages, which caches the list for its link
+// menu;
 // R6). One event stream for the whole shell, as web/src/App.tsx keeps it, for
 // the reasons it gives there:
 // - every (re)connect reloads: EventSource reconnects on its own but replays
@@ -23,7 +25,7 @@ export type Shelf = {
   reload: () => void;
 };
 
-export function usePages(): Shelf {
+export function useShelf(): Shelf {
   const [pages, setPages] = useState<PageMeta[] | null>(null);
   const [favorites, setFavorites] = useState<string[]>([]);
   const [workspaces, setWorkspaces] = useState<Workspace[]>([]);

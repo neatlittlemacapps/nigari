@@ -46,7 +46,7 @@ the gate, `/code-review`, CodeGraph `sync` and `callers` on what it added, and
 **Independent Test**: open a page three levels deep from the tree, reload, same branches open and the page marked.
 
 - [x] T008 [US1] [ui] `web-next/src/shell/Shell.tsx`: the layout (C1): the 260 px sidebar beside the screen, `PageScreen` and the other screens inside it; collapse with «, a button brings it back, kept in `nigari-sidebar-collapsed`. `web-next/src/App.tsx` renders the shell for a signed-in person.
-- [x] T009 [US1] [ui] `web-next/src/shell/usePages.ts`: pages, favourites and workspaces loaded once and kept current from `/api/events` (R6): a `pages` event reloads after 250 ms, every reconnect reloads, 60 s of silence rebuilds the stream; one stream for the shell.
+- [x] T009 [US1] [ui] `web-next/src/shell/useShelf.ts`: pages, favourites and workspaces loaded once and kept current from `/api/events` (R6): a `pages` event reloads after 250 ms, every reconnect reloads, 60 s of silence rebuilds the stream; one stream for the shell.
 - [x] T010 [US1] [ui] `web-next/src/shell/Sidebar.tsx`: Search and New page buttons (wired in US3 and US2), Favourites, and the tree from `ui/Tree`: Documents and Collections as two sections, or one Pages tree, by the workspace's `treeMode`, through `childrenForSection` and `topLevelForDocs` imported from `web/src/treeMode.ts` (R2); counts as `web/` shows them; expanded branches kept in `nigari-expanded`; the open page marked and its parents expanded.
 - [x] T011 [US1] [ui] `web-next/src/router.ts`: `/` opens the active tab, else the last opened page, else the home screen (R7); unknown addresses go to `/`; `web-next/src/pages/Home.tsx` with New page and the recently opened list.
 - [x] T012 [US1] [ui] `web-next/src/pages/NotYet.tsx`: a database, or another screen not yet built, opens its title and "This opens in a later version of the new frontend." (C6, FR-010).
@@ -130,7 +130,7 @@ the gate, `/code-review`, CodeGraph `sync` and `callers` on what it added, and
 ## Dependencies
 
 - Phase 1 and 2 before every story; T002 before any story that keeps a setting.
-- US1 before every other story (the shell and `usePages`). US4 and US7 follow US1.
+- US1 before every other story (the shell and `useShelf`). US4 and US7 follow US1.
 - US2 before US5 (Move to trash). US3 and US6 need only US1. US9 needs US6 (its switch).
 - US8 needs US1; US9 needs US7 for its phone form.
 

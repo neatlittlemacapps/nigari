@@ -9,7 +9,7 @@ import { PageScreen } from '../pages/PageScreen';
 import { Home } from '../pages/Home';
 import { NotYet } from '../pages/NotYet';
 import { Sidebar } from './Sidebar';
-import { usePages } from './usePages';
+import { useShelf } from './useShelf';
 import { ExpandIcon, MenuIcon } from './icons';
 
 // The signed-in frame (spec 034, T008, T011, T017, T020; mockup C1, C5): the
@@ -41,7 +41,7 @@ export function Shell({ me, version, onSignOut, notice }: { me: User; version: s
   // made narrow kept a 320 px sidebar and an 80 px page).
   const narrow = useNarrow();
   const drawerForm = touch || narrow;
-  const { pages, favorites, workspaces, failed, reload } = usePages();
+  const { pages, favorites, workspaces, failed, reload } = useShelf();
   const [wsId, setWsId] = useState(settings.workspace);
   const workspace = workspaces.find((w) => w.id === wsId) ?? workspaces[0];
   const [collapsed, setCollapsed] = useState(settings.sidebarCollapsed);
