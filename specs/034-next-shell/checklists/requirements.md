@@ -13,7 +13,7 @@
 
 ## Requirement Completeness
 
-- [ ] No [NEEDS CLARIFICATION] markers remain
+- [x] No [NEEDS CLARIFICATION] markers remain
 - [x] Requirements are testable and unambiguous
 - [x] Success criteria are measurable
 - [x] Success criteria are technology-agnostic (no implementation details)
@@ -31,8 +31,8 @@
 
 ## Notes
 
-- Two open questions for the owner (Q1 document tabs and Notes mode; Q2 one
-  tree or two). Answered, they close the one open item.
+- The owner answered Q1 (C: tabs and Notes mode carried over) and Q2 (C:
+  follow the workspace's tree setting) on 2026-12-16; nothing is open.
 - The Context section and FR-014 name files and the `ui/` folder on purpose:
   this project's specs carry what the code graph showed (constitution IV)
   and the design-system rule; the requirements themselves stay on behaviour.

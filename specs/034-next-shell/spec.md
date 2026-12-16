@@ -190,7 +190,7 @@ it to its old place; trash it again and delete it forever.
 ### User Story 6 - The user menu (Priority: P2)
 
 At the foot of the sidebar the person's name and picture open a menu with
-the theme (light, dark, system), the language, and Sign out. Everything else
+the theme (light, dark, system), the language, Notes mode, and Sign out. Everything else
 the current user menu holds (profile, password, 2FA, API tokens, activity
 log, administration) is group 5.
 
@@ -226,6 +226,54 @@ its child, find the sidebar closed and the child shown.
 2. **Given** a wide screen, **When** the person collapses the sidebar,
    **Then** the page uses the width and a button brings the sidebar back;
    the choice is kept.
+
+---
+
+### User Story 8 - Document tabs on the desktop (Priority: P2)
+
+On a wide screen, each page the person opens stays as a tab above the page,
+as in the current frontend. Picking a tab shows that page; its close button
+or a middle-click closes it; Ctrl+Alt+← and → move between tabs; the tabs
+are there again after a reload.
+
+**Why this priority**: the owner's way of working in the current frontend
+(Q1); after the tree and search, which reach the pages in the first place.
+
+**Independent Test**: open three pages, close the middle one, move between
+the other two with the keys, reload, and find the same two tabs, the same
+one active; go back and find the earlier set of tabs.
+
+**Acceptance Scenarios**:
+
+1. **Given** a page opened from the tree or search, **When** it is not yet a
+   tab, **Then** it becomes the active tab; when it already is one, that tab
+   becomes active.
+2. **Given** the active tab closed, **When** others remain, **Then** the
+   neighbour opens; when none remain, the home screen.
+3. **Given** a phone, **Then** there is no tab bar: one page at a time.
+
+---
+
+### User Story 9 - Notes mode (Priority: P3)
+
+A person who turns on Notes mode in the user menu gets a list of notes as a
+middle column between the sidebar and the page, filtered by a tag picked in
+the sidebar, as in the current frontend; on a phone the list is in the
+drawer. It is off by default.
+
+**Why this priority**: an opt-in way of working (Q1), used by fewer people
+than the tree.
+
+**Independent Test**: turn Notes mode on, pick a tag, open a note from the
+list, reload, still on; turn it off and the column is gone.
+
+**Acceptance Scenarios**:
+
+1. **Given** Notes mode turned on in the current frontend, **When** the
+   person opens the new one in the same browser, **Then** it is on there too
+   (one stored setting, as with the theme).
+2. **Given** a tag picked, **When** the person chooses Clear filter, **Then**
+   every note is listed again.
 
 ---
 
@@ -272,7 +320,7 @@ its child, find the sidebar closed and the child shown.
 - **FR-008**: The trash MUST list the workspace's trashed pages with who and
   when, be searchable, restore a page, and delete one forever after a
   confirmation.
-- **FR-009**: The user menu MUST offer theme, language and Sign out; theme
+- **FR-009**: The user menu MUST offer theme, language, Notes mode and Sign out; theme
   and language MUST be the same settings the current frontend uses.
 - **FR-010**: Picking a database, or any screen not yet in the new frontend,
   MUST show a screen that says so, not an error or a blank page.
@@ -287,17 +335,30 @@ its child, find the sidebar closed and the child shown.
 - **FR-014**: The tree, the drawer and the search box MUST be design-system
   components in `web-next/src/ui/`, with catalogue entries, before the
   sidebar uses them.
-- **FR-015**: Not in this spec, and named so they are not lost: document
-  tabs and Notes mode (see Clarifications); the workspace's own actions
-  (rename, picture, delete, import, members, open to new accounts,
-  ownerless workspaces) and every user-menu item besides theme, language
-  and Sign out (group 5); templates, export Markdown and move to workspace
+- **FR-016**: The sidebar MUST follow the workspace's tree setting: Documents
+  and Collections as two sections, or one tree; a database filed under a
+  document MUST appear in exactly one place in either.
+- **FR-017**: On the desktop, opened pages MUST be kept as document tabs above
+  the page, in order, between visits: a new tab from the page menu, a
+  middle-click or the close button closes one, Ctrl+Alt+←/→ moves between
+  them, and back and forward restore the tabs as they were.
+- **FR-018**: Notes mode, when the person turns it on in the user menu, MUST
+  show a list of notes as a middle column on the desktop, filtered by a tag
+  picked in the sidebar, and inside the drawer on a phone; it is off by
+  default, and the choice is kept between visits.
+- **FR-015**: Not in this spec, and named so they are not lost: the
+  workspace's own actions (rename, picture, delete, import, members, open to
+  new accounts, ownerless workspaces, the tree setting)
+  and every user-menu item besides theme, language, Notes mode and Sign out
+  (group 5); templates, export Markdown and move to workspace
   (group 4); side and centre peek (group 2).
 
 ### Key Entities
 
 - **Tree state**: per browser, which pages are expanded, whether the sidebar
   is collapsed, and the chosen workspace.
+- **Open tabs**: per browser, the ordered list of open pages and the active
+  one.
 - **Recently opened**: per browser, the pages opened last, for the empty
   search box and for `/`.
 
@@ -312,7 +373,7 @@ its child, find the sidebar closed and the child shown.
   seconds.
 - **SC-003**: The sidebar of a 5,000-page workspace is drawn within 300 ms of
   the page data arriving (measured on the test instance).
-- **SC-004**: Every everyday action of User Stories 1–6 can be done by
+- **SC-004**: Every everyday action of User Stories 1–6, 8 and 9 can be done by
   keyboard alone and at 390 px wide by touch.
 - **SC-005**: The new frontend's main chunk stays within its existing bundle
   budget.
@@ -323,17 +384,18 @@ its child, find the sidebar closed and the child shown.
 
 ### Session 2026-12-16
 
-- Q1: Document tabs and Notes mode — carry over, or leave them out?
-  [NEEDS CLARIFICATION: the current frontend has Obsidian-style document
-  tabs on the desktop and a Notes mode (a note list as a middle column);
-  Notion has neither. Option A: leave both out (browser tabs already work,
-  through "Open in new tab"); B: carry tabs over in this spec; C: carry both
-  over.]
-- Q2: One tree, or Documents and Collections apart?
-  [NEEDS CLARIFICATION: the current sidebar shows documents and databases
-  as two trees by default (one tree is a setting, `treeMode.ts`). Option A:
-  one tree, as in Notion, databases among the pages they are filed under;
-  B: two trees, as now; C: both, with the current setting.]
+- Q1: Document tabs and Notes mode: carry over, or leave them out? → Both
+  are carried over (option C): document tabs on the desktop (User Story 8)
+  and Notes mode (User Story 9), with the behaviour they have today. Turned
+  down: A, leave both out (browser tabs through "Open in new tab"; the
+  owner wants the current frontend's way of working kept); B, tabs only.
+- Q2: One tree, or Documents and Collections apart? → Both, following the
+  workspace's existing tree setting (option C): split into Documents and
+  Collections, or one tree, as the current frontend shows that workspace.
+  The rule that a database under a document is shown in exactly one place
+  (`treeMode.ts`, got wrong twice) holds in both. Changing the setting stays
+  where it is today, with the workspace's settings (group 5). Turned down:
+  A, one tree only, as in Notion; B, two trees only.
 
 ## Assumptions
 
