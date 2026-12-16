@@ -36,6 +36,13 @@ func TestAuditRetentionOffByDefault(t *testing.T) {
 // it must not take anything inside the window with it.
 func TestAuditRetentionKeepsWhatIsInsideTheWindow(t *testing.T) {
 	s := testServer(t)
+	// The server's own cleanup pass runs as it starts, and it prunes too:
+	// when it reached the prune after the setting below, it took the two old
+	// entries first and this test's call reported 0 (#1457, 5 in 200 runs).
+	// Stop the loop and wait for that pass, so the count read is this call's.
+	// Close tolerates the channel being closed already.
+	close(s.stopCleanup)
+	s.background.Wait()
 
 	stamp := func(daysAgo int) string {
 		return time.Now().UTC().AddDate(0, 0, -daysAgo).Format(time.RFC3339Nano)
