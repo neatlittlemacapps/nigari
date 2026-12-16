@@ -254,3 +254,47 @@ The area a page's text is written in: Plate's editable content with the
 page's text look, inside a `<Plate>`. It shows no focus ring (the caret is the
 focus) and keeps room below the last line. The blocks inside are drawn by the
 editor's renderers, not by this component. Use it once per editor.
+
+## Tree
+
+The sidebar's tree of pages (spec 034). It draws the `nodes` it is given and
+fetches nothing; `expanded`, `current` and every action come from the
+caller. The ARIA tree pattern: one row in the tab order, ↑ ↓ Home End move,
+→ opens a branch or steps into it, ← closes it or steps out, Enter opens the
+page, Shift+F10 or the menu key calls `onMenu`. Each row has a chevron, an
+optional `icon`, the title and a muted `mark` ("Shared", "Collection"); `+`
+(`onAdd`) and `⋯` (`onMenu`) show on hover and focus, always on `touch`;
+the keyboard has no `+`, so the `⋯` menu must offer the same command.
+Indent is nesting (each open branch's rows sit in a padded group);
+`indentUpTo` stops it past a depth on a phone. With `onDrop`, rows drag
+(not on touch): the upper quarter of a row drops before it, the lower after
+it (`DropLine`), the middle inside it (a tint); never into itself or below.
+A row can be dragged from one tree into another (a workspace's two sections).
+
+## Drawer
+
+The phone's sidebar: a panel from the left over the page, from Base UI's
+dialog, `popover.width` wide and never wider than the screen. Focus goes in,
+Escape or a press on the page beside it closes it, and focus goes back to
+the button that opened it. It has no head of its own: the caller fills it.
+
+## SearchBox
+
+A box for finding something by typing: search and the trash. A dialog near
+the top of the screen (`dialog.width.md`), the field first, then the list,
+which scrolls, then an optional foot of key hints (`keys`). Without
+`actions` the field drives a listbox (a combobox): ↑ ↓ move the active row,
+Enter picks it, and focus stays in the field. With `actions` (the trash) the
+rows are a list, each a button that picks it beside the row's own buttons;
+↓ from the field and ↑ ↓ between rows move focus. `heading` sits over the
+list ("Recently opened"); `empty` shows when there is no row. With `touch`
+(a phone) the rows are a finger high. A row's title keeps its width and its
+`hint` gives way first.
+
+## DocTabs
+
+The row of open pages above the top bar. Each tab opens its page; its ×
+(named by `closeLabel`) or a middle click closes it. The page on screen is
+marked (`aria-current`). A tab closed from the keyboard hands focus to the
+tab that takes its place. Too many for the window, the row scrolls sideways.
+Not `Tabs`, which switch a panel under them: these are buttons between pages.

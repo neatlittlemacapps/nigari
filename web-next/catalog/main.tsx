@@ -26,6 +26,10 @@ import { DataTable } from '../src/ui/DataTable';
 import { ChipPopover } from '../src/ui/ChipPopover';
 import { TextArea } from '../src/ui/TextArea';
 import { SidePanel } from '../src/ui/SidePanel';
+import { Tree, type TreeNode } from '../src/ui/Tree';
+import { Drawer } from '../src/ui/Drawer';
+import { SearchBox, type SearchRow } from '../src/ui/SearchBox';
+import { DocTabs } from '../src/ui/DocTabs';
 import { Plate, usePlateEditor } from 'platejs/react';
 
 // The component catalogue of web-next/ (spec 032, R6). Every component in
@@ -76,6 +80,25 @@ const TABLE_ROWS = [
   { key: 'a', cells: ['Ship the editor', 'In progress', 'Dec 12'] },
   { key: 'b', cells: ['Convert ten pages', 'Next', 'Dec 19'] },
   { key: 'c', cells: ['Trial on real data', 'Next', 'Jan 9'] },
+];
+
+const TREE: TreeNode[] = [
+  {
+    id: 'handbook',
+    title: 'Handbook',
+    children: [
+      { id: 'onboarding', title: 'Onboarding', children: [{ id: 'first-week', title: 'First week' }] },
+      { id: 'holidays', title: 'Holidays', mark: 'Shared' },
+    ],
+  },
+  { id: 'projects', title: 'Projects', mark: 'Collection', children: [{ id: 'q4', title: 'Q4 launch' }] },
+  { id: 'notes', title: 'Meeting notes' },
+];
+
+const SEARCH_ROWS: SearchRow[] = [
+  { id: 'q4', title: 'Q4 launch', hint: 'in Projects' },
+  { id: 'onboarding', title: 'Onboarding', hint: 'in Handbook' },
+  { id: 'first-week', title: 'First week', hint: 'in Handbook / Onboarding' },
 ];
 
 const OPTION_GROUPS: OptionGroup[] = [
@@ -141,6 +164,12 @@ function Catalog() {
   const [note, setNote] = useState('A second line\nmakes the box grow.');
   const [panel, setPanel] = useState(true);
   const [sheet, setSheet] = useState(false);
+  const [treeOpen, setTreeOpen] = useState<string[]>(['handbook']);
+  const [drawer, setDrawer] = useState(false);
+  const [search, setSearch] = useState<'' | 'search' | 'phone' | 'trash'>('');
+  const [query, setQuery] = useState('');
+  const [tabs, setTabs] = useState(['q4', 'onboarding', 'notes']);
+  const [tabOn, setTabOn] = useState('onboarding');
   return (
     <div className="mx-auto flex max-w-dialog-width-lg flex-col px-400 py-600">
       <h1 className="text-xl font-button text-text-default">nigari components (next)</h1>
@@ -285,6 +314,139 @@ function Catalog() {
           <SidePanel open={sheet} sheet title="Comments" count="3" closeLabel="Close comments" onClose={() => setSheet(false)}>
             <p className="px-100 text-sm text-text-muted">A phone's form, over the page.</p>
           </SidePanel>
+        </Row>
+      </Section>
+
+      <Section id="tree" title="Tree">
+        <Row label="rows with a mark, open and closed branches, the current page; + and ⋯ on hover or focus; dragging">
+          <div className="w-popover-width">
+            <Tree
+              label="Pages"
+              nodes={TREE}
+              expanded={treeOpen}
+              onExpandedChange={setTreeOpen}
+              current="onboarding"
+              onOpen={(id) => setLast(`tree open ${id}`)}
+              onAdd={(id) => setLast(`tree add ${id}`)}
+              onMenu={(id) => setLast(`tree menu ${id}`)}
+              addLabel={(title) => `Add a page inside ${title}`}
+              menuLabel={(title) => `Actions for ${title}`}
+              onDrop={(id, target, place) => setLast(`tree drop ${id} ${place} ${target}`)}
+            />
+          </div>
+        </Row>
+        <Row label="on a phone: finger-high rows, the buttons always shown, no dragging, the indent stops after one level">
+          <div className="w-popover-width">
+            <Tree
+              label="Pages on a phone"
+              nodes={TREE}
+              expanded={['handbook', 'onboarding']}
+              onExpandedChange={() => setLast('phone tree toggled')}
+              onOpen={(id) => setLast(`phone tree open ${id}`)}
+              onMenu={(id) => setLast(`phone tree menu ${id}`)}
+              menuLabel={(title) => `Actions for ${title}`}
+              touch
+              indentUpTo={1}
+            />
+          </div>
+        </Row>
+      </Section>
+
+      <Section id="drawer" title="Drawer">
+        <Row label="a phone's sidebar, from the left over the page">
+          <Button onClick={() => setDrawer(true)}>Open the drawer</Button>
+          <Drawer open={drawer} onClose={() => setDrawer(false)} label="Sidebar">
+            <div className="flex flex-col gap-200 p-300">
+              <p className="m-0 text-sm text-text-muted">The caller fills it: the switcher, search, the tree.</p>
+              <Button onClick={() => setDrawer(false)}>Close</Button>
+            </div>
+          </Drawer>
+        </Row>
+      </Section>
+
+      <Section id="search-box" title="SearchBox">
+        <Row label="search (a listbox the field drives), and the trash (rows with their own buttons)">
+          <Button onClick={() => setSearch('search')}>Open search</Button>
+          <Button onClick={() => setSearch('phone')}>Open search on a phone</Button>
+          <Button onClick={() => setSearch('trash')}>Open the trash</Button>
+          <SearchBox
+            open={search === 'phone'}
+            onClose={() => setSearch('')}
+            label="Search pages on a phone"
+            placeholder="Search pages…"
+            query=""
+            onQueryChange={() => setLast('phone search typed')}
+            rows={SEARCH_ROWS}
+            onPick={(id) => {
+              setLast(`phone search pick ${id}`);
+              setSearch('');
+            }}
+            heading="Recently opened"
+            empty="No page matches"
+            touch
+          />
+          <SearchBox
+            open={search === 'search'}
+            onClose={() => setSearch('')}
+            label="Search pages"
+            placeholder="Search pages…"
+            query={query}
+            onQueryChange={setQuery}
+            rows={SEARCH_ROWS.filter((r) => r.title.toLowerCase().includes(query.toLowerCase()))}
+            onPick={(id) => {
+              setLast(`search pick ${id}`);
+              setSearch('');
+            }}
+            heading={query ? undefined : 'Recently opened'}
+            empty="No page matches"
+            keys={[
+              { keys: '↑↓', label: 'to move' },
+              { keys: 'Enter', label: 'to open' },
+              { keys: 'Esc', label: 'to close' },
+            ]}
+          />
+          <SearchBox
+            open={search === 'trash'}
+            onClose={() => setSearch('')}
+            label="Trash"
+            placeholder="Search the trash…"
+            query=""
+            onQueryChange={() => setLast('trash typed')}
+            rows={SEARCH_ROWS}
+            onPick={(id) => setLast(`trash open ${id}`)}
+            empty="The trash is empty"
+            actions={(row) => (
+              <>
+                <Button emphasis="low" size="sm" aria-label={`Restore ${row.title}`} onClick={() => setLast(`trash restore ${row.id}`)}>
+                  Restore
+                </Button>
+                <Button emphasis="low" size="sm" tone="destructive" aria-label={`Delete ${row.title} for ever`} onClick={() => setLast(`trash delete ${row.id}`)}>
+                  Delete
+                </Button>
+              </>
+            )}
+          />
+        </Row>
+      </Section>
+
+      <Section id="doc-tabs" title="DocTabs">
+        <Row label="open pages, the one on screen marked; × or a middle click closes one">
+          <div className="w-full">
+            <DocTabs
+              label="Open pages"
+              tabs={tabs.map((id) => ({ id, title: ({ q4: 'Q4 launch', onboarding: 'Onboarding', notes: 'Meeting notes' } as Record<string, string>)[id] }))}
+              current={tabOn}
+              onSelect={(id) => {
+                setTabOn(id);
+                setLast(`tab ${id}`);
+              }}
+              onClose={(id) => {
+                setTabs((list) => list.filter((x) => x !== id));
+                setLast(`tab closed ${id}`);
+              }}
+              closeLabel={(title) => `Close tab ${title}`}
+            />
+          </div>
         </Row>
       </Section>
 
