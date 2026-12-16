@@ -153,9 +153,11 @@ try {
   }
   await page.setViewportSize({ width: 390, height: screen });
 
-  // The bar still works: Bold on a selection.
-  await page.keyboard.press('End');
-  await page.keyboard.press('Shift+Home');
+  // The bar still works: Bold on a selection. Selected in one step, as a
+  // phone's handles do, not with End then Shift+Home: two keys 6 ms apart met
+  // slate-react's render from the first, which put its caret back over the
+  // second's selection before anything could read it (#1405).
+  await editorOf(page).getByText('One short line').selectText();
   await bar.getByRole('button', { name: 'Bold' }).click();
   await editorOf(page).locator('strong', { hasText: 'One short line' }).waitFor();
 
