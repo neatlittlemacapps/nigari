@@ -255,9 +255,20 @@ func (s *Server) mcpUpdateSchema(pageID string, props json.RawMessage, remove []
 		return "", err
 	}
 	var incoming []map[string]any
+	untyped := map[string]bool{} // by id: only a property named by id can be merged
 	if len(props) > 0 {
 		if err := json.Unmarshal(props, &incoming); err != nil {
 			return "", fmt.Errorf("properties must be a list of {id?, name, type, options?}: %v", err)
+		}
+		// Which properties came without a type, before normalizeSchema gives
+		// each of them "text": for a new property that is the right default,
+		// but merged into an existing one it turned a renamed select into a
+		// text column (#733), against the merge's own promise below.
+		for _, p := range incoming {
+			t, _ := p["type"].(string)
+			if id, _ := p["id"].(string); t == "" && id != "" {
+				untyped[id] = true
+			}
 		}
 		if incoming, err = normalizeSchema(incoming); err != nil {
 			return "", err
@@ -294,7 +305,7 @@ func (s *Server) mcpUpdateSchema(pageID string, props json.RawMessage, remove []
 		}
 		if idx >= 0 {
 			for k, v := range in {
-				if k == "id" {
+				if k == "id" || (k == "type" && untyped[id]) {
 					continue
 				}
 				schema[idx][k] = v

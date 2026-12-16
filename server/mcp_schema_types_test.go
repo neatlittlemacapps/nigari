@@ -131,3 +131,46 @@ func mustJSON(t *testing.T, v any) string {
 	}
 	return string(b)
 }
+
+// #733: renaming a property by id, without naming its type, left it a text
+// column: normalizeSchema gave the untyped incoming property "text", and the
+// merge wrote that over the stored "select". The tool promises that whatever
+// the agent does not name stays untouched; a rename is the plainest case.
+func TestUpdateSchemaRenameKeepsTheType(t *testing.T) {
+	s := testServer(t)
+	uid, _ := signedIn(t, s, "rename@example.test")
+	ws := s.firstWorkspaceOf(t, uid)
+	db := s.makeCollection(t, ws, uid, "Ideas", `[{"id":"stage","name":"Stage","type":"select","options":[{"id":"new","name":"New"}]}]`)
+	u := &user{ID: uid, Name: "Test", TokenKind: tokenKindAPI}
+
+	if _, err := callTool(t, s, u, "update_schema", `{"page_id":"`+db+`","properties":[{"id":"stage","name":"Phase"}]}`); err != nil {
+		t.Fatalf("update_schema: %v", err)
+	}
+	schema, _, err := s.loadCollection(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(schema) != 1 || schema[0]["name"] != "Phase" {
+		t.Fatalf("the property was not renamed: %#v", schema)
+	}
+	if schema[0]["type"] != "select" {
+		t.Errorf("a rename changed the type to %v, want select", schema[0]["type"])
+	}
+	if opts, _ := schema[0]["options"].([]any); len(opts) != 1 {
+		t.Errorf("a rename lost the options: %#v", schema[0]["options"])
+	}
+
+	// A type the agent does name still changes it, and a new property
+	// without one is still text.
+	if _, err := callTool(t, s, u, "update_schema", `{"page_id":"`+db+`","properties":[{"id":"stage","type":"multiselect"},{"name":"Note"}]}`); err != nil {
+		t.Fatalf("update_schema: %v", err)
+	}
+	schema, _, _ = s.loadCollection(db)
+	types := map[string]any{}
+	for _, p := range schema {
+		types[p["id"].(string)] = p["type"]
+	}
+	if types["stage"] != "multiselect" || types["note"] != "text" {
+		t.Errorf("named types: got %v, want stage multiselect and note text", types)
+	}
+}
