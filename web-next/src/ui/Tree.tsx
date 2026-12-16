@@ -11,7 +11,8 @@ import { DropLine } from './DropLine';
 // the first), the arrow keys move between the rows shown, Right opens a
 // branch or steps into it, Left closes it or steps out to its parent, Home
 // and End jump, Enter opens the page. Shift+F10 or the menu key opens the
-// row's ⋯ menu, so the keyboard reaches what the pointer does; the + and ⋯
+// row's ⋯ menu, so the keyboard reaches what the pointer does, provided the
+// caller's menu offers what + does ("Add a page inside"); the + and ⋯
 // buttons themselves stay out of the tab order (a tree with two stops per
 // row would be three times as long to Tab through).
 //
@@ -50,7 +51,8 @@ export type TreeProps = {
   /** The page on screen, marked. */
   current?: string;
   onOpen: (id: string) => void;
-  /** The + on a row: a page inside it. Without it, no +. */
+  /** The + on a row: a page inside it. Without it, no +. The keyboard has
+   *  no + of its own: the ⋯ menu must offer the same command. */
   onAdd?: (id: string) => void;
   /** The ⋯ on a row, with the element to hang the menu from. */
   onMenu?: (id: string, at: HTMLElement) => void;
@@ -117,6 +119,12 @@ const Dots = (
   </svg>
 );
 
+// The row being dragged, shared by every tree on the screen: a page can be
+// dragged from one of a workspace's sections into the other, and each is a
+// Tree of its own. Not read from dataTransfer, which a drag over hides
+// until the drop.
+let dragging: string | null = null;
+
 type Shown = { node: TreeNode; parent: string | null };
 
 /** The rows on screen, top to bottom, with each one's parent. */
@@ -142,7 +150,6 @@ export function Tree(props: TreeProps) {
   const [focused, setFocused] = useState<string | null>(null);
   const [hovered, setHovered] = useState<string | null>(null);
   const [drag, setDrag] = useState<{ id: string; target: string; place: TreePlace } | null>(null);
-  const dragged = useRef<string | null>(null);
   const els = useRef(new Map<string, HTMLElement>());
   // A row is named by its own title and mark, not by its text: a treeitem
   // holds its branch, and its text would be every page under it too.
@@ -155,6 +162,9 @@ export function Tree(props: TreeProps) {
 
   const toggle = (id: string, to: boolean) => {
     if (to === open.has(id)) return;
+    // Closing a branch that holds the focused row (its chevron, pressed):
+    // the row leaves the page, so focus goes to the branch, not the body.
+    if (!to && focused && focused !== id && within(focused, id)) focus(id);
     onExpandedChange(to ? [...expanded, id] : expanded.filter((x) => x !== id));
   };
   const focus = (id: string) => {
@@ -230,7 +240,7 @@ export function Tree(props: TreeProps) {
             onDragStart={
               canDrag
                 ? (e) => {
-                    dragged.current = node.id;
+                    dragging = node.id;
                     e.dataTransfer.effectAllowed = 'move';
                     e.dataTransfer.setData('text/plain', node.title);
                   }
@@ -239,10 +249,10 @@ export function Tree(props: TreeProps) {
             onDragOver={
               canDrag
                 ? (e) => {
-                    if (!dragged.current || within(node.id, dragged.current)) return;
+                    if (!dragging || within(node.id, dragging)) return;
                     e.preventDefault();
                     const p = place(e);
-                    if (drag?.target !== node.id || drag.place !== p) setDrag({ id: dragged.current, target: node.id, place: p });
+                    if (drag?.target !== node.id || drag.place !== p) setDrag({ id: dragging, target: node.id, place: p });
                   }
                 : undefined
             }
@@ -251,9 +261,9 @@ export function Tree(props: TreeProps) {
               canDrag
                 ? (e) => {
                     e.preventDefault();
-                    const from = dragged.current;
+                    const from = dragging;
                     setDrag(null);
-                    dragged.current = null;
+                    dragging = null;
                     if (from && !within(node.id, from)) onDrop!(from, node.id, place(e));
                   }
                 : undefined
@@ -262,7 +272,7 @@ export function Tree(props: TreeProps) {
               canDrag
                 ? () => {
                     setDrag(null);
-                    dragged.current = null;
+                    dragging = null;
                   }
                 : undefined
             }

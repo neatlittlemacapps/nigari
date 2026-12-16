@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
 import { cva } from 'class-variance-authority';
 
 // The row of open pages above the top bar (spec 034, T006; mockup C2), as
@@ -42,6 +42,16 @@ const X = (
 );
 
 export function DocTabs({ label, tabs, current, onSelect, onClose, closeLabel }: DocTabsProps) {
+  const buttons = useRef(new Map<string, HTMLButtonElement>());
+  // A tab closed by its × from the keyboard takes its button with it: focus
+  // goes to the tab that takes its place (the next, else the one before), not
+  // to the top of the page.
+  const close = (id: string, byKey: boolean) => {
+    const i = tabs.findIndex((t) => t.id === id);
+    const next = tabs[i + 1] ?? tabs[i - 1];
+    onClose(id);
+    if (byKey && next) requestAnimationFrame(() => buttons.current.get(next.id)?.focus());
+  };
   return (
     <ul aria-label={label} className="m-0 flex list-none gap-50 overflow-x-auto p-50">
       {tabs.map((t) => (
@@ -51,12 +61,16 @@ export function DocTabs({ label, tabs, current, onSelect, onClose, closeLabel }:
           onAuxClick={(e) => {
             if (e.button !== 1) return;
             e.preventDefault();
-            onClose(t.id);
+            close(t.id, false);
           }}
         >
           <button
             type="button"
             aria-current={t.id === current ? 'page' : undefined}
+            ref={(el) => {
+              if (el) buttons.current.set(t.id, el);
+              else buttons.current.delete(t.id);
+            }}
             className="flex min-w-0 cursor-pointer items-center gap-100 rounded-sm text-inherit focus-visible:outline-(length:--focus-width) focus-visible:outline-solid focus-visible:outline-focus"
             onClick={() => onSelect(t.id)}
           >
@@ -67,7 +81,8 @@ export function DocTabs({ label, tabs, current, onSelect, onClose, closeLabel }:
             type="button"
             aria-label={closeLabel(t.title)}
             className="flex size-button-height-xs shrink-0 cursor-pointer items-center justify-center rounded-sm text-text-muted hover:bg-hover hover:text-text-default focus-visible:outline-(length:--focus-width) focus-visible:outline-solid focus-visible:outline-focus"
-            onClick={() => onClose(t.id)}
+            // detail 0: pressed by a key, not a pointer.
+            onClick={(e) => close(t.id, e.detail === 0)}
           >
             {X}
           </button>

@@ -75,12 +75,15 @@ export function SearchBox({ open, onClose, label, placeholder, query, onQueryCha
   const picks = useRef<(HTMLElement | null)[]>([]);
   const listId = 'search-rows';
 
-  // A new list starts at its top row.
-  useEffect(() => setActive(0), [query, rows.length]);
+  // A new list, or the box opened again, starts at its top row: the box
+  // stays mounted while closed, and Enter must not pick last time's row.
+  useEffect(() => setActive(0), [open, query, rows.length]);
   const at = Math.min(active, rows.length - 1);
 
   const onFieldKey = (e: KeyboardEvent<HTMLInputElement>) => {
-    if (!rows.length) return;
+    // Enter that ends an input method's composition (Japanese, Chinese)
+    // finishes the word; it picks nothing.
+    if (!rows.length || e.nativeEvent.isComposing) return;
     if (actions) {
       if (e.key === 'ArrowDown') {
         e.preventDefault();

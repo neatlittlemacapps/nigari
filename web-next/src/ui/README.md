@@ -263,11 +263,13 @@ caller. The ARIA tree pattern: one row in the tab order, ↑ ↓ Home End move,
 → opens a branch or steps into it, ← closes it or steps out, Enter opens the
 page, Shift+F10 or the menu key calls `onMenu`. Each row has a chevron, an
 optional `icon`, the title and a muted `mark` ("Shared", "Collection"); `+`
-(`onAdd`) and `⋯` (`onMenu`) show on hover and focus, always on `touch`.
+(`onAdd`) and `⋯` (`onMenu`) show on hover and focus, always on `touch`;
+the keyboard has no `+`, so the `⋯` menu must offer the same command.
 Indent is nesting (each open branch's rows sit in a padded group);
 `indentUpTo` stops it past a depth on a phone. With `onDrop`, rows drag
 (not on touch): the upper quarter of a row drops before it, the lower after
 it (`DropLine`), the middle inside it (a tint); never into itself or below.
+A row can be dragged from one tree into another (a workspace's two sections).
 
 ## Drawer
 
@@ -291,5 +293,6 @@ list ("Recently opened"); `empty` shows when there is no row.
 
 The row of open pages above the top bar. Each tab opens its page; its ×
 (named by `closeLabel`) or a middle click closes it. The page on screen is
-marked (`aria-current`). Too many for the window, the row scrolls sideways.
+marked (`aria-current`). A tab closed from the keyboard hands focus to the
+tab that takes its place. Too many for the window, the row scrolls sideways.
 Not `Tabs`, which switch a panel under them: these are buttons between pages.

@@ -335,9 +335,19 @@ try {
     });
     await opener.click();
     await eventually(async () => field.evaluate((el) => el === document.activeElement));
+    const reopened = await field.getAttribute('aria-activedescendant');
+    assert.equal(reopened && (await page.locator(`#${reopened}`).textContent())?.startsWith('Q4 launch'), true, "SearchBox: opened again, it kept last time's active row");
     await page.keyboard.press('Escape');
     await eventually(async () => opener.evaluate((el) => el === document.activeElement)).catch(() => {
       assert.fail('SearchBox: Escape did not close it and give focus back');
+    });
+
+    // DocTabs (spec 034, T006): a tab closed by its × from the keyboard
+    // hands focus to the tab that takes its place.
+    await page.getByRole('button', { name: 'Close tab Onboarding' }).focus();
+    await page.keyboard.press('Enter');
+    await eventually(async () => page.getByRole('button', { name: 'Meeting notes', exact: true }).evaluate((el) => el === document.activeElement)).catch(() => {
+      assert.fail('DocTabs: closing a tab from the keyboard dropped focus');
     });
     throw 'done';
   }
