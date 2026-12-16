@@ -7,6 +7,7 @@ import { NigariProvider } from '../collab/provider';
 import { TextSurface } from '../ui/TextSurface';
 import { KeyboardBar } from '../ui/KeyboardBar';
 import { useKeepCaretClear } from './keepCaretClear';
+import { useSelectionNow } from './selectionNow';
 import { PageInfoProvider } from './blocks/pageContext';
 import { editorPlugins, forgetLeaving, markLeaving, setMenuOpen } from './kit';
 import { Paragraph } from './nodes';
@@ -242,6 +243,7 @@ function Content({ canEdit, phone }: { canEdit: boolean; phone: boolean }) {
   const [barFocused, setBarFocused] = useState(false);
   const phoneBar = useRef<HTMLDivElement>(null);
   useKeepCaretClear(editor, phoneBar, canEdit && phone);
+  useSelectionNow(editor, canEdit);
 
   // The phone bar's "Add a block": a slash where the menu opens, on a new
   // line unless the caret's block is empty.
