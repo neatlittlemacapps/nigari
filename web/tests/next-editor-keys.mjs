@@ -29,6 +29,7 @@ await withNextFixture(async ({ browser, base, owner }) => {
   const blocks = [
     { type: 'p', id: 'a', children: [{ text: 'One short line' }] },
     { type: 'p', id: 'b', children: [{ text: 'Second line here' }] },
+    { type: 'p', id: 'c', children: [{ text: Array.from({ length: 80 }, (_, i) => 'word' + i).join(' ') }] },
   ];
   await api('PATCH', `/api/pages/${doc.id}`, { content: { format: 'plate', blocks } });
   const open = async () => {
@@ -48,11 +49,24 @@ await withNextFixture(async ({ browser, base, owner }) => {
   assert.equal(await selected(page), 'line', 'Ctrl+Shift+Left selects the word before');
   await page.keyboard.press('Control+Shift+Home');
   assert.equal(await selected(page), 'One short line', 'Ctrl+Shift+Home selects back to the start');
+  // End on a line that wraps stays at the end of that visual line, as the
+  // browser's End does (review: a caret made in code could lose its side of
+  // the wrap and show at the start of the next line).
+  const caretTop = () => page.evaluate(() => Math.round(getSelection().getRangeAt(0).getClientRects()[0]?.top ?? -1));
+  await editorOf(page).getByText('word0 word1', { exact: false }).click({ position: { x: 3, y: 5 } });
+  await page.keyboard.press('Home');
+  const lineTop = await caretTop();
+  await page.keyboard.press('End');
+  assert.equal(await caretTop(), lineTop, 'End on a wrapped line keeps the caret on that line');
+  await page.keyboard.press('Shift+Home');
+  assert((await selected(page)).startsWith('word0 ') && !(await selected(page)).includes('word79'), 'Shift+Home selects only the first visual line');
+  await editorOf(page).getByText('One short line').click();
+
   // Across blocks, and the editor holds what the page shows: Bold makes it
   // bold (the toolbar acts on the editor's selection, not the page's).
   await page.keyboard.press('Control+End');
   await page.keyboard.press('Control+Shift+Home');
-  assert.equal((await selected(page)).replace(/\s+/g, ' '), 'One short line Second line here');
+  assert((await selected(page)).replace(/\s+/g, ' ').startsWith('One short line Second line here word0'), 'Ctrl+Shift+Home selects across blocks');
   await page.keyboard.press('Control+b');
   await editorOf(page).locator('strong', { hasText: 'Second line here' }).waitFor();
   await page.keyboard.press('Control+z');
