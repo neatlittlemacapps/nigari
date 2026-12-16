@@ -355,7 +355,7 @@ function Catalog() {
       </Section>
 
       <Section id="nav-row" title="NavRow">
-        <Row label="a sidebar's commands, on the tree's left edge: plain, with a hint, current, opening a menu, on a phone">
+        <Row label="a sidebar's commands: plain, with a hint, current, opening a menu, on a phone, and in a tree's columns">
           <div className="flex w-popover-width flex-col gap-50 bg-surface-sidebar p-150">
             <NavRow label="nigari" strong menu expanded={false} icon={<Avatar name="nigari" tone="blue" />} onClick={() => {}} />
             <NavRow label="New page" icon={<span>＋</span>} onClick={() => {}} />
@@ -363,6 +363,7 @@ function Catalog() {
             <NavRow label="Trash" icon={<span>🗑</span>} current onClick={() => {}} />
             <NavRow label="A name long enough to be cut off at the sidebar's edge" icon={<span>＋</span>} onClick={() => {}} />
             <NavRow label="New page" icon={<span>＋</span>} touch onClick={() => {}} />
+            <NavRow label="New page, in a tree's columns" icon={<span>＋</span>} inTree onClick={() => {}} />
           </div>
         </Row>
       </Section>

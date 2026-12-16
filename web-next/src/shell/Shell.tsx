@@ -158,7 +158,9 @@ export function Shell({ me, version, onSignOut, notice }: { me: User; version: s
   );
   // The button at the start of every top bar: ☰ where the sidebar is a
   // drawer, » once it is folded away on a desktop.
-  const lead = drawerForm ? (
+  // In a box that does not shrink: a long title squeezed ☰ to 20 px wide
+  // (ux-ui-audit, 2.5.8).
+  const leadButton = drawerForm ? (
     <Button
       emphasis="low"
       size={touch ? 'finger' : 'sm'}
@@ -172,6 +174,7 @@ export function Shell({ me, version, onSignOut, notice }: { me: User; version: s
   ) : collapsed ? (
     <Button ref={expandButton} emphasis="low" size="sm" icon={<ExpandIcon />} label={t('Show sidebar')} onClick={() => collapse(false)} />
   ) : null;
+  const lead = leadButton && <div className="flex shrink-0">{leadButton}</div>;
 
   const recent = settings
     .recents()

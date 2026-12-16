@@ -103,13 +103,16 @@ export function Sidebar(props: SidebarProps) {
   const mixed = mode === 'mixed';
   return (
     <nav aria-label={t('Sidebar')} className="flex min-h-full flex-col gap-300 p-150">
-      <div className="flex items-center gap-50">
-        <div className="w-full min-w-0">
-          <WorkspaceSwitcher workspaces={workspaces} current={workspace} onPick={props.onWorkspace} touch={touch} />
+      {/* The workspace and its commands: one group, closer than the sections. */}
+      <div className="flex flex-col gap-50">
+        <div className="flex items-center gap-50">
+          <div className="w-full min-w-0">
+            <WorkspaceSwitcher workspaces={workspaces} current={workspace} onPick={props.onWorkspace} touch={touch} />
+          </div>
+          {props.onCollapse && <Button ref={props.collapseRef} emphasis="low" size="sm" icon={<CollapseIcon />} label={t('Hide sidebar')} onClick={props.onCollapse} />}
         </div>
-        {props.onCollapse && <Button ref={props.collapseRef} emphasis="low" size="sm" icon={<CollapseIcon />} label={t('Hide sidebar')} onClick={props.onCollapse} />}
+        <NavRow inTree icon={<NewPageIcon />} label={t('New page')} touch={touch} onClick={props.onNewPage} />
       </div>
-      <NavRow icon={<NewPageIcon />} label={t('New page')} touch={touch} onClick={props.onNewPage} />
 
       {failed && pages === null && <p className="m-0 px-100 text-sm text-danger">{t('The pages could not be loaded. Try again.')}</p>}
 

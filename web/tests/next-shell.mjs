@@ -227,6 +227,12 @@ await withNextFixture(async ({ browser, base, owner }) => {
   await drawer.waitFor();
   await p.touchscreen.tap(380, 400); // the strip of page beside the drawer
   await drawer.waitFor({ state: 'detached' });
+  // A long title does not squeeze ☰ (ux-ui-audit: it shrank to 20 px wide).
+  const long = await (await phone.request.post(`${base}/api/pages`, { data: { workspaceId: ws.id, title: 'A page whose title is far too long to fit on one line of a phone' } })).json();
+  await p.goto(`${base}/p/${long.id}`);
+  await p.getByRole('heading', { name: /far too long/, level: 1 }).waitFor();
+  const squeezed = await burger.boundingBox();
+  assert(squeezed.width >= 44, `☰ beside a long title is ${squeezed.width} px wide`);
   if (shots) {
     await p.evaluate(() => (document.documentElement.dataset.theme = 'dark'));
     await burger.tap();

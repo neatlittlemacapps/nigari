@@ -25,12 +25,16 @@ export type NavRowProps = {
   touch?: boolean;
   /** Weightier: the workspace's name at the top. */
   strong?: boolean;
+  /** A command among a tree's rows (New page): its icon and label stand in
+   *  the tree's icon and title columns, after a gap as wide as the tree's
+   *  chevron, so the sidebar has one left edge for its text (ux-ui-audit). */
+  inTree?: boolean;
   onClick: () => void;
 };
 
 const row = cva(
   [
-    'flex w-full cursor-pointer items-center gap-100 rounded-md px-100 text-left text-text-default hover:bg-hover',
+    'flex w-full cursor-pointer items-center gap-100 rounded-md text-left text-text-default hover:bg-hover',
     'focus-visible:outline-(length:--focus-width) focus-visible:outline-solid focus-visible:outline-focus',
   ],
   {
@@ -38,12 +42,24 @@ const row = cva(
       touch: { true: 'h-button-height-finger text-md', false: 'h-button-height-sm text-sm' },
       current: { true: 'bg-active', false: '' },
       strong: { true: 'font-button', false: '' },
+      // A tree's row has no padding before its chevron; the others a step.
+      inTree: { true: 'pr-100', false: 'px-100' },
     },
   },
 );
 
+// The icon's box: a tree's icon size in a tree's columns, else an avatar's.
+const iconBox = cva('flex shrink-0 items-center justify-center text-text-muted', {
+  variants: { inTree: { true: 'size-button-icon-size-md', false: 'size-button-height-xs' } },
+});
+
+// The tree's chevron column (ui/Tree: xs, a finger on touch), left empty.
+const gap = cva('shrink-0', {
+  variants: { touch: { true: 'w-button-height-finger', false: 'w-button-height-xs' } },
+});
+
 export const NavRow = forwardRef<HTMLButtonElement, NavRowProps>(function NavRow(
-  { label, icon, hint, current, menu, expanded, touch = false, strong = false, onClick },
+  { label, icon, hint, current, menu, expanded, touch = false, strong = false, inTree = false, onClick },
   ref,
 ) {
   return (
@@ -54,10 +70,11 @@ export const NavRow = forwardRef<HTMLButtonElement, NavRowProps>(function NavRow
       aria-current={current ? 'page' : undefined}
       aria-haspopup={menu ? 'menu' : undefined}
       aria-expanded={menu ? !!expanded : undefined}
-      className={row({ touch, current: !!current, strong })}
+      className={row({ touch, current: !!current, strong, inTree })}
     >
+      {inTree && <span aria-hidden="true" className={gap({ touch })} />}
       {icon && (
-        <span aria-hidden="true" className="flex size-button-height-xs shrink-0 items-center justify-center text-text-muted">
+        <span aria-hidden="true" className={iconBox({ inTree })}>
           {icon}
         </span>
       )}

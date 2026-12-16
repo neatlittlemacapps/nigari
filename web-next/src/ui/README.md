@@ -283,11 +283,14 @@ A row can be dragged from one tree into another (a workspace's two sections).
 
 A command row of the sidebar (spec 034): New page, Search, Trash, the
 workspace switcher, the person at the foot. Full width, its icon, label and a
-muted `hint` (a shortcut) on the tree's left edge and at a tree row's height,
+muted `hint` (a shortcut) at a tree row's height,
 so the sidebar reads as one list; a `Button` is centred and as wide as its
 label. `current` marks the screen it leads to; `menu` makes it open a menu
 (read out as such, a select's arrows at the right, `expanded` while open);
-`strong` for the workspace's name; `touch` a finger high.
+`strong` for the workspace's name; `touch` a finger high. `inTree` puts
+its icon and label in a `Tree`'s icon and title columns (after a gap as wide
+as the tree's chevron), for a command that sits among a tree's rows: the
+sidebar then has one left edge for its text.
 
 ## Drawer
 
