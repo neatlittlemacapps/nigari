@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { RangeApi, type SlateEditor } from 'platejs';
+import { IS_ANDROID, RangeApi, type SlateEditor } from 'platejs';
 
 // slate-react reads the browser's selection through a 100 ms throttle, and
 // after every render of the editor writes its own selection back into the
@@ -12,11 +12,16 @@ import { RangeApi, type SlateEditor } from 'platejs';
 // Only expanded ones, and not while a pointer is down or a composition runs:
 // a drag that selects is still Slate's to throttle (it reads the end on
 // mouseup), and a caret that moves while typing, on Android above all, is
-// left to Slate's input handling, which defers it on purpose.
+// left to Slate's input handling, which defers it on purpose. Not on Android
+// at all: its keyboards select a word around a pending change (a suggestion
+// taken), and Slate holds such selections back until its diffs are applied;
+// taken at once, the diff would land in the wrong place (review). And only
+// editable text: a selection in a block's own controls, or in an editor
+// nested in the page, is not a place in this one, and Slate refuses it too.
 
 export function useSelectionNow(editor: SlateEditor, on: boolean) {
   useEffect(() => {
-    if (!on) return;
+    if (!on || IS_ANDROID) return;
     let pointerDown = false;
     const down = () => (pointerDown = true);
     const up = () => (pointerDown = false);
@@ -24,8 +29,7 @@ export function useSelectionNow(editor: SlateEditor, on: boolean) {
       if (pointerDown || editor.api.isComposing()) return;
       const sel = window.getSelection();
       if (!sel || sel.isCollapsed || !sel.rangeCount || !sel.anchorNode) return;
-      const root = editor.api.toDOMNode(editor);
-      if (!root?.contains(sel.anchorNode) || !sel.focusNode || !root.contains(sel.focusNode)) return;
+      if (!editor.api.hasEditableTarget(sel.anchorNode) || !editor.api.hasEditableTarget(sel.focusNode)) return;
       const range = editor.api.toSlateRange(sel, { exactMatch: false, suppressThrow: true });
       if (range && !(editor.selection && RangeApi.equals(range, editor.selection))) editor.tf.select(range);
     };
