@@ -313,11 +313,11 @@ await withNextFixture(async ({ browser, base, owner }) => {
   await barGrip.click();
   const sheet = mobile.getByRole('dialog', { name: 'Block menu' });
   await sheet.waitFor();
-  // A sheet row has the touch height, as the bar's buttons do, not the
-  // pointer menu's. That height is 30 px today; #1380 decides whether the
-  // token rises to a finger's 44.
+  // A sheet row has the finger height, as the bar's buttons do, not the
+  // pointer menu's: 44 px since #1380 (30 px before).
   const row = await sheet.getByRole('menuitem', { name: 'Duplicate' }).boundingBox();
   assert.equal(row.height, touch.height, `a sheet row is ${row.height}px, the bar's buttons ${touch.height}px`);
+  assert.equal(row.height, 44, `a sheet row is ${row.height}px, want a finger's 44`);
   await sheet.getByRole('menuitem', { name: 'Turn into' }).click();
   await sheet.getByRole('menuitem', { name: 'Back' }).waitFor();
   await sheet.getByRole('menuitem', { name: 'To-do' }).click();

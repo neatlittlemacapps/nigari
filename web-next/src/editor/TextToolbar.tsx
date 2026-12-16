@@ -13,7 +13,7 @@ import { safeHref } from './href';
 // The text toolbar (spec 033, T037). On a computer it floats over a
 // selection: the marks, and a link. On a phone (mockup frame 5, owner's C3)
 // it is a bar under the page that stays while the keyboard is up: add a
-// block, the marks, a link, and closing the keyboard, at touch size, since a
+// block, the marks, a link, and closing the keyboard, at finger size (#1380), since a
 // floating bar over a selection is where the phone's own menu already is.
 
 type Mark = { key: string; label: () => string; icon: ReactNode };
@@ -190,22 +190,22 @@ export function PhoneBar({ shown, onAddBlock, onBlockMenu }: { shown: boolean; o
   if (linkAt) return <LinkForm editor={editor} at={linkAt} onDone={() => setLinkAt(null)} />;
   return (
     <Toolbar label={t('Text')} surface="bar">
-      <Button inToolbar keepFocus emphasis="low" size="touch" icon={<I.Plus />} label={t('Add a block')} onClick={onAddBlock} />
+      <Button inToolbar keepFocus emphasis="low" size="finger" icon={<I.Plus />} label={t('Add a block')} onClick={onAddBlock} />
       {/* The block menu on a phone (mockup C5): no handle shows there. */}
-      <Button inToolbar keepFocus emphasis="low" size="touch" icon={<I.GripIcon />} label={t('Block menu')} aria-haspopup="menu" onClick={onBlockMenu} />
+      <Button inToolbar keepFocus emphasis="low" size="finger" icon={<I.GripIcon />} label={t('Block menu')} aria-haspopup="menu" onClick={onBlockMenu} />
       <ToolbarSeparator />
-      <MarkButtons editor={editor} size="touch" only={PHONE_MARKS} />
+      <MarkButtons editor={editor} size="finger" only={PHONE_MARKS} />
       <Button
         inToolbar
         keepFocus
         emphasis="low"
-        size="touch"
+        size="finger"
         icon={<I.LinkIcon />}
         label={t('Link')}
         onClick={() => editor.selection && editor.api.isExpanded() && setLinkAt(editor.selection)}
       />
       <ToolbarSpacer />
-      <Button inToolbar keepFocus emphasis="low" size="touch" icon={<I.KeyboardDown />} label={t('Close the keyboard')} onClick={() => editor.tf.blur()} />
+      <Button inToolbar keepFocus emphasis="low" size="finger" icon={<I.KeyboardDown />} label={t('Close the keyboard')} onClick={() => editor.tf.blur()} />
     </Toolbar>
   );
 }
