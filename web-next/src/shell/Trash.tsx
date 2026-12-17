@@ -25,6 +25,9 @@ export type TrashProps = {
   onClose: () => void;
   pages: PageMeta[];
   workspace: string;
+  /** Not a reader: Restore and Delete forever change the workspace, and a
+   *  reader is offered nothing that does (FR-006, code review). */
+  canWrite: boolean;
   touch: boolean;
   /** Whether it went: a refusal closes the trash to be read. */
   onRestore: (id: string) => Promise<boolean>;
@@ -50,7 +53,7 @@ function deleted(p: PageMeta): string {
   return p.trashedByAgent ? t('Deleted by the agent {name} · {when}', { name: p.trashedBy, when }) : t('Deleted by {name} · {when}', { name: p.trashedBy, when });
 }
 
-export default function Trash({ open, onClose, pages, workspace, touch, onRestore, onDeleteForever }: TrashProps) {
+export default function Trash({ open, onClose, pages, workspace, canWrite, touch, onRestore, onDeleteForever }: TrashProps) {
   const [query, setQuery] = useState('');
   const [doomed, setDoomed] = useState<SearchRow | null>(null);
   // Each opening starts unfiltered: a search left from last time would hide
@@ -82,12 +85,14 @@ export default function Trash({ open, onClose, pages, workspace, touch, onRestor
         onPick={(id) => document.getElementById(`trash-restore-${id}`)?.focus()}
         empty={all.length ? t('No page in the trash matches') : t('The trash is empty')}
         touch={touch}
-        actions={(row) => (
+        actions={(row) =>
+          canWrite && (
           <>
             <Button id={`trash-restore-${row.id}`} emphasis="low" size={size} icon={<MenuIcon fn="restore" />} label={t('Restore “{title}”', { title: row.title })} onClick={() => onRestore(row.id).then(done)} />
             <Button emphasis="low" tone="destructive" size={size} icon={<MenuIcon fn="deleteForever" />} label={t('Delete “{title}” forever', { title: row.title })} onClick={() => setDoomed(row)} />
           </>
-        )}
+          )
+        }
       />
       <ConfirmDialog
         open={doomed !== null}

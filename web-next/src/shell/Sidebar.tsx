@@ -117,7 +117,11 @@ export function Sidebar(props: SidebarProps) {
   const byId = useMemo(() => new Map((pages ?? []).map((p) => [p.id, p])), [pages]);
   const isDb = (id: string) => byId.get(id)?.type === 'collection';
   // The page whose menu is open, and the element it hangs from.
-  const [menu, setMenu] = useState<{ id: string; at: HTMLElement; open: boolean } | null>(null);
+  const [menu, setMenu] = useState<{ id: string; at: HTMLElement; open: boolean; favourites: boolean } | null>(null);
+  // Which tree renames: the one whose menu chose Rename. A favourite may
+  // also sit in a closed branch of the pages below, with no row there to
+  // type in (code review); and a page in both would get two fields.
+  const [renameInFavourites, setRenameInFavourites] = useState(false);
   const [trash, setTrash] = useState(false);
   const [trashUsed, setTrashUsed] = useState(false);
   const trashRow = useRef<HTMLButtonElement>(null);
@@ -125,6 +129,7 @@ export function Sidebar(props: SidebarProps) {
   const { commands } = props;
   // A page made inside another opens its branch, so its row is seen.
   const add = (id: string) => {
+    setRenameInFavourites(false);
     if (!expanded.includes(id)) change([...expanded, id]);
     commands.add(id);
   };
@@ -135,16 +140,21 @@ export function Sidebar(props: SidebarProps) {
     current,
     onOpen,
     touch,
-    onMenu: (id: string, at: HTMLElement) => setMenu({ id, at, open: true }),
+    onMenu: (id: string, at: HTMLElement) => {
+      setRenameInFavourites(false);
+      setMenu({ id, at, open: true, favourites: false });
+    },
     menuLabel: (title: string) => t('Actions for “{title}”', { title }),
     onAdd: canWrite ? add : undefined,
     addLabel: (title: string) => t('Add a page inside “{title}”', { title }),
     acceptsInside: (id: string) => !isDb(id),
     onDrop: canWrite ? commands.drop : undefined,
-    renaming: props.renaming,
+    renaming: renameInFavourites ? null : props.renaming,
+    renameFrom: props.renaming ? (byId.get(props.renaming)?.title ?? '') : undefined,
     renameLabel: t('Title'),
     onRename: (id: string, title: string | null) => {
       props.onRenaming(null);
+      setRenameInFavourites(false);
       if (title !== null) commands.rename(id, title.trim());
     },
   };
@@ -160,14 +170,40 @@ export function Sidebar(props: SidebarProps) {
           </div>
           {props.onCollapse && <Button ref={props.collapseRef} emphasis="low" size="sm" icon={<CollapseIcon />} label={t('Hide sidebar')} onClick={props.onCollapse} />}
         </div>
-        <NavRow inTree icon={<NewPageIcon />} label={t('New page')} touch={touch} onClick={props.onNewPage} />
+        <NavRow
+          inTree
+          icon={<NewPageIcon />}
+          label={t('New page')}
+          touch={touch}
+          onClick={() => {
+            setRenameInFavourites(false);
+            props.onNewPage();
+          }}
+        />
       </div>
 
       {failed && pages === null && <p className="m-0 px-100 text-sm text-danger">{t('The pages could not be loaded. Try again.')}</p>}
 
       {favs.length > 0 && (
         <Section title={t('Favourites')}>
-          <Tree label={t('Favourites')} nodes={favs} expanded={[]} onExpandedChange={() => {}} current={current} onOpen={onOpen} touch={touch} onMenu={rowTools.onMenu} menuLabel={rowTools.menuLabel} />
+          <Tree
+            label={t('Favourites')}
+            nodes={favs}
+            expanded={[]}
+            onExpandedChange={() => {}}
+            current={current}
+            onOpen={onOpen}
+            touch={touch}
+            onMenu={(id, at) => {
+              setRenameInFavourites(true);
+              setMenu({ id, at, open: true, favourites: true });
+            }}
+            menuLabel={rowTools.menuLabel}
+            renaming={renameInFavourites ? props.renaming : null}
+            renameFrom={rowTools.renameFrom}
+            renameLabel={rowTools.renameLabel}
+            onRename={rowTools.onRename}
+          />
         </Section>
       )}
       {pages && (
@@ -223,7 +259,7 @@ export function Sidebar(props: SidebarProps) {
       )}
       {trashUsed && (
         <Suspense fallback={null}>
-          <Trash open={trash} onClose={() => setTrash(false)} pages={pages ?? []} workspace={wsId} touch={touch} onRestore={commands.restore} onDeleteForever={commands.deleteForever} />
+          <Trash open={trash} onClose={() => setTrash(false)} pages={pages ?? []} workspace={wsId} canWrite={canWrite} touch={touch} onRestore={commands.restore} onDeleteForever={commands.deleteForever} />
         </Suspense>
       )}
     </nav>

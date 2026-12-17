@@ -36,6 +36,20 @@ await withNextFixture(async ({ browser, base, owner }) => {
   const alert = page.getByRole('alert');
   await item('Beta').waitFor();
 
+  // --- New page left as it is: Enter keeps it untitled, not titled with the
+  // word the row shows for it (code review: "Untitled" became its title).
+  await nav.getByRole('button', { name: 'New page' }).click();
+  const field = nav.getByRole('textbox', { name: 'Title' });
+  await field.waitFor();
+  assert.equal(await field.inputValue(), '', 'an untitled page’s field starts empty');
+  assert.equal(await field.getAttribute('placeholder'), 'Untitled');
+  const untitled = page.url().split('/p/')[1];
+  await page.keyboard.press('Enter');
+  await field.waitFor({ state: 'hidden' });
+  await page.waitForTimeout(300);
+  assert.equal((await server()).find((p) => p.id === untitled).title, '', 'it is still untitled');
+  await api.delete(`${base}/api/pages/${untitled}`);
+
   // --- New page: made, opened, and its title ready to type in its row (T024).
   await nav.getByRole('button', { name: 'New page' }).click();
   const title = nav.getByRole('textbox', { name: 'Title' });
@@ -104,6 +118,15 @@ await withNextFixture(async ({ browser, base, owner }) => {
   await row('Beta', tree('Documents')).click({ button: 'right' });
   await page.getByRole('menuitem', { name: 'Add to favourites' }).click();
   await item('Beta', tree('Favourites')).waitFor();
+
+  // --- Rename from a favourite's menu: the field is in Favourites.
+  await item('Beta', tree('Favourites')).focus();
+  await page.keyboard.press('Shift+F10');
+  await page.getByRole('menuitem', { name: 'Rename' }).click();
+  await tree('Favourites').getByRole('textbox', { name: 'Title' }).waitFor();
+  assert.equal(await tree('Documents').getByRole('textbox').count(), 0, 'one field, in the tree the menu was opened from');
+  await page.keyboard.press('Escape');
+  await tree('Favourites').getByRole('textbox').waitFor({ state: 'hidden' });
 
   // --- Duplicate Beta, then trash the copy.
   await row('Beta', tree('Documents')).click({ button: 'right' });
@@ -222,6 +245,15 @@ await withNextFixture(async ({ browser, base, owner }) => {
   await pageR.keyboard.press('Shift+F10');
   const items = await pageR.getByRole('menuitem').allInnerTexts();
   assert.deepEqual(items.map((s) => s.trim()), ['Add to favourites', 'Open in new tab'], `a reader's menu: ${items}`);
+  await pageR.keyboard.press('Escape');
+  // The trash: the reader sees what is there and cannot restore or delete it.
+  await make('Gone');
+  const gone = (await byTitle('Gone'))[0];
+  await api.delete(`${base}/api/pages/${gone.id}`);
+  await navR.getByRole('button', { name: 'Trash' }).click();
+  const trashR = pageR.getByRole('dialog', { name: 'Trash' });
+  await trashR.getByText('Gone', { exact: true }).waitFor();
+  assert.equal(await trashR.getByRole('button', { name: /^(Restore “|Delete “)/ }).count(), 0, 'a reader has no Restore or Delete forever');
   await ctxR.close();
   await context.close();
 });

@@ -71,6 +71,10 @@ export type TreeProps = {
   acceptsInside?: (id: string) => boolean;
   /** The row whose title is being edited. */
   renaming?: string | null;
+  /** The title the field starts from: the stored one, '' for an untitled
+   *  page, whose row shows a placeholder ("Untitled") that is not a title.
+   *  Without it, the row's title. */
+  renameFrom?: string;
   /** The edited title, or null when it was left as it was (Escape). */
   onRename?: (id: string, title: string | null) => void;
   /** The rename field's name, already translated. */
@@ -318,7 +322,8 @@ export function Tree(props: TreeProps) {
             {node.icon && <span className="flex size-button-icon-size-md shrink-0 items-center justify-center">{node.icon}</span>}
             {props.renaming === node.id ? (
               <RenameField
-                title={node.title}
+                title={props.renameFrom ?? node.title}
+                placeholder={node.title}
                 label={props.renameLabel ?? ''}
                 onDone={(title) => {
                   props.onRename?.(node.id, title);
@@ -391,7 +396,7 @@ export function Tree(props: TreeProps) {
 /** The title as a field, in the row (Rename). Its text is chosen when it
  *  opens, so typing replaces it. Done once: Enter, then the blur it causes,
  *  must not rename twice. */
-function RenameField({ title, label, onDone }: { title: string; label: string; onDone: (title: string | null) => void }) {
+function RenameField({ title, placeholder, label, onDone }: { title: string; placeholder: string; label: string; onDone: (title: string | null) => void }) {
   const [value, setValue] = useState(title);
   const done = useRef(false);
   const finish = (to: string | null) => {
@@ -403,6 +408,7 @@ function RenameField({ title, label, onDone }: { title: string; label: string; o
     <input
       aria-label={label}
       value={value}
+      placeholder={placeholder}
       ref={(el) => {
         if (el && !done.current && document.activeElement !== el) {
           el.focus();
