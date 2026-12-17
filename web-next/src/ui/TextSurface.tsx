@@ -22,15 +22,20 @@ export type TextSurfaceProps = Omit<PlateContentProps, 'className' | 'style' | '
 // ref and aria-hidden) and puts its placement in token classes instead of
 // its inline style, at the muted colour's full strength. Slate's
 // Safari-only `-webkit-user-modify: inherit` (Tab into an empty editor,
-// plate#2315) is not carried over yet: #1461.
+// plate#2315) is not carried over yet: #1461. Like Slate's, it sets no left
+// edge, so in an empty list item or quote it starts where the caret does, and
+// it ends in a line break on Android, which Slate needs there while typing
+// is composed.
+const ANDROID = typeof navigator !== 'undefined' && /Android/.test(navigator.userAgent);
 
 type PlaceholderProps = Parameters<NonNullable<PlateContentProps['renderPlaceholder']>>[0];
 
 function Placeholder({ attributes, children }: PlaceholderProps) {
   const { style: _faded, ...rest } = attributes;
   return (
-    <span {...rest} className="pointer-events-none absolute inset-x-0 top-0 block select-none text-text-muted">
+    <span {...rest} className="pointer-events-none absolute top-0 block w-full max-w-full select-none text-text-muted">
       {children}
+      {ANDROID && <br />}
     </span>
   );
 }
