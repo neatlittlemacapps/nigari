@@ -9,11 +9,37 @@ import { PlateContent, type PlateContentProps } from 'platejs/react';
 // Owns its look: no className or style from where it is used. Its blocks are
 // drawn by the editor's own renderers (editor/nodes.tsx).
 
-export type TextSurfaceProps = Omit<PlateContentProps, 'className' | 'style'> & {
+export type TextSurfaceProps = Omit<PlateContentProps, 'className' | 'style' | 'renderPlaceholder'> & {
   /** What the text is, read out: "Page text". */
   'aria-label': string;
 };
 
+// The empty page's hint ("Type / for blocks") is drawn here, not by Slate.
+// Slate's own draws it at opacity 0.333 on top of the colour it inherits, so
+// the muted text colour was faded a second time and fell under 4.5:1 on the
+// page in light and dark (#1459): the only hint on an empty page of how to
+// add a block could not be read. This keeps Slate's attributes (its marker,
+// ref and aria-hidden) and puts its placement in token classes instead of
+// its inline style, at the muted colour's full strength. Slate's
+// Safari-only `-webkit-user-modify: inherit` (Tab into an empty editor,
+// plate#2315) is not carried over yet: #1461. Like Slate's, it sets no left
+// edge, so in an empty list item or quote it starts where the caret does, and
+// it ends in a line break on Android, which Slate needs there while typing
+// is composed.
+const ANDROID = typeof navigator !== 'undefined' && /Android/.test(navigator.userAgent);
+
+type PlaceholderProps = Parameters<NonNullable<PlateContentProps['renderPlaceholder']>>[0];
+
+function Placeholder({ attributes, children }: PlaceholderProps) {
+  const { style: _faded, ...rest } = attributes;
+  return (
+    <span {...rest} className="pointer-events-none absolute top-0 block w-full max-w-full select-none text-text-muted">
+      {children}
+      {ANDROID && <br />}
+    </span>
+  );
+}
+
 export const TextSurface = forwardRef<HTMLDivElement, TextSurfaceProps>(function TextSurface(props, ref) {
-  return <PlateContent ref={ref} {...props} className="pb-600 font-sans text-text-default outline-none" />;
+  return <PlateContent ref={ref} {...props} renderPlaceholder={Placeholder} className="pb-600 font-sans text-text-default outline-none" />;
 });
