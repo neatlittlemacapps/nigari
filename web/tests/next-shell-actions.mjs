@@ -255,6 +255,29 @@ await withNextFixture(async ({ browser, base, owner }) => {
   await trashR.getByText('Gone', { exact: true }).waitFor();
   assert.equal(await trashR.getByRole('button', { name: /^(Restore “|Delete “)/ }).count(), 0, 'a reader has no Restore or Delete forever');
   await ctxR.close();
+
+  // --- On a phone, a finger's 44 px (#1380's rule): the trash's buttons beside
+  // a long title (the UX audit measured 35) and the rename field (24).
+  const ctxP = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  const pageP = await signIn(ctxP, base, owner);
+  const long = await make('A page with a title long enough to crowd its row in the trash');
+  await api.delete(`${base}/api/pages/${long.id}`);
+  await pageP.goto(`${base}/p/${alpha.id}`);
+  await pageP.getByRole('button', { name: 'Open sidebar' }).click();
+  const navP = pageP.getByRole('navigation', { name: 'Sidebar' });
+  await navP.getByRole('button', { name: 'Actions for “Alpha”' }).click();
+  await pageP.getByRole('menuitem', { name: 'Rename' }).click();
+  const fieldP = navP.getByRole('textbox', { name: 'Title' });
+  await fieldP.waitFor();
+  assert((await fieldP.boundingBox()).height >= 44, `the rename field is ${(await fieldP.boundingBox()).height} px high`);
+  await pageP.keyboard.press('Escape');
+  await navP.getByRole('button', { name: 'Trash' }).click();
+  const trashP = pageP.getByRole('dialog', { name: 'Trash' });
+  for (const name of [/^Restore “A page with/, /^Delete “A page with/]) {
+    const b = await trashP.getByRole('button', { name }).boundingBox();
+    assert(b.width >= 44 && b.height >= 44, `${name}: ${b.width}×${b.height}`);
+  }
+  await ctxP.close();
   await context.close();
 });
 

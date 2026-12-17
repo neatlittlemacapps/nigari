@@ -324,6 +324,7 @@ export function Tree(props: TreeProps) {
               <RenameField
                 title={props.renameFrom ?? node.title}
                 placeholder={node.title}
+                touch={touch}
                 label={props.renameLabel ?? ''}
                 onDone={(title) => {
                   props.onRename?.(node.id, title);
@@ -396,7 +397,14 @@ export function Tree(props: TreeProps) {
 /** The title as a field, in the row (Rename). Its text is chosen when it
  *  opens, so typing replaces it. Done once: Enter, then the blur it causes,
  *  must not rename twice. */
-function RenameField({ title, placeholder, label, onDone }: { title: string; placeholder: string; label: string; onDone: (title: string | null) => void }) {
+// A finger high on touch, as the row is: typing a title on a phone starts
+// with hitting the field.
+const renameLook = cva(
+  'w-full min-w-0 rounded-sm border-(length:--border-width-hairline) border-border-strong bg-surface-raised px-100 text-text-default outline-none focus-visible:outline-(length:--focus-width) focus-visible:outline-solid focus-visible:outline-focus',
+  { variants: { touch: { true: 'h-button-height-finger text-md', false: 'h-button-height-xs text-sm' } } },
+);
+
+function RenameField({ title, placeholder, touch, label, onDone }: { title: string; placeholder: string; touch: boolean; label: string; onDone: (title: string | null) => void }) {
   const [value, setValue] = useState(title);
   const done = useRef(false);
   const finish = (to: string | null) => {
@@ -423,7 +431,7 @@ function RenameField({ title, placeholder, label, onDone }: { title: string; pla
         else if (e.key === 'Escape') finish(null);
       }}
       onBlur={() => finish(value)}
-      className="h-button-height-xs w-full min-w-0 rounded-sm border-(length:--border-width-hairline) border-border-strong bg-surface-raised px-100 text-sm text-text-default outline-none focus-visible:outline-(length:--focus-width) focus-visible:outline-solid focus-visible:outline-focus"
+      className={renameLook({ touch })}
     />
   );
 }
