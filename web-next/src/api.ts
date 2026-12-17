@@ -37,6 +37,11 @@ export type PageMeta = {
   position?: number;
   /** A public link is live: the tree marks it "Shared". */
   shared?: boolean;
+  /** When it went to the trash, and who sent it, as far as the activity log
+   *  can tell (server/trash.go): empty when it cannot. */
+  trashedAt?: string;
+  trashedBy?: string;
+  trashedByAgent?: boolean;
 };
 
 /** A page with its body. On a converted instance the body is the new
@@ -102,14 +107,16 @@ export async function send<T>(method: string, url: string, body?: unknown, keepa
   if (!res.ok) {
     let msg = '';
     let code = '';
+    let data: Record<string, unknown> = {};
     try {
-      const b = (await res.json()) as { error?: string; code?: string };
+      const b = (await res.json()) as { error?: string; code?: string } & Record<string, unknown>;
       msg = b.error ?? '';
       code = b.code ?? '';
+      data = b;
     } catch {
       // Not JSON: a proxy's page. The generic sentence follows.
     }
-    throw new ApiError(serverMessage(code, res.status, msg), code);
+    throw new ApiError(serverMessage(code, res.status, msg, data), code);
   }
   return (await res.json()) as T;
 }
@@ -125,7 +132,18 @@ export const api = {
   /** The person's favourite pages, in their order (ids). */
   favorites: () => send<string[]>('GET', '/api/favorites'),
   /** A new page at the top of a workspace: the page-link menu's "Create". */
-  createPage: (workspaceId: string, title: string) => send<PageMeta>('POST', '/api/pages', { workspaceId, title }),
+  createPage: (workspaceId: string, title: string, parentId: string | null = null) =>
+    send<PageMeta>('POST', '/api/pages', { workspaceId, title, parentId }),
+  /** Rename, or move: a new parent (null for the top level) and a place
+   *  among its pages. */
+  updatePage: (id: string, patch: { title?: string; parentId?: string | null; position?: number }) =>
+    send<PageMeta>('PATCH', `/api/pages/${encodeURIComponent(id)}`, patch),
+  duplicatePage: (id: string) => send<{ id: string }>('POST', `/api/pages/${encodeURIComponent(id)}/duplicate`),
+  /** To the trash, with every page under it. */
+  trashPage: (id: string) => send<{ ok: boolean }>('DELETE', `/api/pages/${encodeURIComponent(id)}`),
+  restorePage: (id: string) => send<{ ok: boolean }>('POST', `/api/pages/${encodeURIComponent(id)}/restore`),
+  deleteForever: (id: string) => send<{ ok: boolean }>('DELETE', `/api/pages/${encodeURIComponent(id)}?permanent=1`),
+  favourite: (id: string, on: boolean) => send<unknown>(on ? 'POST' : 'DELETE', `/api/favorites/${encodeURIComponent(id)}`),
   /** A database embed's columns and views, and its rows under the open
    *  view's filters and sort, sent as web/src/api.ts sends them. */
   collection: (id: string) => send<CollectionConfig>('GET', `/api/collections/${encodeURIComponent(id)}`),

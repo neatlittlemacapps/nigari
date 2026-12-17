@@ -266,3 +266,32 @@ export const EditIcon = () => (
     <path d="M4 20h4L19 9l-4-4L4 16v4zM13 7l4 4" />
   </Icon>
 );
+
+// A page's commands in the sidebar (spec 034, slice 3); rename is a
+// comment's edit, duplicate and move to trash the block's.
+export const StarIcon = () => (
+  <Icon>
+    <path d="M12 3l2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z" />
+  </Icon>
+);
+export const OpenInNewTabIcon = () => (
+  <Icon>
+    <path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" />
+  </Icon>
+);
+export const MoveToTopIcon = () => (
+  <Icon>
+    <path d="M5 4h14M12 20V9M7 13l5-5 5 5" />
+  </Icon>
+);
+// The trash's two (slice 3).
+export const RestoreIcon = () => (
+  <Icon>
+    <path d="M9 14l-5-5 5-5M4 9h11a5 5 0 0 1 0 10h-3" />
+  </Icon>
+);
+export const DeleteForeverIcon = () => (
+  <Icon>
+    <path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11l4 5M14 11l-4 5" />
+  </Icon>
+);

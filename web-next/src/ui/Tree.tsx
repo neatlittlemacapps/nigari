@@ -24,8 +24,13 @@ import { DropLine } from './DropLine';
 //
 // Dragging (R4) is the browser's own, only when `onDrop` is given and not on
 // touch: the upper quarter of a row drops before it, the lower quarter after
-// it (a DropLine), the middle inside it (a tint). Only branches that are open
-// are drawn.
+// it (a DropLine), the middle inside it (a tint), unless the caller says the
+// row takes nothing inside (a database). Only branches that are open are
+// drawn.
+//
+// A right-click on a row opens the same menu as its ⋯. Renaming (`renaming`)
+// puts a field in the row in place of its title: Enter or leaving it keeps
+// the new title, Escape keeps the old one, and focus goes back to the row.
 //
 // Owns its look: no className or style from where it is used.
 
@@ -61,6 +66,15 @@ export type TreeProps = {
   menuLabel?: (title: string) => string;
   /** A row dropped on another. Without it, rows do not drag. */
   onDrop?: (id: string, target: string, place: TreePlace) => void;
+  /** Whether a row takes a page inside it, dropped or made with its +.
+   *  Without it, every row. */
+  acceptsInside?: (id: string) => boolean;
+  /** The row whose title is being edited. */
+  renaming?: string | null;
+  /** The edited title, or null when it was left as it was (Escape). */
+  onRename?: (id: string, title: string | null) => void;
+  /** The rename field's name, already translated. */
+  renameLabel?: string;
   /** On a phone: finger-high rows, no dragging, the indent capped. */
   touch?: boolean;
   /** How many levels indent before the steps stop (phone). */
@@ -197,9 +211,10 @@ export function Tree(props: TreeProps) {
     if (done) e.preventDefault();
   };
 
-  const place = (e: DragEvent<HTMLElement>): TreePlace => {
+  const place = (e: DragEvent<HTMLElement>, id: string): TreePlace => {
     const box = e.currentTarget.getBoundingClientRect();
     const y = (e.clientY - box.top) / box.height;
+    if (props.acceptsInside && !props.acceptsInside(id)) return y < 0.5 ? 'before' : 'after';
     return y < 0.25 ? 'before' : y > 0.75 ? 'after' : 'inside';
   };
   const canDrag = !!onDrop && !touch;
@@ -238,7 +253,15 @@ export function Tree(props: TreeProps) {
         >
           <div
             className={row({ touch, current: node.id === current, inside: target === 'inside' })}
-            onClick={() => onOpen(node.id)}
+            onClick={() => props.renaming !== node.id && onOpen(node.id)}
+            onContextMenu={
+              onMenu
+                ? (e) => {
+                    e.preventDefault();
+                    onMenu(node.id, e.currentTarget);
+                  }
+                : undefined
+            }
             onMouseEnter={() => setHovered(node.id)}
             onMouseLeave={() => setHovered((h) => (h === node.id ? null : h))}
             draggable={canDrag}
@@ -256,7 +279,7 @@ export function Tree(props: TreeProps) {
                 ? (e) => {
                     if (!dragging || within(node.id, dragging)) return;
                     e.preventDefault();
-                    const p = place(e);
+                    const p = place(e, node.id);
                     if (drag?.target !== node.id || drag.place !== p) setDrag({ id: dragging, target: node.id, place: p });
                   }
                 : undefined
@@ -269,7 +292,7 @@ export function Tree(props: TreeProps) {
                     const from = dragging;
                     setDrag(null);
                     dragging = null;
-                    if (from && !within(node.id, from)) onDrop!(from, node.id, place(e));
+                    if (from && !within(node.id, from)) onDrop!(from, node.id, place(e, node.id));
                   }
                 : undefined
             }
@@ -293,9 +316,20 @@ export function Tree(props: TreeProps) {
               <Chevron open={isOpen} />
             </span>
             {node.icon && <span className="flex size-button-icon-size-md shrink-0 items-center justify-center">{node.icon}</span>}
-            <span id={nameId(node.id, 'title')} className="min-w-0 truncate">
-              {node.title}
-            </span>
+            {props.renaming === node.id ? (
+              <RenameField
+                title={node.title}
+                label={props.renameLabel ?? ''}
+                onDone={(title) => {
+                  props.onRename?.(node.id, title);
+                  focus(node.id);
+                }}
+              />
+            ) : (
+              <span id={nameId(node.id, 'title')} className="min-w-0 truncate">
+                {node.title}
+              </span>
+            )}
             <span className="ml-auto" />
             {/* A space between title and mark: none shows in a flex row, but
                 the name read from the text needs it. */}
@@ -305,7 +339,7 @@ export function Tree(props: TreeProps) {
                 {node.mark}
               </span>
             )}
-            {props.onAdd && (
+            {props.onAdd && (!props.acceptsInside || props.acceptsInside(node.id)) && (
               <span
                 role="button"
                 tabIndex={-1}
@@ -351,5 +385,39 @@ export function Tree(props: TreeProps) {
     <ul role="tree" aria-label={label} className="m-0 flex list-none flex-col p-0">
       {draw(nodes, 0, null)}
     </ul>
+  );
+}
+
+/** The title as a field, in the row (Rename). Its text is chosen when it
+ *  opens, so typing replaces it. Done once: Enter, then the blur it causes,
+ *  must not rename twice. */
+function RenameField({ title, label, onDone }: { title: string; label: string; onDone: (title: string | null) => void }) {
+  const [value, setValue] = useState(title);
+  const done = useRef(false);
+  const finish = (to: string | null) => {
+    if (done.current) return;
+    done.current = true;
+    onDone(to);
+  };
+  return (
+    <input
+      aria-label={label}
+      value={value}
+      ref={(el) => {
+        if (el && !done.current && document.activeElement !== el) {
+          el.focus();
+          el.select();
+        }
+      }}
+      onChange={(e) => setValue(e.target.value)}
+      onClick={(e) => e.stopPropagation()}
+      onKeyDown={(e) => {
+        e.stopPropagation();
+        if (e.key === 'Enter') finish(value);
+        else if (e.key === 'Escape') finish(null);
+      }}
+      onBlur={() => finish(value)}
+      className="h-button-height-xs w-full min-w-0 rounded-sm border-(length:--border-width-hairline) border-border-strong bg-surface-raised px-100 text-sm text-text-default outline-none focus-visible:outline-(length:--focus-width) focus-visible:outline-solid focus-visible:outline-focus"
+    />
   );
 }

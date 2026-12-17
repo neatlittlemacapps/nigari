@@ -278,6 +278,12 @@ Indent is nesting (each open branch's rows sit in a padded group);
 (not on touch): the upper quarter of a row drops before it, the lower after
 it (`DropLine`), the middle inside it (a tint); never into itself or below.
 A row can be dragged from one tree into another (a workspace's two sections).
+`acceptsInside` says which rows take a page inside them: one that does not
+(a database) has no `+`, and a drop on it goes before or after it. A
+right-click on a row calls `onMenu` too. `renaming` turns that row's title
+into a field (`renameLabel`), its text chosen: Enter or leaving it calls
+`onRename` with the new title, Escape with null, and focus goes back to the
+row.
 
 ## NavRow
 
@@ -311,6 +317,17 @@ rows are a list, each a button that picks it beside the row's own buttons;
 list ("Recently opened"); `empty` shows when there is no row. With `touch`
 (a phone) the rows are a finger high. A row's title keeps its width and its
 `hint` gives way first.
+
+## ConfirmDialog
+
+A question asked before something that cannot be taken back (the trash's
+Delete forever). Base UI's alert dialog at `dialog.width.md`: the `title`
+asks it, `body` says what follows, then Cancel and the confirming button,
+which names what it does (`confirmLabel`, never "OK") and is red with
+`destructive`. Cancel has the focus when it opens, so Enter alone destroys
+nothing; Escape answers Cancel, a press beside it does nothing, and focus goes
+back to where it was opened from. With `touch` (a phone) the buttons are a
+finger high.
 
 ## DocTabs
 
