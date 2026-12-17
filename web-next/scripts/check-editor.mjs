@@ -221,6 +221,24 @@ export const menu = Object.fromEntries(Object.entries(MENU_ICONS).map(([k, C]) =
   check('no two menu functions share an icon', twins(menu), []);
   check('every block action has its icon', BLOCK_ACTIONS.filter((a) => !menu[a.fn]).map((a) => a.id), []);
 
+  // ---- The page's actions (spec 034, R5): the sidebar's row menu and its
+  // right-click menu come from one list. Wrong, a reader is offered what the
+  // server refuses, or a page at the top is offered a move to the top.
+  const { PAGE_ACTIONS, PAGE_LEFT_OUT, pageMenuSections } = await load('src/actions/page.ts');
+  check('every page action has its icon', PAGE_ACTIONS.filter((a) => !menu[a.fn]).map((a) => a.id), []);
+  check('every page action left out names its reason', PAGE_LEFT_OUT.filter((a) => !a.reason?.trim()).map((a) => a.id), []);
+  check('nothing is both in the menu and left out', PAGE_LEFT_OUT.filter((l) => PAGE_ACTIONS.some((a) => a.id === l.id)).map((l) => l.id), []);
+  const writer = { canWrite: true, topLevel: false, collection: false };
+  check('a page inside another: every action, trash last', ids(pageMenuSections(writer)), [['addInside', 'favourite', 'openInNewTab'], ['rename', 'duplicate', 'moveToTop'], ['trash']]);
+  check('a page at the top: no move to the top', ids(pageMenuSections({ ...writer, topLevel: true })), [['addInside', 'favourite', 'openInNewTab'], ['rename', 'duplicate'], ['trash']]);
+  check('a database: no page added inside', ids(pageMenuSections({ ...writer, collection: true }))[0], ['favourite', 'openInNewTab']);
+  check('a reader: nothing that changes the page (FR-006)', ids(pageMenuSections({ ...writer, canWrite: false })), [['favourite', 'openInNewTab']]);
+  check(
+    'no page group of more than 3 without a submenu (Content actions)',
+    [writer, { ...writer, topLevel: true }].flatMap((p) => pageMenuSections(p)).filter((s) => s.length > 3).length,
+    0,
+  );
+
   // ---- selection.ts (T061): which blocks a selection across several takes.
   // Wrong, the menu acts on a block nobody chose (a triple-click reaches the
   // next block's start) or misses one.

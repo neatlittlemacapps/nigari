@@ -31,6 +31,7 @@ import { Tree, type TreeNode } from '../src/ui/Tree';
 import { Drawer } from '../src/ui/Drawer';
 import { NavRow } from '../src/ui/NavRow';
 import { SearchBox, type SearchRow } from '../src/ui/SearchBox';
+import { ConfirmDialog } from '../src/ui/ConfirmDialog';
 import { DocTabs } from '../src/ui/DocTabs';
 import { Plate, usePlateEditor } from 'platejs/react';
 
@@ -169,6 +170,8 @@ function Catalog() {
   const [treeOpen, setTreeOpen] = useState<string[]>(['handbook']);
   const [drawer, setDrawer] = useState(false);
   const [search, setSearch] = useState<'' | 'search' | 'phone' | 'trash'>('');
+  const [confirm, setConfirm] = useState<'' | 'pointer' | 'touch'>('');
+  const [treeRenaming, setTreeRenaming] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   const [tabs, setTabs] = useState(['q4', 'onboarding', 'notes']);
   const [tabOn, setTabOn] = useState('onboarding');
@@ -337,6 +340,29 @@ function Catalog() {
             />
           </div>
         </Row>
+        <Row label="renaming a row in place (Enter keeps, Escape cancels), and a row that takes nothing inside (no +)">
+          <div className="w-popover-width">
+            <Tree
+              label="Pages being renamed"
+              nodes={TREE}
+              expanded={[]}
+              onExpandedChange={() => setLast('rename tree toggled')}
+              onOpen={(id) => setLast(`rename tree open ${id}`)}
+              onAdd={(id) => setLast(`rename tree add ${id}`)}
+              addLabel={(title) => `Add a page inside ${title}`}
+              acceptsInside={(id) => id !== TREE[TREE.length - 1].id}
+              renaming={treeRenaming}
+              renameLabel="Title"
+              onRename={(id, title) => {
+                setLast(title === null ? `rename ${id} cancelled` : `rename ${id} to ${title}`);
+                setTreeRenaming(null);
+              }}
+            />
+            <Button size="sm" onClick={() => setTreeRenaming(TREE[0].id)}>
+              Rename the first
+            </Button>
+          </div>
+        </Row>
         <Row label="on a phone: finger-high rows, the buttons always shown, no dragging, the indent stops after one level">
           <div className="w-popover-width">
             <Tree
@@ -441,6 +467,30 @@ function Catalog() {
                 </Button>
               </>
             )}
+          />
+        </Row>
+      </Section>
+
+      <Section id="confirm-dialog" title="ConfirmDialog">
+        <Row label="asked before what cannot be taken back; Cancel has the focus">
+          <Button onClick={() => setConfirm('pointer')}>Delete forever…</Button>
+          <Button onClick={() => setConfirm('touch')}>On a phone…</Button>
+          <ConfirmDialog
+            open={confirm !== ''}
+            touch={confirm === 'touch'}
+            title="Delete “Meeting notes” forever?"
+            body="It and the pages inside it cannot be restored."
+            confirmLabel="Delete forever"
+            cancelLabel="Cancel"
+            destructive
+            onConfirm={() => {
+              setLast('confirm: deleted');
+              setConfirm('');
+            }}
+            onCancel={() => {
+              setLast('confirm: cancelled');
+              setConfirm('');
+            }}
           />
         </Row>
       </Section>

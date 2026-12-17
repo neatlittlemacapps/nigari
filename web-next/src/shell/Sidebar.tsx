@@ -11,19 +11,27 @@ import { parseSymbol } from '../ui/symbol';
 import { DatabaseIcon } from '../editor/icons';
 import { ancestors, pageTree, type TreePage } from './pageTree';
 import { WorkspaceSwitcher } from './WorkspaceSwitcher';
-import { CollapseIcon, NewPageIcon, PageIcon } from './icons';
+import { CollapseIcon, NewPageIcon, PageIcon, TrashIcon } from './icons';
+import { pageMenuSections } from '../actions/page';
+import type { PageCommands } from './usePageCommands';
 
 const PersonMenu = lazy(() => import('./menus').then((m) => ({ default: m.PersonMenu })));
+const PageMenu = lazy(() => import('./menus').then((m) => ({ default: m.PageMenu })));
+const Trash = lazy(() => import('./Trash'));
 
 // The sidebar (spec 034, T010; mockup C1), the same on a desktop and inside
 // the phone's drawer: the workspace switcher, New page, Favourites, the
 // workspace's pages as Documents and Collections or as one tree (its
 // treeMode, through pageTree.ts), and the person at the foot.
 //
+// A page row has its + and ⋯ (slice 3): the ⋯, a right-click or Shift+F10
+// opens the page's menu (actions/page.ts), and on a desktop rows drag before,
+// after or inside each other. A person who may only read the workspace gets
+// neither + nor drag, and the menu offers only what changes nothing (FR-006).
+// Trash sits at the foot, over the person.
+//
 // Left out until their slice, rather than shown and dead: Search (slice 4),
-// Trash (slice 5), the row's + and ⋯ and dragging (slice 3), the user menu's
-// theme, language and Notes mode (slice 6). The foot keeps Sign out, which
-// the page list it replaces had.
+// the user menu's theme, language and Notes mode (slice 6).
 
 type User = NonNullable<Me['user']>;
 
@@ -38,6 +46,11 @@ export type SidebarProps = {
   current?: string;
   onOpen: (id: string) => void;
   onNewPage: () => void;
+  /** What the page commands do (usePageCommands). */
+  commands: PageCommands;
+  /** The row whose title is a field (Rename, or a page just made). */
+  renaming: string | null;
+  onRenaming: (id: string | null) => void;
   /** A desktop's «: folds the sidebar away. None in the drawer. */
   onCollapse?: () => void;
   /** The « button, for focus when the sidebar comes back. */
@@ -100,6 +113,52 @@ export function Sidebar(props: SidebarProps) {
     });
   }, [current, tree, wsId]);
 
+  const canWrite = !!workspace && workspace.role !== 'viewer';
+  const byId = useMemo(() => new Map((pages ?? []).map((p) => [p.id, p])), [pages]);
+  const isDb = (id: string) => byId.get(id)?.type === 'collection';
+  // The page whose menu is open, and the element it hangs from.
+  const [menu, setMenu] = useState<{ id: string; at: HTMLElement; open: boolean; favourites: boolean } | null>(null);
+  // Which tree renames: the one whose menu chose Rename. A favourite may
+  // also sit in a closed branch of the pages below, with no row there to
+  // type in (code review); and a page in both would get two fields.
+  const [renameInFavourites, setRenameInFavourites] = useState(false);
+  const [trash, setTrash] = useState(false);
+  const [trashUsed, setTrashUsed] = useState(false);
+  const trashRow = useRef<HTMLButtonElement>(null);
+  const menuPage = menu ? byId.get(menu.id) : undefined;
+  const { commands } = props;
+  // A page made inside another opens its branch, so its row is seen.
+  const add = (id: string) => {
+    setRenameInFavourites(false);
+    if (!expanded.includes(id)) change([...expanded, id]);
+    commands.add(id);
+  };
+  const run = (action: Parameters<PageCommands['run']>[0], id: string) => (action === 'addInside' ? add(id) : commands.run(action, id));
+  const rowTools = {
+    expanded,
+    onExpandedChange: change,
+    current,
+    onOpen,
+    touch,
+    onMenu: (id: string, at: HTMLElement) => {
+      setRenameInFavourites(false);
+      setMenu({ id, at, open: true, favourites: false });
+    },
+    menuLabel: (title: string) => t('Actions for “{title}”', { title }),
+    onAdd: canWrite ? add : undefined,
+    addLabel: (title: string) => t('Add a page inside “{title}”', { title }),
+    acceptsInside: (id: string) => !isDb(id),
+    onDrop: canWrite ? commands.drop : undefined,
+    renaming: renameInFavourites ? null : props.renaming,
+    renameFrom: props.renaming ? (byId.get(props.renaming)?.title ?? '') : undefined,
+    renameLabel: t('Title'),
+    onRename: (id: string, title: string | null) => {
+      props.onRenaming(null);
+      setRenameInFavourites(false);
+      if (title !== null) commands.rename(id, title.trim());
+    },
+  };
+
   const mixed = mode === 'mixed';
   return (
     <nav aria-label={t('Sidebar')} className="flex min-h-full flex-col gap-300 p-150">
@@ -111,20 +170,46 @@ export function Sidebar(props: SidebarProps) {
           </div>
           {props.onCollapse && <Button ref={props.collapseRef} emphasis="low" size="sm" icon={<CollapseIcon />} label={t('Hide sidebar')} onClick={props.onCollapse} />}
         </div>
-        <NavRow inTree icon={<NewPageIcon />} label={t('New page')} touch={touch} onClick={props.onNewPage} />
+        <NavRow
+          inTree
+          icon={<NewPageIcon />}
+          label={t('New page')}
+          touch={touch}
+          onClick={() => {
+            setRenameInFavourites(false);
+            props.onNewPage();
+          }}
+        />
       </div>
 
       {failed && pages === null && <p className="m-0 px-100 text-sm text-danger">{t('The pages could not be loaded. Try again.')}</p>}
 
       {favs.length > 0 && (
         <Section title={t('Favourites')}>
-          <Tree label={t('Favourites')} nodes={favs} expanded={[]} onExpandedChange={() => {}} current={current} onOpen={onOpen} touch={touch} />
+          <Tree
+            label={t('Favourites')}
+            nodes={favs}
+            expanded={[]}
+            onExpandedChange={() => {}}
+            current={current}
+            onOpen={onOpen}
+            touch={touch}
+            onMenu={(id, at) => {
+              setRenameInFavourites(true);
+              setMenu({ id, at, open: true, favourites: true });
+            }}
+            menuLabel={rowTools.menuLabel}
+            renaming={renameInFavourites ? props.renaming : null}
+            renameFrom={rowTools.renameFrom}
+            renameLabel={rowTools.renameLabel}
+            onRename={rowTools.onRename}
+          />
         </Section>
       )}
       {pages && (
         <Section title={mixed ? t('Pages') : t('Documents')} count={tree.docCount}>
           {docs.length ? (
-            <Tree label={mixed ? t('Pages') : t('Documents')} nodes={docs} expanded={expanded} onExpandedChange={change} current={current} onOpen={onOpen} touch={touch} indentUpTo={touch ? 3 : undefined} />
+            <Tree label={mixed ? t('Pages') : t('Documents')} nodes={docs} {...rowTools} indentUpTo={touch ? 3 : undefined} />
           ) : (
             <p className="m-0 px-100 text-sm text-text-muted">{t('No pages yet.')}</p>
           )}
@@ -132,13 +217,51 @@ export function Sidebar(props: SidebarProps) {
       )}
       {pages && !mixed && dbs.length > 0 && (
         <Section title={t('Collections')} count={tree.dbCount}>
-          <Tree label={t('Collections')} nodes={dbs} expanded={expanded} onExpandedChange={change} current={current} onOpen={onOpen} touch={touch} />
+          <Tree label={t('Collections')} nodes={dbs} {...rowTools} />
         </Section>
       )}
 
-      <div className="mt-auto">
+      <div className="mt-auto flex flex-col gap-50">
+        <NavRow
+          ref={trashRow}
+          inTree
+          icon={<TrashIcon />}
+          label={t('Trash')}
+          touch={touch}
+          onClick={() => {
+            setTrashUsed(true);
+            setTrash(true);
+          }}
+        />
         <Person me={props.me} version={props.version} onSignOut={props.onSignOut} touch={touch} />
       </div>
+
+      {menu && menuPage && (
+        <Suspense fallback={null}>
+          <PageMenu
+            open={menu.open}
+            sheet={touch}
+            title={menuPage.title || t('Untitled')}
+            sections={pageMenuSections({ canWrite, topLevel: !menuPage.parentId, collection: menuPage.type === 'collection' })}
+            favourite={favorites.includes(menu.id)}
+            onRun={(action) => run(action, menu.id)}
+            anchor={() => (menu.at.isConnected ? menu.at.getBoundingClientRect() : null)}
+            onClose={() => setMenu((m) => m && { ...m, open: false })}
+            onClosed={() => {
+              // Back to the row it was opened from, unless an action moved
+              // focus on (Rename's field, a page made).
+              const at = menu.at.closest('[role="treeitem"]') as HTMLElement | null;
+              if (!document.activeElement || document.activeElement === document.body) at?.focus();
+              setMenu(null);
+            }}
+          />
+        </Suspense>
+      )}
+      {trashUsed && (
+        <Suspense fallback={null}>
+          <Trash open={trash} onClose={() => setTrash(false)} pages={pages ?? []} workspace={wsId} canWrite={canWrite} touch={touch} onRestore={commands.restore} onDeleteForever={commands.deleteForever} />
+        </Suspense>
+      )}
     </nav>
   );
 }

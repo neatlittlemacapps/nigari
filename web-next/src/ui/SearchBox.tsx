@@ -180,7 +180,9 @@ export function SearchBox({ open, onClose, label, placeholder, query, onQueryCha
                       >
                         {inside(row)}
                       </button>
-                      {actions(row)}
+                      {/* Held at their size: a long title gives way, not the
+                          buttons (a finger's 44 px fell to 35 on a phone). */}
+                      <span className="flex shrink-0 items-center gap-50">{actions(row)}</span>
                     </li>
                   ))}
                 </ul>

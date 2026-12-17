@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
-import { api, type Me } from '../api';
+import type { Me } from '../api';
 import { t } from '../i18n';
 import { navigate, pagePath, useNarrow, useRoute, useTouch } from '../router';
 import { settings } from '../settings';
@@ -10,6 +10,7 @@ import { Home } from '../pages/Home';
 import { NotYet } from '../pages/NotYet';
 import { Sidebar } from './Sidebar';
 import { useShelf } from './useShelf';
+import { usePageCommands } from './usePageCommands';
 import { ExpandIcon, MenuIcon } from './icons';
 
 // The signed-in frame (spec 034, T008, T011, T017, T020; mockup C1, C5): the
@@ -111,17 +112,27 @@ export function Shell({ me, version, onSignOut, notice }: { me: User; version: s
     setDrawer(false);
     navigate(pagePath(id));
   };
+  // The row whose title is a field: Rename, or a page just made on a desktop
+  // (T024: the caret in its title). In the drawer the page opens and the
+  // drawer closes, so there is no row to type in; the page's text has it.
+  const [renaming, setRenaming] = useState<string | null>(null);
+  const commands = usePageCommands({
+    pages,
+    favorites,
+    workspace,
+    current: currentId,
+    reload,
+    setError,
+    onMade: (id) => {
+      setDrawer(false);
+      navigate(pagePath(id));
+      if (!drawerForm) setRenaming(id);
+    },
+    onRenaming: setRenaming,
+  });
   const newPage = () => {
     setDrawer(false);
-    setError('');
-    if (!workspace) return;
-    api.createPage(workspace.id, '').then(
-      (p) => {
-        reload();
-        navigate(pagePath(p.id));
-      },
-      (e: unknown) => setError(e instanceof Error ? e.message : t('Something went wrong. Try again.')),
-    );
+    commands.add(null);
   };
   const collapse = (on: boolean) => {
     toggled.current = true;
@@ -145,6 +156,9 @@ export function Shell({ me, version, onSignOut, notice }: { me: User; version: s
       current={currentId}
       onOpen={open}
       onNewPage={newPage}
+      commands={commands}
+      renaming={renaming}
+      onRenaming={setRenaming}
       onCollapse={drawerForm ? undefined : () => collapse(true)}
       collapseRef={collapseButton}
       me={me}

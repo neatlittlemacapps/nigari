@@ -24,7 +24,7 @@ the gate, `/code-review`, CodeGraph `sync` and `callers` on what it added, and
 
 ## Phase 1: Setup
 
-- [ ] T001 [test] `web-next/scripts/check-editor.mjs`: the page actions list (`web-next/src/actions/page.ts`, T022) held to the block list's rules: every action has its icon in `web-next/src/editor/menuIcons.tsx`, one function one icon, a left-out action names its reason (R5). Built in slice 3, with T022. Mutation-check: an action without an icon, and a left-out action without a reason, must fail.
+- [x] T001 [test] `web-next/scripts/check-editor.mjs`: the page actions list (`web-next/src/actions/page.ts`, T022) held to the block list's rules: every action has its icon in `web-next/src/editor/menuIcons.tsx`, one function one icon, a left-out action names its reason (R5). Built in slice 3, with T022. Mutation-check: an action without an icon, and a left-out action without a reason, must fail.
 - [x] T002 [P] [ui] `web-next/src/settings.ts`: the browser settings shared with `web/` (R3): read and write `nigari-ws`, `nigari-tabs`, `nigari-recents`, `nigari-notes-mode`, `nigari-sidebar-collapsed` with the same value shapes `web/src/App.tsx` uses, and the new `nigari-expanded` (page ids per workspace). A browser that refuses storage falls back to defaults, as `main.tsx` does for the theme. Head comment: why the keys are shared and that the shapes must not change.
 
 ## Phase 2: Foundational (blocking): the design-system pieces (R1)
@@ -76,20 +76,20 @@ the gate, `/code-review`, CodeGraph `sync` and `callers` on what it added, and
 
 **Goal**: the page actions from the sidebar.
 
-- [ ] T022 [US2] [ui] `web-next/src/actions/page.ts`: the page actions list (R5): Add inside, Add to / Remove from favourites, Open in new tab; Rename, Duplicate, Move to top level; Move to trash. Export Markdown, Move to workspace and the template actions are named as left out with their reason (groups 4 and 5). Actions that change a page are left out for a page the person may only read (FR-006). Icons from one function each.
-- [ ] T023 [US2] [ui] `web-next/src/shell/PageMenu.tsx`: the row's ⋯ and a right-click open `ui/Menu` from that list (a sheet on a phone); Rename edits the title in the row; each action calls the existing route (`createPage`, `PATCH /api/pages/{id}`, `POST /api/pages/{id}/duplicate`, favourites, `DELETE /api/pages/{id}`) and a refusal shows the server's message (`web-next/src/serverErrors.ts`, entries added from `web/`'s list where missing).
-- [ ] T024 [US2] [ui] `web-next/src/shell/Sidebar.tsx`: New page makes an untitled page in the current workspace and opens it with the caret in its title; + on a row adds a page inside.
-- [ ] T025 [US2] [ui] `web-next/src/shell/Sidebar.tsx`: drag a row before, after or inside another (R4) through `PATCH /api/pages/{id}`; a drop into the page's own subtree is refused before it is sent.
-- [ ] T026 [P] [US2] [i18n] `web-next/src/locales/{de,es,nl}.json`: US2's strings.
-- [ ] T027 [US2] [test] `web/tests/next-shell-actions.mjs`: make a page and a child, rename, drag to the top level, favourite, duplicate, trash the copy, each checked in the tree and after a reload; a reader sees no changing actions; a refused action shows its message and changes nothing; a drop into its own child is refused.
+- [x] T022 [US2] [ui] `web-next/src/actions/page.ts`: the page actions list (R5): Add inside, Add to / Remove from favourites, Open in new tab; Rename, Duplicate, Move to top level; Move to trash. Export Markdown, Move to workspace and the template actions are named as left out with their reason (groups 4 and 5). Actions that change a page are left out for a page the person may only read (FR-006). Icons from one function each.
+- [x] T023 [US2] [ui] `PageMenu` in `web-next/src/shell/menus.tsx` (the sidebar's lazy menus chunk, beside the person's and the workspaces'), run by `web-next/src/shell/usePageCommands.ts`: the row's ⋯ and a right-click open `ui/Menu` from that list (a sheet on a phone); Rename edits the title in the row; each action calls the existing route (`createPage`, `PATCH /api/pages/{id}`, `POST /api/pages/{id}/duplicate`, favourites, `DELETE /api/pages/{id}`) and a refusal shows the server's message (`web-next/src/serverErrors.ts`, entries added from `web/`'s list where missing).
+- [x] T024 [US2] [ui] `web-next/src/shell/Sidebar.tsx`: New page makes an untitled page in the current workspace and opens it with the caret in its title; + on a row adds a page inside.
+- [x] T025 [US2] [ui] `web-next/src/shell/Sidebar.tsx`: drag a row before, after or inside another (R4) through `PATCH /api/pages/{id}`; a drop into the page's own subtree is refused before it is sent.
+- [x] T026 [P] [US2] [i18n] `web-next/src/locales/{de,es,nl}.json`: US2's strings.
+- [x] T027 [US2] [test] `web/tests/next-shell-actions.mjs`: make a page and a child, rename, drag to the top level, favourite, duplicate, trash the copy, each checked in the tree and after a reload; a reader sees no changing actions; a refused action shows its message and changes nothing; a drop into its own child is refused.
 
 ## Phase 7: User Story 5 - The trash (P2)
 
 **Goal**: Trash at the sidebar's foot opens a dialog.
 
-- [ ] T028 [US5] [ui] `web-next/src/shell/Trash.tsx`: in `ui/SearchBox`'s dialog form (C4): the workspace's trashed pages, newest first, "Deleted by {name} · {when}" (an agent marked as in `web/`), pages trashed with their parent under it; its own search; Restore; Delete forever after a confirmation; kept current by T009.
-- [ ] T029 [P] [US5] [i18n] `web-next/src/locales/{de,es,nl}.json`: US5's strings.
-- [ ] T030 [US5] [test] `web/tests/next-shell-actions.mjs`: trash a page, find it by search, restore it to its old place (top level when its parent is gone); trash again, Delete forever with Cancel then with confirm.
+- [x] T028 [US5] [ui] `web-next/src/shell/Trash.tsx`: in `ui/SearchBox`'s dialog form (C4): the workspace's trashed pages, newest first, "Deleted by {name} · {when}" (an agent marked as in `web/`), pages trashed with their parent under it; its own search; Restore; Delete forever after a confirmation; kept current by T009.
+- [x] T029 [P] [US5] [i18n] `web-next/src/locales/{de,es,nl}.json`: US5's strings.
+- [x] T030 [US5] [test] `web/tests/next-shell-actions.mjs`: trash a page, find it by search, restore it to its old place (top level when its parent is gone); trash again, Delete forever with Cancel then with confirm.
 
 **Checkpoint**: slice 3 pull request (US2, US5).
 
