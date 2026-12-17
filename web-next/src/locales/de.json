@@ -70,7 +70,6 @@
   "No colour": "Keine Farbe",
   "No headings yet. A heading added to the page appears here.": "Noch keine Überschriften. Eine Überschrift auf der Seite erscheint hier.",
   "No page matches “{query}”": "Keine Seite passt zu „{query}“",
-  "No pages yet. Pages made in the current frontend show up here.": "Noch keine Seiten. Seiten, die im aktuellen Frontend erstellt wurden, erscheinen hier.",
   "No sub-pages yet.": "Noch keine Unterseiten.",
   "Not saved": "Nicht gespeichert",
   "Nothing added yet.": "Noch nichts hinzugefügt.",
@@ -199,5 +198,19 @@
   "Thumbs up": "Daumen hoch",
   "Until {when}: {text}": "Bis {when}: {text}",
   "“{text}”": "„{text}“",
-  "That did not work. Try again.": "Das hat nicht geklappt. Versuch es noch einmal."
+  "That did not work. Try again.": "Das hat nicht geklappt. Versuch es noch einmal.",
+  "Account": "Konto",
+  "Collections": "Sammlungen",
+  "Documents": "Dokumente",
+  "Favourites": "Favoriten",
+  "Hide sidebar": "Seitenleiste ausblenden",
+  "Home": "Start",
+  "No pages yet.": "Noch keine Seiten.",
+  "Open sidebar": "Seitenleiste öffnen",
+  "Recently opened": "Zuletzt geöffnet",
+  "Shared": "Geteilt",
+  "Show sidebar": "Seitenleiste einblenden",
+  "Sidebar": "Seitenleiste",
+  "This opens in a later version of the new frontend.": "Das öffnet sich in einer späteren Version der neuen Oberfläche.",
+  "Workspaces": "Workspaces"
 }

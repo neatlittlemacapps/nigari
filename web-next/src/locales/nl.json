@@ -70,7 +70,6 @@
   "No colour": "Geen kleur",
   "No headings yet. A heading added to the page appears here.": "Nog geen kopjes. Een kopje op de pagina verschijnt hier.",
   "No page matches “{query}”": "Geen pagina past bij „{query}”",
-  "No pages yet. Pages made in the current frontend show up here.": "Nog geen pagina's. Pagina's die in de huidige frontend zijn gemaakt, verschijnen hier.",
   "No sub-pages yet.": "Nog geen subpagina’s.",
   "Not saved": "Niet opgeslagen",
   "Nothing added yet.": "Nog niets toegevoegd.",
@@ -199,5 +198,19 @@
   "Thumbs up": "Duim omhoog",
   "Until {when}: {text}": "Tot {when}: {text}",
   "“{text}”": "‘{text}’",
-  "That did not work. Try again.": "Dat lukte niet. Probeer het opnieuw."
+  "That did not work. Try again.": "Dat lukte niet. Probeer het opnieuw.",
+  "Account": "Account",
+  "Collections": "Verzamelingen",
+  "Documents": "Documenten",
+  "Favourites": "Favorieten",
+  "Hide sidebar": "Zijbalk verbergen",
+  "Home": "Start",
+  "No pages yet.": "Nog geen pagina's.",
+  "Open sidebar": "Zijbalk openen",
+  "Recently opened": "Onlangs geopend",
+  "Shared": "Gedeeld",
+  "Show sidebar": "Zijbalk tonen",
+  "Sidebar": "Zijbalk",
+  "This opens in a later version of the new frontend.": "Dit opent in een latere versie van de nieuwe interface.",
+  "Workspaces": "Werkruimten"
 }

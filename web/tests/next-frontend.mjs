@@ -139,20 +139,20 @@ try {
   // The reload keeps the address the current frontend was on, the welcome
   // page, and since spec 033 (e322078) the new frontend opens a page there:
   // on an instance not converted, its screen says what to run instead of
-  // opening an editor. Back from it, signed in, is the page list. This waited
+  // opening an editor. Beside it, signed in, is the sidebar (spec 034). This waited
   // for "New version", the heading of spec 031's signed-in screen, which only
   // the sign-in and not-set-up screens carry now: the switch worked, and the
   // test timed out looking for the old screen (#1391).
   await page.getByText('This page is stored for the current editor. Stop nigari, run nigari convert-blocks, then start it again to open pages here.').waitFor();
-  await page.getByRole('link', { name: 'Pages' }).click();
-  const heading = page.getByRole('heading', { name: 'Pages', exact: true });
-  await heading.waitFor();
-  await page.getByText('Signed in as Next Tester').waitFor();
-  // One footer line since spec 033 slice 1: "Signed in as … · Version …".
-  await page.getByText(/ · Version \S+/).waitFor();
+  await signedIn(page);
+  // Who is signed in and the release, since spec 034 the head of the
+  // person's menu in the sidebar (the page list's foot is gone).
+  await page.getByRole('navigation', { name: 'Sidebar' }).getByRole('button', { name: 'Next Tester', exact: true }).click();
+  await page.getByText(/^Signed in as Next Tester · Version \S+$/).waitFor();
+  await page.keyboard.press('Escape');
 
   // Sign out, a wrong password, then signing in again.
-  await page.getByRole('button', { name: 'Sign out', exact: true }).click();
+  await signOut(page);
   const emailField = page.getByLabel('Email');
   await emailField.waitFor();
   assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('type')), 'email', 'focus starts on the email field');
@@ -192,7 +192,7 @@ try {
   assert.deepEqual(await described(passwordField), { invalid: false, text: '' }, 'typing clears the password field');
   assert.deepEqual(await described(emailField), { invalid: false, text: '' }, 'typing clears the email field');
   await page.keyboard.press('Enter');
-  await page.getByText('Signed in as Next Tester').waitFor();
+  await signedIn(page);
   await noAxeViolations(page, 'signed in, light');
 
   // A second factor: the code field appears, takes focus and carries the
@@ -200,7 +200,7 @@ try {
   const setup2fa = await (await context.request.post(`${base}/api/2fa/setup`)).json();
   const enabled = await context.request.post(`${base}/api/2fa/enable`, { data: { code: totp(setup2fa.secret) } });
   assert(enabled.ok(), `2fa enable: HTTP ${enabled.status()}`);
-  await page.getByRole('button', { name: 'Sign out', exact: true }).click();
+  await signOut(page);
   await emailField.fill(email);
   await passwordField.fill(password);
   await page.keyboard.press('Enter');
@@ -220,7 +220,7 @@ try {
   await emailField.fill(email);
   await codeField.fill(totp(setup2fa.secret));
   await page.keyboard.press('Enter');
-  await page.getByText('Signed in as Next Tester').waitFor();
+  await signedIn(page);
 
   // The theme chosen in the current frontend on this browser applies (R3):
   // the page is drawn on the dark surface role, and axe passes there too.
@@ -232,7 +232,7 @@ try {
   });
   await page.evaluate(() => localStorage.setItem('nigari-theme', 'dark'));
   await page.reload();
-  await page.getByText('Signed in as Next Tester').waitFor();
+  await signedIn(page);
   assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'dark', 'the saved theme is applied');
   const probe = await page.evaluate((colour) => {
     const el = document.createElement('div');
@@ -244,7 +244,7 @@ try {
   }, darkSurface);
   assert.equal(probe.got, probe.want, 'the body is on the dark surface');
   await noAxeViolations(page, 'signed in, dark');
-  await page.getByRole('button', { name: 'Sign out', exact: true }).click();
+  await signOut(page);
   await emailField.waitFor();
   await noAxeViolations(page, 'sign-in, dark');
   await emailField.fill(email);
@@ -252,7 +252,7 @@ try {
   await page.keyboard.press('Enter');
   await codeField.fill(totp(setup2fa.secret));
   await page.keyboard.press('Enter');
-  await page.getByText('Signed in as Next Tester').waitFor();
+  await signedIn(page);
 
   // A server route still answers whichever frontend is served.
   const me = await context.request.get(`${base}/api/me`);
@@ -263,10 +263,22 @@ try {
   server = await start(binary, port, false);
   await page.reload();
   await eventually(async () => (await page.evaluate(() => navigator.serviceWorker.getRegistrations().then(r => r.length))) === 1);
-  assert.equal(await heading.count(), 0, 'the new frontend is gone without the setting');
+  assert.equal(await page.getByRole('navigation', { name: 'Sidebar' }).count(), 0, 'the new frontend is gone without the setting');
   console.log('next-frontend: served by the setting, sign-in and sign-out, worker handover both ways; token heights, field errors, second factor, saved theme, axe in both themes');
 } finally {
   await browser?.close();
   await stop(server);
   await rm(temp, { recursive: true, force: true });
+}
+
+// Signed in: the sidebar names the person at its foot (spec 034; the page
+// list's "Signed in as" line is gone with the list).
+async function signedIn(page) {
+  await page.getByRole('navigation', { name: 'Sidebar' }).getByRole('button', { name: 'Next Tester', exact: true }).waitFor();
+}
+
+// Sign out is in the person's menu since spec 034.
+async function signOut(page) {
+  await page.getByRole('navigation', { name: 'Sidebar' }).getByRole('button', { name: 'Next Tester', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Sign out' }).click();
 }

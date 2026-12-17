@@ -1,7 +1,8 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { api, type Me, type Page } from '../api';
 import { plural, t } from '../i18n';
-import { follow, useTouch } from '../router';
+import { useTouch } from '../router';
+import { NotYet } from './NotYet';
 import { readBody } from '../editor/body';
 import type { Peer, SaveState } from '../editor/Editor';
 import { Alert } from '../ui/Alert';
@@ -13,7 +14,7 @@ import type { OutlineEntry } from '../comments/outline';
 import { openCounts, useComments } from '../comments/useComments';
 
 // A page (spec 033, T036; mockup frames 2–5, owner's C1): a top bar with the
-// way back to the list, the page's title, whether it is saved and who else is
+// shell's ☰ or » (spec 034: the sidebar replaced the way back to the list), the page's title, whether it is saved and who else is
 // here, then the editor. Comments (slice 6, C1): the top bar's Comments
 // button opens a panel beside the page, a sheet on a phone (Comments.tsx).
 //
@@ -24,7 +25,7 @@ const CommentsPanel = lazy(() => import('./Comments'));
 
 type User = NonNullable<Me['user']>;
 
-export function PageScreen({ id, me }: { id: string; me: User }) {
+export function PageScreen({ id, me, lead }: { id: string; me: User; lead?: ReactNode }) {
   const [page, setPage] = useState<Page | null>(null);
   const [canEdit, setCanEdit] = useState(false);
   const [error, setError] = useState('');
@@ -93,20 +94,17 @@ export function PageScreen({ id, me }: { id: string; me: User }) {
   const onReset = useCallback(() => setNonce((n) => n + 1), []);
   const shape = page ? readBody(page.content).shape : null;
 
+  // A database opened by its address before the sidebar knew what it was:
+  // its screen comes in a later version (FR-010).
+  if (page?.type === 'collection') return <NotYet title={page.title} lead={lead} />;
+
   const people = [{ key: me.id, name: me.name || me.email, picture: me.avatar }, ...peers.map((p) => ({ key: p.id, name: p.name, picture: p.avatar }))];
   const saveLabel = save === 'saving' ? t('Saving…') : save === 'failed' ? t('Not saved') : t('Saved');
   return (
     <>
       <header className="sticky top-0 z-(--layer-sticky) border-b-(length:--border-width-hairline) border-border-default bg-surface-default">
         <div className="mx-auto flex h-comments-panel-top max-w-page-width items-center gap-200 px-300">
-          <a
-            href="/"
-            onClick={follow}
-            className="inline-flex items-center gap-50 rounded-sm px-100 py-50 text-sm text-text-muted hover:bg-hover hover:text-text-default focus-visible:outline-(length:--focus-width) focus-visible:outline-solid focus-visible:outline-focus focus-visible:outline-offset-(length:--focus-offset)"
-          >
-            <I.ChevronLeft />
-            {t('Pages')}
-          </a>
+          {lead}
           <h1 className="mr-auto truncate font-mono text-lg font-button text-text-default">{page ? page.title || t('Untitled') : ''}</h1>
           {page && shape !== 'blocknote' && (
             <span role="status" className="text-sm whitespace-nowrap text-text-muted">

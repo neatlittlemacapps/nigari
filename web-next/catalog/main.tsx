@@ -19,7 +19,8 @@ import { OptionList, type OptionGroup } from '../src/ui/OptionList';
 import { Avatar, AvatarStack, TONES as AVATAR_TONES } from '../src/ui/Avatar';
 import { RemoteCaret, RemoteSelection } from '../src/ui/RemoteCursor';
 import { TextSurface } from '../src/ui/TextSurface';
-import { IconPicker, SymbolGlyph, type IconPickerLabels } from '../src/ui/IconPicker';
+import { IconPicker, type IconPickerLabels } from '../src/ui/IconPicker';
+import { SymbolGlyph } from '../src/ui/SymbolGlyph';
 import type { Hue } from '../src/ui/hues';
 import { Tabs } from '../src/ui/Tabs';
 import { DataTable } from '../src/ui/DataTable';
@@ -28,6 +29,7 @@ import { TextArea } from '../src/ui/TextArea';
 import { SidePanel } from '../src/ui/SidePanel';
 import { Tree, type TreeNode } from '../src/ui/Tree';
 import { Drawer } from '../src/ui/Drawer';
+import { NavRow } from '../src/ui/NavRow';
 import { SearchBox, type SearchRow } from '../src/ui/SearchBox';
 import { DocTabs } from '../src/ui/DocTabs';
 import { Plate, usePlateEditor } from 'platejs/react';
@@ -348,6 +350,20 @@ function Catalog() {
               touch
               indentUpTo={1}
             />
+          </div>
+        </Row>
+      </Section>
+
+      <Section id="nav-row" title="NavRow">
+        <Row label="a sidebar's commands: plain, with a hint, current, opening a menu, on a phone, and in a tree's columns">
+          <div className="flex w-popover-width flex-col gap-50 bg-surface-sidebar p-150">
+            <NavRow label="nigari" strong menu expanded={false} icon={<Avatar name="nigari" tone="blue" />} onClick={() => {}} />
+            <NavRow label="New page" icon={<span>＋</span>} onClick={() => {}} />
+            <NavRow label="Search" icon={<span>⌕</span>} hint="Ctrl K" onClick={() => {}} />
+            <NavRow label="Trash" icon={<span>🗑</span>} current onClick={() => {}} />
+            <NavRow label="A name long enough to be cut off at the sidebar's edge" icon={<span>＋</span>} onClick={() => {}} />
+            <NavRow label="New page" icon={<span>＋</span>} touch onClick={() => {}} />
+            <NavRow label="New page, in a tree's columns" icon={<span>＋</span>} inTree onClick={() => {}} />
           </div>
         </Row>
       </Section>
