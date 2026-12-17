@@ -20,7 +20,9 @@ export type TextSurfaceProps = Omit<PlateContentProps, 'className' | 'style' | '
 // page in light and dark (#1459): the only hint on an empty page of how to
 // add a block could not be read. This keeps Slate's attributes (its marker,
 // ref and aria-hidden) and puts its placement in token classes instead of
-// its inline style, at the muted colour's full strength.
+// its inline style, at the muted colour's full strength. Slate's
+// Safari-only `-webkit-user-modify: inherit` (Tab into an empty editor,
+// plate#2315) is not carried over yet: #1461.
 
 type PlaceholderProps = Parameters<NonNullable<PlateContentProps['renderPlaceholder']>>[0];
 

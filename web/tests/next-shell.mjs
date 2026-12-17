@@ -70,6 +70,8 @@ await withNextFixture(async ({ browser, base, owner }) => {
   assert.equal(await item('Project plan').getAttribute('aria-expanded'), 'true');
   assert.equal(await item('Milestones').getAttribute('aria-expanded'), 'true');
   assert.equal(await item('Week one').getAttribute('aria-current'), 'page');
+  // Week one is empty, so its hint is on screen for axe to measure (#1459).
+  await page.locator('[data-slate-placeholder]').getByText('Type / for blocks').waitFor();
   await noAxeViolations(page, 'the shell, light');
   if (shots) await page.screenshot({ path: `${shots}/shell-1280-light.png` });
 
@@ -243,9 +245,9 @@ await withNextFixture(async ({ browser, base, owner }) => {
 });
 
 async function noAxeViolations(page, what) {
-  // The editor's empty-page placeholder is faded by Slate below 4.5:1: #1459,
-  // left out here until it is fixed, so the shell's own findings still fail.
-  const { violations } = await new AxeBuilder({ page }).exclude('[data-slate-placeholder]').analyze();
+  // The editor's empty-page hint is checked too: Slate faded it under 4.5:1
+  // until TextSurface drew it itself (#1459).
+  const { violations } = await new AxeBuilder({ page }).analyze();
   assert.deepEqual(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`), [], `axe on ${what}`);
 }
 
