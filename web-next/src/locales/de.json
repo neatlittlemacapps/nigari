@@ -237,5 +237,11 @@
   "Search the trash…": "Papierkorb durchsuchen…",
   "The trash is empty": "Der Papierkorb ist leer",
   "Title": "Titel",
-  "Trash": "Papierkorb"
+  "Trash": "Papierkorb",
+  "Search all pages…": "Alle Seiten durchsuchen…",
+  "No results": "Keine Treffer",
+  "Searching…": "Suche läuft…",
+  "No pages opened yet.": "Noch keine Seite geöffnet.",
+  "Search could not be loaded. Reload the page and try again.": "Die Suche konnte nicht geladen werden. Lade die Seite neu und versuch es noch einmal.",
+  "The search failed. Try again.": "Die Suche ist fehlgeschlagen. Versuch es noch einmal."
 }

@@ -237,5 +237,11 @@
   "Search the trash…": "Buscar en la papelera…",
   "The trash is empty": "La papelera está vacía",
   "Title": "Título",
-  "Trash": "Papelera"
+  "Trash": "Papelera",
+  "Search all pages…": "Buscar en todas las páginas…",
+  "No results": "Sin resultados",
+  "Searching…": "Buscando…",
+  "No pages opened yet.": "Todavía no has abierto ninguna página.",
+  "Search could not be loaded. Reload the page and try again.": "No se pudo cargar la búsqueda. Vuelve a cargar la página e inténtalo de nuevo.",
+  "The search failed. Try again.": "La búsqueda ha fallado. Inténtalo de nuevo."
 }
