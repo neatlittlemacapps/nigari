@@ -11,6 +11,7 @@
 //   node next-shell-search.mjs   (needs web-next/dist: cd web-next && npm run build)
 
 import assert from 'node:assert/strict';
+import AxeBuilder from '@axe-core/playwright';
 import { withNextFixture, eventually, signIn } from './fixture.mjs';
 
 const para = (id, text) => ({ type: 'p', id, children: [{ text }] });
@@ -82,6 +83,10 @@ await withNextFixture(async ({ browser, base, owner }) => {
   await page.keyboard.type('zzqxv');
   await dialog.getByText('No results').waitFor();
   assert.equal(await options.count(), 0);
+  // With no list, the field names none (it named a missing one: axe's
+  // aria-valid-attr-value, ux-ui-audit).
+  const { violations } = await new AxeBuilder({ page }).include('[role="dialog"]').analyze();
+  assert.deepEqual(violations.map((v) => v.id), [], 'axe on the box with no results');
   // Escape closes it and focus goes back to the button that opened it.
   await page.keyboard.press('Escape');
   await dialog.waitFor({ state: 'hidden' });

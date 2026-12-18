@@ -139,8 +139,11 @@ export function SearchBox({ open, onClose, label, placeholder, query, onQueryCha
               onChange={(e) => onQueryChange(e.target.value)}
               onKeyDown={onFieldKey}
               role={actions ? undefined : 'combobox'}
-              aria-expanded={actions ? undefined : true}
-              aria-controls={actions ? undefined : listId}
+              // The list it drives is there only while it has rows: with
+              // none ("No results"), naming it pointed at nothing (axe,
+              // 4.1.2; ux-ui-audit).
+              aria-expanded={actions ? undefined : rows.length > 0}
+              aria-controls={!actions && rows.length ? listId : undefined}
               aria-activedescendant={!actions && rows.length ? optionId(rows[at].id) : undefined}
               autoComplete="off"
               className="h-button-height-finger w-full shrink-0 border-b-(length:--border-width-hairline) border-border-default bg-transparent px-300 font-sans text-md text-text-default placeholder:text-text-muted focus:outline-none"
