@@ -25,6 +25,13 @@
       color-scheme: dark;
     }
   }
+  /* Safari skips an empty editor on Tab when its hint ("Type / for blocks")
+     is contenteditable=false; inheriting the editor's editability is the fix
+     Slate itself applies in Safari (slate#5383). TextSurface draws the hint
+     and marks it in Safari alone (#1461). */
+  [data-slate-placeholder][data-webkit-editable] {
+    -webkit-user-modify: inherit;
+  }
   body {
     @apply bg-surface-default font-sans text-md text-text-default antialiased;
   }
