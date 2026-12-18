@@ -95,9 +95,9 @@ the gate, `/code-review`, CodeGraph `sync` and `callers` on what it added, and
 
 ## Phase 8: User Story 3 - Searching (P1)
 
-- [ ] T031 [US3] [ui] `web-next/src/shell/Search.tsx`: Ctrl+K / ⌘K (a key handler on the shell, not a global one in a component) and the Search button open `ui/SearchBox`: empty, recently opened pages (`nigari-recents`); typed, `GET /api/search` across workspaces with title, icon and workspace; picked, the page opens; "No results" when none.
-- [ ] T032 [P] [US3] [i18n] `web-next/src/locales/{de,es,nl}.json`: US3's strings.
-- [ ] T033 [US3] [test] `web/tests/next-shell-search.mjs`: the shortcut opens it, recent pages listed, typing finds a page by its text, ↓ and Enter open it, Escape returns focus.
+- [x] T031 [US3] [ui] `web-next/src/shell/Search.tsx`: Ctrl+K / ⌘K (a key handler on the shell, not a global one in a component) and the Search button open `ui/SearchBox`: empty, recently opened pages (`nigari-recents`); typed, `GET /api/search` across workspaces with title, icon and workspace; picked, the page opens; "No results" when none.
+- [x] T032 [P] [US3] [i18n] `web-next/src/locales/{de,es,nl}.json`: US3's strings.
+- [x] T033 [US3] [test] `web/tests/next-shell-search.mjs`: the shortcut opens it, recent pages listed, typing finds a page by its text, ↓ and Enter open it, Escape returns focus.
 
 ## Phase 9: User Story 6 - The user menu (P2)
 

@@ -121,6 +121,9 @@ export async function send<T>(method: string, url: string, body?: unknown, keepa
   return (await res.json()) as T;
 }
 
+/** A page found by its text (GET /api/search). */
+export type SearchResult = { id: string; title: string; icon: string; snippet: string };
+
 export const api = {
   me: () => send<Me>('GET', '/api/me'),
   login: (email: string, password: string, code?: string) =>
@@ -143,6 +146,9 @@ export const api = {
   trashPage: (id: string) => send<{ ok: boolean }>('DELETE', `/api/pages/${encodeURIComponent(id)}`),
   restorePage: (id: string) => send<{ ok: boolean }>('POST', `/api/pages/${encodeURIComponent(id)}/restore`),
   deleteForever: (id: string) => send<{ ok: boolean }>('DELETE', `/api/pages/${encodeURIComponent(id)}?permanent=1`),
+  /** Pages matching the text across the person's workspaces, best first:
+   *  the passage that matched, its matches between \u0001 and \u0002. */
+  search: (q: string) => send<SearchResult[]>('GET', `/api/search?q=${encodeURIComponent(q)}`),
   favourite: (id: string, on: boolean) => send<unknown>(on ? 'POST' : 'DELETE', `/api/favorites/${encodeURIComponent(id)}`),
   /** A database embed's columns and views, and its rows under the open
    *  view's filters and sort, sent as web/src/api.ts sends them. */

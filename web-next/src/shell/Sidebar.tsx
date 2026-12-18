@@ -2,16 +2,15 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode, t
 import type { Me, PageMeta, Workspace } from '../api';
 import { t } from '../i18n';
 import { settings } from '../settings';
+import { IS_MAC } from '../platform';
 import { Tree, type TreeNode } from '../ui/Tree';
 import { NavRow } from '../ui/NavRow';
 import { Button } from '../ui/Button';
 import { Avatar, toneFor } from '../ui/Avatar';
-import { SymbolGlyph } from '../ui/SymbolGlyph';
-import { parseSymbol } from '../ui/symbol';
-import { DatabaseIcon } from '../editor/icons';
 import { ancestors, pageTree, type TreePage } from './pageTree';
 import { WorkspaceSwitcher } from './WorkspaceSwitcher';
-import { CollapseIcon, NewPageIcon, PageIcon, TrashIcon } from './icons';
+import { CollapseIcon, NewPageIcon, SearchIcon, TrashIcon } from './icons';
+import { pageGlyph } from './pageGlyph';
 import { pageMenuSections } from '../actions/page';
 import type { PageCommands } from './usePageCommands';
 
@@ -30,10 +29,15 @@ const Trash = lazy(() => import('./Trash'));
 // neither + nor drag, and the menu offers only what changes nothing (FR-006).
 // Trash sits at the foot, over the person.
 //
-// Left out until their slice, rather than shown and dead: Search (slice 4),
-// the user menu's theme, language and Notes mode (slice 6).
+// Search (slice 4) opens the shell's search box, as Ctrl+K / ⌘K does.
+//
+// Left out until their slice, rather than shown and dead: the user menu's
+// theme, language and Notes mode (slice 6).
 
 type User = NonNullable<Me['user']>;
+
+// The search box's shortcut, as the keys are written on this keyboard.
+const SEARCH_CHORD = IS_MAC ? '⌘K' : 'Ctrl K'; // i18n-ok: key names, the same in every language
 
 export type SidebarProps = {
   pages: PageMeta[] | null;
@@ -46,6 +50,8 @@ export type SidebarProps = {
   current?: string;
   onOpen: (id: string) => void;
   onNewPage: () => void;
+  /** Opens the search box (Ctrl+K / ⌘K). */
+  onSearch: () => void;
   /** What the page commands do (usePageCommands). */
   commands: PageCommands;
   /** The row whose title is a field (Rename, or a page just made). */
@@ -62,8 +68,7 @@ export type SidebarProps = {
   touch: boolean;
 };
 
-const glyph = (p: { icon: string; type: string }): ReactNode =>
-  parseSymbol(p.icon).kind !== 'none' ? <SymbolGlyph value={p.icon} /> : p.type === 'collection' ? <DatabaseIcon /> : <PageIcon />;
+const glyph = pageGlyph;
 
 const toNode = (p: TreePage): TreeNode => ({
   id: p.id,
@@ -170,6 +175,7 @@ export function Sidebar(props: SidebarProps) {
           </div>
           {props.onCollapse && <Button ref={props.collapseRef} emphasis="low" size="sm" icon={<CollapseIcon />} label={t('Hide sidebar')} onClick={props.onCollapse} />}
         </div>
+        <NavRow inTree icon={<SearchIcon />} label={t('Search')} hint={touch ? undefined : SEARCH_CHORD} touch={touch} onClick={props.onSearch} />
         <NavRow
           inTree
           icon={<NewPageIcon />}

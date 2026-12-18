@@ -33,6 +33,14 @@ type User = NonNullable<Me['user']>;
 // The phone's drawer is its own chunk, loaded the first time ☰ is pressed: a
 // desktop never needs it, and Base UI's dialog is not in the first load (SC-005).
 const Drawer = lazy(() => import('../ui/Drawer').then((m) => ({ default: m.Drawer })));
+// The search box, loaded the first time it opens (T031).
+const Search = lazy(() => import('./Search'));
+
+/** Ctrl+K, and ⌘K: the search box. Both on a Mac, as web/ takes both (⌃K
+ *  has always opened it there). Not with Shift or Alt, which other chords
+ *  may want, and not while an input method composes a word. */
+const isSearchChord = (e: KeyboardEvent) =>
+  (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && !e.isComposing && (e.key === 'k' || e.key === 'K' || e.code === 'KeyK');
 
 export function Shell({ me, version, onSignOut, notice }: { me: User; version: string; onSignOut: () => void; notice?: string }) {
   const route = useRoute();
@@ -134,6 +142,51 @@ export function Shell({ me, version, onSignOut, notice }: { me: User; version: s
     setDrawer(false);
     commands.add(null);
   };
+  // The search box (T031). Its shortcut is the shell's, on the window, so it
+  // works wherever focus is, mid-sentence in the page included: looking
+  // something up is what interrupts writing. Pressed again, it closes it.
+  //
+  // The box takes the focus a moment after it opens, longer the first time,
+  // while its chunk loads. Letters typed in that moment went where focus
+  // was: the first letter of a quick "Ctrl+K, pasture" landed in the page's
+  // text, and the box searched "asture" (the test caught it). Until the
+  // field has the focus, letters are held here and handed to the box.
+  const [search, setSearch] = useState(false);
+  const [searchUsed, setSearchUsed] = useState(false);
+  const [typedAhead, setTypedAhead] = useState('');
+  const holding = useRef(false);
+  const showSearch = (on: boolean) => {
+    holding.current = on;
+    setTypedAhead('');
+    setDrawer(false);
+    setSearchUsed(true);
+    setSearch(on);
+  };
+  const searchOpen = useRef(false);
+  searchOpen.current = search;
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (isSearchChord(e)) {
+        e.preventDefault();
+        showSearch(!searchOpen.current);
+        return;
+      }
+      if (!holding.current) return;
+      if (document.activeElement?.closest('[role="dialog"]')) {
+        holding.current = false;
+        return;
+      }
+      if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey && !e.isComposing) {
+        e.preventDefault();
+        e.stopPropagation();
+        setTypedAhead((cur) => cur + e.key);
+      }
+    };
+    // Capturing, so a held letter never reaches the editor's own handlers.
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const collapse = (on: boolean) => {
     toggled.current = true;
     setCollapsed(on);
@@ -156,6 +209,7 @@ export function Shell({ me, version, onSignOut, notice }: { me: User; version: s
       current={currentId}
       onOpen={open}
       onNewPage={newPage}
+      onSearch={() => showSearch(true)}
       commands={commands}
       renaming={renaming}
       onRenaming={setRenaming}
@@ -213,10 +267,17 @@ export function Shell({ me, version, onSignOut, notice }: { me: User; version: s
       <Home recent={recent} onNewPage={newPage} lead={lead} />
     );
 
+  const searchBox = searchUsed && (
+    <Suspense fallback={null}>
+      <Search open={search} onClose={() => showSearch(false)} typedAhead={typedAhead} pages={pages ?? []} workspaces={workspaces} onOpen={open} touch={touch} />
+    </Suspense>
+  );
+
   if (drawerForm) {
     return (
       <>
         {alert}
+        {searchBox}
         {drawerUsed && (
           <Suspense fallback={null}>
             <Drawer open={drawer} onClose={() => setDrawer(false)} label={t('Sidebar')}>
@@ -238,6 +299,7 @@ export function Shell({ me, version, onSignOut, notice }: { me: User; version: s
           {sidebar}
         </aside>
       )}
+      {searchBox}
       <div data-sidebar={!collapsed || undefined} className="data-sidebar:pl-popover-width">
         {alert}
         {screen}
