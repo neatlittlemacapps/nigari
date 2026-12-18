@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ComponentType } from 'react';
 import type { Me } from '../api';
 import { t } from '../i18n';
 import { navigate, pagePath, useNarrow, useRoute, useTouch } from '../router';
@@ -10,6 +10,7 @@ import { Home } from '../pages/Home';
 import { NotYet } from '../pages/NotYet';
 import { Sidebar } from './Sidebar';
 import { useShelf } from './useShelf';
+import type { SearchProps } from './Search';
 import { usePageCommands } from './usePageCommands';
 import { ExpandIcon, MenuIcon } from './icons';
 
@@ -33,14 +34,44 @@ type User = NonNullable<Me['user']>;
 // The phone's drawer is its own chunk, loaded the first time ☰ is pressed: a
 // desktop never needs it, and Base UI's dialog is not in the first load (SC-005).
 const Drawer = lazy(() => import('../ui/Drawer').then((m) => ({ default: m.Drawer })));
-// The search box, loaded the first time it opens (T031).
-const Search = lazy(() => import('./Search'));
+// The search box, loaded the first time it opens (T031). A chunk that does
+// not arrive (offline, or a tab left open over a release) closes the box and
+// says so, rather than taking the whole app down (code review).
+const Search = lazy<ComponentType<SearchProps>>(() =>
+  import('./Search').catch(() => ({
+    default: function SearchUnavailable({ onUnavailable }: SearchProps) {
+      useEffect(() => onUnavailable?.(), [onUnavailable]);
+      return null;
+    },
+  })),
+);
 
 /** Ctrl+K, and ⌘K: the search box. Both on a Mac, as web/ takes both (⌃K
  *  has always opened it there). Not with Shift or Alt, which other chords
- *  may want, and not while an input method composes a word. */
+ *  may want, and not while an input method composes a word. The key that
+ *  types k; the key in K's place only where the layout types no Latin
+ *  letter there (Cyrillic, Greek): by place alone, Colemak's Ctrl+E (the
+ *  inline code mark) and Dvorak's Ctrl+T opened search (code review). */
 const isSearchChord = (e: KeyboardEvent) =>
-  (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && !e.isComposing && (e.key === 'k' || e.key === 'K' || e.code === 'KeyK');
+  (e.ctrlKey || e.metaKey) &&
+  !e.shiftKey &&
+  !e.altKey &&
+  !e.isComposing &&
+  (e.key === 'k' || e.key === 'K' || (e.code === 'KeyK' && !/^[a-z]$/i.test(e.key)));
+
+/** The search box's own field has the focus: it is the one combobox in a
+ *  dialog (the trash's field is not one). */
+const inSearchBox = (el: Element | null) => !!el && el.getAttribute('role') === 'combobox' && !!el.closest('[role="dialog"]');
+
+/** A dialog or menu of its own is open (the trash, a confirmation, a page's
+ *  menu): Ctrl+K leaves it be rather than stacking a second modal over it
+ *  (code review). Looked for on the page, not around the focus, which
+ *  reaches a dialog a moment after it opens. The drawer and the search box
+ *  itself are no such thing: search closes the one and toggles the other. */
+const otherModalOpen = () =>
+  [...document.querySelectorAll('[role="dialog"], [role="alertdialog"], [role="menu"]')].some(
+    (modal) => !(modal.getAttribute('role') === 'dialog' && (modal.querySelector('nav') || modal.querySelector('[role="combobox"]'))),
+  );
 
 export function Shell({ me, version, onSignOut, notice }: { me: User; version: string; onSignOut: () => void; notice?: string }) {
   const route = useRoute();
@@ -167,24 +198,34 @@ export function Shell({ me, version, onSignOut, notice }: { me: User; version: s
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (isSearchChord(e)) {
+        if (otherModalOpen()) return;
         e.preventDefault();
         showSearch(!searchOpen.current);
         return;
       }
       if (!holding.current) return;
-      if (document.activeElement?.closest('[role="dialog"]')) {
+      if (inSearchBox(document.activeElement)) {
         holding.current = false;
         return;
       }
-      if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey && !e.isComposing) {
-        e.preventDefault();
-        e.stopPropagation();
-        setTypedAhead((cur) => cur + e.key);
-      }
+      if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
+      // Held: a letter goes to the query; Backspace takes the last one back;
+      // Enter, Delete and Tab wait for the box (code review: Backspace and
+      // Enter still edited the page).
+      if (e.key.length === 1) setTypedAhead((cur) => cur + e.key);
+      else if (e.key === 'Backspace') setTypedAhead((cur) => cur.slice(0, -1));
+      else if (e.key !== 'Enter' && e.key !== 'Delete' && e.key !== 'Tab') return;
+      e.preventDefault();
+      e.stopPropagation();
     };
-    // Capturing, so a held letter never reaches the editor's own handlers.
+    // Capturing, so a held key never reaches the editor's own handlers.
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const searchUnavailable = useCallback(() => {
+    showSearch(false);
+    setError(t('Search could not be loaded. Reload the page and try again.'));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const collapse = (on: boolean) => {
@@ -269,7 +310,7 @@ export function Shell({ me, version, onSignOut, notice }: { me: User; version: s
 
   const searchBox = searchUsed && (
     <Suspense fallback={null}>
-      <Search open={search} onClose={() => showSearch(false)} typedAhead={typedAhead} pages={pages ?? []} workspaces={workspaces} onOpen={open} touch={touch} />
+      <Search open={search} onClose={() => showSearch(false)} onUnavailable={searchUnavailable} typedAhead={typedAhead} pages={pages ?? []} workspaces={workspaces} onOpen={open} touch={touch} />
     </Suspense>
   );
 

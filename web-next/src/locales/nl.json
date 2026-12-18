@@ -241,5 +241,7 @@
   "Search all pages…": "Alle pagina's doorzoeken…",
   "No results": "Geen resultaten",
   "Searching…": "Bezig met zoeken…",
-  "No pages opened yet.": "Nog geen pagina's geopend."
+  "No pages opened yet.": "Nog geen pagina's geopend.",
+  "Search could not be loaded. Reload the page and try again.": "Zoeken kon niet worden geladen. Laad de pagina opnieuw en probeer het nog eens.",
+  "The search failed. Try again.": "Zoeken is mislukt. Probeer het nog eens."
 }

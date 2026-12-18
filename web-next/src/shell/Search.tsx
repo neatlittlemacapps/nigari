@@ -24,6 +24,8 @@ export type SearchProps = {
   /** Letters typed after it was asked for and before its field had the
    *  focus (the shell holds them): the start of the query. */
   typedAhead: string;
+  /** Only for the stand-in the shell shows when this chunk did not load. */
+  onUnavailable?: () => void;
   pages: PageMeta[];
   workspaces: Workspace[];
   onOpen: (id: string) => void;
@@ -40,7 +42,7 @@ export default function Search({ open, onClose, typedAhead, pages, workspaces, o
   const [query, setQuery] = useState(() => (open ? typedAhead : ''));
   // The answer and the query it answers: until the answer to what is typed
   // arrives, "No results" is not said.
-  const [found, setFound] = useState<{ q: string; results: SearchResult[] } | null>(null);
+  const [found, setFound] = useState<{ q: string; results: SearchResult[]; failed?: boolean } | null>(null);
   const asked = useRef(0);
   // Each opening starts empty, on the recent pages. Reset while rendering
   // the opening, not in an effect after it: the box was drawn for a frame
@@ -64,7 +66,8 @@ export default function Search({ open, onClose, typedAhead, pages, workspaces, o
     const timer = window.setTimeout(() => {
       api.search(q).then(
         (results) => seq === asked.current && setFound({ q, results }),
-        () => seq === asked.current && setFound({ q, results: [] }),
+        // Not "No results": the page may well exist (code review).
+        () => seq === asked.current && setFound({ q, results: [], failed: true }),
       );
     }, 150);
     return () => window.clearTimeout(timer);
@@ -103,7 +106,7 @@ export default function Search({ open, onClose, typedAhead, pages, workspaces, o
         onOpen(id);
       }}
       heading={q ? undefined : t('Recently opened')}
-      empty={q ? (answered ? t('No results') : t('Searching…')) : t('No pages opened yet.')}
+      empty={q ? (!answered ? t('Searching…') : found?.failed ? t('The search failed. Try again.') : t('No results')) : t('No pages opened yet.')}
       touch={touch}
     />
   );

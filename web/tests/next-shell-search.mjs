@@ -3,7 +3,9 @@
 // pages by their text across the person's workspaces, each row naming its
 // workspace; ↓ and Enter open one; a text that matches nothing says so;
 // Escape gives focus back to where it was; letters typed straight after the
-// shortcut are the query's, not the page's. The sidebar's Search opens it
+// shortcut are the query's, not the page's. Ctrl+K is the key that types k
+// (not the key in K's place on another layout), stacks no box over the
+// trash; a failed search and a box whose code did not load say so. The sidebar's Search opens it
 // too, and on a phone from the drawer, with rows a finger can hit.
 //
 //   node next-shell-search.mjs   (needs web-next/dist: cd web-next && npm run build)
@@ -114,7 +116,10 @@ await withNextFixture(async ({ browser, base, owner }) => {
   await editor.getByText('Hay bales counted').click();
   const before = await editor.innerText();
   await page.keyboard.press('Control+k');
-  await page.keyboard.type('pasture');
+  // A slip and Backspace while held: taken off the query, not off the page.
+  await page.keyboard.type('pastx');
+  await page.keyboard.press('Backspace');
+  await page.keyboard.type('ure');
   await eventually(async () => (await titles()).includes('Far meadow'));
   assert.equal(await field.inputValue(), 'pasture', 'the whole word is the query');
   assert.equal(await editor.innerText(), before, 'no letter went into the page');
@@ -122,6 +127,56 @@ await withNextFixture(async ({ browser, base, owner }) => {
   await page.keyboard.press('Enter');
   await heading('Far meadow').waitFor();
   await item('Far meadow').waitFor();
+
+  // --- The key in K's place on a layout that types another Latin letter
+  // there is that letter's chord (Colemak's Ctrl+E is inline code); where it
+  // types no Latin letter (Cyrillic), it is still search.
+  const chord = (key) => page.evaluate((k) => window.dispatchEvent(new KeyboardEvent('keydown', { key: k, code: 'KeyK', ctrlKey: true, bubbles: true })), key);
+  await chord('e');
+  await page.waitForTimeout(300);
+  assert.equal(await dialog.count(), 0, 'Colemak’s Ctrl+E does not open search');
+  await chord('л');
+  await field.waitFor();
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({ state: 'hidden' });
+
+  // --- Over the trash, Ctrl+K stacks no second box.
+  await nav.getByRole('button', { name: 'Trash' }).click();
+  const trash = page.getByRole('dialog', { name: 'Trash' });
+  await trash.waitFor();
+  await page.keyboard.press('Control+k');
+  await page.waitForTimeout(300);
+  assert.equal(await dialog.count(), 0, 'no search box over the trash');
+  await page.keyboard.press('Escape');
+  await trash.waitFor({ state: 'hidden' });
+
+  // --- A search the server fails is not "No results".
+  await page.route(/\/api\/search\?/, (route) => route.fulfill({ status: 500, body: '{"error":"boom"}', contentType: 'application/json' }));
+  await page.keyboard.press('Control+k');
+  await field.waitFor();
+  await page.keyboard.type('harvest');
+  await dialog.getByText('The search failed. Try again.').waitFor();
+  assert.equal(await dialog.getByText('No results').count(), 0);
+  await page.keyboard.press('Escape');
+  await page.unroute(/\/api\/search\?/);
+
+  // --- A box whose code does not arrive (offline, or a tab open over a
+  // release) says so and leaves the app working.
+  const lost = await context.newPage();
+  await lost.route(/\/assets\/Search-[^/]*\.js$/, (route) => route.abort());
+  await lost.goto(page.url());
+  await lost.getByLabel('Page text', { exact: true }).waitFor();
+  await lost.keyboard.press('Control+k');
+  await lost.getByRole('alert').getByText('Search could not be loaded. Reload the page and try again.').waitFor();
+  // Still the app: the page and its sidebar are there, and keys type again.
+  await lost.getByRole('heading', { name: 'Far meadow', level: 1 }).waitFor();
+  await lost.getByRole('navigation', { name: 'Sidebar' }).getByRole('treeitem', { name: 'Far meadow', exact: true }).waitFor();
+  const lostText = lost.getByLabel('Page text', { exact: true });
+  await lostText.getByText('A pasture').click();
+  await lost.keyboard.press('End');
+  await lost.keyboard.type(' Typed.');
+  await eventually(async () => (await lostText.innerText()).includes('other space. Typed.'));
+  await lost.close();
 
   // --- A phone: Search in the drawer closes it and opens the box, with rows
   // a finger can hit (44 px).
