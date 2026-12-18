@@ -21,19 +21,24 @@ export type TextSurfaceProps = Omit<PlateContentProps, 'className' | 'style' | '
 // add a block could not be read. This keeps Slate's attributes (its marker,
 // ref and aria-hidden) and puts its placement in token classes instead of
 // its inline style, at the muted colour's full strength. Slate's
-// Safari-only `-webkit-user-modify: inherit` (Tab into an empty editor,
-// plate#2315) is not carried over yet: #1461. Like Slate's, it sets no left
-// edge, so in an empty list item or quote it starts where the caret does, and
-// it ends in a line break on Android, which Slate needs there while typing
-// is composed.
+// Safari-only `-webkit-user-modify: inherit` is carried over as a marker
+// that styles.css answers (#1461): Safari otherwise cannot Tab into an empty
+// editor, because the hint is `contenteditable=false` and Safari then skips
+// the whole editable (plate#2315, slate#5383). Like Slate's, it is Safari
+// alone: in Chromium the same rule would make the hint itself editable.
+// Like Slate's, it sets no left edge, so in an empty list item or quote it
+// starts where the caret does, and it ends in a line break on Android, which
+// Slate needs there while typing is composed.
 const ANDROID = typeof navigator !== 'undefined' && /Android/.test(navigator.userAgent);
+// Slate's own test for Safari (slate-dom's IS_WEBKIT): WebKit but not Chrome.
+const WEBKIT = typeof navigator !== 'undefined' && /AppleWebKit(?!.*Chrome)/i.test(navigator.userAgent);
 
 type PlaceholderProps = Parameters<NonNullable<PlateContentProps['renderPlaceholder']>>[0];
 
 function Placeholder({ attributes, children }: PlaceholderProps) {
   const { style: _faded, ...rest } = attributes;
   return (
-    <span {...rest} className="pointer-events-none absolute top-0 block w-full max-w-full select-none text-text-muted">
+    <span {...rest} data-webkit-editable={WEBKIT || undefined} className="pointer-events-none absolute top-0 block w-full max-w-full select-none text-text-muted">
       {children}
       {ANDROID && <br />}
     </span>

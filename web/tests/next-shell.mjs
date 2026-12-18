@@ -75,6 +75,24 @@ await withNextFixture(async ({ browser, base, owner }) => {
   await noAxeViolations(page, 'the shell, light');
   if (shots) await page.screenshot({ path: `${shots}/shell-1280-light.png` });
 
+  // Safari skips an empty editor on Tab when the hint is not editable; the
+  // hint inherits the editor's editability there, as Slate's own does, and in
+  // Safari alone (#1461). No WebKit here: Chromium computes the same property,
+  // so a Safari user agent shows the rule applies, and this one that it stays
+  // off where it would make the hint itself editable.
+  const editability = (p) => p.locator('[data-slate-placeholder]').evaluate((el) => getComputedStyle(el).webkitUserModify);
+  assert.equal(await editability(page), 'read-only', 'outside Safari the hint stays out of the editable text');
+  const safari = await browser.newContext({
+    viewport: { width: 1280, height: 800 },
+    storageState: await context.storageState(),
+    userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Safari/605.1.15',
+  });
+  const inSafari = await safari.newPage();
+  await inSafari.goto(page.url());
+  await inSafari.locator('[data-slate-placeholder]').getByText('Type / for blocks').waitFor();
+  assert.match(await editability(inSafari), /^read-write/, 'in Safari the hint must inherit the editor\'s editability, or Tab skips an empty page');
+  await safari.close();
+
   // A branch closed over the open page stays closed when the tree reloads
   // (the window's focus reloads it; code review: it reopened on its own).
   await item('Project plan').press('ArrowLeft'); // closes Project plan
