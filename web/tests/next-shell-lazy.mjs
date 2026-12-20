@@ -125,6 +125,9 @@ await withNextFixture(async ({ browser, base, owner }) => {
     await page.goto(`${base}/p/${alpha.id}`);
     await said(page, 'The editor could not be loaded. Reload the page and try again.').waitFor();
     await alive(page, nav, 'Alpha');
+    // No "Saved" and no comments for a text that is not on screen (audit).
+    assert.equal(await page.getByRole('status').count(), 0, 'no save state without an editor');
+    assert.equal(await page.getByRole('button', { name: 'Comments' }).count(), 0, 'no comments without an editor');
     await open(page, nav, 'Beta');
     await said(page, 'The editor could not be loaded. Reload the page and try again.').waitFor();
     assert.deepEqual(errors, [], 'no uncaught error');

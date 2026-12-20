@@ -94,6 +94,10 @@ export function PageScreen({ id, me, lead }: { id: string; me: User; lead?: Reac
 
   const onReset = useCallback(() => setNonce((n) => n + 1), []);
   const shape = page ? readBody(page.content).shape : null;
+  // The editor's chunk did not arrive (#1465): no "Saved" and no comments
+  // for a text that is not on screen (audit).
+  const [editorFailed, setEditorFailed] = useState(false);
+  const editing = !!page && shape !== 'blocknote' && !editorFailed;
 
   // A database opened by its address before the sidebar knew what it was:
   // its screen comes in a later version (FR-010).
@@ -107,7 +111,7 @@ export function PageScreen({ id, me, lead }: { id: string; me: User; lead?: Reac
         <div className="mx-auto flex h-comments-panel-top max-w-page-width items-center gap-200 px-300">
           {lead}
           <h1 className="mr-auto truncate font-mono text-lg font-button text-text-default">{page ? page.title || t('Untitled') : ''}</h1>
-          {page && shape !== 'blocknote' && (
+          {editing && (
             <span role="status" className="text-sm whitespace-nowrap text-text-muted">
               {canEdit ? saveLabel : t('Can view')}
             </span>
@@ -117,7 +121,7 @@ export function PageScreen({ id, me, lead }: { id: string; me: User; lead?: Reac
             label={t('On this page: {names}', { names: people.map((p) => p.name).join(', ') })}
             people={people}
           />
-          {page && shape !== 'blocknote' && (
+          {editing && (
             <Button
               emphasis="low"
               size="sm"
@@ -159,7 +163,7 @@ export function PageScreen({ id, me, lead }: { id: string; me: User; lead?: Reac
         {page && shape !== 'blocknote' && (
           // A chunk that did not arrive says so where the page would be
           // (#1465), rather than blanking the app.
-          <OnDemand failed={<Alert>{t('The editor could not be loaded. Reload the page and try again.')}</Alert>}>
+          <OnDemand failed={<Alert>{t('The editor could not be loaded. Reload the page and try again.')}</Alert>} onFailed={() => setEditorFailed(true)}>
             <Editor
               key={`${page.id}-${nonce}`}
               page={page}
