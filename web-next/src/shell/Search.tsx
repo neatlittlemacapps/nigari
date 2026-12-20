@@ -24,8 +24,6 @@ export type SearchProps = {
   /** Letters typed after it was asked for and before its field had the
    *  focus (the shell holds them): the start of the query. */
   typedAhead: string;
-  /** Only for the stand-in the shell shows when this chunk did not load. */
-  onUnavailable?: () => void;
   pages: PageMeta[];
   workspaces: Workspace[];
   onOpen: (id: string) => void;

@@ -138,6 +138,19 @@ A message about a whole form or screen, read out as it appears
 (`role="alert"`): a disabled account, too many attempts, the server out of
 reach. A message about one field is that `Field`'s `error` instead.
 
+## OnDemand
+
+A part loaded on demand (`React.lazy`), and what happens when its chunk does
+not arrive: offline, or a tab left open over a release (#1465). Without it the
+rejected import reaches the root and the whole app goes white. Every `lazy()`
+part in `web-next/` sits in one, in place of a bare `Suspense`. It shows
+nothing while loading. When loading fails it shows `failed` in its place (an
+`Alert`, for a part with a place on the screen, such as the editor) and calls
+`onFailed` once (for a menu, a sheet or the search box: close it and say so
+where the screen says things). A failed import stays failed until a reload,
+so a caller that unmounts it in `onFailed` is told again on the next try. It
+draws nothing of its own and has no text: `failed` arrives translated.
+
 ## Page
 
 The shell's page: one centred column with the page's one heading and its

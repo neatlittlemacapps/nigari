@@ -243,5 +243,10 @@
   "Searching…": "Buscando…",
   "No pages opened yet.": "Todavía no has abierto ninguna página.",
   "Search could not be loaded. Reload the page and try again.": "No se pudo cargar la búsqueda. Vuelve a cargar la página e inténtalo de nuevo.",
-  "The search failed. Try again.": "La búsqueda ha fallado. Inténtalo de nuevo."
+  "The search failed. Try again.": "La búsqueda ha fallado. Inténtalo de nuevo.",
+  "The sidebar could not be loaded. Reload the page and try again.": "No se pudo cargar la barra lateral. Vuelve a cargar la página e inténtalo de nuevo.",
+  "The menu could not be loaded. Reload the page and try again.": "No se pudo cargar el menú. Vuelve a cargar la página e inténtalo de nuevo.",
+  "The trash could not be loaded. Reload the page and try again.": "No se pudo cargar la papelera. Vuelve a cargar la página e inténtalo de nuevo.",
+  "The editor could not be loaded. Reload the page and try again.": "No se pudo cargar el editor. Vuelve a cargar la página e inténtalo de nuevo.",
+  "Comments could not be loaded. Reload the page and try again.": "No se pudieron cargar los comentarios. Vuelve a cargar la página e inténtalo de nuevo."
 }
