@@ -1,6 +1,7 @@
-import { lazy, Suspense, useRef, useState } from 'react';
+import { lazy, useRef, useState } from 'react';
 import type { Workspace } from '../api';
 import { NavRow } from '../ui/NavRow';
+import { OnDemand } from '../ui/OnDemand';
 import { WorkspaceMark } from './WorkspaceMark';
 
 // The workspace switcher at the head of the sidebar (spec 034, T017; mockup
@@ -13,11 +14,14 @@ export function WorkspaceSwitcher({
   workspaces,
   current,
   onPick,
+  onLoadFailed,
   touch,
 }: {
   workspaces: Workspace[];
   current: Workspace | undefined;
   onPick: (id: string) => void;
+  /** Its menu's chunk did not arrive (ui/OnDemand). */
+  onLoadFailed: () => void;
   touch: boolean;
 }) {
   const [open, setOpen] = useState(false);
@@ -41,7 +45,13 @@ export function WorkspaceSwitcher({
         }}
       />
       {used && (
-        <Suspense fallback={null}>
+        <OnDemand
+          onFailed={() => {
+            setOpen(false);
+            setUsed(false);
+            onLoadFailed();
+          }}
+        >
           <WorkspaceMenu
             open={open}
             sheet={touch}
@@ -52,7 +62,7 @@ export function WorkspaceSwitcher({
             onClose={() => setOpen(false)}
             onClosed={() => button.current?.focus()}
           />
-        </Suspense>
+        </OnDemand>
       )}
     </>
   );

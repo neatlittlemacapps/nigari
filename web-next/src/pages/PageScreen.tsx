@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { lazy, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { api, type Me, type Page } from '../api';
 import { plural, t } from '../i18n';
 import { useTouch } from '../router';
@@ -8,6 +8,7 @@ import type { Peer, SaveState } from '../editor/Editor';
 import { Alert } from '../ui/Alert';
 import { AvatarStack } from '../ui/Avatar';
 import { Button } from '../ui/Button';
+import { OnDemand } from '../ui/OnDemand';
 import * as I from '../editor/icons';
 import type { CommentMarks } from '../editor/commentsContext';
 import type { OutlineEntry } from '../comments/outline';
@@ -93,6 +94,10 @@ export function PageScreen({ id, me, lead }: { id: string; me: User; lead?: Reac
 
   const onReset = useCallback(() => setNonce((n) => n + 1), []);
   const shape = page ? readBody(page.content).shape : null;
+  // The editor's chunk did not arrive (#1465): no "Saved" and no comments
+  // for a text that is not on screen (audit).
+  const [editorFailed, setEditorFailed] = useState(false);
+  const editing = !!page && shape !== 'blocknote' && !editorFailed;
 
   // A database opened by its address before the sidebar knew what it was:
   // its screen comes in a later version (FR-010).
@@ -106,7 +111,7 @@ export function PageScreen({ id, me, lead }: { id: string; me: User; lead?: Reac
         <div className="mx-auto flex h-comments-panel-top max-w-page-width items-center gap-200 px-300">
           {lead}
           <h1 className="mr-auto truncate font-mono text-lg font-button text-text-default">{page ? page.title || t('Untitled') : ''}</h1>
-          {page && shape !== 'blocknote' && (
+          {editing && (
             <span role="status" className="text-sm whitespace-nowrap text-text-muted">
               {canEdit ? saveLabel : t('Can view')}
             </span>
@@ -116,7 +121,7 @@ export function PageScreen({ id, me, lead }: { id: string; me: User; lead?: Reac
             label={t('On this page: {names}', { names: people.map((p) => p.name).join(', ') })}
             people={people}
           />
-          {page && shape !== 'blocknote' && (
+          {editing && (
             <Button
               emphasis="low"
               size="sm"
@@ -156,7 +161,9 @@ export function PageScreen({ id, me, lead }: { id: string; me: User; lead?: Reac
           <Alert>{t('This page is stored for the current editor. Stop nigari, run nigari convert-blocks, then start it again to open pages here.')}</Alert>
         )}
         {page && shape !== 'blocknote' && (
-          <Suspense fallback={null}>
+          // A chunk that did not arrive says so where the page would be
+          // (#1465), rather than blanking the app.
+          <OnDemand failed={<Alert>{t('The editor could not be loaded. Reload the page and try again.')}</Alert>} onFailed={() => setEditorFailed(true)}>
             <Editor
               key={`${page.id}-${nonce}`}
               page={page}
@@ -178,12 +185,19 @@ export function PageScreen({ id, me, lead }: { id: string; me: User; lead?: Reac
                 setCanEdit(false);
               }}
             />
-          </Suspense>
+          </OnDemand>
         )}
       </main>
       </div>
       {page && shape !== 'blocknote' && panelLoaded && (
-        <Suspense fallback={null}>
+        <OnDemand
+          onFailed={() => {
+            setPanel(false);
+            // Unmounted, so the next press tries again and says so again.
+            setPanelLoaded(false);
+            setError(t('Comments could not be loaded. Reload the page and try again.'));
+          }}
+        >
         <CommentsPanel
           pageId={page.id}
           me={{ id: me.id, name: me.name || me.email, avatar: me.avatar }}
@@ -197,7 +211,7 @@ export function PageScreen({ id, me, lead }: { id: string; me: User; lead?: Reac
           onFocus={setFocus}
           onClose={() => setPanel(false)}
         />
-        </Suspense>
+        </OnDemand>
       )}
     </>
   );

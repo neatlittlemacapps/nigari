@@ -1,4 +1,4 @@
-import { StrictMode, useState, type ReactNode } from 'react';
+import { lazy, StrictMode, useState, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import '@fontsource-variable/inter';
 import '@fontsource-variable/jetbrains-mono';
@@ -33,7 +33,15 @@ import { NavRow } from '../src/ui/NavRow';
 import { SearchBox, type SearchRow } from '../src/ui/SearchBox';
 import { ConfirmDialog } from '../src/ui/ConfirmDialog';
 import { DocTabs } from '../src/ui/DocTabs';
+import { OnDemand } from '../src/ui/OnDemand';
 import { Plate, usePlateEditor } from 'platejs/react';
+
+// OnDemand's part that arrives. The one that does not is drawn as what
+// OnDemand shows then, its `failed`: a real rejected import here would be
+// reported as a page error by React's development build (it replays caught
+// render errors), and the catalogue's test fails on any. The failure itself
+// is tested against the built app in web/tests/next-shell-lazy.mjs.
+const Arrives = lazy(async () => ({ default: () => <p className="text-sm text-text-default">The part, loaded on demand.</p> }));
 
 // The component catalogue of web-next/ (spec 032, R6). Every component in
 // src/ui/, every state its props allow, on nothing but styles.css: the tokens,
@@ -677,6 +685,17 @@ function Catalog() {
 
       <Section id="alert" title="Alert">
         <Alert>Too many attempts. Wait a minute, then try again.</Alert>
+      </Section>
+
+      <Section id="on-demand" title="OnDemand">
+        <Row label="loaded">
+          <OnDemand>
+            <Arrives />
+          </OnDemand>
+        </Row>
+        <Row label="did not load">
+          <Alert>The editor could not be loaded. Reload the page and try again.</Alert>
+        </Row>
       </Section>
 
       <Section id="page" title="Page">

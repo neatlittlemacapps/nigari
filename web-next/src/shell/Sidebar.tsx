@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
+import { lazy, useEffect, useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
 import type { Me, PageMeta, Workspace } from '../api';
 import { t } from '../i18n';
 import { settings } from '../settings';
@@ -6,6 +6,7 @@ import { IS_MAC } from '../platform';
 import { Tree, type TreeNode } from '../ui/Tree';
 import { NavRow } from '../ui/NavRow';
 import { Button } from '../ui/Button';
+import { OnDemand } from '../ui/OnDemand';
 import { Avatar, toneFor } from '../ui/Avatar';
 import { ancestors, pageTree, type TreePage } from './pageTree';
 import { WorkspaceSwitcher } from './WorkspaceSwitcher';
@@ -65,8 +66,13 @@ export type SidebarProps = {
   /** The server's release, in the person's menu. */
   version: string;
   onSignOut: () => void;
+  /** A menu or the trash did not load (ui/OnDemand): the shell says so. */
+  onLoadFailed: (message: string) => void;
   touch: boolean;
 };
+
+// Said when a menu's or the trash's chunk did not arrive (#1465).
+const menuFailed = () => t('The menu could not be loaded. Reload the page and try again.');
 
 const glyph = pageGlyph;
 
@@ -171,7 +177,7 @@ export function Sidebar(props: SidebarProps) {
       <div className="flex flex-col gap-50">
         <div className="flex items-center gap-50">
           <div className="w-full min-w-0">
-            <WorkspaceSwitcher workspaces={workspaces} current={workspace} onPick={props.onWorkspace} touch={touch} />
+            <WorkspaceSwitcher workspaces={workspaces} current={workspace} onPick={props.onWorkspace} touch={touch} onLoadFailed={() => props.onLoadFailed(menuFailed())} />
           </div>
           {props.onCollapse && <Button ref={props.collapseRef} emphasis="low" size="sm" icon={<CollapseIcon />} label={t('Hide sidebar')} onClick={props.onCollapse} />}
         </div>
@@ -239,11 +245,16 @@ export function Sidebar(props: SidebarProps) {
             setTrash(true);
           }}
         />
-        <Person me={props.me} version={props.version} onSignOut={props.onSignOut} touch={touch} />
+        <Person me={props.me} version={props.version} onSignOut={props.onSignOut} onLoadFailed={() => props.onLoadFailed(menuFailed())} touch={touch} />
       </div>
 
       {menu && menuPage && (
-        <Suspense fallback={null}>
+        <OnDemand
+          onFailed={() => {
+            setMenu(null);
+            props.onLoadFailed(menuFailed());
+          }}
+        >
           <PageMenu
             open={menu.open}
             sheet={touch}
@@ -261,12 +272,18 @@ export function Sidebar(props: SidebarProps) {
               setMenu(null);
             }}
           />
-        </Suspense>
+        </OnDemand>
       )}
       {trashUsed && (
-        <Suspense fallback={null}>
+        <OnDemand
+          onFailed={() => {
+            setTrash(false);
+            setTrashUsed(false);
+            props.onLoadFailed(t('The trash could not be loaded. Reload the page and try again.'));
+          }}
+        >
           <Trash open={trash} onClose={() => setTrash(false)} pages={pages ?? []} workspace={wsId} canWrite={canWrite} touch={touch} onRestore={commands.restore} onDeleteForever={commands.deleteForever} />
-        </Suspense>
+        </OnDemand>
       )}
     </nav>
   );
@@ -286,7 +303,7 @@ function Section({ title, count, children }: { title: string; count?: number; ch
 }
 
 /** The person at the foot, and their menu. */
-function Person({ me, version, onSignOut, touch }: { me: User; version: string; onSignOut: () => void; touch: boolean }) {
+function Person({ me, version, onSignOut, onLoadFailed, touch }: { me: User; version: string; onSignOut: () => void; onLoadFailed: () => void; touch: boolean }) {
   const [open, setOpen] = useState(false);
   const [used, setUsed] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
@@ -306,7 +323,13 @@ function Person({ me, version, onSignOut, touch }: { me: User; version: string; 
         }}
       />
       {used && (
-        <Suspense fallback={null}>
+        <OnDemand
+          onFailed={() => {
+            setOpen(false);
+            setUsed(false);
+            onLoadFailed();
+          }}
+        >
           <PersonMenu
             open={open}
             sheet={touch}
@@ -317,7 +340,7 @@ function Person({ me, version, onSignOut, touch }: { me: User; version: string; 
             onClose={() => setOpen(false)}
             onClosed={() => button.current?.focus()}
           />
-        </Suspense>
+        </OnDemand>
       )}
     </>
   );

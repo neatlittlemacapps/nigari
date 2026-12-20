@@ -243,5 +243,10 @@
   "Searching…": "Bezig met zoeken…",
   "No pages opened yet.": "Nog geen pagina's geopend.",
   "Search could not be loaded. Reload the page and try again.": "Zoeken kon niet worden geladen. Laad de pagina opnieuw en probeer het nog eens.",
-  "The search failed. Try again.": "Zoeken is mislukt. Probeer het nog eens."
+  "The search failed. Try again.": "Zoeken is mislukt. Probeer het nog eens.",
+  "The sidebar could not be loaded. Reload the page and try again.": "De zijbalk kon niet worden geladen. Laad de pagina opnieuw en probeer het nog eens.",
+  "The menu could not be loaded. Reload the page and try again.": "Het menu kon niet worden geladen. Laad de pagina opnieuw en probeer het nog eens.",
+  "The trash could not be loaded. Reload the page and try again.": "De prullenbak kon niet worden geladen. Laad de pagina opnieuw en probeer het nog eens.",
+  "The editor could not be loaded. Reload the page and try again.": "De editor kon niet worden geladen. Laad de pagina opnieuw en probeer het nog eens.",
+  "Comments could not be loaded. Reload the page and try again.": "Opmerkingen konden niet worden geladen. Laad de pagina opnieuw en probeer het nog eens."
 }

@@ -1,16 +1,16 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ComponentType } from 'react';
+import { lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Me } from '../api';
 import { t } from '../i18n';
 import { navigate, pagePath, useNarrow, useRoute, useTouch } from '../router';
 import { settings } from '../settings';
 import { Alert } from '../ui/Alert';
 import { Button } from '../ui/Button';
+import { OnDemand } from '../ui/OnDemand';
 import { PageScreen } from '../pages/PageScreen';
 import { Home } from '../pages/Home';
 import { NotYet } from '../pages/NotYet';
 import { Sidebar } from './Sidebar';
 import { useShelf } from './useShelf';
-import type { SearchProps } from './Search';
 import { usePageCommands } from './usePageCommands';
 import { ExpandIcon, MenuIcon } from './icons';
 
@@ -36,15 +36,8 @@ type User = NonNullable<Me['user']>;
 const Drawer = lazy(() => import('../ui/Drawer').then((m) => ({ default: m.Drawer })));
 // The search box, loaded the first time it opens (T031). A chunk that does
 // not arrive (offline, or a tab left open over a release) closes the box and
-// says so, rather than taking the whole app down (code review).
-const Search = lazy<ComponentType<SearchProps>>(() =>
-  import('./Search').catch(() => ({
-    default: function SearchUnavailable({ onUnavailable }: SearchProps) {
-      useEffect(() => onUnavailable?.(), [onUnavailable]);
-      return null;
-    },
-  })),
-);
+// says so, rather than taking the whole app down (code review; ui/OnDemand).
+const Search = lazy(() => import('./Search'));
 
 /** Ctrl+K, and ⌘K: the search box. Both on a Mac, as web/ takes both (⌃K
  *  has always opened it there). Not with Shift or Alt, which other chords
@@ -223,11 +216,18 @@ export function Shell({ me, version, onSignOut, notice }: { me: User; version: s
     return () => window.removeEventListener('keydown', onKey, true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  const searchUnavailable = useCallback(() => {
-    showSearch(false);
-    setError(t('Search could not be loaded. Reload the page and try again.'));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+  // A part loaded on demand that did not arrive (ui/OnDemand, #1465): the
+  // drawer closes, so the message is seen, and the shell says it.
+  const loadFailed = useCallback((message: string) => {
+    setDrawer(false);
+    setError(message);
   }, []);
+  const searchUnavailable = () => {
+    showSearch(false);
+    // Unmounted, so the next Ctrl+K tries again and says so again.
+    setSearchUsed(false);
+    loadFailed(t('Search could not be loaded. Reload the page and try again.'));
+  };
   const collapse = (on: boolean) => {
     toggled.current = true;
     setCollapsed(on);
@@ -262,6 +262,7 @@ export function Shell({ me, version, onSignOut, notice }: { me: User; version: s
         setDrawer(false);
         onSignOut();
       }}
+      onLoadFailed={loadFailed}
       touch={touch}
     />
   );
@@ -309,9 +310,9 @@ export function Shell({ me, version, onSignOut, notice }: { me: User; version: s
     );
 
   const searchBox = searchUsed && (
-    <Suspense fallback={null}>
-      <Search open={search} onClose={() => showSearch(false)} onUnavailable={searchUnavailable} typedAhead={typedAhead} pages={pages ?? []} workspaces={workspaces} onOpen={open} touch={touch} />
-    </Suspense>
+    <OnDemand onFailed={searchUnavailable}>
+      <Search open={search} onClose={() => showSearch(false)} typedAhead={typedAhead} pages={pages ?? []} workspaces={workspaces} onOpen={open} touch={touch} />
+    </OnDemand>
   );
 
   if (drawerForm) {
@@ -320,11 +321,16 @@ export function Shell({ me, version, onSignOut, notice }: { me: User; version: s
         {alert}
         {searchBox}
         {drawerUsed && (
-          <Suspense fallback={null}>
+          <OnDemand
+            onFailed={() => {
+              setDrawerUsed(false);
+              loadFailed(t('The sidebar could not be loaded. Reload the page and try again.'));
+            }}
+          >
             <Drawer open={drawer} onClose={() => setDrawer(false)} label={t('Sidebar')}>
               {sidebar}
             </Drawer>
-          </Suspense>
+          </OnDemand>
         )}
         {screen}
       </>
