@@ -1,7 +1,7 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { forgetPages } from './editor/blocks/pageContext';
 import { api, ApiError, type Me } from './api';
-import { t } from './i18n';
+import { loadLanguage, pickLanguage, t } from './i18n';
 import { Page } from './ui/Page';
 import { Field } from './ui/Field';
 import { Button } from './ui/Button';
@@ -20,6 +20,13 @@ declare const __NIGARI_VERSION__: string;
 export function App({ initial }: { initial: Me }) {
   const [me, setMe] = useState(initial);
   const [error, setError] = useState('');
+  // The language the shell is drawn in, and the language change in flight
+  // (changeLanguage, below).
+  const [shown, setShown] = useState(() => document.documentElement.lang);
+  const [refocus, setRefocus] = useState(false);
+  const changing = useRef(false);
+  // Bumped on sign-out: a change belongs to the session it was made in.
+  const session = useRef(0);
 
   // Who is signed in, read again after signing in or out. A failure is shown,
   // not swallowed: the screen would otherwise keep saying the old state.
@@ -53,10 +60,69 @@ export function App({ initial }: { initial: Me }) {
       setError(err instanceof Error ? err.message : t('Something went wrong. Try again.'));
       return;
     }
+    // A language change in flight stops: it was the last account's.
+    session.current++;
+    setRefocus(false);
     await refresh();
   };
-  // A refused sign-out is said over the screen, by the shell.
-  return <Shell me={me.user} version={me.version || __NIGARI_VERSION__} onSignOut={signOut} notice={error} />;
+  // The language chosen in the user menu (US6): the account's preference,
+  // the one web/ reads too. The whole set goes back, read fresh, as a PUT
+  // replaces it (region, time zone and clock stay as they were).
+  //
+  // The shell is then drawn anew in the new language, as web/ remounts its
+  // whole tree on this save: a string kept in a memo or a state would
+  // otherwise stay in the old one. The page's text is saved as it is typed,
+  // so nothing is lost but what the screen held (an open panel, a draft
+  // comment); the menu is where the person is when they choose.
+  //
+  // One change at a time: a choice made while one is still on its way is
+  // not taken (the menu ticks what is saved, so it shows which won). Two in
+  // flight raced to the server and to the catalogue, and left the account
+  // and the screen in different languages (code review, three rounds).
+  const changeLanguage = async (language: string) => {
+    if (changing.current) return;
+    changing.current = true;
+    const made = session.current;
+    const live = () => made === session.current;
+    try {
+      const fresh = await api.me();
+      if (!live()) return;
+      // The session ended elsewhere: the sign-in, rather than nothing.
+      if (!fresh.authenticated) return setMe(fresh);
+      const prefs = await api.putPrefs({ ...fresh.prefs, language });
+      if (!live()) return;
+      // Ticked in the menu as saved, whatever follows.
+      setMe({ ...fresh, prefs });
+      setError('');
+      try {
+        await loadLanguage(pickLanguage(prefs.language), live);
+      } catch {
+        // Its catalogue did not arrive (offline, or a release since).
+        setError(t('The language is saved. Reload the page to see it.'));
+        return;
+      }
+      if (!live()) return;
+      setRefocus(true);
+      setShown(document.documentElement.lang);
+    } catch (err) {
+      if (live()) setError(err instanceof Error ? err.message : t('Something went wrong. Try again.'));
+    } finally {
+      changing.current = false;
+    }
+  };
+  // A refused sign-out or language change is said over the screen, by the shell.
+  return (
+    <Shell
+      key={shown}
+      me={me.user}
+      version={me.version || __NIGARI_VERSION__}
+      language={me.prefs?.language ?? ''}
+      onLanguage={changeLanguage}
+      focusAccount={refocus}
+      onSignOut={signOut}
+      notice={error}
+    />
+  );
 }
 
 // Which field a refused sign-in is about (research R5). The code decides, not

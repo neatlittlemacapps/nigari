@@ -11,7 +11,8 @@
 //   - the trash;
 //   - the comments panel;
 //   - the editor, which says so in the page's place;
-//   - the phone's drawer.
+//   - the phone's drawer;
+//   - a language's catalogue (saved, and said so).
 //
 //   node next-shell-lazy.mjs   (needs web-next/dist: cd web-next && npm run build)
 
@@ -147,5 +148,25 @@ await withNextFixture(async ({ browser, base, owner }) => {
     await context.close();
   }
 
-  console.log('next-shell-lazy: menus, trash, comments, editor and drawer each say they did not load; the app stays');
+  // --- A language whose catalogue does not arrive: saved, and said so; the
+  // menu ticks the saved one, and the screen stays in English until a reload.
+  {
+    const { context, page, nav, errors } = await without('nl');
+    await nav.getByRole('button', { name: owner.name, exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Language' }).click();
+    await page.getByRole('menuitemradio', { name: 'Nederlands' }).click();
+    await said(page, 'The language is saved. Reload the page to see it.').waitFor();
+    assert.equal(await page.evaluate(() => document.documentElement.lang), 'en', 'still English on screen');
+    assert.equal((await (await context.request.get(`${base}/api/me`)).json()).prefs.language, 'nl', 'the account keeps it');
+    await nav.getByRole('button', { name: owner.name, exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Language' }).click();
+    assert.equal(await page.getByRole('menuitemradio', { name: 'Nederlands' }).getAttribute('aria-checked'), 'true', 'the menu ticks the saved one');
+    // Back to Automatic for the cases after this one.
+    const prefs = (await (await context.request.get(`${base}/api/me`)).json()).prefs;
+    await context.request.put(`${base}/api/me/prefs`, { data: { ...prefs, language: '' } });
+    assert.deepEqual(errors, [], 'no uncaught error');
+    await context.close();
+  }
+
+  console.log('next-shell-lazy: menus, trash, comments, editor, drawer and a language each say they did not load; the app stays');
 });

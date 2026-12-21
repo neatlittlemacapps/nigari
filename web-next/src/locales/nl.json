@@ -248,5 +248,12 @@
   "The menu could not be loaded. Reload the page and try again.": "Het menu kon niet worden geladen. Laad de pagina opnieuw en probeer het nog eens.",
   "The trash could not be loaded. Reload the page and try again.": "De prullenbak kon niet worden geladen. Laad de pagina opnieuw en probeer het nog eens.",
   "The editor could not be loaded. Reload the page and try again.": "De editor kon niet worden geladen. Laad de pagina opnieuw en probeer het nog eens.",
-  "Comments could not be loaded. Reload the page and try again.": "Opmerkingen konden niet worden geladen. Laad de pagina opnieuw en probeer het nog eens."
+  "Comments could not be loaded. Reload the page and try again.": "Opmerkingen konden niet worden geladen. Laad de pagina opnieuw en probeer het nog eens.",
+  "Appearance": "Uiterlijk",
+  "Light": "Licht",
+  "Dark": "Donker",
+  "Automatic (follows the system)": "Automatisch (volgt het systeem)",
+  "Language": "Taal",
+  "Automatic ({value})": "Automatisch ({value})",
+  "The language is saved. Reload the page to see it.": "De taal is opgeslagen. Laad de pagina opnieuw om haar te zien."
 }

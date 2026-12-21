@@ -66,7 +66,26 @@ const otherModalOpen = () =>
     (modal) => !(modal.getAttribute('role') === 'dialog' && (modal.querySelector('nav') || modal.querySelector('[role="combobox"]'))),
   );
 
-export function Shell({ me, version, onSignOut, notice }: { me: User; version: string; onSignOut: () => void; notice?: string }) {
+export function Shell({
+  me,
+  version,
+  language,
+  onLanguage,
+  focusAccount,
+  onSignOut,
+  notice,
+}: {
+  me: User;
+  version: string;
+  /** The account's chosen language; '' follows the browser. */
+  language: string;
+  onLanguage: (language: string) => void;
+  /** Drawn anew after a language change: focus goes back to where the
+   *  person menu was opened from, not to the page's start (code review). */
+  focusAccount?: boolean;
+  onSignOut: () => void;
+  notice?: string;
+}) {
   const route = useRoute();
   const touch = useTouch();
   // The drawer on a phone, and in any window too narrow for the sidebar
@@ -88,6 +107,8 @@ export function Shell({ me, version, onSignOut, notice }: { me: User; version: s
   useEffect(() => setError(''), [where]);
   const collapseButton = useRef<HTMLButtonElement>(null);
   const expandButton = useRef<HTMLButtonElement>(null);
+  const openButton = useRef<HTMLButtonElement>(null);
+  const [focusPending, setFocusPending] = useState(!!focusAccount);
   // Set when the person folds or unfolds the sidebar: focus then goes to the
   // button that undoes it, as the one pressed has left the page (code review).
   const toggled = useRef(false);
@@ -258,20 +279,37 @@ export function Shell({ me, version, onSignOut, notice }: { me: User; version: s
       collapseRef={collapseButton}
       me={me}
       version={version}
+      language={language}
+      onLanguage={(lang) => {
+        setDrawer(false);
+        onLanguage(lang);
+      }}
       onSignOut={() => {
         setDrawer(false);
         onSignOut();
       }}
       onLoadFailed={loadFailed}
+      focusPerson={focusPending && !drawerForm && !collapsed}
       touch={touch}
     />
   );
+  // After a language change: the person's row where the sidebar shows (its
+  // own effect, which runs first), else the button that brings it (☰ or »).
+  // Once: a sidebar mounted again later (a window widened) takes no focus.
+  useEffect(() => {
+    if (!focusPending) return;
+    if (drawerForm) openButton.current?.focus();
+    else if (collapsed) expandButton.current?.focus();
+    setFocusPending(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   // The button at the start of every top bar: ☰ where the sidebar is a
   // drawer, » once it is folded away on a desktop.
   // In a box that does not shrink: a long title squeezed ☰ to 20 px wide
   // (ux-ui-audit, 2.5.8).
   const leadButton = drawerForm ? (
     <Button
+      ref={openButton}
       emphasis="low"
       size={touch ? 'finger' : 'sm'}
       icon={<MenuIcon />}

@@ -8,7 +8,15 @@
 // web/'s catalogue holds thousands of strings this one does not use.
 // web/scripts/check-i18n.mjs --dir checks these with web/'s rules.
 
-const LOCALES = new Set(['en', 'de', 'es', 'nl']);
+/** The languages the interface is in, each named in itself (web/'s names):
+ *  a person who cannot read the current one still finds their own. */
+export const LANGUAGES: Record<string, string> = {
+  en: 'English',
+  de: 'Deutsch',
+  es: 'Español',
+  nl: 'Nederlands',
+}; // i18n-ok: each language's own name, the same in every interface language
+const LOCALES = new Set(Object.keys(LANGUAGES));
 
 type Catalog = Record<string, string | Partial<Record<Intl.LDMLPluralRule, string>>>;
 
@@ -51,8 +59,15 @@ export function pickLanguage(chosen?: string): string {
 }
 
 /** Load a language's catalogue. English has none: the source is English. */
-export async function loadLanguage(lang: string): Promise<void> {
+export async function loadLanguage(lang: string, still: () => boolean = () => true): Promise<void> {
+  // The last call wins: an earlier one whose catalogue arrives later is
+  // dropped, rather than putting its language back; and so is one whose
+  // caller no longer wants it (`still`: the person signed out meanwhile).
+  const mine = ++loads;
   const load = files[`./locales/${lang}.json`];
-  catalog = load ? (await load()).default : {};
+  const next = load ? (await load()).default : {};
+  if (mine !== loads || !still()) return;
+  catalog = next;
   document.documentElement.lang = lang;
 }
+let loads = 0;

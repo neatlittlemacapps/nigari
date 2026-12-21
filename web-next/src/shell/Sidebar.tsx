@@ -32,8 +32,8 @@ const Trash = lazy(() => import('./Trash'));
 //
 // Search (slice 4) opens the shell's search box, as Ctrl+K / ⌘K does.
 //
-// Left out until their slice, rather than shown and dead: the user menu's
-// theme, language and Notes mode (slice 6).
+// Left out until its slice, rather than shown and dead: the user menu's
+// Notes mode (US9).
 
 type User = NonNullable<Me['user']>;
 
@@ -66,8 +66,13 @@ export type SidebarProps = {
   /** The server's release, in the person's menu. */
   version: string;
   onSignOut: () => void;
+  /** The account's chosen language ('' follows the browser), and its change. */
+  language: string;
+  onLanguage: (language: string) => void;
   /** A menu or the trash did not load (ui/OnDemand): the shell says so. */
   onLoadFailed: (message: string) => void;
+  /** Focus on the person's row once drawn (after a language change). */
+  focusPerson?: boolean;
   touch: boolean;
 };
 
@@ -245,7 +250,7 @@ export function Sidebar(props: SidebarProps) {
             setTrash(true);
           }}
         />
-        <Person me={props.me} version={props.version} onSignOut={props.onSignOut} onLoadFailed={() => props.onLoadFailed(menuFailed())} touch={touch} />
+        <Person me={props.me} version={props.version} language={props.language} onLanguage={props.onLanguage} onSignOut={props.onSignOut} focus={props.focusPerson} onLoadFailed={() => props.onLoadFailed(menuFailed())} touch={touch} />
       </div>
 
       {menu && menuPage && (
@@ -303,10 +308,32 @@ function Section({ title, count, children }: { title: string; count?: number; ch
 }
 
 /** The person at the foot, and their menu. */
-function Person({ me, version, onSignOut, onLoadFailed, touch }: { me: User; version: string; onSignOut: () => void; onLoadFailed: () => void; touch: boolean }) {
+function Person({
+  me,
+  version,
+  language,
+  onLanguage,
+  onSignOut,
+  focus,
+  onLoadFailed,
+  touch,
+}: {
+  me: User;
+  version: string;
+  language: string;
+  onLanguage: (language: string) => void;
+  onSignOut: () => void;
+  focus?: boolean;
+  onLoadFailed: () => void;
+  touch: boolean;
+}) {
   const [open, setOpen] = useState(false);
   const [used, setUsed] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (focus) button.current?.focus();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const name = me.name || me.email;
   return (
     <>
@@ -335,6 +362,8 @@ function Person({ me, version, onSignOut, onLoadFailed, touch }: { me: User; ver
             sheet={touch}
             name={name}
             version={version}
+            language={language}
+            onLanguage={onLanguage}
             onSignOut={onSignOut}
             anchor={() => button.current?.getBoundingClientRect() ?? null}
             onClose={() => setOpen(false)}

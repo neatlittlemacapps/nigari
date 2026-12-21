@@ -248,5 +248,12 @@
   "The menu could not be loaded. Reload the page and try again.": "Das Menü konnte nicht geladen werden. Lade die Seite neu und versuch es noch einmal.",
   "The trash could not be loaded. Reload the page and try again.": "Der Papierkorb konnte nicht geladen werden. Lade die Seite neu und versuch es noch einmal.",
   "The editor could not be loaded. Reload the page and try again.": "Der Editor konnte nicht geladen werden. Lade die Seite neu und versuch es noch einmal.",
-  "Comments could not be loaded. Reload the page and try again.": "Die Kommentare konnten nicht geladen werden. Lade die Seite neu und versuch es noch einmal."
+  "Comments could not be loaded. Reload the page and try again.": "Die Kommentare konnten nicht geladen werden. Lade die Seite neu und versuch es noch einmal.",
+  "Appearance": "Design",
+  "Light": "Hell",
+  "Dark": "Dunkel",
+  "Automatic (follows the system)": "Automatisch (folgt dem System)",
+  "Language": "Sprache",
+  "Automatic ({value})": "Automatisch ({value})",
+  "The language is saved. Reload the page to see it.": "Die Sprache ist gespeichert. Lade die Seite neu, um sie zu sehen."
 }

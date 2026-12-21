@@ -206,7 +206,10 @@ A list of commands that takes focus: the block menu. The arrow keys move
 through it, Enter runs an item, Escape closes it; `onClose` says whether
 Escape did, and focus goes nowhere on its own, so the editor puts the caret
 back in its block. `MenuItem` has an icon, a label, a muted `hint` (a
-shortcut), `checked` and `danger`; `MenuSubmenu` opens beside it;
+shortcut), `checked` and `danger`. Given `checked` at all, an item is a
+choice and says so to a screen reader: a `menuitemradio` among values, or a
+`menuitemcheckbox` with `multiple` (reactions), with `aria-checked` (#1469);
+the tick is for the eye. `MenuSubmenu` opens beside it;
 `MenuSeparator` parts groups. With `sheet` it is a phone's sheet along the
 bottom of the screen, from Base UI's dialog, with rows a finger can hit, and a
 submenu replaces the rows under a Back row. Not `OptionList`, which leaves

@@ -6,7 +6,10 @@
 // shortcut are the query's, not the page's. Ctrl+K is the key that types k
 // (not the key in K's place on another layout), stacks no box over the
 // trash; a failed search and a box whose code did not load say so. The sidebar's Search opens it
-// too, and on a phone from the drawer, with rows a finger can hit.
+// too, and on a phone from the drawer, with rows a finger can hit. The user
+// menu (US6): dark survives a reload, a language shows the interface in it
+// and keeps the account's other preferences, Sign out lands on the sign-in;
+// its choices are read out as radios (#1469).
 //
 //   node next-shell-search.mjs   (needs web-next/dist: cd web-next && npm run build)
 
@@ -197,7 +200,80 @@ await withNextFixture(async ({ browser, base, owner }) => {
   await first.waitFor();
   const box = await first.boundingBox();
   assert(box.height >= 44, `a phone's result row is ${box.height} px high`);
+
+  // --- The user menu on a phone (US6): a sheet; the theme's choices are
+  // read out as radios, the current one ticked (#1469), and a choice applies
+  // at once.
+  await small.keyboard.press('Escape');
+  await smallDialog.waitFor({ state: 'hidden' });
+  await small.getByRole('button', { name: 'Open sidebar' }).click();
+  await small.getByRole('navigation', { name: 'Sidebar' }).getByRole('button', { name: owner.name, exact: true }).click();
+  const sheet = small.getByRole('dialog', { name: 'Account' });
+  await sheet.getByRole('menuitem', { name: 'Appearance' }).click();
+  const auto = sheet.getByRole('menuitemradio', { name: 'Automatic (follows the system)' });
+  assert.equal(await auto.getAttribute('aria-checked'), 'true', 'no choice yet: Automatic is the ticked one');
+  const darkRow = await sheet.getByRole('menuitemradio', { name: 'Dark' }).boundingBox();
+  assert(darkRow.height >= 44, `a phone's theme row is ${darkRow.height} px high`);
+  await sheet.getByRole('menuitemradio', { name: 'Dark' }).click();
+  await sheet.waitFor({ state: 'hidden' });
+  assert.equal(await small.evaluate(() => document.documentElement.dataset.theme), 'dark');
   await phone.close();
+
+  // --- The user menu on a desktop. Dark from the menu survives a reload,
+  // under the key web/ reads ('nigari-theme'); Automatic takes it off again.
+  const html = () => page.evaluate(() => ({ theme: document.documentElement.dataset.theme ?? null, kept: localStorage.getItem('nigari-theme'), lang: document.documentElement.lang }));
+  const account = page.getByRole('menu', { name: 'Account' });
+  const menuOf = async (name) => {
+    await nav.getByRole('button', { name, exact: true }).click();
+    await account.waitFor();
+  };
+  await page.goto(`${base}/`);
+  await menuOf(owner.name);
+  await account.getByRole('menuitem', { name: 'Appearance' }).click();
+  await page.getByRole('menuitemradio', { name: 'Dark' }).click();
+  await account.waitFor({ state: 'hidden' });
+  assert.deepEqual(await html(), { theme: 'dark', kept: 'dark', lang: 'en' }, 'dark at once, and kept');
+  await page.reload();
+  await nav.waitFor();
+  assert.equal((await html()).theme, 'dark', 'still dark after a reload');
+  await menuOf(owner.name);
+  await account.getByRole('menuitem', { name: 'Appearance' }).click();
+  assert.equal(await page.getByRole('menuitemradio', { name: 'Dark' }).getAttribute('aria-checked'), 'true');
+  await page.getByRole('menuitemradio', { name: 'Automatic (follows the system)' }).click();
+  assert.deepEqual(await html(), { theme: null, kept: 'auto', lang: 'en' }, 'Automatic: the system decides');
+
+  // --- A language: the interface is in it at once, and the account keeps
+  // it, with the preferences the menu does not show left as they were (a
+  // PUT replaces the whole set).
+  const prefsOf = async () => (await (await api.get(`${base}/api/me`)).json()).prefs;
+  const put = await api.put(`${base}/api/me/prefs`, { data: { ...(await prefsOf()), region: 'de-AT', clock: '24' } });
+  assert(put.ok(), `prefs: HTTP ${put.status()}`);
+  await menuOf(owner.name);
+  await account.getByRole('menuitem', { name: 'Language' }).click();
+  await page.getByRole('menuitemradio', { name: 'Deutsch' }).click();
+  const navDe = page.getByRole('navigation', { name: 'Seitenleiste' });
+  await navDe.waitFor();
+  // Drawn anew in German, with focus back on the row the menu came from.
+  const personDe = navDe.getByRole('button', { name: owner.name, exact: true });
+  await eventually(() => personDe.evaluate((el) => el === document.activeElement));
+  assert.equal((await html()).lang, 'de');
+  const kept = await prefsOf();
+  assert.equal(kept.language, 'de', 'the account keeps the language');
+  assert.equal(kept.region, 'de-AT', 'the region is left as it was');
+  assert.equal(kept.clock, '24', 'the clock is left as it was');
+  // Back to Automatic, from the menu now in German.
+  await navDe.getByRole('button', { name: owner.name, exact: true }).click();
+  const konto = page.getByRole('menu', { name: 'Konto' });
+  await konto.getByRole('menuitem', { name: 'Sprache' }).click();
+  await page.getByRole('menuitemradio', { name: /^Automatisch/ }).click();
+  await nav.waitFor();
+  assert.equal((await prefsOf()).language, '', 'Automatic again');
+
+  // --- Sign out lands on the sign-in.
+  await menuOf(owner.name);
+  await account.getByRole('menuitem', { name: 'Sign out' }).click();
+  await page.getByLabel('Email').waitFor();
+  assert.equal(await nav.count(), 0, 'no sidebar once signed out');
   await context.close();
 });
 

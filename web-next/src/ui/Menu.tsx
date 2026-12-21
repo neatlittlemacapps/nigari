@@ -164,13 +164,20 @@ export type MenuItemProps = {
   label: string;
   /** A keyboard shortcut, shown muted at the right edge on a pointer. */
   hint?: string;
-  /** A ticked choice: the current kind among the kinds a block can become. */
+  /** A ticked choice: the current kind among the kinds a block can become.
+   *  Given at all (true or false), the item is a choice and says whether it
+   *  is ticked (#1469): a radio among values, or a checkbox with `multiple`. */
   checked?: boolean;
+  /** Several can be ticked at once (reactions): a checkbox, not a radio. */
+  multiple?: boolean;
   danger?: boolean;
   onClick: () => void;
 };
 
-export function MenuItem({ icon, label, hint, checked, danger, onClick }: MenuItemProps) {
+export function MenuItem({ icon, label, hint, checked, multiple, danger, onClick }: MenuItemProps) {
+  // The tick alone is drawn for the eye (aria-hidden); the role and
+  // aria-checked say it to a screen reader (#1469).
+  const choice = checked === undefined ? {} : { role: multiple ? 'menuitemcheckbox' : 'menuitemradio', 'aria-checked': checked };
   const sheet = useContext(Sheet);
   const filter = useContext(SubFilter);
   const inSub = useContext(InSub);
@@ -179,7 +186,7 @@ export function MenuItem({ icon, label, hint, checked, danger, onClick }: MenuIt
     // until it does.
     if ((filter === null) !== (inSub === null) || (filter !== null && inSub !== filter)) return null;
     return (
-      <button type="button" role="menuitem" className={item({ danger: !!danger, touch: true })} onClick={onClick}>
+      <button type="button" role="menuitem" {...choice} className={item({ danger: !!danger, touch: true })} onClick={onClick}>
         <Icon>{icon}</Icon>
         <span className="mr-auto">{label}</span>
         {checked && <Tick />}
@@ -187,7 +194,7 @@ export function MenuItem({ icon, label, hint, checked, danger, onClick }: MenuIt
     );
   }
   return (
-    <BaseMenu.Item className={item({ danger: !!danger, touch: false })} onClick={onClick}>
+    <BaseMenu.Item {...choice} className={item({ danger: !!danger, touch: false })} onClick={onClick}>
       <Icon>{icon}</Icon>
       <span className="mr-auto">{label}</span>
       {hint && <kbd className="font-mono text-xs text-text-muted">{hint}</kbd>}
