@@ -144,7 +144,7 @@ export function Shell({
   // found and stays). The tabs come first and the pages they need after, so
   // the check reads them through a ref.
   const tabs = useTabs(currentId);
-  const tabPages = useTabPages(tabs.tabs, (id) => byId.has(id), pages !== null);
+  const tabPages = useTabPages(tabs.tabs, (id) => byId.has(id), pages !== null, currentId);
   // Not the page on screen, as in web/: it is still shown, and the next
   // page opened in place takes its tab (code review: dropped, the next one
   // went to the end).
@@ -221,7 +221,11 @@ export function Shell({
     onMade: (id) => {
       setDrawer(false);
       navigate(pagePath(id));
-      if (!drawerForm) setRenaming(id);
+      // The title as a field in the tree's row; not where that row is not
+      // drawn: in the drawer, or with the Documents tree stepped aside for
+      // the notes (code review: the field was turned on in no row, and
+      // came up later when Notes mode went off).
+      if (!drawerForm && !(notesMode && workspace?.treeMode !== 'mixed')) setRenaming(id);
     },
     onRenaming: setRenaming,
     // A document tab where the tabs are drawn; in the drawer, where they

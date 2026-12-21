@@ -45,10 +45,13 @@ try {
   check('a tag nobody carries', ids(notesOf(pages, 'w', 'none')), []);
   check('another workspace', ids(notesOf(pages, 'x', null)), ['elsewhere']);
 
-  check('tags: one for Work and work, first spelling, most used first', tagsOf(pages, 'w'), [
-    { tag: 'Work', count: 4 },
+  // Counted over the notes: the database, its row and the trashed page
+  // carry work too, and are not listed.
+  check('tags: one for Work and work, first spelling, counted over the notes', tagsOf(pages, 'w'), [
+    { tag: 'work', count: 2 },
     { tag: 'ideas', count: 1 },
   ]);
+  check('a tag count is what the filter then lists', tagsOf(pages, 'w')[0].count, notesOf(pages, 'w', 'work').length);
   check('a tag twice on one page counts once', tagsOf([page('a', { tags: ['x', 'X'] })], 'w'), [{ tag: 'x', count: 1 }]);
   check('ties by name', tagsOf([page('a', { tags: ['b', 'a'] })], 'w').map((t) => t.tag), ['a', 'b']);
   check('no tags', tagsOf([page('a')], 'w'), []);

@@ -50,6 +50,20 @@ export function useTabs(current: string | undefined): Tabs {
     history.replaceState({ tabs: next, active }, '', location.href);
   }, [active]);
 
+  // Back or forward to an entry of the same page with other tabs (a jump of
+  // two steps over a closed tab): the page on screen does not change, so
+  // the effect above does not run (code review). The entry's tabs, then.
+  useEffect(() => {
+    const onPop = (e: PopStateEvent) => {
+      const kept = readTabState(e.state);
+      if (!kept || kept.active !== was.current) return;
+      tabsNow.current = kept.tabs;
+      setTabs(kept.tabs);
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
+
   useEffect(() => settings.setTabs(tabs), [tabs]);
 
   const show = (next: string[], id: string | null, replace: boolean) => {

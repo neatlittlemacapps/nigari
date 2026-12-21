@@ -45,9 +45,12 @@ export function closed(tabs: string[], active: string | null, id: string): TabSt
 }
 
 /** Ctrl+Alt+→ (1) or ← (-1): the next tab round the row; null with fewer than
- *  two, so the keys go where they were going. */
+ *  two, so the keys go where they were going. From no tab (home), → is the
+ *  first and ← the last (code review: ← took the one before the last, as
+ *  web/'s cycleTab still does). */
 export function cycled(tabs: string[], active: string | null, step: 1 | -1): string | null {
   if (tabs.length < 2) return null;
   const i = active ? tabs.indexOf(active) : -1;
+  if (i < 0) return step === 1 ? tabs[0] : tabs[tabs.length - 1];
   return tabs[(i + step + tabs.length) % tabs.length];
 }

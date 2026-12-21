@@ -123,6 +123,21 @@ await withNextFixture(async ({ browser, base, owner }) => {
   await eventually(async () => assert.deepEqual(await titles(), ['Tab one', 'Tab two']));
   assert.equal(await onScreen(), 'Tab two');
 
+  // A jump of two steps to an entry of the page already on screen, with
+  // other tabs (code review: the page did not change, so its tabs did not).
+  await row.getByRole('button', { name: 'Tab one', exact: true }).click(); // one [one, two]
+  await heading('Tab one').waitFor();
+  await newTab('Tab three'); // three [one, three, two]
+  await row.getByRole('button', { name: 'Tab one', exact: true }).click(); // one [one, three, two]
+  await heading('Tab one').waitFor();
+  await row.getByRole('button', { name: 'Close tab Tab two' }).click(); // the same entry: one [one, three]
+  await eventually(async () => assert.deepEqual(await titles(), ['Tab one', 'Tab three']));
+  await page.evaluate(() => history.go(-2));
+  await eventually(async () => assert.deepEqual(await titles(), ['Tab one', 'Tab two']));
+  assert.equal(await onScreen(), 'Tab one');
+  await row.getByRole('button', { name: 'Tab two', exact: true }).click();
+  await heading('Tab two').waitFor();
+
   // Closing the tab on screen opens its neighbour (here the one before).
   await row.getByRole('button', { name: 'Close tab Tab two' }).click();
   await heading('Tab one').waitFor();
@@ -193,6 +208,15 @@ await withNextFixture(async ({ browser, base, owner }) => {
   assert.deepEqual(asked.sort(), [dune, emma].sort(), `each row asked for once: ${asked.length} requests`);
   await row.getByRole('button', { name: 'Close tab Emma' }).click();
   await eventually(async () => assert.deepEqual(await titles(), ['Tab two', 'Dune']));
+
+  // A row renamed while on screen: once left, its tab is asked for again
+  // and shows the new title (code review: the first answer was kept).
+  await row.getByRole('button', { name: 'Dune', exact: true }).click();
+  await heading('Dune').waitFor();
+  assert((await api.patch(`${base}/api/pages/${dune}`, { data: { title: 'Dune Messiah' } })).ok());
+  await row.getByRole('button', { name: 'Tab two', exact: true }).click();
+  await heading('Tab two').waitFor();
+  await eventually(async () => assert.deepEqual(await titles(), ['Tab two', 'Dune Messiah']));
 
   // The row sent to the trash: its tab goes (code review: it stayed).
   assert((await api.delete(`${base}/api/pages/${dune}`)).ok());
@@ -296,12 +320,18 @@ await withNextFixture(async ({ browser, base, owner }) => {
   await p2.reload();
   await notes.waitFor();
 
+  // New page in Notes mode: no title field turned on in the tree, which is
+  // not drawn; none comes up when Notes mode goes off (code review).
+  await nav2.getByRole('button', { name: 'New page' }).click();
+  await eventually(async () => assert.equal((await cards())[0].split('\n')[0], 'Untitled'));
+
   // Off: the column goes, the tree comes back.
   await person.click();
   await p2.getByRole('menuitemcheckbox', { name: 'Notes mode' }).click();
   await eventually(async () => assert.equal(await notes.count(), 0));
   await nav2.getByRole('tree', { name: 'Documents' }).waitFor();
   assert.equal(await p2.evaluate(() => localStorage.getItem('nigari-notes-mode')), '0');
+  assert.equal(await nav2.getByRole('textbox').count(), 0, 'no title field left on from New page');
 
   // Set as web/ sets it: on here too.
   await p2.evaluate(() => localStorage.setItem('nigari-notes-mode', '1'));

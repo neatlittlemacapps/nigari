@@ -33,14 +33,15 @@ export function notesOf<P extends Note>(pages: P[], workspace: string, tag: stri
     .sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : a.updatedAt > b.updatedAt ? -1 : 0));
 }
 
-/** A workspace's tags with how many of its pages carry each, most used
- *  first: one entry for "Work" and "work", spelled as first seen. Every page
- *  outside the trash counts, as in web/'s sidebar. */
+/** A workspace's tags with how many of its notes carry each, most used
+ *  first: one entry for "Work" and "work", spelled as first seen. Counted
+ *  over the notes, not every page as web/'s sidebar does: the Tags here
+ *  filter the notes, and a count the list then does not show read as notes
+ *  missing (code review). */
 export function tagsOf(pages: Note[], workspace: string): { tag: string; count: number }[] {
   const count = new Map<string, number>();
   const spelled = new Map<string, string>();
-  for (const p of pages) {
-    if (p.trashed || p.workspaceId !== workspace) continue;
+  for (const p of notesOf(pages, workspace, null)) {
     for (const t of new Set((p.tags ?? []).map((x) => x.toLowerCase()))) count.set(t, (count.get(t) ?? 0) + 1);
     for (const t of p.tags ?? []) if (!spelled.has(t.toLowerCase())) spelled.set(t.toLowerCase(), t);
   }

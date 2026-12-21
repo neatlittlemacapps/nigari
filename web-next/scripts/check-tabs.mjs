@@ -46,6 +46,7 @@ try {
   check('→ from the last goes round', cycled(['a', 'b', 'c'], 'c', 1), 'a');
   check('← from the first goes round', cycled(['a', 'b', 'c'], 'a', -1), 'c');
   check('from home, → is the first', cycled(['a', 'b'], null, 1), 'a');
+  check('from home, ← is the last', cycled(['a', 'b', 'c'], null, -1), 'c');
   check('one tab: the keys are not taken', cycled(['a'], 'a', 1), null);
 
   check('a history entry web/ wrote', readTabState({ tabs: ['a', 'b'], active: 'b' }), { tabs: ['a', 'b'], active: 'b' });
