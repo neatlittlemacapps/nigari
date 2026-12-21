@@ -20,9 +20,14 @@ export type Me = {
  *  (region, time zone, clock, …) are kept as the server gave them. */
 export type Prefs = { language?: string } & Record<string, unknown>;
 
-/** A refused request: the reader's sentence and the server's code. */
+/** A refused request: the reader's sentence, the server's code and the
+ *  HTTP status (a gone page is told from an unreachable server by it). */
 export class ApiError extends Error {
-  constructor(message: string, readonly code: string) {
+  constructor(
+    message: string,
+    readonly code: string,
+    readonly status = 0,
+  ) {
     super(message);
   }
 }
@@ -126,7 +131,7 @@ export async function send<T>(method: string, url: string, body?: unknown, keepa
     } catch {
       // Not JSON: a proxy's page. The generic sentence follows.
     }
-    throw new ApiError(serverMessage(code, res.status, msg, data), code);
+    throw new ApiError(serverMessage(code, res.status, msg, data), code, res.status);
   }
   return (await res.json()) as T;
 }

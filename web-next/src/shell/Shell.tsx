@@ -14,6 +14,7 @@ import { Sidebar } from './Sidebar';
 import { useShelf } from './useShelf';
 import { usePageCommands } from './usePageCommands';
 import { useTabs } from './useTabs';
+import { useTabPages } from './useTabPages';
 import { pageGlyph } from './pageGlyph';
 import { NotesList } from './NotesList';
 import { ExpandIcon, MenuIcon } from './icons';
@@ -137,15 +138,21 @@ export function Shell({
   const meta = currentId ? byId.get(currentId) : undefined;
   // The document tabs (US8). Kept on any screen, drawn only beside a
   // sidebar: a phone shows one page at a time.
-  // A tab goes when its page went: to the trash, or out of the list once it
-  // has loaded (deleted for good, a workspace left; code review). Not the
-  // page on screen, which may be one just made, or a row, which the list
-  // does not hold: the page screen says if it is gone.
-  const tabs = useTabs(currentId, (id) => {
-    if (!pages) return false;
+  // A tab goes when its page went: to the trash, or, for one the list does
+  // not hold, when the server says it is not there (useTabPages: deleted for
+  // good, a workspace left; a database's row, which the list leaves out, is
+  // found and stays). The tabs come first and the pages they need after, so
+  // the check reads them through a ref.
+  const tabs = useTabs(currentId);
+  const tabPages = useTabPages(tabs.tabs, (id) => byId.has(id), pages !== null);
+  const gone = tabs.tabs.filter((id) => {
     const p = byId.get(id);
-    return p ? p.trashed : id !== currentId;
+    return p ? p.trashed : tabPages.get(id) === 'gone';
   });
+  useEffect(() => {
+    if (gone.length) tabs.drop(gone);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [gone.join()]);
 
   /** The page last opened in a workspace. */
   const lastOpened = (id: string | undefined) =>
@@ -469,7 +476,8 @@ export function Shell({
           <DocTabs
             label={t('Open pages')}
             tabs={tabs.tabs.map((id) => {
-              const p = byId.get(id);
+              const found = tabPages.get(id);
+              const p = byId.get(id) ?? (found && found !== 'gone' ? found : undefined);
               return { id, title: p?.title || t('Untitled'), icon: p && pageGlyph(p) };
             })}
             current={currentId}

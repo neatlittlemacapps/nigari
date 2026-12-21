@@ -24,10 +24,12 @@ export type Tabs = {
   close: (id: string) => void;
   /** Ctrl+Alt+→ / ←: false when there is nowhere to go. */
   cycle: (step: 1 | -1) => boolean;
+  /** The tabs of pages that went (the shell knows which), taken out
+   *  without a step in the history. */
+  drop: (ids: string[]) => void;
 };
 
-/** `went`: whether a tab's page is gone (the shell knows the pages). */
-export function useTabs(current: string | undefined, went: (id: string) => boolean): Tabs {
+export function useTabs(current: string | undefined): Tabs {
   const active = current ?? null;
   const [tabs, setTabs] = useState<string[]>(() => {
     const kept = readTabState(history.state);
@@ -50,18 +52,6 @@ export function useTabs(current: string | undefined, went: (id: string) => boole
 
   useEffect(() => settings.setTabs(tabs), [tabs]);
 
-  // A page that went (to the trash here, by an agent, in another window;
-  // deleted for good) loses its tab, as web/'s does when found gone.
-  const gone = tabs.filter(went);
-  useEffect(() => {
-    if (!gone.length) return;
-    const next = tabsNow.current.filter((t) => !gone.includes(t));
-    tabsNow.current = next;
-    setTabs(next);
-    history.replaceState({ tabs: next, active }, '', location.href);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [gone.join()]);
-
   const show = (next: string[], id: string | null, replace: boolean) => {
     tabsNow.current = next;
     setTabs(next);
@@ -77,6 +67,13 @@ export function useTabs(current: string | undefined, went: (id: string) => boole
     close: (id) => {
       const after = closed(tabsNow.current, active, id);
       show(after.tabs, after.active, true);
+    },
+    drop: (ids) => {
+      const next = tabsNow.current.filter((t) => !ids.includes(t));
+      if (next.length === tabsNow.current.length) return;
+      tabsNow.current = next;
+      setTabs(next);
+      history.replaceState({ tabs: next, active }, '', location.href);
     },
     cycle: (step) => {
       const id = cycled(tabsNow.current, active, step);

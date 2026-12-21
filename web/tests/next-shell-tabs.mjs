@@ -150,6 +150,21 @@ await withNextFixture(async ({ browser, base, owner }) => {
   await eventually(async () => assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('nigari-tabs'))), [two]));
   assert.equal(await row.count(), 0);
 
+  // A database's row, which the page list leaves out: its tab stays, with
+  // its title, once another page is on screen (code review: dropped as gone).
+  const books = (await (await api.post(`${base}/api/pages`, { data: { workspaceId: ws.id, title: 'Books', type: 'collection' } })).json()).id;
+  const dune = (await (await api.post(`${base}/api/pages`, { data: { workspaceId: ws.id, title: 'Dune', parentId: books } })).json()).id;
+  assert(!(await (await api.get(`${base}/api/pages`)).json()).some((p) => p.id === dune), 'the list leaves the row out');
+  await page.goto(`${base}/p/${dune}`);
+  await heading('Dune').waitFor();
+  await newTab('Tab two'); // open already: its tab is picked
+  await eventually(async () => assert.deepEqual(await titles(), ['Tab two', 'Dune']));
+  await page.reload();
+  await heading('Tab two').waitFor();
+  await eventually(async () => assert.deepEqual(await titles(), ['Tab two', 'Dune']));
+  await row.getByRole('button', { name: 'Close tab Dune' }).click();
+  await eventually(async () => assert.equal(await row.count(), 0));
+
   // A window too narrow for the row (the drawer's form): Open in new tab
   // is the browser's again, and Ctrl+Alt+→ moves nowhere unseen.
   const five = await make('Tab five');
