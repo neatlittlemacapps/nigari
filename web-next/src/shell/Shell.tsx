@@ -474,7 +474,10 @@ export function Shell({
           tokens.css, which every wiki screenshot of web/ is hashed against,
           for a width web/ never draws. */}
       {notesColumn && (
+        // Named: beside the sidebar's, two unnamed asides read alike
+        // (ux-ui-audit, axe landmark-unique).
         <aside
+          aria-label={t('Notes')}
           data-sidebar={!collapsed || undefined}
           className="fixed inset-y-0 left-0 z-(--layer-sticky) w-popover-width overflow-y-auto border-r-(length:--border-width-hairline) border-border-default bg-surface-default p-150 data-sidebar:left-popover-width"
         >
@@ -484,7 +487,10 @@ export function Shell({
       <div data-sidebar={!collapsed || undefined} className="data-sidebar:pl-popover-width">
         <div data-notes={notesColumn || undefined} className="data-notes:pl-popover-width">
         {/* Not for a single page, as in web/: one tab is no choice. */}
+        {/* A landmark of its own, as the sidebar's nav is: outside one, a
+            screen reader's list of regions misses it (axe region). */}
         {tabs.tabs.length > 1 && (
+          <nav aria-label={t('Open pages')}>
           <DocTabs
             label={t('Open pages')}
             tabs={tabs.tabs.map((id) => {
@@ -497,6 +503,7 @@ export function Shell({
             onClose={tabs.close}
             closeLabel={(title) => t('Close tab {title}', { title })}
           />
+          </nav>
         )}
         {alert}
         {screen}
