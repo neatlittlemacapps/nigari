@@ -108,6 +108,7 @@ export function Shell({
   const collapseButton = useRef<HTMLButtonElement>(null);
   const expandButton = useRef<HTMLButtonElement>(null);
   const openButton = useRef<HTMLButtonElement>(null);
+  const [focusPending, setFocusPending] = useState(!!focusAccount);
   // Set when the person folds or unfolds the sidebar: focus then goes to the
   // button that undoes it, as the one pressed has left the page (code review).
   const toggled = useRef(false);
@@ -288,16 +289,18 @@ export function Shell({
         onSignOut();
       }}
       onLoadFailed={loadFailed}
-      focusPerson={!!focusAccount && !drawerForm && !collapsed}
+      focusPerson={focusPending && !drawerForm && !collapsed}
       touch={touch}
     />
   );
-  // After a language change: the person's row where the sidebar shows, else
-  // the button that brings it (☰ or »).
+  // After a language change: the person's row where the sidebar shows (its
+  // own effect, which runs first), else the button that brings it (☰ or »).
+  // Once: a sidebar mounted again later (a window widened) takes no focus.
   useEffect(() => {
-    if (!focusAccount) return;
+    if (!focusPending) return;
     if (drawerForm) openButton.current?.focus();
     else if (collapsed) expandButton.current?.focus();
+    setFocusPending(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   // The button at the start of every top bar: ☰ where the sidebar is a

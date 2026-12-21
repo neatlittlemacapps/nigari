@@ -26,6 +26,11 @@ export function App({ initial }: { initial: Me }) {
   const [refocus, setRefocus] = useState(false);
   const queue = useRef(Promise.resolve());
   const latest = useRef(0);
+  // A language saved but not yet drawn: an overtaken change leaves it to the
+  // newest, which draws it even if its own save fails (code review).
+  const unshown = useRef<string | null>(null);
+  // Bumped on sign-out: a queued change belongs to the session it was made in.
+  const session = useRef(0);
 
   // Who is signed in, read again after signing in or out. A failure is shown,
   // not swallowed: the screen would otherwise keep saying the old state.
@@ -53,6 +58,10 @@ export function App({ initial }: { initial: Me }) {
   if (!me.authenticated || !me.user) return <SignIn onDone={refresh} />;
 
   const signOut = async () => {
+    // A language change still queued stops: it was the last account's.
+    session.current++;
+    unshown.current = null;
+    setRefocus(false);
     try {
       await api.logout();
     } catch (err) {
@@ -75,27 +84,40 @@ export function App({ initial }: { initial: Me }) {
   // last choice; a change overtaken by a newer one only saves (code review).
   const changeLanguage = (language: string) => {
     const mine = ++latest.current;
+    const made = session.current;
+    // Gone once the person signed out; else the newest choice.
+    const ended = () => made !== session.current;
+    const current = () => !ended() && mine === latest.current;
     queue.current = queue.current.then(async () => {
-      let prefs: Me['prefs'];
+      // An overtaken choice still saves, so the newest lands last.
+      if (ended()) return;
       try {
         const fresh = await api.me();
-        prefs = await api.putPrefs({ ...fresh.prefs, language });
+        if (ended() || !fresh.authenticated) return;
+        const prefs = await api.putPrefs({ ...fresh.prefs, language });
+        if (ended()) return;
         // Ticked in the menu as saved, whatever follows.
         setMe({ ...fresh, prefs });
         setError('');
+        unshown.current = prefs.language ?? '';
       } catch (err) {
+        if (ended()) return;
         setError(err instanceof Error ? err.message : t('Something went wrong. Try again.'));
-        return;
+        // The newest failed: an earlier one it overtook may still be saved
+        // and not drawn; it is drawn below.
+        if (!current() || unshown.current === null) return;
       }
-      if (mine !== latest.current) return;
+      if (!current()) return;
+      const lang = unshown.current ?? '';
+      unshown.current = null;
       try {
-        await loadLanguage(pickLanguage(prefs.language));
+        await loadLanguage(pickLanguage(lang));
       } catch {
         // Its catalogue did not arrive (offline, or a release since).
         setError(t('The language is saved. Reload the page to see it.'));
         return;
       }
-      if (mine !== latest.current) return;
+      if (!current()) return;
       setRefocus(true);
       setShown(document.documentElement.lang);
     });
