@@ -154,5 +154,96 @@ await withNextFixture(async ({ browser, base, owner }) => {
   assert.equal(await mobile.getByRole('list', { name: 'Open pages' }).count(), 0, 'no tab row on a phone');
   assert.deepEqual(await mobile.evaluate(() => JSON.parse(localStorage.getItem('nigari-tabs'))), [one, two], 'the tabs kept on a phone');
   await small.close();
+
+  // --- Notes mode (US9, T042) ---
+  const para = (text) => ({ format: 'plate', blocks: [{ type: 'p', id: 'b1', children: [{ text }] }] });
+  const wide = await browser.newContext(desktop);
+  const p2 = await signIn(wide, base, owner);
+  const note = async (title, tags, text) => {
+    const id = (await (await wide.request.post(`${base}/api/pages`, { data: { workspaceId: ws.id, title } })).json()).id;
+    const r = await wide.request.patch(`${base}/api/pages/${id}`, { data: { tags, content: para(text) } });
+    assert(r.ok(), `note ${title}: HTTP ${r.status()}`);
+    return id;
+  };
+  await note('Garden plan', ['home'], 'Tomatoes by the fence this year.');
+  await note('Pay rent', ['home', 'Money'], 'Before the first of the month.');
+  await note('Book list', ['reading'], 'Three to start with.');
+  await p2.reload();
+  const errs = [];
+  p2.on('pageerror', (e) => errs.push(e.message));
+  const nav2 = p2.getByRole('navigation', { name: 'Sidebar' });
+  const notes = p2.getByRole('list', { name: 'Notes' });
+  const person = nav2.getByRole('button', { name: owner.name, exact: true });
+  await nav2.waitFor();
+  assert.equal(await notes.count(), 0, 'off by default');
+  assert.equal(await nav2.getByRole('heading', { name: /^Tags/ }).count(), 0, 'no Tags while off');
+
+  // On from the person's menu: a checkbox item, unticked before.
+  await person.click();
+  const item = p2.getByRole('menuitemcheckbox', { name: 'Notes mode' });
+  assert.equal(await item.getAttribute('aria-checked'), 'false');
+  await item.click();
+  await notes.waitFor();
+  assert.equal(await p2.evaluate(() => localStorage.getItem('nigari-notes-mode')), '1', "kept in web/'s key");
+  // Newest first: the last written leads.
+  const cards = () => notes.getByRole('link').allInnerTexts();
+  assert.match((await cards())[0], /^Book list\nThree to start with\./, 'newest first, with its first line');
+  // Between the sidebar and the page: its left edge is the sidebar's right.
+  const [side, column] = await Promise.all([nav2.locator('xpath=ancestor::aside').boundingBox(), notes.locator('xpath=ancestor::aside').boundingBox()]);
+  assert.equal(Math.round(column.x), Math.round(side.x + side.width), 'the column starts where the sidebar ends');
+  assert.equal(Math.round(column.width), 300, 'the column is 300 px');
+  // The Documents tree goes: the list is the documents.
+  assert.equal(await nav2.getByRole('tree', { name: 'Documents' }).count(), 0, 'no Documents tree beside the notes');
+
+  // A tag picked in Tags filters the list; case aside, Money is one tag.
+  const homeTag = nav2.getByRole('button', { name: /^#home/ });
+  await homeTag.click();
+  assert.equal(await homeTag.getAttribute('aria-pressed'), 'true');
+  await eventually(async () => assert.deepEqual((await cards()).map((c) => c.split('\n')[0]), ['Pay rent', 'Garden plan']));
+  // Open a note from it: its page, marked in the list.
+  await notes.getByRole('link', { name: /^Garden plan/ }).click();
+  await p2.getByRole('heading', { name: 'Garden plan', level: 1 }).waitFor();
+  assert.equal(await notes.getByRole('link', { name: /^Garden plan/ }).getAttribute('aria-current'), 'page');
+  // Clear filter: all of them again.
+  await p2.getByRole('button', { name: 'Clear filter' }).click();
+  assert.equal(await homeTag.getAttribute('aria-pressed'), 'false');
+  await eventually(async () => assert((await cards()).length >= 3));
+
+  // A reload: still on.
+  await p2.reload();
+  await notes.waitFor();
+
+  // Off: the column goes, the tree comes back.
+  await person.click();
+  await p2.getByRole('menuitemcheckbox', { name: 'Notes mode' }).click();
+  await eventually(async () => assert.equal(await notes.count(), 0));
+  await nav2.getByRole('tree', { name: 'Documents' }).waitFor();
+  assert.equal(await p2.evaluate(() => localStorage.getItem('nigari-notes-mode')), '0');
+
+  // Set as web/ sets it: on here too.
+  await p2.evaluate(() => localStorage.setItem('nigari-notes-mode', '1'));
+  await p2.reload();
+  await notes.waitFor();
+  assert.deepEqual(errs, [], 'no page errors');
+  await wide.close();
+
+  // A phone: the list in the drawer, where the tree was (it goes in Notes
+  // mode, as on a desktop), above the Trash; a note opens and the drawer
+  // closes.
+  const small2 = await browser.newContext(phone);
+  const m2 = await signIn(small2, base, owner);
+  await m2.evaluate(() => localStorage.setItem('nigari-notes-mode', '1'));
+  await m2.reload();
+  await m2.getByRole('button', { name: 'Open sidebar' }).click();
+  const drawer = m2.getByRole('dialog', { name: 'Sidebar' });
+  const inDrawer = drawer.getByRole('list', { name: 'Notes' });
+  await inDrawer.waitFor();
+  const [listBox, trashBox] = await Promise.all([inDrawer.boundingBox(), drawer.getByRole('button', { name: 'Trash' }).boundingBox()]);
+  assert(listBox.y < trashBox.y, 'the notes above the Trash');
+  assert.equal(await drawer.getByRole('tree', { name: 'Documents' }).count(), 0, 'no Documents tree');
+  await inDrawer.getByRole('link', { name: /^Pay rent/ }).click();
+  await m2.getByRole('heading', { name: 'Pay rent', level: 1 }).waitFor();
+  await eventually(async () => assert.equal(await drawer.count(), 0));
+  await small2.close();
   console.log('next-shell-tabs: ok');
 });

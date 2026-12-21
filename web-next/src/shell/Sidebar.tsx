@@ -10,7 +10,9 @@ import { OnDemand } from '../ui/OnDemand';
 import { Avatar, toneFor } from '../ui/Avatar';
 import { ancestors, pageTree, type TreePage } from './pageTree';
 import { WorkspaceSwitcher } from './WorkspaceSwitcher';
-import { CollapseIcon, NewPageIcon, SearchIcon, TrashIcon } from './icons';
+import { CollapseIcon, NewPageIcon, SearchIcon, TagIcon, TrashIcon } from './icons';
+import { tagsOf } from './notes';
+import { formatNumber } from '../format';
 import { pageGlyph } from './pageGlyph';
 import { pageMenuSections } from '../actions/page';
 import type { PageCommands } from './usePageCommands';
@@ -73,6 +75,14 @@ export type SidebarProps = {
   onLoadFailed: (message: string) => void;
   /** Focus on the person's row once drawn (after a language change). */
   focusPerson?: boolean;
+  /** Notes mode (US9): on or off, and its switch in the person's menu. */
+  notesMode: boolean;
+  onNotesMode: () => void;
+  /** The tag the notes are filtered by, and its choice in Tags. */
+  tag: string | null;
+  onTag: (tag: string | null) => void;
+  /** The notes list, where the sidebar is a drawer: above the tree. */
+  notes?: ReactNode;
   touch: boolean;
 };
 
@@ -128,6 +138,8 @@ export function Sidebar(props: SidebarProps) {
       return next;
     });
   }, [current, tree, wsId]);
+
+  const tags = useMemo(() => (props.notesMode ? tagsOf(pages ?? [], wsId) : []), [props.notesMode, pages, wsId]);
 
   const canWrite = !!workspace && workspace.role !== 'viewer';
   const byId = useMemo(() => new Map((pages ?? []).map((p) => [p.id, p])), [pages]);
@@ -223,7 +235,29 @@ export function Sidebar(props: SidebarProps) {
           />
         </Section>
       )}
-      {pages && (
+      {props.notesMode && tags.length > 0 && (
+        <Section title={t('Tags')} count={tags.length}>
+          <div className="flex flex-col gap-50">
+            {tags.map(({ tag, count }) => (
+              <NavRow
+                key={tag}
+                inTree
+                icon={<TagIcon />}
+                label={`#${tag}`}
+                hint={formatNumber(count)}
+                pressed={props.tag === tag}
+                touch={touch}
+                onClick={() => props.onTag(props.tag === tag ? null : tag)}
+              />
+            ))}
+          </div>
+        </Section>
+      )}
+      {props.notes}
+      {/* In Notes mode the notes list is the documents (web/, W58: the tree
+          beside it repeated it). Not in one tree, which holds the
+          databases too. */}
+      {pages && !(props.notesMode && !mixed) && (
         <Section title={mixed ? t('Pages') : t('Documents')} count={tree.docCount}>
           {docs.length ? (
             <Tree label={mixed ? t('Pages') : t('Documents')} nodes={docs} {...rowTools} indentUpTo={touch ? 3 : undefined} />
@@ -250,7 +284,18 @@ export function Sidebar(props: SidebarProps) {
             setTrash(true);
           }}
         />
-        <Person me={props.me} version={props.version} language={props.language} onLanguage={props.onLanguage} onSignOut={props.onSignOut} focus={props.focusPerson} onLoadFailed={() => props.onLoadFailed(menuFailed())} touch={touch} />
+        <Person
+          me={props.me}
+          version={props.version}
+          language={props.language}
+          onLanguage={props.onLanguage}
+          notesMode={props.notesMode}
+          onNotesMode={props.onNotesMode}
+          onSignOut={props.onSignOut}
+          focus={props.focusPerson}
+          onLoadFailed={() => props.onLoadFailed(menuFailed())}
+          touch={touch}
+        />
       </div>
 
       {menu && menuPage && (
@@ -313,6 +358,8 @@ function Person({
   version,
   language,
   onLanguage,
+  notesMode,
+  onNotesMode,
   onSignOut,
   focus,
   onLoadFailed,
@@ -322,6 +369,8 @@ function Person({
   version: string;
   language: string;
   onLanguage: (language: string) => void;
+  notesMode: boolean;
+  onNotesMode: () => void;
   onSignOut: () => void;
   focus?: boolean;
   onLoadFailed: () => void;
@@ -364,6 +413,8 @@ function Person({
             version={version}
             language={language}
             onLanguage={onLanguage}
+            notesMode={notesMode}
+            onNotesMode={onNotesMode}
             onSignOut={onSignOut}
             anchor={() => button.current?.getBoundingClientRect() ?? null}
             onClose={() => setOpen(false)}

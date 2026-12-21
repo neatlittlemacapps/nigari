@@ -33,6 +33,7 @@ import { NavRow } from '../src/ui/NavRow';
 import { SearchBox, type SearchRow } from '../src/ui/SearchBox';
 import { ConfirmDialog } from '../src/ui/ConfirmDialog';
 import { DocTabs } from '../src/ui/DocTabs';
+import { NoteList } from '../src/ui/NoteList';
 import { OnDemand } from '../src/ui/OnDemand';
 import { Plate, usePlateEditor } from 'platejs/react';
 
@@ -389,7 +390,7 @@ function Catalog() {
       </Section>
 
       <Section id="nav-row" title="NavRow">
-        <Row label="a sidebar's commands: plain, with a hint, current, opening a menu, on a phone, and in a tree's columns">
+        <Row label="a sidebar's commands: plain, with a hint, current, opening a menu, on a phone, in a tree's columns, and a switch on and off">
           <div className="flex w-popover-width flex-col gap-50 bg-surface-sidebar p-150">
             <NavRow label="nigari" strong menu expanded={false} icon={<Avatar name="nigari" tone="blue" />} onClick={() => {}} />
             <NavRow label="New page" icon={<span>＋</span>} onClick={() => {}} />
@@ -398,6 +399,8 @@ function Catalog() {
             <NavRow label="A name long enough to be cut off at the sidebar's edge" icon={<span>＋</span>} onClick={() => {}} />
             <NavRow label="New page" icon={<span>＋</span>} touch onClick={() => {}} />
             <NavRow label="New page, in a tree's columns" icon={<span>＋</span>} inTree onClick={() => {}} />
+            <NavRow label="#ideas" hint="3" pressed onClick={() => {}} />
+            <NavRow label="#later" hint="1" pressed={false} onClick={() => {}} />
           </div>
         </Row>
       </Section>
@@ -520,6 +523,26 @@ function Catalog() {
               }}
               closeLabel={(title) => `Close tab ${title}`}
             />
+          </div>
+        </Row>
+      </Section>
+
+      <Section id="note-list" title="NoteList">
+        <Row label="notes, newest first, the one on screen marked; a long title cut, a note with no text; none">
+          <div className="flex w-notes-list-width flex-col gap-200 bg-surface-default p-150">
+            <NoteList
+              label="Notes"
+              notes={[
+                { id: 'q4', title: 'Q4 launch', line: 'The plan for the launch week: who does what, and the dates we agreed on Monday.', when: '5 minutes ago' },
+                { id: 'long', title: 'A title long enough to be cut off at the column’s edge, as titles are', line: 'One line.', when: 'yesterday' },
+                { id: 'empty', title: 'Untitled', when: '3 Dec' },
+              ]}
+              current="q4"
+              href={(id) => `#${id}`}
+              onOpen={(id) => setLast(`note ${id}`)}
+              empty="No notes yet."
+            />
+            <NoteList label="Notes" notes={[]} href={(id) => `#${id}`} onOpen={() => {}} empty="No notes tagged #later." />
           </div>
         </Row>
       </Section>

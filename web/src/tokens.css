@@ -580,6 +580,7 @@
   --dialog-layer: 100;
   --dialog-title-size: 24px;
   --dialog-backdrop: rgba(0, 0, 0, 0.35);
+  --notes-list-width: 300px;
   --side-panel-width: 720px;
   --side-panel-layer: 90;
   --comments-panel-width: 360px;

@@ -115,9 +115,9 @@ the gate, `/code-review`, CodeGraph `sync` and `callers` on what it added, and
 
 ## Phase 11: User Story 9 - Notes mode (P3)
 
-- [ ] T040 [US9] [ui] `web-next/src/shell/NotesList.tsx`: with Notes mode on (`nigari-notes-mode`), a 300 px column between sidebar and page on a wide screen, in the drawer above the tree on a phone (C3): the workspace's documents newest first with title, first line and when; a Tags section in the sidebar filters it, Clear filter clears.
-- [ ] T041 [P] [US9] [i18n] `web-next/src/locales/{de,es,nl}.json`: US9's strings.
-- [ ] T042 [US9] [test] `web/tests/next-shell-tabs.mjs`: Notes mode on, pick a tag, open a note, reload still on; set in `web/`'s key, on in the new frontend; off removes the column.
+- [x] T040 [US9] [ui] `web-next/src/shell/NotesList.tsx`: with Notes mode on (`nigari-notes-mode`), a 300 px column between sidebar and page on a wide screen, in the drawer above the tree on a phone (C3): the workspace's documents newest first with title, first line and when; a Tags section in the sidebar filters it, Clear filter clears. (Which pages are notes in `shell/notes.ts`, checked by `scripts/check-notes.mjs`; the cards are `ui/NoteList`; the Documents tree steps aside while it is on, as in `web/`.)
+- [x] T041 [P] [US9] [i18n] `web-next/src/locales/{de,es,nl}.json`: US9's strings.
+- [x] T042 [US9] [test] `web/tests/next-shell-tabs.mjs`: Notes mode on, pick a tag, open a note, reload still on; set in `web/`'s key, on in the new frontend; off removes the column.
 
 ## Phase 12: Polish
 

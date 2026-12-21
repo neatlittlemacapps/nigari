@@ -48,6 +48,10 @@ export type PageMeta = {
   trashedAt?: string;
   trashedBy?: string;
   trashedByAgent?: boolean;
+  /** Its tags, as written (Notes mode filters by them, case aside). */
+  tags?: string[];
+  /** Its text's start, plain (the server's, for the notes list). */
+  snippet?: string;
 };
 
 /** A page with its body. On a converted instance the body is the new

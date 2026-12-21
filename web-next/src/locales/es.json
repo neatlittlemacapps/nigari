@@ -257,5 +257,11 @@
   "Automatic ({value})": "Automático ({value})",
   "The language is saved. Reload the page to see it.": "El idioma está guardado. Vuelve a cargar la página para verlo.",
   "Open pages": "Páginas abiertas",
-  "Close tab {title}": "Cerrar pestaña {title}"
+  "Close tab {title}": "Cerrar pestaña {title}",
+  "Notes": "Notas",
+  "Notes mode": "Modo de notas",
+  "No notes tagged #{tag}.": "No hay notas etiquetadas con #{tag}.",
+  "No notes yet. Write the first one.": "Aún no hay notas. Escribe la primera.",
+  "Tags": "Etiquetas",
+  "Clear filter": "Quitar filtro"
 }
