@@ -529,7 +529,7 @@ function Catalog() {
 
       <Section id="note-list" title="NoteList">
         <Row label="notes, newest first, the one on screen marked; a long title cut, a note with no text; none">
-          <div className="flex w-notes-list-width flex-col gap-200 bg-surface-default p-150">
+          <div className="flex w-popover-width flex-col gap-200 bg-surface-default p-150">
             <NoteList
               label="Notes"
               notes={[

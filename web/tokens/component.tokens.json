@@ -68,16 +68,6 @@
       }
     }
   },
-  "notes-list": {
-    "width": {
-      "$type": "dimension",
-      "$value": {
-        "value": 300,
-        "unit": "px"
-      },
-      "$description": "The Notes column between the sidebar and the page in Notes mode (spec 034, mockup C3): room for a title, its first line and a thumbnail; web/'s notes list is this wide."
-    }
-  },
   "side-panel": {
     "width": {
       "$type": "dimension",

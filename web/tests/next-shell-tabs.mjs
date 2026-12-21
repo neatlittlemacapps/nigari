@@ -191,7 +191,7 @@ await withNextFixture(async ({ browser, base, owner }) => {
   // Between the sidebar and the page: its left edge is the sidebar's right.
   const [side, column] = await Promise.all([nav2.locator('xpath=ancestor::aside').boundingBox(), notes.locator('xpath=ancestor::aside').boundingBox()]);
   assert.equal(Math.round(column.x), Math.round(side.x + side.width), 'the column starts where the sidebar ends');
-  assert.equal(Math.round(column.width), 300, 'the column is 300 px');
+  assert.equal(Math.round(column.width), Math.round(side.width), 'the column is as wide as the sidebar');
   // The Documents tree goes: the list is the documents.
   assert.equal(await nav2.getByRole('tree', { name: 'Documents' }).count(), 0, 'no Documents tree beside the notes');
 

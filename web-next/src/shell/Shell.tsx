@@ -431,17 +431,20 @@ export function Shell({
       )}
       {searchBox}
       {/* Between sidebar and page, fixed as the sidebar is: it scrolls on
-          its own while the page keeps the window's scroll. */}
+          its own while the page keeps the window's scroll. As wide as the
+          sidebar (mockup C3 drew 300 px): a token of its own changed
+          tokens.css, which every wiki screenshot of web/ is hashed against,
+          for a width web/ never draws. */}
       {notesMode && (
         <aside
           data-sidebar={!collapsed || undefined}
-          className="fixed inset-y-0 left-0 z-(--layer-sticky) w-notes-list-width overflow-y-auto border-r-(length:--border-width-hairline) border-border-default bg-surface-default p-150 data-sidebar:left-popover-width"
+          className="fixed inset-y-0 left-0 z-(--layer-sticky) w-popover-width overflow-y-auto border-r-(length:--border-width-hairline) border-border-default bg-surface-default p-150 data-sidebar:left-popover-width"
         >
           {notesList}
         </aside>
       )}
       <div data-sidebar={!collapsed || undefined} className="data-sidebar:pl-popover-width">
-        <div data-notes={notesMode || undefined} className="data-notes:pl-notes-list-width">
+        <div data-notes={notesMode || undefined} className="data-notes:pl-popover-width">
         {/* Not for a single page, as in web/: one tab is no choice. */}
         {tabs.tabs.length > 1 && (
           <DocTabs
