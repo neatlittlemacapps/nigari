@@ -20,16 +20,12 @@ declare const __NIGARI_VERSION__: string;
 export function App({ initial }: { initial: Me }) {
   const [me, setMe] = useState(initial);
   const [error, setError] = useState('');
-  // The language the shell is drawn in, and the language change's order
+  // The language the shell is drawn in, and the language change in flight
   // (changeLanguage, below).
   const [shown, setShown] = useState(() => document.documentElement.lang);
   const [refocus, setRefocus] = useState(false);
-  const queue = useRef(Promise.resolve());
-  const latest = useRef(0);
-  // A language saved but not yet drawn: an overtaken change leaves it to the
-  // newest, which draws it even if its own save fails (code review).
-  const unshown = useRef<string | null>(null);
-  // Bumped on sign-out: a queued change belongs to the session it was made in.
+  const changing = useRef(false);
+  // Bumped on sign-out: a change belongs to the session it was made in.
   const session = useRef(0);
 
   // Who is signed in, read again after signing in or out. A failure is shown,
@@ -58,16 +54,15 @@ export function App({ initial }: { initial: Me }) {
   if (!me.authenticated || !me.user) return <SignIn onDone={refresh} />;
 
   const signOut = async () => {
-    // A language change still queued stops: it was the last account's.
-    session.current++;
-    unshown.current = null;
-    setRefocus(false);
     try {
       await api.logout();
     } catch (err) {
       setError(err instanceof Error ? err.message : t('Something went wrong. Try again.'));
       return;
     }
+    // A language change in flight stops: it was the last account's.
+    session.current++;
+    setRefocus(false);
     await refresh();
   };
   // The language chosen in the user menu (US6): the account's preference,
@@ -80,47 +75,40 @@ export function App({ initial }: { initial: Me }) {
   // so nothing is lost but what the screen held (an open panel, a draft
   // comment); the menu is where the person is when they choose.
   //
-  // One change at a time, in the order chosen, so the account ends on the
-  // last choice; a change overtaken by a newer one only saves (code review).
-  const changeLanguage = (language: string) => {
-    const mine = ++latest.current;
+  // One change at a time: a choice made while one is still on its way is
+  // not taken (the menu ticks what is saved, so it shows which won). Two in
+  // flight raced to the server and to the catalogue, and left the account
+  // and the screen in different languages (code review, three rounds).
+  const changeLanguage = async (language: string) => {
+    if (changing.current) return;
+    changing.current = true;
     const made = session.current;
-    // Gone once the person signed out; else the newest choice.
-    const ended = () => made !== session.current;
-    const current = () => !ended() && mine === latest.current;
-    queue.current = queue.current.then(async () => {
-      // An overtaken choice still saves, so the newest lands last.
-      if (ended()) return;
+    const live = () => made === session.current;
+    try {
+      const fresh = await api.me();
+      if (!live()) return;
+      // The session ended elsewhere: the sign-in, rather than nothing.
+      if (!fresh.authenticated) return setMe(fresh);
+      const prefs = await api.putPrefs({ ...fresh.prefs, language });
+      if (!live()) return;
+      // Ticked in the menu as saved, whatever follows.
+      setMe({ ...fresh, prefs });
+      setError('');
       try {
-        const fresh = await api.me();
-        if (ended() || !fresh.authenticated) return;
-        const prefs = await api.putPrefs({ ...fresh.prefs, language });
-        if (ended()) return;
-        // Ticked in the menu as saved, whatever follows.
-        setMe({ ...fresh, prefs });
-        setError('');
-        unshown.current = prefs.language ?? '';
-      } catch (err) {
-        if (ended()) return;
-        setError(err instanceof Error ? err.message : t('Something went wrong. Try again.'));
-        // The newest failed: an earlier one it overtook may still be saved
-        // and not drawn; it is drawn below.
-        if (!current() || unshown.current === null) return;
-      }
-      if (!current()) return;
-      const lang = unshown.current ?? '';
-      unshown.current = null;
-      try {
-        await loadLanguage(pickLanguage(lang));
+        await loadLanguage(pickLanguage(prefs.language), live);
       } catch {
         // Its catalogue did not arrive (offline, or a release since).
         setError(t('The language is saved. Reload the page to see it.'));
         return;
       }
-      if (!current()) return;
+      if (!live()) return;
       setRefocus(true);
       setShown(document.documentElement.lang);
-    });
+    } catch (err) {
+      if (live()) setError(err instanceof Error ? err.message : t('Something went wrong. Try again.'));
+    } finally {
+      changing.current = false;
+    }
   };
   // A refused sign-out or language change is said over the screen, by the shell.
   return (
