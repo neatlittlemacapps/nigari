@@ -71,6 +71,7 @@ export function Shell({
   version,
   language,
   onLanguage,
+  focusAccount,
   onSignOut,
   notice,
 }: {
@@ -79,6 +80,9 @@ export function Shell({
   /** The account's chosen language; '' follows the browser. */
   language: string;
   onLanguage: (language: string) => void;
+  /** Drawn anew after a language change: focus goes back to where the
+   *  person menu was opened from, not to the page's start (code review). */
+  focusAccount?: boolean;
   onSignOut: () => void;
   notice?: string;
 }) {
@@ -103,6 +107,7 @@ export function Shell({
   useEffect(() => setError(''), [where]);
   const collapseButton = useRef<HTMLButtonElement>(null);
   const expandButton = useRef<HTMLButtonElement>(null);
+  const openButton = useRef<HTMLButtonElement>(null);
   // Set when the person folds or unfolds the sidebar: focus then goes to the
   // button that undoes it, as the one pressed has left the page (code review).
   const toggled = useRef(false);
@@ -283,15 +288,25 @@ export function Shell({
         onSignOut();
       }}
       onLoadFailed={loadFailed}
+      focusPerson={!!focusAccount && !drawerForm && !collapsed}
       touch={touch}
     />
   );
+  // After a language change: the person's row where the sidebar shows, else
+  // the button that brings it (☰ or »).
+  useEffect(() => {
+    if (!focusAccount) return;
+    if (drawerForm) openButton.current?.focus();
+    else if (collapsed) expandButton.current?.focus();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   // The button at the start of every top bar: ☰ where the sidebar is a
   // drawer, » once it is folded away on a desktop.
   // In a box that does not shrink: a long title squeezed ☰ to 20 px wide
   // (ux-ui-audit, 2.5.8).
   const leadButton = drawerForm ? (
     <Button
+      ref={openButton}
       emphasis="low"
       size={touch ? 'finger' : 'sm'}
       icon={<MenuIcon />}

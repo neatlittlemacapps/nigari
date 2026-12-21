@@ -253,6 +253,9 @@ await withNextFixture(async ({ browser, base, owner }) => {
   await page.getByRole('menuitemradio', { name: 'Deutsch' }).click();
   const navDe = page.getByRole('navigation', { name: 'Seitenleiste' });
   await navDe.waitFor();
+  // Drawn anew in German, with focus back on the row the menu came from.
+  const personDe = navDe.getByRole('button', { name: owner.name, exact: true });
+  await eventually(() => personDe.evaluate((el) => el === document.activeElement));
   assert.equal((await html()).lang, 'de');
   const kept = await prefsOf();
   assert.equal(kept.language, 'de', 'the account keeps the language');

@@ -254,5 +254,6 @@
   "Dark": "Oscuro",
   "Automatic (follows the system)": "Automático (sigue el sistema)",
   "Language": "Idioma",
-  "Automatic ({value})": "Automático ({value})"
+  "Automatic ({value})": "Automático ({value})",
+  "The language is saved. Reload the page to see it.": "El idioma está guardado. Vuelve a cargar la página para verlo."
 }

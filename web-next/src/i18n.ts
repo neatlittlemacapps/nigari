@@ -60,7 +60,13 @@ export function pickLanguage(chosen?: string): string {
 
 /** Load a language's catalogue. English has none: the source is English. */
 export async function loadLanguage(lang: string): Promise<void> {
+  // The last call wins: an earlier one whose catalogue arrives later is
+  // dropped, rather than putting its language back (code review).
+  const mine = ++loads;
   const load = files[`./locales/${lang}.json`];
-  catalog = load ? (await load()).default : {};
+  const next = load ? (await load()).default : {};
+  if (mine !== loads) return;
+  catalog = next;
   document.documentElement.lang = lang;
 }
+let loads = 0;

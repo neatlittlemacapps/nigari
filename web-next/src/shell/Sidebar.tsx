@@ -71,6 +71,8 @@ export type SidebarProps = {
   onLanguage: (language: string) => void;
   /** A menu or the trash did not load (ui/OnDemand): the shell says so. */
   onLoadFailed: (message: string) => void;
+  /** Focus on the person's row once drawn (after a language change). */
+  focusPerson?: boolean;
   touch: boolean;
 };
 
@@ -248,7 +250,7 @@ export function Sidebar(props: SidebarProps) {
             setTrash(true);
           }}
         />
-        <Person me={props.me} version={props.version} language={props.language} onLanguage={props.onLanguage} onSignOut={props.onSignOut} onLoadFailed={() => props.onLoadFailed(menuFailed())} touch={touch} />
+        <Person me={props.me} version={props.version} language={props.language} onLanguage={props.onLanguage} onSignOut={props.onSignOut} focus={props.focusPerson} onLoadFailed={() => props.onLoadFailed(menuFailed())} touch={touch} />
       </div>
 
       {menu && menuPage && (
@@ -312,6 +314,7 @@ function Person({
   language,
   onLanguage,
   onSignOut,
+  focus,
   onLoadFailed,
   touch,
 }: {
@@ -320,12 +323,17 @@ function Person({
   language: string;
   onLanguage: (language: string) => void;
   onSignOut: () => void;
+  focus?: boolean;
   onLoadFailed: () => void;
   touch: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [used, setUsed] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (focus) button.current?.focus();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const name = me.name || me.email;
   return (
     <>

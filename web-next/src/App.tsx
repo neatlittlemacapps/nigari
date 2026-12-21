@@ -20,6 +20,12 @@ declare const __NIGARI_VERSION__: string;
 export function App({ initial }: { initial: Me }) {
   const [me, setMe] = useState(initial);
   const [error, setError] = useState('');
+  // The language the shell is drawn in, and the language change's order
+  // (changeLanguage, below).
+  const [shown, setShown] = useState(() => document.documentElement.lang);
+  const [refocus, setRefocus] = useState(false);
+  const queue = useRef(Promise.resolve());
+  const latest = useRef(0);
 
   // Who is signed in, read again after signing in or out. A failure is shown,
   // not swallowed: the screen would otherwise keep saying the old state.
@@ -57,21 +63,43 @@ export function App({ initial }: { initial: Me }) {
   };
   // The language chosen in the user menu (US6): the account's preference,
   // the one web/ reads too. The whole set goes back, read fresh, as a PUT
-  // replaces it (region, time zone and clock stay as they were). The shell
-  // is then drawn anew in the new language: a string kept in a memo or a
-  // state would otherwise stay in the old one.
-  const changeLanguage = async (language: string) => {
-    try {
-      const fresh = await api.me();
-      const prefs = await api.putPrefs({ ...fresh.prefs, language });
-      await loadLanguage(pickLanguage(prefs.language));
-      setMe({ ...fresh, prefs });
-      setError('');
-    } catch (err) {
-      setError(err instanceof Error ? err.message : t('Something went wrong. Try again.'));
-    }
+  // replaces it (region, time zone and clock stay as they were).
+  //
+  // The shell is then drawn anew in the new language, as web/ remounts its
+  // whole tree on this save: a string kept in a memo or a state would
+  // otherwise stay in the old one. The page's text is saved as it is typed,
+  // so nothing is lost but what the screen held (an open panel, a draft
+  // comment); the menu is where the person is when they choose.
+  //
+  // One change at a time, in the order chosen, so the account ends on the
+  // last choice; a change overtaken by a newer one only saves (code review).
+  const changeLanguage = (language: string) => {
+    const mine = ++latest.current;
+    queue.current = queue.current.then(async () => {
+      let prefs: Me['prefs'];
+      try {
+        const fresh = await api.me();
+        prefs = await api.putPrefs({ ...fresh.prefs, language });
+        // Ticked in the menu as saved, whatever follows.
+        setMe({ ...fresh, prefs });
+        setError('');
+      } catch (err) {
+        setError(err instanceof Error ? err.message : t('Something went wrong. Try again.'));
+        return;
+      }
+      if (mine !== latest.current) return;
+      try {
+        await loadLanguage(pickLanguage(prefs.language));
+      } catch {
+        // Its catalogue did not arrive (offline, or a release since).
+        setError(t('The language is saved. Reload the page to see it.'));
+        return;
+      }
+      if (mine !== latest.current) return;
+      setRefocus(true);
+      setShown(document.documentElement.lang);
+    });
   };
-  const shown = document.documentElement.lang;
   // A refused sign-out or language change is said over the screen, by the shell.
   return (
     <Shell
@@ -80,6 +108,7 @@ export function App({ initial }: { initial: Me }) {
       version={me.version || __NIGARI_VERSION__}
       language={me.prefs?.language ?? ''}
       onLanguage={changeLanguage}
+      focusAccount={refocus}
       onSignOut={signOut}
       notice={error}
     />
