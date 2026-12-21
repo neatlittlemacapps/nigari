@@ -245,9 +245,11 @@ export function Sidebar(props: SidebarProps) {
                 icon={<TagIcon />}
                 label={`#${tag}`}
                 hint={formatNumber(count)}
-                pressed={props.tag === tag}
+                // Case aside, as the filter is: the spelling shown is the
+                // newest note's, which may not be the one picked (code review).
+                pressed={props.tag?.toLowerCase() === tag.toLowerCase()}
                 touch={touch}
-                onClick={() => props.onTag(props.tag === tag ? null : tag)}
+                onClick={() => props.onTag(props.tag?.toLowerCase() === tag.toLowerCase() ? null : tag)}
               />
             ))}
           </div>

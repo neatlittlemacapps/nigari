@@ -103,13 +103,17 @@ export function Shell({
   // people forget and then miss notes for. It goes with the mode, and with
   // the workspace, whose tags are others.
   const [notesMode, setNotesMode] = useState(settings.notesMode);
-  // With the Notes column the page needs the column's width more before
-  // the sidebar can stay beside it; below that the list goes in the drawer.
-  const drawerForm = touch || narrow || (notesMode && notesNarrow);
+  const drawerForm = touch || narrow;
   const { pages, favorites, workspaces, failed, reload } = useShelf();
   const [wsId, setWsId] = useState(settings.workspace);
   const workspace = workspaces.find((w) => w.id === wsId) ?? workspaces[0];
   const [collapsed, setCollapsed] = useState(settings.sidebarCollapsed);
+  // Where the notes go: a column of their own between sidebar and page
+  // where the window holds both and the page; else inside the sidebar,
+  // above the tree, as in the drawer (code review: at 960 px the column
+  // left the page 320 px; then turning the whole shell into the drawer
+  // took the tabs and the focus with it). A folded sidebar leaves room.
+  const notesColumn = notesMode && !drawerForm && (collapsed || !notesNarrow);
   const [tag, setTag] = useState<string | null>(null);
   useEffect(() => setTag(null), [wsId]);
   const toggleNotesMode = () => {
@@ -346,7 +350,7 @@ export function Shell({
       onNotesMode={toggleNotesMode}
       tag={tag}
       onTag={setTag}
-      notes={drawerForm && notesMode ? notesList : undefined}
+      notes={notesMode && !notesColumn ? notesList : undefined}
       current={currentId}
       onOpen={open}
       onNewPage={newPage}
@@ -469,7 +473,7 @@ export function Shell({
           sidebar (mockup C3 drew 300 px): a token of its own changed
           tokens.css, which every wiki screenshot of web/ is hashed against,
           for a width web/ never draws. */}
-      {notesMode && (
+      {notesColumn && (
         <aside
           data-sidebar={!collapsed || undefined}
           className="fixed inset-y-0 left-0 z-(--layer-sticky) w-popover-width overflow-y-auto border-r-(length:--border-width-hairline) border-border-default bg-surface-default p-150 data-sidebar:left-popover-width"
@@ -478,7 +482,7 @@ export function Shell({
         </aside>
       )}
       <div data-sidebar={!collapsed || undefined} className="data-sidebar:pl-popover-width">
-        <div data-notes={notesMode || undefined} className="data-notes:pl-popover-width">
+        <div data-notes={notesColumn || undefined} className="data-notes:pl-popover-width">
         {/* Not for a single page, as in web/: one tab is no choice. */}
         {tabs.tabs.length > 1 && (
           <DocTabs

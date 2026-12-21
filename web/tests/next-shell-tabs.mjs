@@ -272,7 +272,7 @@ await withNextFixture(async ({ browser, base, owner }) => {
     assert(r.ok(), `note ${title}: HTTP ${r.status()}`);
     return id;
   };
-  await note('Garden plan', ['home'], 'Tomatoes by the fence this year.');
+  const garden = await note('Garden plan', ['home'], 'Tomatoes by the fence this year.');
   await note('Pay rent', ['home', 'Money'], 'Before the first of the month.');
   await note('Book list', ['reading'], 'Three to start with.');
   await p2.reload();
@@ -303,10 +303,18 @@ await withNextFixture(async ({ browser, base, owner }) => {
   assert.equal(await nav2.getByRole('tree', { name: 'Documents' }).count(), 0, 'no Documents tree beside the notes');
 
   // A tag picked in Tags filters the list; case aside, Money is one tag.
-  const homeTag = nav2.getByRole('button', { name: /^#home/ });
+  const homeTag = nav2.getByRole('button', { name: /^#home/i });
   await homeTag.click();
   assert.equal(await homeTag.getAttribute('aria-pressed'), 'true');
   await eventually(async () => assert.deepEqual((await cards()).map((c) => c.split('\n')[0]), ['Pay rent', 'Garden plan']));
+  // The older note respelled as Home, now the newest: the row reads #Home
+  // and is still the one picked (code review: unpressed while filtering).
+  assert((await wide.request.patch(`${base}/api/pages/${garden}`, { data: { tags: ['Home'] } })).ok());
+  await p2.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await eventually(async () => assert.equal(await nav2.getByRole('button', { name: /^#Home/ }).count(), 1));
+  assert.equal(await homeTag.getAttribute('aria-pressed'), 'true', 'still picked under its new spelling');
+  await eventually(async () => assert.deepEqual((await cards()).map((c) => c.split('\n')[0]), ['Garden plan', 'Pay rent']));
+
   // Open a note from it: its page, marked in the list.
   await notes.getByRole('link', { name: /^Garden plan/ }).click();
   await p2.getByRole('heading', { name: 'Garden plan', level: 1 }).waitFor();
@@ -339,12 +347,20 @@ await withNextFixture(async ({ browser, base, owner }) => {
   await notes.waitFor();
 
   // A window that holds the sidebar but not the column beside the page:
-  // the drawer's form, the notes in it (code review: at 960 px the page
-  // kept 320 px).
+  // the notes go inside the sidebar, which stays, with the tabs (code
+  // review: at 960 px the page kept 320 px; then the drawer took the tabs).
   await p2.setViewportSize({ width: 1100, height: 800 });
-  await p2.getByRole('button', { name: 'Open sidebar' }).waitFor();
+  await eventually(async () => assert.equal(await nav2.getByRole('list', { name: 'Notes' }).count(), 1));
+  assert.equal(await p2.getByRole('button', { name: 'Open sidebar' }).count(), 0, 'no drawer');
+  assert.equal(await p2.locator('aside').count(), 1, 'no column beside the sidebar');
+  // Folded, the sidebar leaves room for the column.
+  await nav2.getByRole('button', { name: 'Hide sidebar' }).click();
+  await eventually(async () => assert.equal(await notes.count(), 1));
+  const folded = await notes.locator('xpath=ancestor::aside').boundingBox();
+  assert.equal(Math.round(folded.x), 0, 'the column at the left edge');
+  await p2.getByRole('button', { name: 'Show sidebar' }).click();
   await p2.setViewportSize(desktop.viewport);
-  await notes.waitFor();
+  await eventually(async () => assert.equal(await p2.locator('aside').count(), 2));
   assert.deepEqual(errs, [], 'no page errors');
   await wide.close();
 
