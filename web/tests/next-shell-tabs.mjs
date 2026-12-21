@@ -167,6 +167,33 @@ await withNextFixture(async ({ browser, base, owner }) => {
   await page.reload();
   await heading('Tab two').waitFor();
   await eventually(async () => assert.deepEqual(await titles(), ['Tab two', 'Dune']));
+  // Two row tabs: each page asked for once, both answers kept (code
+  // review: each answer cancelled the others, which were asked again).
+  const emma = (await (await api.post(`${base}/api/pages`, { data: { workspaceId: ws.id, title: 'Emma', parentId: books } })).json()).id;
+  await page.evaluate(([a, b, c]) => history.replaceState({ tabs: [a, b, c], active: a }, '', location.href), [two, dune, emma]);
+  const asked = [];
+  const count = (r) => {
+    const m = /\/api\/pages\/([0-9a-f]+)$/.exec(new URL(r.url()).pathname);
+    if (r.method() === 'GET' && m && (m[1] === dune || m[1] === emma)) asked.push(m[1]);
+  };
+  page.on('request', count);
+  // Answers apart, as from a slow server: one arrives while the other is
+  // still on its way.
+  const slow = new RegExp(`/api/pages/${emma}$`);
+  await page.route(slow, async (route) => {
+    await new Promise((r) => setTimeout(r, 600));
+    await route.continue();
+  });
+  await page.reload();
+  await heading('Tab two').waitFor();
+  await eventually(async () => assert.deepEqual(await titles(), ['Tab two', 'Dune', 'Emma']));
+  await page.waitForTimeout(1500);
+  page.off('request', count);
+  await page.unroute(slow);
+  assert.deepEqual(asked.sort(), [dune, emma].sort(), `each row asked for once: ${asked.length} requests`);
+  await row.getByRole('button', { name: 'Close tab Emma' }).click();
+  await eventually(async () => assert.deepEqual(await titles(), ['Tab two', 'Dune']));
+
   // The row sent to the trash: its tab goes (code review: it stayed).
   assert((await api.delete(`${base}/api/pages/${dune}`)).ok());
   await page.reload();
