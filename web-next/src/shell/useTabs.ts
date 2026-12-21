@@ -26,7 +26,8 @@ export type Tabs = {
   cycle: (step: 1 | -1) => boolean;
 };
 
-export function useTabs(current: string | undefined, trashed: (id: string) => boolean): Tabs {
+/** `went`: whether a tab's page is gone (the shell knows the pages). */
+export function useTabs(current: string | undefined, went: (id: string) => boolean): Tabs {
   const active = current ?? null;
   const [tabs, setTabs] = useState<string[]>(() => {
     const kept = readTabState(history.state);
@@ -49,9 +50,9 @@ export function useTabs(current: string | undefined, trashed: (id: string) => bo
 
   useEffect(() => settings.setTabs(tabs), [tabs]);
 
-  // A page sent to the trash (here, by an agent, in another window) loses
-  // its tab, as web/'s does when the page is found gone.
-  const gone = tabs.filter(trashed);
+  // A page that went (to the trash here, by an agent, in another window;
+  // deleted for good) loses its tab, as web/'s does when found gone.
+  const gone = tabs.filter(went);
   useEffect(() => {
     if (!gone.length) return;
     const next = tabsNow.current.filter((t) => !gone.includes(t));

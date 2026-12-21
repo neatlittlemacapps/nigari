@@ -1,7 +1,7 @@
 import { lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Me } from '../api';
 import { t } from '../i18n';
-import { navigate, pagePath, useNarrow, useRoute, useTouch } from '../router';
+import { navigate, pagePath, useNarrow, useNarrowForNotes, useRoute, useTouch } from '../router';
 import { settings } from '../settings';
 import { Alert } from '../ui/Alert';
 import { Button } from '../ui/Button';
@@ -96,16 +96,19 @@ export function Shell({
   // beside the page, whatever points at it (code review: a desktop window
   // made narrow kept a 320 px sidebar and an 80 px page).
   const narrow = useNarrow();
-  const drawerForm = touch || narrow;
-  const { pages, favorites, workspaces, failed, reload } = useShelf();
-  const [wsId, setWsId] = useState(settings.workspace);
-  const workspace = workspaces.find((w) => w.id === wsId) ?? workspaces[0];
-  const [collapsed, setCollapsed] = useState(settings.sidebarCollapsed);
+  const notesNarrow = useNarrowForNotes();
   // Notes mode (US9): kept in web/'s key, so on in one frontend is on in
   // the other. The tag is not kept, as in web/: a filter left on is the one
   // people forget and then miss notes for. It goes with the mode, and with
   // the workspace, whose tags are others.
   const [notesMode, setNotesMode] = useState(settings.notesMode);
+  // With the Notes column the page needs the column's width more before
+  // the sidebar can stay beside it; below that the list goes in the drawer.
+  const drawerForm = touch || narrow || (notesMode && notesNarrow);
+  const { pages, favorites, workspaces, failed, reload } = useShelf();
+  const [wsId, setWsId] = useState(settings.workspace);
+  const workspace = workspaces.find((w) => w.id === wsId) ?? workspaces[0];
+  const [collapsed, setCollapsed] = useState(settings.sidebarCollapsed);
   const [tag, setTag] = useState<string | null>(null);
   useEffect(() => setTag(null), [wsId]);
   const toggleNotesMode = () => {
@@ -134,7 +137,15 @@ export function Shell({
   const meta = currentId ? byId.get(currentId) : undefined;
   // The document tabs (US8). Kept on any screen, drawn only beside a
   // sidebar: a phone shows one page at a time.
-  const tabs = useTabs(currentId, (id) => !!byId.get(id)?.trashed);
+  // A tab goes when its page went: to the trash, or out of the list once it
+  // has loaded (deleted for good, a workspace left; code review). Not the
+  // page on screen, which may be one just made, or a row, which the list
+  // does not hold: the page screen says if it is gone.
+  const tabs = useTabs(currentId, (id) => {
+    if (!pages) return false;
+    const p = byId.get(id);
+    return p ? p.trashed : id !== currentId;
+  });
 
   /** The page last opened in a workspace. */
   const lastOpened = (id: string | undefined) =>
@@ -202,9 +213,13 @@ export function Shell({
       if (!drawerForm) setRenaming(id);
     },
     onRenaming: setRenaming,
+    // A document tab where the tabs are drawn; in the drawer, where they
+    // are not, a tab of the browser, as before (code review: it opened in
+    // place, its tab added to a row nobody sees).
     onOpenInNewTab: (id) => {
       setDrawer(false);
-      tabs.openBeside(id);
+      if (drawerForm) window.open(pagePath(id), '_blank', 'noopener');
+      else tabs.openBeside(id);
     },
   });
   const newPage = () => {
@@ -235,13 +250,17 @@ export function Shell({
   searchOpen.current = search;
   const tabsNow = useRef(tabs);
   tabsNow.current = tabs;
+  const tabsShown = useRef(!drawerForm);
+  tabsShown.current = !drawerForm;
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       // Ctrl+Alt+→ / ←, web/'s keys: Ctrl itself, not ⌘, as ⌘⌥←/→ is the
       // browser's own tab switch on a Mac. With fewer than two tabs, or a
       // dialog or menu open, the keys go where they were going.
       if (e.ctrlKey && e.altKey && !e.metaKey && !e.shiftKey && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) {
-        if (otherModalOpen() || searchOpen.current) return;
+        // Not where the row is not drawn (code review): the keys would move
+        // between pages with nothing on screen to say so.
+        if (!tabsShown.current || otherModalOpen() || searchOpen.current) return;
         if (tabsNow.current.cycle(e.key === 'ArrowRight' ? 1 : -1)) {
           e.preventDefault();
           e.stopPropagation();

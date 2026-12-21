@@ -142,17 +142,50 @@ await withNextFixture(async ({ browser, base, owner }) => {
   await eventually(async () => assert.deepEqual(await titles(), ['Tab one', 'Tab two']));
   assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('nigari-tabs'))), [one, two]);
 
+  // Deleted for good from the trash: its tab goes too, not left "Untitled".
+  const purged = await api.delete(`${base}/api/pages/${one}?permanent=1`);
+  assert(purged.ok(), `delete for good (trash first): HTTP ${purged.status()}`);
+  await page.goto(`${base}/p/${two}`);
+  await heading('Tab two').waitFor();
+  await eventually(async () => assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('nigari-tabs'))), [two]));
+  assert.equal(await row.count(), 0);
+
+  // A window too narrow for the row (the drawer's form): Open in new tab
+  // is the browser's again, and Ctrl+Alt+→ moves nowhere unseen.
+  const five = await make('Tab five');
+  await page.evaluate(([a, b]) => localStorage.setItem('nigari-tabs', JSON.stringify([a, b])), [two, five]);
+  await page.setViewportSize({ width: 800, height: 800 });
+  // An entry without tabs, as an address typed in: a reload, or the same
+  // address again, keeps the entry's own tabs, not these.
+  await page.evaluate(() => history.replaceState(null, '', location.href));
+  await page.reload();
+  await heading('Tab two').waitFor();
+  assert.deepEqual(await page.evaluate(() => history.state), { tabs: [two, five], active: two });
+  await heading('Tab two').waitFor();
+  await page.keyboard.press('Control+Alt+ArrowRight');
+  await page.waitForTimeout(300);
+  assert.equal(new URL(page.url()).pathname, `/p/${two}`, 'no tab change without the row');
+  await page.getByRole('button', { name: 'Open sidebar' }).click();
+  const drawerNav = page.getByRole('dialog', { name: 'Sidebar' });
+  await drawerNav.getByRole('treeitem', { name: 'Tab two', exact: true }).click({ button: 'right' });
+  const [popup] = await Promise.all([context.waitForEvent('page'), page.getByRole('menuitem', { name: 'Open in new tab' }).click()]);
+  assert.equal(new URL(popup.url()).pathname, `/p/${two}`, 'a browser tab');
+  await popup.close();
+  assert.equal(new URL(page.url()).pathname, `/p/${two}`, 'the page stays');
+  await page.setViewportSize(desktop.viewport);
+
   assert.deepEqual(errors, [], 'no page errors');
   await context.close();
 
   // A phone: the same tabs kept, no row.
   const small = await browser.newContext(phone);
   const mobile = await signIn(small, base, owner);
-  await mobile.evaluate(([a, b]) => localStorage.setItem('nigari-tabs', JSON.stringify([a, b])), [one, two]);
+  const four = (await (await small.request.post(`${base}/api/pages`, { data: { workspaceId: ws.id, title: 'Tab four' } })).json()).id;
+  await mobile.evaluate(([a, b]) => localStorage.setItem('nigari-tabs', JSON.stringify([a, b])), [four, two]);
   await mobile.goto(`${base}/p/${two}`);
   await mobile.getByRole('heading', { name: 'Tab two', level: 1 }).waitFor();
   assert.equal(await mobile.getByRole('list', { name: 'Open pages' }).count(), 0, 'no tab row on a phone');
-  assert.deepEqual(await mobile.evaluate(() => JSON.parse(localStorage.getItem('nigari-tabs'))), [one, two], 'the tabs kept on a phone');
+  assert.deepEqual(await mobile.evaluate(() => JSON.parse(localStorage.getItem('nigari-tabs'))), [four, two], 'the tabs kept on a phone');
   await small.close();
 
   // --- Notes mode (US9, T042) ---
@@ -223,6 +256,14 @@ await withNextFixture(async ({ browser, base, owner }) => {
   // Set as web/ sets it: on here too.
   await p2.evaluate(() => localStorage.setItem('nigari-notes-mode', '1'));
   await p2.reload();
+  await notes.waitFor();
+
+  // A window that holds the sidebar but not the column beside the page:
+  // the drawer's form, the notes in it (code review: at 960 px the page
+  // kept 320 px).
+  await p2.setViewportSize({ width: 1100, height: 800 });
+  await p2.getByRole('button', { name: 'Open sidebar' }).waitFor();
+  await p2.setViewportSize(desktop.viewport);
   await notes.waitFor();
   assert.deepEqual(errs, [], 'no page errors');
   await wide.close();
