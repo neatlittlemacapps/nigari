@@ -145,7 +145,11 @@ export function Shell({
   // the check reads them through a ref.
   const tabs = useTabs(currentId);
   const tabPages = useTabPages(tabs.tabs, (id) => byId.has(id), pages !== null);
+  // Not the page on screen, as in web/: it is still shown, and the next
+  // page opened in place takes its tab (code review: dropped, the next one
+  // went to the end).
   const gone = tabs.tabs.filter((id) => {
+    if (id === currentId) return false;
     const p = byId.get(id);
     return p ? p.trashed : tabPages.get(id) === 'gone';
   });

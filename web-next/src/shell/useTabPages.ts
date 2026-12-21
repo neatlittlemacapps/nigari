@@ -5,7 +5,7 @@ import { api, ApiError, type PageMeta } from '../api';
 // rows, which /api/pages leaves out, and pages deleted for good or out of
 // reach. Each is asked for once, as web/ fetches a row's meta for its tab
 // (extraPages in web/src/App.tsx): found, its title and icon draw the tab;
-// refused as not found or not allowed, its tab goes. Anything else (offline,
+// in the trash, or refused as not found or not allowed, its tab goes. Anything else (offline,
 // a server error) keeps the tab: a page that cannot be checked is not gone.
 
 export type TabPage = PageMeta | 'gone';
@@ -19,7 +19,10 @@ export function useTabPages(tabs: string[], listed: (id: string) => boolean, loa
     let live = true;
     for (const id of ask) {
       api.page(id).then(
-        (p) => live && setFound((m) => new Map(m).set(id, p)),
+        // In the trash is gone too, as web/'s resolver has it (code review).
+        // The list holds trashed rows, so it says so first; this is for a
+        // page asked for that the list will never hold.
+        (p) => live && setFound((m) => new Map(m).set(id, p.trashed ? 'gone' : p)),
         (e: unknown) => {
           const status = e instanceof ApiError ? e.status : 0;
           if (live && (status === 404 || status === 403)) setFound((m) => new Map(m).set(id, 'gone'));

@@ -133,12 +133,17 @@ await withNextFixture(async ({ browser, base, owner }) => {
   // An address typed in: its page joins the tabs kept.
   await eventually(async () => assert.deepEqual(await titles(), ['Tab one', 'Tab two']));
 
-  // A page sent to the trash loses its tab.
+  // A page sent to the trash loses its tab, once it is not the page on
+  // screen: as in web/, that one keeps its tab while it is shown.
   await newTab('Tab three');
   await eventually(async () => assert.deepEqual(await titles(), ['Tab one', 'Tab two', 'Tab three']));
   const trashed = await api.delete(`${base}/api/pages/${three}`);
   assert(trashed.ok(), `trash: HTTP ${trashed.status()}`);
   await page.reload();
+  await page.waitForTimeout(500);
+  assert.deepEqual(await titles(), ['Tab one', 'Tab two', 'Tab three'], 'the page on screen keeps its tab');
+  await row.getByRole('button', { name: 'Tab two', exact: true }).click();
+  await heading('Tab two').waitFor();
   await eventually(async () => assert.deepEqual(await titles(), ['Tab one', 'Tab two']));
   assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('nigari-tabs'))), [one, two]);
 
@@ -162,7 +167,10 @@ await withNextFixture(async ({ browser, base, owner }) => {
   await page.reload();
   await heading('Tab two').waitFor();
   await eventually(async () => assert.deepEqual(await titles(), ['Tab two', 'Dune']));
-  await row.getByRole('button', { name: 'Close tab Dune' }).click();
+  // The row sent to the trash: its tab goes (code review: it stayed).
+  assert((await api.delete(`${base}/api/pages/${dune}`)).ok());
+  await page.reload();
+  await heading('Tab two').waitFor();
   await eventually(async () => assert.equal(await row.count(), 0));
 
   // A window too narrow for the row (the drawer's form): Open in new tab
