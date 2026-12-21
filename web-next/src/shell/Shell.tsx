@@ -6,12 +6,15 @@ import { settings } from '../settings';
 import { Alert } from '../ui/Alert';
 import { Button } from '../ui/Button';
 import { OnDemand } from '../ui/OnDemand';
+import { DocTabs } from '../ui/DocTabs';
 import { PageScreen } from '../pages/PageScreen';
 import { Home } from '../pages/Home';
 import { NotYet } from '../pages/NotYet';
 import { Sidebar } from './Sidebar';
 import { useShelf } from './useShelf';
 import { usePageCommands } from './usePageCommands';
+import { useTabs } from './useTabs';
+import { pageGlyph } from './pageGlyph';
 import { ExpandIcon, MenuIcon } from './icons';
 
 // The signed-in frame (spec 034, T008, T011, T017, T020; mockup C1, C5): the
@@ -115,6 +118,9 @@ export function Shell({
   const byId = useMemo(() => new Map((pages ?? []).map((p) => [p.id, p])), [pages]);
   const currentId = route.name === 'page' ? route.id : undefined;
   const meta = currentId ? byId.get(currentId) : undefined;
+  // The document tabs (US8). Kept on any screen, drawn only beside a
+  // sidebar: a phone shows one page at a time.
+  const tabs = useTabs(currentId, (id) => !!byId.get(id)?.trashed);
 
   /** The page last opened in a workspace. */
   const lastOpened = (id: string | undefined) =>
@@ -182,6 +188,10 @@ export function Shell({
       if (!drawerForm) setRenaming(id);
     },
     onRenaming: setRenaming,
+    onOpenInNewTab: (id) => {
+      setDrawer(false);
+      tabs.openBeside(id);
+    },
   });
   const newPage = () => {
     setDrawer(false);
@@ -209,8 +219,21 @@ export function Shell({
   };
   const searchOpen = useRef(false);
   searchOpen.current = search;
+  const tabsNow = useRef(tabs);
+  tabsNow.current = tabs;
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      // Ctrl+Alt+→ / ←, web/'s keys: Ctrl itself, not ⌘, as ⌘⌥←/→ is the
+      // browser's own tab switch on a Mac. With fewer than two tabs, or a
+      // dialog or menu open, the keys go where they were going.
+      if (e.ctrlKey && e.altKey && !e.metaKey && !e.shiftKey && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) {
+        if (otherModalOpen() || searchOpen.current) return;
+        if (tabsNow.current.cycle(e.key === 'ArrowRight' ? 1 : -1)) {
+          e.preventDefault();
+          e.stopPropagation();
+        }
+        return;
+      }
       if (isSearchChord(e)) {
         if (otherModalOpen()) return;
         e.preventDefault();
@@ -386,6 +409,20 @@ export function Shell({
       )}
       {searchBox}
       <div data-sidebar={!collapsed || undefined} className="data-sidebar:pl-popover-width">
+        {/* Not for a single page, as in web/: one tab is no choice. */}
+        {tabs.tabs.length > 1 && (
+          <DocTabs
+            label={t('Open pages')}
+            tabs={tabs.tabs.map((id) => {
+              const p = byId.get(id);
+              return { id, title: p?.title || t('Untitled'), icon: p && pageGlyph(p) };
+            })}
+            current={currentId}
+            onSelect={open}
+            onClose={tabs.close}
+            closeLabel={(title) => t('Close tab {title}', { title })}
+          />
+        )}
         {alert}
         {screen}
       </div>

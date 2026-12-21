@@ -34,6 +34,8 @@ type Deps = {
   onMade: (id: string, parentId: string | null) => void;
   /** Rename was chosen: the row's title becomes a field. */
   onRenaming: (id: string) => void;
+  /** Open in new tab: a document tab beside the one on screen (US8). */
+  onOpenInNewTab: (id: string) => void;
 };
 
 const message = (e: unknown) => (e instanceof Error && e.message) || t('Something went wrong. Try again.');
@@ -104,8 +106,7 @@ export function usePageCommands(d: Deps): PageCommands {
       case 'favourite':
         return void attempt(api.favourite(id, !d.favorites.includes(id)));
       case 'openInNewTab':
-        // A tab of the browser until the document tabs come (slice 7).
-        return void window.open(pagePath(id), '_blank', 'noopener');
+        return d.onOpenInNewTab(id);
       case 'rename':
         return d.onRenaming(id);
       case 'duplicate':

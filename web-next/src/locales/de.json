@@ -255,5 +255,7 @@
   "Automatic (follows the system)": "Automatisch (folgt dem System)",
   "Language": "Sprache",
   "Automatic ({value})": "Automatisch ({value})",
-  "The language is saved. Reload the page to see it.": "Die Sprache ist gespeichert. Lade die Seite neu, um sie zu sehen."
+  "The language is saved. Reload the page to see it.": "Die Sprache ist gespeichert. Lade die Seite neu, um sie zu sehen.",
+  "Open pages": "Geöffnete Seiten",
+  "Close tab {title}": "Tab „{title}“ schließen"
 }

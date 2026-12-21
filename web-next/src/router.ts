@@ -24,10 +24,13 @@ export const pagePath = (id: string) => `/p/${encodeURIComponent(id)}`;
 
 const listeners = new Set<() => void>();
 
-export function navigate(path: string, replace = false) {
+/** Goes to an address. `state` is the history entry's (the document tabs,
+ *  shell/tabs.ts); without one the entry carries none, and the shell fills
+ *  it in. */
+export function navigate(path: string, replace = false, state: unknown = null) {
   if (path === location.pathname) return;
-  if (replace) history.replaceState(null, '', path);
-  else history.pushState(null, '', path);
+  if (replace) history.replaceState(state, '', path);
+  else history.pushState(state, '', path);
   listeners.forEach((l) => l());
 }
 

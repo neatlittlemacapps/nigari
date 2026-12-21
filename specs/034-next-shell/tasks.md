@@ -109,9 +109,9 @@ the gate, `/code-review`, CodeGraph `sync` and `callers` on what it added, and
 
 ## Phase 10: User Story 8 - Document tabs on the desktop (P2)
 
-- [ ] T037 [US8] [ui] `web-next/src/shell/useTabs.ts` and `Shell.tsx`: open pages as tabs in `ui/DocTabs` above the top bar on a wide screen, kept in `nigari-tabs` with `web/`'s shape; opening a page makes or activates its tab; closing the active one opens its neighbour, the last one the home screen; Ctrl+Alt+←/→ cycles; back and forward restore the tabs (history state as `web/` writes it); none on a phone.
-- [ ] T038 [P] [US8] [i18n] `web-next/src/locales/{de,es,nl}.json`: US8's strings.
-- [ ] T039 [US8] [test] `web/tests/next-shell-tabs.mjs`: open three, close the middle, cycle with the keys, reload keeps two and the active one, back restores the earlier set; no tab row at 390 px.
+- [x] T037 [US8] [ui] `web-next/src/shell/useTabs.ts` and `Shell.tsx`: open pages as tabs in `ui/DocTabs` above the top bar on a wide screen, kept in `nigari-tabs` with `web/`'s shape; opening a page makes or activates its tab; closing the active one opens its neighbour, the last one the home screen; Ctrl+Alt+←/→ cycles; back and forward restore the tabs (history state as `web/` writes it); none on a phone. (Rules in `shell/tabs.ts`, checked by `scripts/check-tabs.mjs`.)
+- [x] T038 [P] [US8] [i18n] `web-next/src/locales/{de,es,nl}.json`: US8's strings.
+- [x] T039 [US8] [test] `web/tests/next-shell-tabs.mjs`: open three, close the middle, cycle with the keys, reload keeps two and the active one, back restores the earlier set; no tab row at 390 px.
 
 ## Phase 11: User Story 9 - Notes mode (P3)
 

@@ -255,5 +255,7 @@
   "Automatic (follows the system)": "Automatisch (volgt het systeem)",
   "Language": "Taal",
   "Automatic ({value})": "Automatisch ({value})",
-  "The language is saved. Reload the page to see it.": "De taal is opgeslagen. Laad de pagina opnieuw om haar te zien."
+  "The language is saved. Reload the page to see it.": "De taal is opgeslagen. Laad de pagina opnieuw om haar te zien.",
+  "Open pages": "Geopende pagina's",
+  "Close tab {title}": "Tabblad “{title}” sluiten"
 }
