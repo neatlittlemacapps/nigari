@@ -81,7 +81,7 @@ await withNextFixture(async ({ browser, base, owner }) => {
   // beside the hovered block.
   await editorOf(page).locator('div.relative', { hasText: 'Second line' }).getByRole('button', { name: 'Block menu' }).click();
   await menu().getByRole('menuitem', { name: 'Turn into' }).click();
-  await page.getByRole('menuitem', { name: 'Heading 2' }).click();
+  await page.getByRole('menuitemradio', { name: 'Heading 2' }).click();
   await editorOf(page).locator('h2', { hasText: 'Second line' }).waitFor();
   await undo();
   await editorOf(page).locator('p', { hasText: 'Second line' }).waitFor();
@@ -155,7 +155,7 @@ await withNextFixture(async ({ browser, base, owner }) => {
   assert.equal(await menu3().locator('..').getByText('3 blocks', { exact: true }).count(), 1, 'the menu counts the blocks');
   assert.equal(await menu3().getByRole('menuitem', { name: 'Copy link' }).count(), 0, 'Copy link is for one block');
   await menu3().getByRole('menuitem', { name: 'Turn into' }).click();
-  await page.getByRole('menuitem', { name: 'To-do' }).click();
+  await page.getByRole('menuitemradio', { name: 'To-do' }).click();
   await eventually(async () => JSON.stringify(await storedKinds()) === JSON.stringify(['todo', 'todo', 'todo']));
   await backInText();
   await undo();
@@ -320,7 +320,7 @@ await withNextFixture(async ({ browser, base, owner }) => {
   assert.equal(row.height, 44, `a sheet row is ${row.height}px, want a finger's 44`);
   await sheet.getByRole('menuitem', { name: 'Turn into' }).click();
   await sheet.getByRole('menuitem', { name: 'Back' }).waitFor();
-  await sheet.getByRole('menuitem', { name: 'To-do' }).click();
+  await sheet.getByRole('menuitemradio', { name: 'To-do' }).click();
   await eventually(async () => (await api('GET', `/api/pages/${doc.id}`)).content.blocks[0].listStyleType === 'todo');
   // Opened again, the sheet shows its first rows, not the Turn into list it
   // was closed from (T060's review).

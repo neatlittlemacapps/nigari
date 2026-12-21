@@ -10,9 +10,15 @@ export type Me = {
   setupRequired: boolean;
   authenticated: boolean;
   user: { id: string; name: string; email: string; color: string; avatar: string } | null;
-  prefs: { language?: string };
+  /** The account's preferences (GET /api/me), the whole set: a PUT replaces
+   *  it, so a change sends the others back as they were. */
+  prefs: Prefs;
   version: string;
 };
+
+/** The account's preferences. Only the language is read here; the rest
+ *  (region, time zone, clock, …) are kept as the server gave them. */
+export type Prefs = { language?: string } & Record<string, unknown>;
 
 /** A refused request: the reader's sentence and the server's code. */
 export class ApiError extends Error {
@@ -129,6 +135,8 @@ export const api = {
   login: (email: string, password: string, code?: string) =>
     send<unknown>('POST', '/api/login', code ? { email, password, code } : { email, password }),
   logout: () => send<unknown>('POST', '/api/logout'),
+  /** Replaces the account's preferences; answers with what was stored. */
+  putPrefs: (prefs: Prefs) => send<Prefs>('PUT', '/api/me/prefs', prefs),
   pages: () => send<PageMeta[]>('GET', '/api/pages'),
   page: (id: string) => send<Page>('GET', `/api/pages/${encodeURIComponent(id)}`),
   workspaces: () => send<Workspace[]>('GET', '/api/workspaces'),

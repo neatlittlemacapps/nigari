@@ -149,7 +149,7 @@ await withNextFixture(async ({ browser, base, owner }) => {
   await page.reload();
   const switcher = nav.getByRole('button', { name: ws.name, exact: true });
   await switcher.click();
-  await page.getByRole('menuitem', { name: 'Second space' }).click();
+  await page.getByRole('menuitemradio', { name: 'Second space' }).click();
   await nav.getByRole('button', { name: 'Second space', exact: true }).waitFor();
   // No page opened there yet: its home screen, never the other one's page.
   await page.getByRole('heading', { name: 'Home' }).waitFor();

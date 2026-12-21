@@ -1,11 +1,12 @@
 import type { Workspace } from '../api';
-import { t } from '../i18n';
+import { LANGUAGES, pickLanguage, t } from '../i18n';
+import { setTheme, themeChoice, type ThemeChoice } from '../theme';
 import { Fragment } from 'react';
-import { Menu, MenuItem, MenuSeparator } from '../ui/Menu';
+import { Menu, MenuItem, MenuSeparator, MenuSubmenu } from '../ui/Menu';
 import { MenuIcon } from '../editor/menuIcons';
 import type { PageAction } from '../actions/page';
 import { WorkspaceMark } from './WorkspaceMark';
-import { SignOutIcon } from './icons';
+import { DarkIcon, LanguageIcon, LightIcon, SignOutIcon, SystemIcon, ThemeIcon } from './icons';
 
 // The sidebar's menus (spec 034): the workspaces, the person's, and a
 // page's (slice 3, from actions/page.ts). A
@@ -41,9 +42,26 @@ export function WorkspaceMenu({ workspaces, current, onPick, ...m }: Common & { 
   );
 }
 
+// The labels web/'s switch uses (ThemeSwitch.tsx), in a menu's order.
+const THEMES: { id: ThemeChoice; label: () => string; icon: () => JSX.Element }[] = [
+  { id: 'light', label: () => t('Light'), icon: LightIcon },
+  { id: 'dark', label: () => t('Dark'), icon: DarkIcon },
+  { id: 'auto', label: () => t('Automatic (follows the system)'), icon: SystemIcon },
+];
+
 /** Headed by who is signed in and the release, the line the page list's
- *  foot carried; Sign out (slice 6 adds theme, language and Notes mode). */
-export function PersonMenu({ name, version, onSignOut, ...m }: Common & { name: string; version: string; onSignOut: () => void }) {
+ *  foot carried (spec 034, US6): the theme, the language, Sign out. Notes
+ *  mode joins in US9. Everything else web/'s menu holds (profile, password,
+ *  two-step sign-in, tokens, administration) is #1211's group 5. */
+export function PersonMenu({
+  name,
+  version,
+  language,
+  onLanguage,
+  onSignOut,
+  ...m
+}: Common & { name: string; version: string; language: string; onLanguage: (language: string) => void; onSignOut: () => void }) {
+  const theme = themeChoice();
   return (
     <Menu
       open={m.open}
@@ -55,6 +73,46 @@ export function PersonMenu({ name, version, onSignOut, ...m }: Common & { name: 
       onClose={m.onClose}
       onClosed={m.onClosed}
     >
+      <MenuSubmenu id="theme" icon={<ThemeIcon />} label={t('Appearance')}>
+        {THEMES.map(({ id, label, icon: Icon }) => (
+          <MenuItem
+            key={id}
+            icon={<Icon />}
+            label={label()}
+            checked={theme === id}
+            onClick={() => {
+              m.onClose();
+              // At once, and kept for the next visit and for web/ (theme.ts).
+              setTheme(id);
+            }}
+          />
+        ))}
+      </MenuSubmenu>
+      <MenuSubmenu id="language" icon={<LanguageIcon />} label={t('Language')}>
+        <MenuItem
+          icon={null}
+          // Says which one the browser gives, as web/'s dialog does.
+          label={t('Automatic ({value})', { value: LANGUAGES[pickLanguage()] })}
+          checked={!language}
+          onClick={() => {
+            m.onClose();
+            if (language) onLanguage('');
+          }}
+        />
+        {Object.entries(LANGUAGES).map(([code, own]) => (
+          <MenuItem
+            key={code}
+            icon={null}
+            label={own}
+            checked={language === code}
+            onClick={() => {
+              m.onClose();
+              if (language !== code) onLanguage(code);
+            }}
+          />
+        ))}
+      </MenuSubmenu>
+      <MenuSeparator />
       <MenuItem
         icon={<SignOutIcon />}
         label={t('Sign out')}

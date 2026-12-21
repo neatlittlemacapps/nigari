@@ -1,7 +1,7 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { forgetPages } from './editor/blocks/pageContext';
 import { api, ApiError, type Me } from './api';
-import { t } from './i18n';
+import { loadLanguage, pickLanguage, t } from './i18n';
 import { Page } from './ui/Page';
 import { Field } from './ui/Field';
 import { Button } from './ui/Button';
@@ -55,8 +55,35 @@ export function App({ initial }: { initial: Me }) {
     }
     await refresh();
   };
-  // A refused sign-out is said over the screen, by the shell.
-  return <Shell me={me.user} version={me.version || __NIGARI_VERSION__} onSignOut={signOut} notice={error} />;
+  // The language chosen in the user menu (US6): the account's preference,
+  // the one web/ reads too. The whole set goes back, read fresh, as a PUT
+  // replaces it (region, time zone and clock stay as they were). The shell
+  // is then drawn anew in the new language: a string kept in a memo or a
+  // state would otherwise stay in the old one.
+  const changeLanguage = async (language: string) => {
+    try {
+      const fresh = await api.me();
+      const prefs = await api.putPrefs({ ...fresh.prefs, language });
+      await loadLanguage(pickLanguage(prefs.language));
+      setMe({ ...fresh, prefs });
+      setError('');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t('Something went wrong. Try again.'));
+    }
+  };
+  const shown = document.documentElement.lang;
+  // A refused sign-out or language change is said over the screen, by the shell.
+  return (
+    <Shell
+      key={shown}
+      me={me.user}
+      version={me.version || __NIGARI_VERSION__}
+      language={me.prefs?.language ?? ''}
+      onLanguage={changeLanguage}
+      onSignOut={signOut}
+      notice={error}
+    />
+  );
 }
 
 // Which field a refused sign-in is about (research R5). The code decides, not

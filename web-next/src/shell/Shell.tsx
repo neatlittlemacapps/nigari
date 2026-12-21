@@ -66,7 +66,22 @@ const otherModalOpen = () =>
     (modal) => !(modal.getAttribute('role') === 'dialog' && (modal.querySelector('nav') || modal.querySelector('[role="combobox"]'))),
   );
 
-export function Shell({ me, version, onSignOut, notice }: { me: User; version: string; onSignOut: () => void; notice?: string }) {
+export function Shell({
+  me,
+  version,
+  language,
+  onLanguage,
+  onSignOut,
+  notice,
+}: {
+  me: User;
+  version: string;
+  /** The account's chosen language; '' follows the browser. */
+  language: string;
+  onLanguage: (language: string) => void;
+  onSignOut: () => void;
+  notice?: string;
+}) {
   const route = useRoute();
   const touch = useTouch();
   // The drawer on a phone, and in any window too narrow for the sidebar
@@ -258,6 +273,11 @@ export function Shell({ me, version, onSignOut, notice }: { me: User; version: s
       collapseRef={collapseButton}
       me={me}
       version={version}
+      language={language}
+      onLanguage={(lang) => {
+        setDrawer(false);
+        onLanguage(lang);
+      }}
       onSignOut={() => {
         setDrawer(false);
         onSignOut();

@@ -248,5 +248,11 @@
   "The menu could not be loaded. Reload the page and try again.": "No se pudo cargar el menú. Vuelve a cargar la página e inténtalo de nuevo.",
   "The trash could not be loaded. Reload the page and try again.": "No se pudo cargar la papelera. Vuelve a cargar la página e inténtalo de nuevo.",
   "The editor could not be loaded. Reload the page and try again.": "No se pudo cargar el editor. Vuelve a cargar la página e inténtalo de nuevo.",
-  "Comments could not be loaded. Reload the page and try again.": "No se pudieron cargar los comentarios. Vuelve a cargar la página e inténtalo de nuevo."
+  "Comments could not be loaded. Reload the page and try again.": "No se pudieron cargar los comentarios. Vuelve a cargar la página e inténtalo de nuevo.",
+  "Appearance": "Apariencia",
+  "Light": "Claro",
+  "Dark": "Oscuro",
+  "Automatic (follows the system)": "Automático (sigue el sistema)",
+  "Language": "Idioma",
+  "Automatic ({value})": "Automático ({value})"
 }

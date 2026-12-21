@@ -8,7 +8,15 @@
 // web/'s catalogue holds thousands of strings this one does not use.
 // web/scripts/check-i18n.mjs --dir checks these with web/'s rules.
 
-const LOCALES = new Set(['en', 'de', 'es', 'nl']);
+/** The languages the interface is in, each named in itself (web/'s names):
+ *  a person who cannot read the current one still finds their own. */
+export const LANGUAGES: Record<string, string> = {
+  en: 'English',
+  de: 'Deutsch',
+  es: 'Español',
+  nl: 'Nederlands',
+}; // i18n-ok: each language's own name, the same in every interface language
+const LOCALES = new Set(Object.keys(LANGUAGES));
 
 type Catalog = Record<string, string | Partial<Record<Intl.LDMLPluralRule, string>>>;
 

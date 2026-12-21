@@ -101,9 +101,9 @@ the gate, `/code-review`, CodeGraph `sync` and `callers` on what it added, and
 
 ## Phase 9: User Story 6 - The user menu (P2)
 
-- [ ] T034 [US6] [ui] `web-next/src/shell/UserMenu.tsx`: the person at the sidebar's foot opens `ui/Menu`: Theme (Light, Dark, System, written to `nigari-theme` and applied at once), Language (the person's preference through `PUT /api/me/prefs`), Notes mode (wired in US9), Sign out.
-- [ ] T035 [P] [US6] [i18n] `web-next/src/locales/{de,es,nl}.json`: US6's strings.
-- [ ] T036 [US6] [test] `web/tests/next-shell-search.mjs`: dark from the menu survives a reload; a language change shows the interface in it; Sign out lands on the sign-in.
+- [x] T034 [US6] [ui] `web-next/src/shell/UserMenu.tsx` (built as `PersonMenu` in `shell/menus.tsx`, the menus' own chunk; theme in `src/theme.ts`): the person at the sidebar's foot opens `ui/Menu`: Theme (Light, Dark, System, written to `nigari-theme` and applied at once), Language (the person's preference through `PUT /api/me/prefs`), Notes mode (wired in US9), Sign out.
+- [x] T035 [P] [US6] [i18n] `web-next/src/locales/{de,es,nl}.json`: US6's strings.
+- [x] T036 [US6] [test] `web/tests/next-shell-search.mjs`: dark from the menu survives a reload; a language change shows the interface in it; Sign out lands on the sign-in.
 
 **Checkpoint**: slice 4 pull request (US3, US6).
 

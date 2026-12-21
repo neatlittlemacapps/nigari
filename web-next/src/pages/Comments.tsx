@@ -425,6 +425,7 @@ function CommentItem({ comment: c, me, canWrite, sheet, onChanged }: { comment: 
                 icon={<span aria-hidden="true">{r.glyph}</span>}
                 label={reactionName(r.key)}
                 checked={had}
+                multiple
                 onClick={() => {
                   setPicker(false);
                   run(api.setReaction(c.id, r.key, !had));

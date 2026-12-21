@@ -97,7 +97,7 @@ await withNextFixture(async ({ browser, base, owner }) => {
   await editorOf(page).getByText('Second line').hover();
   await blockOf(page, 'Second line').getByRole('button', { name: 'Block menu' }).click();
   await page.getByRole('menu', { name: 'Block menu' }).getByRole('menuitem', { name: 'Turn into' }).click();
-  await page.getByRole('menuitem', { name: 'Heading 2' }).click();
+  await page.getByRole('menuitemradio', { name: 'Heading 2' }).click();
   await editorOf(page).locator('h2', { hasText: 'Second line' }).waitFor();
   await eventually(async () => (await api('GET', `/api/pages/${doc.id}`)).content.blocks[1].type === 'h2');
   assert.equal((await api('GET', `/api/pages/${doc.id}`)).content.blocks[1].id, 'two', 'the heading keeps the block\'s id');
@@ -123,7 +123,7 @@ await withNextFixture(async ({ browser, base, owner }) => {
 
   // ---- A reaction, from the picker, read out by name.
   await panel().getByRole('button', { name: 'React' }).click();
-  await page.getByRole('menuitem', { name: 'Heart' }).click();
+  await page.getByRole('menuitemcheckbox', { name: 'Heart' }).click();
   await panel().getByRole('button', { name: 'Heart: 1' }).waitFor();
   await eventually(async () => (await api('GET', `/api/pages/${doc.id}/comments`))[0].reactions.some((r) => r.reaction === 'heart' && r.mine));
 
