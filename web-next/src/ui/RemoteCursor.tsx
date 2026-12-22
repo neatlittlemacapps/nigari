@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { cva } from 'class-variance-authority';
 import type { Tone } from './Avatar';
 
@@ -42,6 +42,8 @@ const caretName = cva(
         pink: 'bg-data-pink-strong',
         yellow: 'bg-data-yellow-strong',
       },
+      // Which way the name runs from the caret: on, or back over the text.
+      back: { true: 'right-0', false: '' },
     },
   },
 );
@@ -66,9 +68,23 @@ const tint = cva('border-b-(length:--focus-width)', {
 
 /** Someone's caret, at the end of the text it follows. */
 export function RemoteCaret({ name, tone }: { name: string; tone: Tone }) {
+  const line = useRef<HTMLSpanElement>(null);
+  const tag = useRef<HTMLSpanElement>(null);
+  const [back, setBack] = useState(false);
+  // Near the right edge the name runs back over the text: past the edge it
+  // made a phone's page scroll sideways (found by the catalogue at 390 px).
+  // Asked on every draw, as the caret moves by being drawn again. A name with
+  // no room before the caret either stays as it is.
+  useLayoutEffect(() => {
+    const at = line.current!.getBoundingClientRect().left;
+    const width = tag.current!.offsetWidth;
+    setBack(at + width > document.documentElement.clientWidth && at >= width);
+  });
   return (
-    <span contentEditable={false} aria-hidden="true" className={caretLine({ tone })}>
-      <span className={caretName({ tone })}>{name}</span>
+    <span ref={line} contentEditable={false} aria-hidden="true" className={caretLine({ tone })}>
+      <span ref={tag} className={caretName({ tone, back })}>
+        {name}
+      </span>
       {'\u2060'}
     </span>
   );

@@ -56,8 +56,8 @@ paths:
 - **After a visible change**, run the affected Playwright spec in `web/tests/`
   and note which wiki screenshots are now stale (`check-wiki.mjs` lists them).
 - **How it looks is checked, not only measured** (owner, 2026-11-25,
-  `docs/decisions.md`). The ux-ui-audit measures contrast and tap sizes; it
-  never says a screen looks wrong. So:
+  `docs/decisions.md`). The checks measure contrast (tokens) and tap sizes
+  (catalogue); neither says a screen looks wrong. So:
   - **Mockups only where getting it wrong is a real risk** (owner,
     2026-11-26: building designs beforehand is token intensive). A
     structural change (a new view, a new panel, a phone form of something,

@@ -7,6 +7,29 @@ entries are not edited away.
 
 ---
 
+## 2026-12-22 — The look is checked in layers: tokens, components, then screens
+
+The owner asked why an audit measured contrast on 38 screens when the token
+build already checks each colour pair, and whether components should be
+checked rather than screens. They should. Spec 034's audits bear it out: the
+trash that cut off when a page was deleted (#1474) and a field's faint border
+(#1270) belong to a component and a token; only the missing landmarks came
+from how a screen was put together.
+
+- **Tokens:** contrast, in `build-tokens.mjs`. What it lacks is added there.
+- **Components:** the catalogue, now also at 390 px, where nothing may be
+  wider than the screen and the search box's touch form is held to 44 px. Its
+  first run found #1475.
+- **Screens:** one short audit a feature, for what only a whole screen shows.
+
+The catalogue is drawn only when a change can alter it (owner, same day):
+`catalog-touched.mjs` reads what each one loads from its imports, and packages
+and tokens count, as they change components no file of ours names. Turned
+down: only when a component is added (a changed token breaks old ones); a
+list of folders in the workflow (web-next's components use some files of
+`web/src/`, and such a list goes stale unseen); dropping screen audits (the
+landmarks would have been missed).
+
 ## 2026-12-22 — axe's two findings on Base UI's popovers are accepted (#1470)
 
 axe reports two things on every menu in `web-next/` that opens as a popover:

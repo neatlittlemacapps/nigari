@@ -55,6 +55,19 @@ body {
   padding: var(--space-200) 0;
 }
 
+/* A phone's width: the label over its examples, as there is no room beside.
+   A table wider than the screen scrolls in its own box, as in the app. */
+@media (max-width: 600px) {
+  .cat-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .cat-cells {
+    display: block;
+    max-width: 100%;
+    overflow-x: auto;
+  }
+}
+
 .cat-row-label {
   padding-top: var(--space-150);
   color: var(--color-text-muted);

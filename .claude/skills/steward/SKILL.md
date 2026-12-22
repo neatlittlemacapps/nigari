@@ -82,7 +82,8 @@ locale files are JSON objects: keep both keys, then `npm run check`.
 2. `scripts/agent-gate.sh` passes. In a shallow clone, fetch `origin/main` and
    deepen first, or the gate decides nothing changed.
 3. The reviews in `.claude/rules/claude-code.md` ran: `/code-review` always;
-   `ux-ui-audit` for visible changes (light and dark); `/security-review` when
+   `ux-ui-audit` for a new or changed component, in the catalogue, and once
+   per feature for its screens; `/security-review` when
    sign-in, permissions or tokens change.
 4. The conductor reviews a helper's diff before it is offered. The gate
    checks rules; it does not check that a German word means the right thing.

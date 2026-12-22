@@ -270,7 +270,8 @@ Where someone else is in the text you are editing. `RemoteCaret` is their
 caret: a line in their `tone` with their name above it. `RemoteSelection`
 underlines what they have selected in the same tone. The editor draws both
 inline in the text (slate-yjs decorations), so they move with it. The tone is
-`toneFor(their id)`, the same as their avatar's.
+`toneFor(their id)`, the same as their avatar's. Near the right edge of the
+screen the name runs back over the text, so it never widens the page.
 
 ## TextSurface
 
@@ -333,7 +334,8 @@ rows are a list, each a button that picks it beside the row's own buttons;
 ↓ from the field and ↑ ↓ between rows move focus. `heading` sits over the
 list ("Recently opened"); `empty` shows when there is no row. With `touch`
 (a phone) the rows are a finger high. A row's title keeps its width and its
-`hint` gives way first.
+`hint` gives way first. `time` (when it was deleted) sits at the row's end and
+is never cut; do not put a time in the hint, where a phone cuts it first.
 
 ## ConfirmDialog
 

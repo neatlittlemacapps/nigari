@@ -18,6 +18,9 @@ import { eventually } from './fixture.mjs';
 //      change the pull request is for.
 //   2. axe finds no serious or critical violation, in either theme, with the
 //      dialogs closed and open.
+//      Both again at a phone's width (390 px), where nothing may be wider
+//      than the screen: the trash's rows lost when a page was deleted there
+//      and only there (#1474), and a screen's audit is a late place to find it.
 //   3. The keyboard does what the contract says: arrows, typeahead and Escape
 //      in Select; focus trapped in a dialog and returned on close; Cancel first
 //      in a destructive AlertDialog, which an outside click does not close;
@@ -64,6 +67,8 @@ const changes = [];
 // changedPixels. A count, not a share: two recoloured 14px checkboxes are
 // 0.3% of their section, and a share let them through.
 const MAX_CHANGED = 25;
+const DESKTOP = { width: 1000, height: 900 };
+const PHONE = { width: 390, height: 844 };
 
 const listener = createServer();
 listener.listen(0, '127.0.0.1');
@@ -93,7 +98,7 @@ try {
     headless: true,
     ...(process.env.PLAYWRIGHT_CHANNEL ? { channel: process.env.PLAYWRIGHT_CHANNEL } : {}),
   });
-  const context = await browser.newContext({ viewport: { width: 1000, height: 900 }, deviceScaleFactor: 1, reducedMotion: 'reduce' });
+  const context = await browser.newContext({ viewport: DESKTOP, deviceScaleFactor: 1, reducedMotion: 'reduce' });
   const page = await context.newPage();
   page.setDefaultTimeout(15000);
   page.on('pageerror', (e) => failures.push(`page error: ${e.message}`));
@@ -179,6 +184,48 @@ try {
   }
 
   if (update) mkdirSync(baselines, { recursive: true });
+
+  // At a phone's width first: every section, both themes.
+  await page.setViewportSize(PHONE);
+  for (const theme of ['light', 'dark']) {
+    await page.goto(`${base}?theme=${theme}`);
+    await page.locator('[data-section]').first().waitFor();
+    await page.evaluate(() => document.fonts.ready);
+    for (const section of await page.locator('[data-section]').all()) {
+      const id = await section.getAttribute('data-section');
+      await matches(`${id}-${theme}-390`, await section.screenshot({ animations: 'disabled' }));
+      if (shotsOnly) continue;
+      const over = await section.evaluate((el) => Math.round(el.getBoundingClientRect().left + el.scrollWidth - document.documentElement.clientWidth));
+      if (over > 0) failures.push(`390 px (${theme}): the ${id} section is ${over} px wider than the screen`);
+    }
+    if (shotsOnly) continue;
+    await axe(`${theme}, 390 px`);
+    if (!next) continue;
+    // The phone form of the search box: a finger's 44 px on every row and
+    // button, and each row's time whole beside a long title or name.
+    for (const [opener, name] of [['Open search on a phone', 'Search pages on a phone'], ['Open the trash on a phone', 'Trash on a phone']]) {
+      await page.getByRole('button', { name: opener }).click();
+      const box = page.getByRole('dialog', { name });
+      await box.waitFor();
+      await axe(`${theme}, 390 px, ${name}`);
+      for (const el of await box.locator('button, [role=option]').all()) {
+        const { height, width } = await el.boundingBox();
+        if (height < 44 || width < 44) failures.push(`${name} (${theme}): "${(await el.textContent()) || (await el.getAttribute('aria-label'))}" is ${width}×${height} px, below 44`);
+      }
+      for (const when of name.startsWith('Trash') ? ['3 days ago', 'yesterday', '12 minutes ago'] : []) {
+        const el = box.getByText(when, { exact: true });
+        const inside = await el.evaluate((node) => {
+          const r = node.getBoundingClientRect();
+          const row = node.closest('button').getBoundingClientRect();
+          return node.scrollWidth <= node.clientWidth + 1 && r.left >= row.left && r.right <= row.right + 1 && r.height < 30;
+        }).catch(() => false);
+        if (!inside) failures.push(`${name} (${theme}): "${when}" is cut off`);
+      }
+      await page.keyboard.press('Escape');
+      await box.waitFor({ state: 'hidden' });
+    }
+  }
+  await page.setViewportSize(DESKTOP);
 
   // 1 and 2: every section, both themes; the dialogs open.
   for (const theme of ['light', 'dark']) {
