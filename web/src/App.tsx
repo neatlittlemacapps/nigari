@@ -896,7 +896,10 @@ export default function App() {
       // Nothing to cycle through: let the keystroke go where it was headed.
       if (tabs.length < 2) return false;
       const i = activeRef.current ? tabs.indexOf(activeRef.current) : -1;
-      navigate(tabs[(i + d + tabs.length) % tabs.length]);
+      // No tab on screen (the home screen): → is the first tab, ← the last.
+      // Counting back from -1 opened the tab before the last (#1472).
+      const next = i < 0 ? (d === 1 ? 0 : tabs.length - 1) : (i + d + tabs.length) % tabs.length;
+      navigate(tabs[next]);
     },
     [navigate],
   );
