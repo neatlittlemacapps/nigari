@@ -307,7 +307,8 @@ A command row of the sidebar (spec 034): New page, Search, Trash, the
 workspace switcher, the person at the foot. Full width, its icon, label and a
 muted `hint` (a shortcut) at a tree row's height,
 so the sidebar reads as one list; a `Button` is centred and as wide as its
-label. `current` marks the screen it leads to; `menu` makes it open a menu
+label. `current` marks the screen it leads to; `pressed` makes it a switch,
+on or off (a tag that filters the notes), drawn as `current` when on; `menu` makes it open a menu
 (read out as such, a select's arrows at the right, `expanded` while open);
 `strong` for the workspace's name; `touch` a finger high. `inTree` puts
 its icon and label in a `Tree`'s icon and title columns (after a gap as wide
@@ -352,3 +353,12 @@ The row of open pages above the top bar. Each tab opens its page; its ×
 marked (`aria-current`). A tab closed from the keyboard hands focus to the
 tab that takes its place. Too many for the window, the row scrolls sideways.
 Not `Tabs`, which switch a panel under them: these are buttons between pages.
+
+## NoteList
+
+The notes of Notes mode: a card for each, its title (an icon before it if
+the page has one), its first line (cut at the edge), and when it last
+changed. The note on screen is marked (`aria-current`). Each is a link to
+its page (`href`): a plain click is the app's (`onOpen`), a middle click or
+one with a modifier the browser's. With no notes it says `empty`. `touch`
+gives each a finger's room. Not `Tree`, whose rows are one line.

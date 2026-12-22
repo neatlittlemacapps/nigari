@@ -109,20 +109,20 @@ the gate, `/code-review`, CodeGraph `sync` and `callers` on what it added, and
 
 ## Phase 10: User Story 8 - Document tabs on the desktop (P2)
 
-- [ ] T037 [US8] [ui] `web-next/src/shell/useTabs.ts` and `Shell.tsx`: open pages as tabs in `ui/DocTabs` above the top bar on a wide screen, kept in `nigari-tabs` with `web/`'s shape; opening a page makes or activates its tab; closing the active one opens its neighbour, the last one the home screen; Ctrl+Alt+←/→ cycles; back and forward restore the tabs (history state as `web/` writes it); none on a phone.
-- [ ] T038 [P] [US8] [i18n] `web-next/src/locales/{de,es,nl}.json`: US8's strings.
-- [ ] T039 [US8] [test] `web/tests/next-shell-tabs.mjs`: open three, close the middle, cycle with the keys, reload keeps two and the active one, back restores the earlier set; no tab row at 390 px.
+- [x] T037 [US8] [ui] `web-next/src/shell/useTabs.ts` and `Shell.tsx`: open pages as tabs in `ui/DocTabs` above the top bar on a wide screen, kept in `nigari-tabs` with `web/`'s shape; opening a page makes or activates its tab; closing the active one opens its neighbour, the last one the home screen; Ctrl+Alt+←/→ cycles; back and forward restore the tabs (history state as `web/` writes it); none on a phone. (Rules in `shell/tabs.ts`, checked by `scripts/check-tabs.mjs`.)
+- [x] T038 [P] [US8] [i18n] `web-next/src/locales/{de,es,nl}.json`: US8's strings.
+- [x] T039 [US8] [test] `web/tests/next-shell-tabs.mjs`: open three, close the middle, cycle with the keys, reload keeps two and the active one, back restores the earlier set; no tab row at 390 px.
 
 ## Phase 11: User Story 9 - Notes mode (P3)
 
-- [ ] T040 [US9] [ui] `web-next/src/shell/NotesList.tsx`: with Notes mode on (`nigari-notes-mode`), a 300 px column between sidebar and page on a wide screen, in the drawer above the tree on a phone (C3): the workspace's documents newest first with title, first line and when; a Tags section in the sidebar filters it, Clear filter clears.
-- [ ] T041 [P] [US9] [i18n] `web-next/src/locales/{de,es,nl}.json`: US9's strings.
-- [ ] T042 [US9] [test] `web/tests/next-shell-tabs.mjs`: Notes mode on, pick a tag, open a note, reload still on; set in `web/`'s key, on in the new frontend; off removes the column.
+- [x] T040 [US9] [ui] `web-next/src/shell/NotesList.tsx`: with Notes mode on (`nigari-notes-mode`), a 300 px column between sidebar and page on a wide screen, in the drawer above the tree on a phone (C3): the workspace's documents newest first with title, first line and when; a Tags section in the sidebar filters it, Clear filter clears. (Which pages are notes in `shell/notes.ts`, checked by `scripts/check-notes.mjs`; the cards are `ui/NoteList`; the Documents tree steps aside while it is on, as in `web/`.)
+- [x] T041 [P] [US9] [i18n] `web-next/src/locales/{de,es,nl}.json`: US9's strings.
+- [x] T042 [US9] [test] `web/tests/next-shell-tabs.mjs`: Notes mode on, pick a tag, open a note, reload still on; set in `web/`'s key, on in the new frontend; off removes the column.
 
 ## Phase 12: Polish
 
-- [ ] T043 [wiki] Issue #1215, "Wiki to write at the switch": lines for the sidebar, both tree modes, tabs, Notes mode, search, trash, the user menu and the phone drawer.
-- [ ] T044 [perf] The main chunk measured against `nextBundleGzip` at each slice; if over, load the trash, search results or notes list on demand, measured again; never raise the budget without the owner.
+- [x] T043 [wiki] Issue #1215, "Wiki to write at the switch": lines for the sidebar, both tree modes, tabs, Notes mode, search, trash, the user menu and the phone drawer.
+- [x] T044 [perf] The main chunk measured against `nextBundleGzip` at each slice; if over, load the trash, search results or notes list on demand, measured again; never raise the budget without the owner.
 - [ ] T045 [ui] `ux-ui-audit` of the whole shell on the test instance, light and dark, 1280 and 390 px; findings fixed or filed under #1215.
 
 **Checkpoint**: slice 5 pull request (US8, US9, Polish).

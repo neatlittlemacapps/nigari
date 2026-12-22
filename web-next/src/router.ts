@@ -24,10 +24,13 @@ export const pagePath = (id: string) => `/p/${encodeURIComponent(id)}`;
 
 const listeners = new Set<() => void>();
 
-export function navigate(path: string, replace = false) {
+/** Goes to an address. `state` is the history entry's (the document tabs,
+ *  shell/tabs.ts); without one the entry carries none, and the shell fills
+ *  it in. */
+export function navigate(path: string, replace = false, state: unknown = null) {
   if (path === location.pathname) return;
-  if (replace) history.replaceState(null, '', path);
-  else history.pushState(null, '', path);
+  if (replace) history.replaceState(state, '', path);
+  else history.pushState(state, '', path);
   listeners.forEach((l) => l());
 }
 
@@ -74,3 +77,8 @@ export const useTouch = () => useMedia('(pointer: coarse)');
  *  it (spec 034, T020: a desktop window made narrow gets the drawer too).
  *  web/'s width: its App.tsx keeps the sidebar from 901 px on. */
 export const useNarrow = () => useMedia('(max-width: 900px)');
+
+/** Too narrow for the sidebar and the Notes column beside the page: web/'s
+ *  900 px and the column's 320 (code review: at 960 px the page kept 320,
+ *  less the comments panel). */
+export const useNarrowForNotes = () => useMedia('(max-width: 1220px)');

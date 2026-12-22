@@ -1,17 +1,22 @@
 import { lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Me } from '../api';
 import { t } from '../i18n';
-import { navigate, pagePath, useNarrow, useRoute, useTouch } from '../router';
+import { navigate, pagePath, useNarrow, useNarrowForNotes, useRoute, useTouch } from '../router';
 import { settings } from '../settings';
 import { Alert } from '../ui/Alert';
 import { Button } from '../ui/Button';
 import { OnDemand } from '../ui/OnDemand';
+import { DocTabs } from '../ui/DocTabs';
 import { PageScreen } from '../pages/PageScreen';
 import { Home } from '../pages/Home';
 import { NotYet } from '../pages/NotYet';
 import { Sidebar } from './Sidebar';
 import { useShelf } from './useShelf';
 import { usePageCommands } from './usePageCommands';
+import { useTabs } from './useTabs';
+import { useTabPages } from './useTabPages';
+import { pageGlyph } from './pageGlyph';
+import { NotesList } from './NotesList';
 import { ExpandIcon, MenuIcon } from './icons';
 
 // The signed-in frame (spec 034, T008, T011, T017, T020; mockup C1, C5): the
@@ -92,11 +97,31 @@ export function Shell({
   // beside the page, whatever points at it (code review: a desktop window
   // made narrow kept a 320 px sidebar and an 80 px page).
   const narrow = useNarrow();
+  const notesNarrow = useNarrowForNotes();
+  // Notes mode (US9): kept in web/'s key, so on in one frontend is on in
+  // the other. The tag is not kept, as in web/: a filter left on is the one
+  // people forget and then miss notes for. It goes with the mode, and with
+  // the workspace, whose tags are others.
+  const [notesMode, setNotesMode] = useState(settings.notesMode);
   const drawerForm = touch || narrow;
   const { pages, favorites, workspaces, failed, reload } = useShelf();
   const [wsId, setWsId] = useState(settings.workspace);
   const workspace = workspaces.find((w) => w.id === wsId) ?? workspaces[0];
   const [collapsed, setCollapsed] = useState(settings.sidebarCollapsed);
+  // Where the notes go: a column of their own between sidebar and page
+  // where the window holds both and the page; else inside the sidebar,
+  // above the tree, as in the drawer (code review: at 960 px the column
+  // left the page 320 px; then turning the whole shell into the drawer
+  // took the tabs and the focus with it). A folded sidebar leaves room.
+  const notesColumn = notesMode && !drawerForm && (collapsed || !notesNarrow);
+  const [tag, setTag] = useState<string | null>(null);
+  useEffect(() => setTag(null), [wsId]);
+  const toggleNotesMode = () => {
+    const on = !notesMode;
+    setNotesMode(on);
+    settings.setNotesMode(on);
+    if (!on) setTag(null);
+  };
   const [drawer, setDrawer] = useState(false);
   const [drawerUsed, setDrawerUsed] = useState(false);
   // A refused New page: said over the screen, where it was pressed or
@@ -115,6 +140,27 @@ export function Shell({
   const byId = useMemo(() => new Map((pages ?? []).map((p) => [p.id, p])), [pages]);
   const currentId = route.name === 'page' ? route.id : undefined;
   const meta = currentId ? byId.get(currentId) : undefined;
+  // The document tabs (US8). Kept on any screen, drawn only beside a
+  // sidebar: a phone shows one page at a time.
+  // A tab goes when its page went: to the trash, or, for one the list does
+  // not hold, when the server says it is not there (useTabPages: deleted for
+  // good, a workspace left; a database's row, which the list leaves out, is
+  // found and stays). The tabs come first and the pages they need after, so
+  // the check reads them through a ref.
+  const tabs = useTabs(currentId);
+  const tabPages = useTabPages(tabs.tabs, (id) => byId.has(id), pages !== null, currentId);
+  // Not the page on screen, as in web/: it is still shown, and the next
+  // page opened in place takes its tab (code review: dropped, the next one
+  // went to the end).
+  const gone = tabs.tabs.filter((id) => {
+    if (id === currentId) return false;
+    const p = byId.get(id);
+    return p ? p.trashed : tabPages.get(id) === 'gone';
+  });
+  useEffect(() => {
+    if (gone.length) tabs.drop(gone);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [gone.join()]);
 
   /** The page last opened in a workspace. */
   const lastOpened = (id: string | undefined) =>
@@ -179,9 +225,21 @@ export function Shell({
     onMade: (id) => {
       setDrawer(false);
       navigate(pagePath(id));
-      if (!drawerForm) setRenaming(id);
+      // The title as a field in the tree's row; not where that row is not
+      // drawn: in the drawer, or with the Documents tree stepped aside for
+      // the notes (code review: the field was turned on in no row, and
+      // came up later when Notes mode went off).
+      if (!drawerForm && !(notesMode && workspace?.treeMode !== 'mixed')) setRenaming(id);
     },
     onRenaming: setRenaming,
+    // A document tab where the tabs are drawn; in the drawer, where they
+    // are not, a tab of the browser, as before (code review: it opened in
+    // place, its tab added to a row nobody sees).
+    onOpenInNewTab: (id) => {
+      setDrawer(false);
+      if (drawerForm) window.open(pagePath(id), '_blank', 'noopener');
+      else tabs.openBeside(id);
+    },
   });
   const newPage = () => {
     setDrawer(false);
@@ -209,8 +267,25 @@ export function Shell({
   };
   const searchOpen = useRef(false);
   searchOpen.current = search;
+  const tabsNow = useRef(tabs);
+  tabsNow.current = tabs;
+  const tabsShown = useRef(!drawerForm);
+  tabsShown.current = !drawerForm;
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      // Ctrl+Alt+→ / ←, web/'s keys: Ctrl itself, not ⌘, as ⌘⌥←/→ is the
+      // browser's own tab switch on a Mac. With fewer than two tabs, or a
+      // dialog or menu open, the keys go where they were going.
+      if (e.ctrlKey && e.altKey && !e.metaKey && !e.shiftKey && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) {
+        // Not where the row is not drawn (code review): the keys would move
+        // between pages with nothing on screen to say so.
+        if (!tabsShown.current || otherModalOpen() || searchOpen.current) return;
+        if (tabsNow.current.cycle(e.key === 'ArrowRight' ? 1 : -1)) {
+          e.preventDefault();
+          e.stopPropagation();
+        }
+        return;
+      }
       if (isSearchChord(e)) {
         if (otherModalOpen()) return;
         e.preventDefault();
@@ -260,6 +335,9 @@ export function Shell({
     (collapsed ? expandButton : collapseButton).current?.focus();
   }, [collapsed]);
 
+  const notesList = pages && (
+    <NotesList pages={pages} workspace={workspace?.id ?? ''} current={currentId} tag={tag} onClearTag={() => setTag(null)} onOpen={open} touch={touch} />
+  );
   const sidebar = (
     <Sidebar
       pages={pages}
@@ -268,6 +346,11 @@ export function Shell({
       workspaces={workspaces}
       workspace={workspace}
       onWorkspace={switchTo}
+      notesMode={notesMode}
+      onNotesMode={toggleNotesMode}
+      tag={tag}
+      onTag={setTag}
+      notes={notesMode && !notesColumn ? notesList : undefined}
       current={currentId}
       onOpen={open}
       onNewPage={newPage}
@@ -385,9 +468,46 @@ export function Shell({
         </aside>
       )}
       {searchBox}
+      {/* Between sidebar and page, fixed as the sidebar is: it scrolls on
+          its own while the page keeps the window's scroll. As wide as the
+          sidebar (mockup C3 drew 300 px): a token of its own changed
+          tokens.css, which every wiki screenshot of web/ is hashed against,
+          for a width web/ never draws. */}
+      {notesColumn && (
+        // Named: beside the sidebar's, two unnamed asides read alike
+        // (ux-ui-audit, axe landmark-unique).
+        <aside
+          aria-label={t('Notes')}
+          data-sidebar={!collapsed || undefined}
+          className="fixed inset-y-0 left-0 z-(--layer-sticky) w-popover-width overflow-y-auto border-r-(length:--border-width-hairline) border-border-default bg-surface-default p-150 data-sidebar:left-popover-width"
+        >
+          {notesList}
+        </aside>
+      )}
       <div data-sidebar={!collapsed || undefined} className="data-sidebar:pl-popover-width">
+        <div data-notes={notesColumn || undefined} className="data-notes:pl-popover-width">
+        {/* Not for a single page, as in web/: one tab is no choice. */}
+        {/* A landmark of its own, as the sidebar's nav is: outside one, a
+            screen reader's list of regions misses it (axe region). */}
+        {tabs.tabs.length > 1 && (
+          <nav aria-label={t('Open pages')}>
+          <DocTabs
+            label={t('Open pages')}
+            tabs={tabs.tabs.map((id) => {
+              const found = tabPages.get(id);
+              const p = byId.get(id) ?? (found && found !== 'gone' ? found : undefined);
+              return { id, title: p?.title || t('Untitled'), icon: p && pageGlyph(p) };
+            })}
+            current={currentId}
+            onSelect={open}
+            onClose={tabs.close}
+            closeLabel={(title) => t('Close tab {title}', { title })}
+          />
+          </nav>
+        )}
         {alert}
         {screen}
+        </div>
       </div>
     </>
   );

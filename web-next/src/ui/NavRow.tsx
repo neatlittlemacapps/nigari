@@ -18,6 +18,9 @@ export type NavRowProps = {
   hint?: string;
   /** The screen it leads to is on screen. */
   current?: boolean;
+  /** A switch that is on (a tag filtering the notes): read out as pressed,
+   *  drawn as the current row is. */
+  pressed?: boolean;
   /** It opens a menu; `expanded` whether that menu is open. */
   menu?: boolean;
   expanded?: boolean;
@@ -59,7 +62,7 @@ const gap = cva('shrink-0', {
 });
 
 export const NavRow = forwardRef<HTMLButtonElement, NavRowProps>(function NavRow(
-  { label, icon, hint, current, menu, expanded, touch = false, strong = false, inTree = false, onClick },
+  { label, icon, hint, current, pressed, menu, expanded, touch = false, strong = false, inTree = false, onClick },
   ref,
 ) {
   return (
@@ -68,9 +71,10 @@ export const NavRow = forwardRef<HTMLButtonElement, NavRowProps>(function NavRow
       type="button"
       onClick={onClick}
       aria-current={current ? 'page' : undefined}
+      aria-pressed={pressed}
       aria-haspopup={menu ? 'menu' : undefined}
       aria-expanded={menu ? !!expanded : undefined}
-      className={row({ touch, current: !!current, strong, inTree })}
+      className={row({ touch, current: !!current || !!pressed, strong, inTree })}
     >
       {inTree && <span aria-hidden="true" className={gap({ touch })} />}
       {icon && (

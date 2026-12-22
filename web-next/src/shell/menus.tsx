@@ -6,7 +6,7 @@ import { Menu, MenuItem, MenuSeparator, MenuSubmenu } from '../ui/Menu';
 import { MenuIcon } from '../editor/menuIcons';
 import type { PageAction } from '../actions/page';
 import { WorkspaceMark } from './WorkspaceMark';
-import { DarkIcon, LanguageIcon, LightIcon, SignOutIcon, SystemIcon, ThemeIcon } from './icons';
+import { DarkIcon, LanguageIcon, LightIcon, NotesIcon, SignOutIcon, SystemIcon, ThemeIcon } from './icons';
 
 // The sidebar's menus (spec 034): the workspaces, the person's, and a
 // page's (slice 3, from actions/page.ts). A
@@ -58,9 +58,19 @@ export function PersonMenu({
   version,
   language,
   onLanguage,
+  notesMode,
+  onNotesMode,
   onSignOut,
   ...m
-}: Common & { name: string; version: string; language: string; onLanguage: (language: string) => void; onSignOut: () => void }) {
+}: Common & {
+  name: string;
+  version: string;
+  language: string;
+  onLanguage: (language: string) => void;
+  notesMode: boolean;
+  onNotesMode: () => void;
+  onSignOut: () => void;
+}) {
   const theme = themeChoice();
   return (
     <Menu
@@ -112,6 +122,17 @@ export function PersonMenu({
           />
         ))}
       </MenuSubmenu>
+      {/* A switch, ticked when on: the notes list beside the page (US9). */}
+      <MenuItem
+        icon={<NotesIcon />}
+        label={t('Notes mode')}
+        multiple
+        checked={notesMode}
+        onClick={() => {
+          m.onClose();
+          onNotesMode();
+        }}
+      />
       <MenuSeparator />
       <MenuItem
         icon={<SignOutIcon />}

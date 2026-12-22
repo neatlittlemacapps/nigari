@@ -7,6 +7,23 @@ entries are not edited away.
 
 ---
 
+## 2026-12-22 — axe's two findings on Base UI's popovers are accepted (#1470)
+
+axe reports two things on every menu in `web-next/` that opens as a popover:
+Base UI's focus guards are `aria-hidden` yet focusable (`aria-hidden-focus`),
+and the popup is mounted at the end of `<body>`, outside any landmark
+(`region`). The owner accepted both (2026-12-22). The guards are Floating
+UI's standard way of keeping Tab inside the popup: zero-size spans that send
+focus straight back in, so a screen reader never rests on them. A popup
+outside the landmarks is where a layer above the page goes in every
+portal-based library; it is reached by focus, not by landmark navigation.
+Turned down: patching Base UI's guards (lost at each upgrade), rendering
+popovers inside the landmark they open from (clipped by its overflow), and
+hand-written menus instead of Base UI (its focus handling is the hard part).
+A later audit that opens a menu will see both: they are known, not new.
+
+---
+
 ## 2026-12-15 — The editor on Plate: the stored shape, the conversion and the editor's parts (spec 033)
 
 Spec 033 moved the editor to Plate in `web-next/`, behind `NIGARI_NEXT=1`, on

@@ -255,5 +255,13 @@
   "Automatic (follows the system)": "Automatisch (folgt dem System)",
   "Language": "Sprache",
   "Automatic ({value})": "Automatisch ({value})",
-  "The language is saved. Reload the page to see it.": "Die Sprache ist gespeichert. Lade die Seite neu, um sie zu sehen."
+  "The language is saved. Reload the page to see it.": "Die Sprache ist gespeichert. Lade die Seite neu, um sie zu sehen.",
+  "Open pages": "Geöffnete Seiten",
+  "Close tab {title}": "Tab „{title}“ schließen",
+  "Notes": "Notizen",
+  "Notes mode": "Notizen-Modus",
+  "No notes tagged #{tag}.": "Keine Notizen mit #{tag}.",
+  "No notes yet. Write the first one.": "Noch keine Notizen. Leg die erste an.",
+  "Tags": "Tags",
+  "Clear filter": "Filter aufheben"
 }
