@@ -408,9 +408,19 @@ try {
     }
     // The box narrows and what it scrolls keeps its size: a panel beside a table.
     const wide = page.getByRole('group', { name: 'A wide table' });
+    assert.equal(await wide.evaluate((box) => { const [c, t] = [box.querySelector('[aria-hidden]'), box.querySelector('[aria-hidden] > span')].map((el) => el.getBoundingClientRect().left); return t >= c; }), true, 'RemoteCaret: mid-cell the name does not start by running on');
     const cut = () => wide.evaluate((box) => Math.round(box.querySelector('[aria-hidden] > span').getBoundingClientRect().right - box.getBoundingClientRect().right));
     await wide.evaluate((box) => (box.style.width = `${box.querySelector('[aria-hidden]').getBoundingClientRect().left - box.getBoundingClientRect().left + 20}px`));
     await eventually(async () => (await cut()) <= 0).catch(() => assert.fail('RemoteCaret: a narrower box around a wide table cut the name off'));
+    // The cell beside it grows and pushes it to the edge.
+    await wide.evaluate((box) => (box.style.width = '400px'));
+    await page.waitForTimeout(100);
+    assert((await cut()) < 0, 'RemoteCaret: the name does not start inside the box');
+    await wide.evaluate((box) => {
+      const caret = box.querySelector('[aria-hidden]');
+      while (caret.getBoundingClientRect().left < box.getBoundingClientRect().right - 20) box.querySelector('td').firstChild.data += 'i';
+    });
+    await eventually(async () => (await cut()) <= 0).catch(() => assert.fail('RemoteCaret: a wider cell beside it cut the name off'));
     await page.goto(`${base}?theme=light`);
 
     // SearchBox (spec 034, T005): focus in the field, ↓ moves the active

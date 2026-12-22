@@ -72,6 +72,9 @@ jobs:
   catalog:
     name: Component catalogue
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read # the last green run on main
     steps:
       - uses: actions/checkout@v4
         with:
@@ -82,16 +85,22 @@ jobs:
         with:
           node-version: "22"
 
-      # A push whose earlier commit is not here (a new or rewritten branch)
-      # cannot be compared, so both are drawn.
+      # On main, since the last commit whose CI passed, not since the push
+      # before: that one's run may have failed, or been cancelled by this push,
+      # and its components would never be drawn (code review). With no commit
+      # to compare with, both are drawn.
       - name: Which catalogues can this change alter?
         id: touched
         shell: bash
         working-directory: head
         env:
-          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          GH_TOKEN: ${{ github.token }}
         run: |
-          if git cat-file -e "$BASE^{commit}"; then
+          if [ -z "$BASE" ]; then
+            BASE=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?branch=main&event=push&status=success&per_page=1" --jq '.workflow_runs[0].head_sha // empty') || BASE=""
+          fi
+          if [ -n "$BASE" ] && git cat-file -e "$BASE^{commit}"; then
             names=$(git diff --name-only --no-renames "$BASE"...HEAD | node web/scripts/catalog-touched.mjs)
           else
             names=$'web\nweb-next'

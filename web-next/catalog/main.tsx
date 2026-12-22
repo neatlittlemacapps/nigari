@@ -733,10 +733,18 @@ function Catalog() {
         </Row>
         <Row label="in a box that scrolls, as a wide table does">
           <div role="group" aria-label="A wide table" tabIndex={0} className="w-full overflow-x-auto">
-            <p className="w-max pt-300 text-lg leading-body whitespace-nowrap text-text-default">
-              Typing in a cell
-              <RemoteCaret name="Ann Writer" tone="blue" /> of a table with more columns than the page has room for, so that it scrolls sideways in a box of its own on every screen
-            </p>
+            <table className="w-max text-lg leading-body whitespace-nowrap text-text-default">
+              <tbody>
+                <tr>
+                  <td className="pt-300 pr-200">First</td>
+                  <td className="pt-300 pr-200">
+                    Typing
+                    <RemoteCaret name="Ann Writer" tone="blue" /> in the middle of a cell
+                  </td>
+                  <td className="pt-300">and more columns than the page has room for, so that it scrolls sideways in a box of its own</td>
+                </tr>
+              </tbody>
+            </table>
           </div>
         </Row>
         <Row label="a selection">

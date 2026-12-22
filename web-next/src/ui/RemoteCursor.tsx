@@ -96,11 +96,11 @@ export function RemoteCaret({ name, tone }: { name: string; tone: Tone }) {
     // before it in the block, a phone turned, a panel opened, a code block
     // scrolled (capture: a scroll does not bubble).
     const typed = new MutationObserver(place);
-    typed.observe(block, { subtree: true, childList: true, characterData: true });
+    typed.observe(box ?? block, { subtree: true, childList: true, characterData: true });
     const sized = new ResizeObserver(place);
-    sized.observe(block);
-    // A wide table keeps its cells' size when the box around it narrows.
-    if (box && box !== block) sized.observe(box);
+    // Everything up to the box that scrolls: a wide table keeps its cells'
+    // size when the box narrows, and a cell moves when the one beside it grows.
+    for (let el: HTMLElement | null = block; el; el = box && el !== box ? el.parentElement : null) sized.observe(el);
     window.addEventListener('resize', place);
     document.addEventListener('scroll', place, true);
     return () => {
