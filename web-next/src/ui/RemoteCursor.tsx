@@ -73,13 +73,30 @@ export function RemoteCaret({ name, tone }: { name: string; tone: Tone }) {
   const [back, setBack] = useState(false);
   // Near the right edge the name runs back over the text: past the edge it
   // made a phone's page scroll sideways (found by the catalogue at 390 px).
-  // Asked on every draw, as the caret moves by being drawn again. A name with
-  // no room before the caret either stays as it is.
-  useLayoutEffect(() => {
-    const at = line.current!.getBoundingClientRect().left;
-    const width = tag.current!.offsetWidth;
+  // A name with no room before the caret either stays as it is.
+  const place = () => {
+    if (!line.current || !tag.current) return;
+    const at = line.current.getBoundingClientRect().left;
+    const width = tag.current.offsetWidth;
     setBack(at + width > document.documentElement.clientWidth && at >= width);
-  });
+  };
+  useLayoutEffect(place);
+  // The caret also moves without being drawn again (code review): text typed
+  // before it in the same block, a phone turned, a panel opened beside it.
+  useLayoutEffect(() => {
+    let block = line.current!.parentElement!;
+    while (block.parentElement && getComputedStyle(block).display.startsWith('inline')) block = block.parentElement;
+    const typed = new MutationObserver(place);
+    typed.observe(block, { subtree: true, childList: true, characterData: true });
+    const sized = new ResizeObserver(place);
+    sized.observe(block);
+    window.addEventListener('resize', place);
+    return () => {
+      typed.disconnect();
+      sized.disconnect();
+      window.removeEventListener('resize', place);
+    };
+  }, []);
   return (
     <span ref={line} contentEditable={false} aria-hidden="true" className={caretLine({ tone })}>
       <span ref={tag} className={caretName({ tone, back })}>

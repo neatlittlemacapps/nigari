@@ -365,6 +365,33 @@ try {
       assert.fail("Tree: Shift+F10 did not open the row's menu");
     });
 
+    // RemoteCaret (#1475): its name stays on the screen when the caret comes
+    // to the edge without being drawn again: the window made narrower, then
+    // text typed before it.
+    const typing = page.locator('p', { hasText: 'Typing at the end of a line' });
+    const past = () => typing.evaluate((p) => {
+      const tag = p.querySelector('[aria-hidden] > span');
+      return { over: Math.round(tag.getBoundingClientRect().right - document.documentElement.clientWidth), caret: Math.round(tag.parentElement.getBoundingClientRect().left) };
+    });
+    await typing.evaluate((p) => Object.assign(p.style, { textAlign: 'left', whiteSpace: 'nowrap' }));
+    await page.setViewportSize({ width: 999, height: DESKTOP.height });
+    await page.setViewportSize(DESKTOP);
+    await page.waitForTimeout(100);
+    assert((await past()).over < -100, 'RemoteCaret: the name does not start away from the edge');
+    // Twice: the page's own margin shrinks with the window and moves the caret.
+    for (let i = 0; i < 2; i++) await page.setViewportSize({ width: (await past()).caret + 20, height: DESKTOP.height });
+    const room = page.viewportSize().width - (await past()).caret;
+    assert(room > 0 && room <= 30, `RemoteCaret: the caret is ${room} px from the edge, not at it`);
+    await eventually(async () => (await past()).over <= 0).catch(() => assert.fail('RemoteCaret: a narrower window left the name past the edge'));
+    await page.setViewportSize(DESKTOP);
+    await page.waitForTimeout(100);
+    await typing.evaluate((p) => {
+      const caret = p.querySelector('[aria-hidden]');
+      while (caret.getBoundingClientRect().left < document.documentElement.clientWidth - 20) p.firstChild.data += 'i';
+    });
+    await eventually(async () => (await past()).over <= 0).catch(() => assert.fail('RemoteCaret: typing before it left the name past the edge'));
+    await page.goto(`${base}?theme=light`);
+
     // SearchBox (spec 034, T005): focus in the field, ↓ moves the active
     // row, Enter picks it, Escape closes and focus goes back.
     const opener = page.getByRole('button', { name: 'Open search', exact: true });
