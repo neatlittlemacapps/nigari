@@ -13,7 +13,7 @@
 
 ## Requirement Completeness
 
-- [ ] No [NEEDS CLARIFICATION] markers remain
+- [x] No [NEEDS CLARIFICATION] markers remain
 - [x] Requirements are testable and unambiguous
 - [x] Success criteria are measurable
 - [x] Success criteria are technology-agnostic (no implementation details)
@@ -31,8 +31,7 @@
 
 ## Notes
 
-- Open: Q1 (the table on a phone), Q2 (the checklist property) and Q3 (the
-  three open table wishes) wait for the owner.
+- The owner answered Q1 (B), Q2 (A) and Q3 (C) on 2026-12-22; nothing is open.
 - The Context section and FR-021 name code and the `ui/` folder on purpose, as
   in spec 034: a project spec carries what the code graph showed (constitution
   IV) and the design-system rule. The requirements stay on behaviour.

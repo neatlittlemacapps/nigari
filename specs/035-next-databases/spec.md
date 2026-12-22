@@ -40,8 +40,9 @@ From the code graph (`codegraph explore` on `CollectionView`, `TableView`,
   functions with checks of their own, some held to the same cases as the
   server's. The plan decides which `web-next/` reuses; writing a second copy
   would let the two frontends disagree about the same data.
-- **The server has every route this needs.** `web/` uses them today, with
-  agents' tools beside them.
+- **The server has the routes this needs.** `web/` uses them today, with
+  agents' tools beside them. Only a chosen calculation per column has nowhere
+  to be stored yet.
 - **The table is slow when large.** #994 measured 30 seconds to draw 5,000
   rows again after grouping is turned off. Every row is loaded and drawn.
 - **Open wishes on the same screens**: #998 (the table on a phone), #996,
@@ -138,6 +139,12 @@ second's view unchanged, save for everyone, and see it change for the second.
    be hidden for everyone.
 5. **Given** a row dragged into another group, **Then** it takes that group's
    value; where the value cannot be written, no drop is offered.
+6. **Given** a group, **When** + New in its header is pressed, **Then** the row
+   appears in that group with its name ready to type.
+7. **Given** a table grouped by Status, **When** + New group adds "Waiting",
+   **Then** the empty group shows, and the option is there in every view.
+8. **Given** a column's foot, **When** Average is chosen, **Then** the table and
+   each group show it, for everyone, and other views do not change.
 
 ---
 
@@ -251,9 +258,13 @@ its status and open its page.
 
 1. **Given** a phone, **Then** the views are one button that lists them, and
    the menus open as sheets from the bottom.
-2. **Given** a table wider than the screen,
-   [NEEDS CLARIFICATION: Q1 — does it scroll sideways as today, or does each
-   row stack its properties under its name (#998)?]
+2. **Given** a table, **Then** it reads top to bottom: each row is its name
+   with the view's properties stacked under it, as label and value, and
+   nothing scrolls sideways (#998).
+3. **Given** a table with sub-items, **Then** a sub-item is not indented and
+   still shows which row it belongs to.
+4. **Given** a row on a phone, **Then** its values are edited in place, and its
+   menu, the leading checkbox, groups and totals are all reachable.
 
 ### Edge Cases
 
@@ -281,11 +292,18 @@ its status and open its page.
 - **FR-002**: The table MUST show every property type and let a person with
   the right to write edit every stored type in place, with the same values
   stored as the current frontend stores.
-- **FR-003**: The checklist property:
-  [NEEDS CLARIFICATION: Q2 — carried over whole, kept for existing ones only,
-  or left out, given that sub-items are to replace it (#1466)?]
-- **FR-004**: The table MUST have a totals line as today: the row count, sums
-  for numeric columns, filled counts for others; per group when grouped.
+- **FR-003**: The checklist property MUST be carried over whole: adding one to a
+  database, its items in cells and on the row's page, ticking them, and its
+  progress. Replacing it with sub-items stays #1466's.
+- **FR-004**: The table MUST have a totals line, and one per group when
+  grouped. Each column's calculation is chosen per view, from its foot cell or
+  its heading's menu (#1004): none, count, filled, empty, percent filled; sum,
+  average, minimum, maximum for numbers; earliest and latest for dates. A
+  column nobody has chosen for shows what it shows today, so no existing table
+  changes by itself; where every column is set to none, no line is drawn.
+- **FR-004a**: An agent MUST be able to read and set the same choice on a view,
+  with the same checks, the views lock included. The current frontend does not
+  offer it, but MUST NOT drop it when it saves a view.
 - **FR-005**: The first shown checkbox MUST lead the row, before the name.
 - **FR-006**: Changes made elsewhere to rows, properties, views and the lock
   MUST show without a reload and without disturbing an edit under way.
@@ -312,9 +330,14 @@ its status and open its page.
   or a changed one.
 - **FR-014**: A view the new frontend cannot draw yet MUST keep its settings
   untouched and say that it comes later.
-- **FR-015**: The three open wishes for tables:
-  [NEEDS CLARIFICATION: Q3 — build + New in a group (#996), chosen totals per
-  column (#1004) and + New group (#1005) now, or keep to what exists today?]
+- **FR-015**: Each group's header MUST offer + New, making a row with that
+  group's value and the values the filters pin down (#996, its second part);
+  it is not offered where the value cannot be written, as for a drop.
+- **FR-015a**: A table grouped by a select, multi-select or status MUST end
+  with + New group, which adds an option to that property and shows its group
+  at once, though empty (#1005). It changes the database, so it is offered
+  only to a person who may change it, and asks first from inside a document.
+  A new status option asks which of the three groups it belongs to.
 
 **The database**
 
@@ -343,7 +366,10 @@ its status and open its page.
 
 ### Key Entities
 
-No new ones. The database's properties and views, a person's own view state,
+- **Column calculations**: new, part of a view: which calculation each column
+  of a table shows. Absent for a column means today's default.
+
+Nothing else is new. The database's properties and views, a person's own view state,
 and an embed's own views are read and written in the shapes they have, so both
 frontends work on the same data at the same time.
 
@@ -353,7 +379,7 @@ frontends work on the same data at the same time.
 
 - **SC-001**: On the wiki's sample instance and a database with every property
   type, the new table shows the same rows, order, groups and totals as the
-  current one for every table view.
+  current one for every table view, before a calculation is chosen.
 - **SC-002**: A database of 5,000 rows shows its first rows within 1 second of
   opening, and turning grouping on or off draws within 1 second (30 seconds
   today, #994), measured on the test instance.
@@ -364,24 +390,35 @@ frontends work on the same data at the same time.
   alone, and every one that a phone offers at 390 px by touch.
 - **SC-006**: The first load of the new frontend stays within its bundle
   budget: opening a document does not fetch the database screens.
-- **SC-007**: Nobody using the current frontend, and no agent, notices a
-  change.
+- **SC-007**: Nobody using the current frontend notices a change, and an
+  agent's existing calls answer as before.
 
 ## Clarifications
 
-*Open; asked of the owner on 2026-12-22.*
+### Session 2026-12-22
 
-- Q1: The table on a phone (#998)?
-- Q2: The checklist property (#1466)?
-- Q3: The three open table wishes (#996, #1004, #1005)?
+- Q1: The table on a phone? → B, #998 is built here: properties stacked under
+  the name, sub-items not indented. Turned down: A, sideways scrolling as
+  today, which would build the phone table twice.
+- Q2: The checklist property? → A, carried over whole. Turned down: B, keep
+  existing ones without offering new ones; C, leave it out. #1466 stays open
+  and decides its future.
+- Q3: The open table wishes? → C, all three: + New in a group (#996's second
+  part), a calculation per column (#1004) and + New group (#1005). Turned
+  down: A, none; B, + New in a group only. A second level of grouping (#996's
+  first part) was not asked and stays out.
 
 ## Assumptions
 
 - "As today" means as `wiki/collections.md`, `wiki/views.md` and
   `wiki/properties.md` describe; those pages are the reference for behaviour
   this spec does not repeat.
-- No server change is expected, so no MCP tool or manifest change either. If
-  Q3 or SC-002 needs one, the plan says so and carries agents along.
+- The one server change expected is the calculation per column (FR-004): stored
+  with the view, checked on save, and carried to the agents' tools and
+  `wiki/mcp-tools.md` in the same pull request. It only adds.
+- The three wishes are built in the new frontend only; the current one keeps
+  today's behaviour until the switch.
+- Calculations count the rows the view's filters leave, as today's totals do.
 - The table on a phone, the peek and the filter editor are new components or
   structural layouts, so a mockup is shown to the owner before building.
 - The work is several pull requests, each usable on the test instance.
