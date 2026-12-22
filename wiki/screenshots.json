@@ -90,7 +90,7 @@
       "takenAt": {
         "web/src/components/Sidebar.tsx": "85f70bf8bd09",
         "web/src/components/Editor.tsx": "551eb7b05c67",
-        "web/src/App.tsx": "7dc62800c3f9",
+        "web/src/App.tsx": "439318dfd70e",
         "web/src/tokens.css": "3acafa4a945a",
         "web/src/theme.css": "3feaedbcede5"
       }
