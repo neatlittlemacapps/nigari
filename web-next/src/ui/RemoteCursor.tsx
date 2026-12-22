@@ -71,32 +71,43 @@ export function RemoteCaret({ name, tone }: { name: string; tone: Tone }) {
   const line = useRef<HTMLSpanElement>(null);
   const tag = useRef<HTMLSpanElement>(null);
   const [back, setBack] = useState(false);
-  // Near the right edge the name runs back over the text: past the edge it
-  // made a phone's page scroll sideways (found by the catalogue at 390 px).
-  // A name with no room before the caret either stays as it is.
-  const place = () => {
-    if (!line.current || !tag.current) return;
-    const at = line.current.getBoundingClientRect().left;
-    const width = tag.current.offsetWidth;
-    setBack(at + width > document.documentElement.clientWidth && at >= width);
-  };
-  useLayoutEffect(place);
-  // The caret also moves without being drawn again (code review): text typed
-  // before it in the same block, a phone turned, a panel opened beside it.
+  // Near the end of its text the name runs back over it: past it, the name
+  // widened a phone's page (found by the catalogue at 390 px), was cut off in
+  // a code block or table that scrolls, or went under the comments panel. The
+  // end is the block's own, or the box it scrolls in where that is nearer,
+  // not the window's (code review). A name with no room before the caret
+  // either stays as it is.
   useLayoutEffect(() => {
+    const inline = (el: Element) => getComputedStyle(el).display.startsWith('inline');
     let block = line.current!.parentElement!;
-    while (block.parentElement && getComputedStyle(block).display.startsWith('inline')) block = block.parentElement;
+    while (block.parentElement && inline(block)) block = block.parentElement;
+    let box: HTMLElement | null = block;
+    while (box && getComputedStyle(box).overflowX === 'visible') box = box.parentElement;
+    const place = () => {
+      if (!line.current || !tag.current) return;
+      const at = line.current.getBoundingClientRect().left;
+      const width = tag.current.offsetWidth;
+      const around = box?.getBoundingClientRect();
+      const end = Math.min(block.getBoundingClientRect().right, around?.right ?? Infinity, document.documentElement.clientWidth);
+      setBack(at + width > end && at - width >= Math.max(around?.left ?? 0, 0));
+    };
+    place();
+    // The caret moves without being drawn again (code review): text typed
+    // before it in the block, a phone turned, a panel opened, a code block
+    // scrolled (capture: a scroll does not bubble).
     const typed = new MutationObserver(place);
     typed.observe(block, { subtree: true, childList: true, characterData: true });
     const sized = new ResizeObserver(place);
     sized.observe(block);
     window.addEventListener('resize', place);
+    document.addEventListener('scroll', place, true);
     return () => {
       typed.disconnect();
       sized.disconnect();
       window.removeEventListener('resize', place);
+      document.removeEventListener('scroll', place, true);
     };
-  }, []);
+  }, [name]);
   return (
     <span ref={line} contentEditable={false} aria-hidden="true" className={caretLine({ tone })}>
       <span ref={tag} className={caretName({ tone, back })}>

@@ -365,31 +365,47 @@ try {
       assert.fail("Tree: Shift+F10 did not open the row's menu");
     });
 
-    // RemoteCaret (#1475): its name stays on the screen when the caret comes
-    // to the edge without being drawn again: the window made narrower, then
-    // text typed before it.
+    // RemoteCaret (#1475): its name stays inside its text when the caret comes
+    // to an edge without being drawn again: the window made narrower, text
+    // typed before it, the box around it scrolled.
     const typing = page.locator('p', { hasText: 'Typing at the end of a line' });
-    const past = () => typing.evaluate((p) => {
-      const tag = p.querySelector('[aria-hidden] > span');
-      return { over: Math.round(tag.getBoundingClientRect().right - document.documentElement.clientWidth), caret: Math.round(tag.parentElement.getBoundingClientRect().left) };
+    const at = () => typing.evaluate((p) => {
+      const tag = p.querySelector('[aria-hidden] > span').getBoundingClientRect();
+      const box = p.getBoundingClientRect();
+      const caret = p.querySelector('[aria-hidden]').getBoundingClientRect().left;
+      return { over: Math.round(tag.right - Math.min(box.right, document.documentElement.clientWidth)), before: Math.round(box.left - tag.left), caret: Math.round(caret) };
     });
+    const inside = (what) => eventually(async () => (await at()).over <= 0 && (await at()).before <= 0).catch(() => assert.fail(`RemoteCaret: ${what} left the name outside its text`));
     await typing.evaluate((p) => Object.assign(p.style, { textAlign: 'left', whiteSpace: 'nowrap' }));
+    // From the top, so the page does not scroll as it narrows: a scroll asks too.
+    await page.evaluate(() => window.scrollTo(0, 0));
     await page.setViewportSize({ width: 999, height: DESKTOP.height });
     await page.setViewportSize(DESKTOP);
     await page.waitForTimeout(100);
-    assert((await past()).over < -100, 'RemoteCaret: the name does not start away from the edge');
+    assert((await at()).over < -100, 'RemoteCaret: the name does not start away from the edge');
     // Twice: the page's own margin shrinks with the window and moves the caret.
-    for (let i = 0; i < 2; i++) await page.setViewportSize({ width: (await past()).caret + 20, height: DESKTOP.height });
-    const room = page.viewportSize().width - (await past()).caret;
+    for (let i = 0; i < 2; i++) await page.setViewportSize({ width: (await at()).caret + 20, height: DESKTOP.height });
+    const room = page.viewportSize().width - (await at()).caret;
     assert(room > 0 && room <= 30, `RemoteCaret: the caret is ${room} px from the edge, not at it`);
-    await eventually(async () => (await past()).over <= 0).catch(() => assert.fail('RemoteCaret: a narrower window left the name past the edge'));
+    await inside('a narrower window');
     await page.setViewportSize(DESKTOP);
+    // A column that ends well before the window, as beside the comments.
+    await typing.evaluate((p) => (p.style.width = '400px'));
     await page.waitForTimeout(100);
     await typing.evaluate((p) => {
       const caret = p.querySelector('[aria-hidden]');
-      while (caret.getBoundingClientRect().left < document.documentElement.clientWidth - 20) p.firstChild.data += 'i';
+      while (caret.getBoundingClientRect().left < p.getBoundingClientRect().right - 20) p.firstChild.data += 'i';
     });
-    await eventually(async () => (await past()).over <= 0).catch(() => assert.fail('RemoteCaret: typing before it left the name past the edge'));
+    await inside('typing before it');
+    // A box that scrolls, as a code block: the caret at its end, then at its start.
+    await typing.evaluate((p) => {
+      p.style.overflowX = 'auto';
+      p.append('z'.repeat(200));
+    });
+    for (const [x, what] of [[10, 'scrolling to its start'], [380, 'scrolling to its end']]) {
+      await typing.evaluate((p, x) => (p.scrollLeft += p.querySelector('[aria-hidden]').getBoundingClientRect().left - p.getBoundingClientRect().left - x), x);
+      await inside(what);
+    }
     await page.goto(`${base}?theme=light`);
 
     // SearchBox (spec 034, T005): focus in the field, ↓ moves the active

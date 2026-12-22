@@ -719,13 +719,13 @@ function Catalog() {
       <Section id="remote-cursor" title="RemoteCursor">
         <Row label="a caret in every tone">
           {AVATAR_TONES.map((tone) => (
-            <p key={tone} className="pt-300 text-lg leading-body text-text-default">
+            <p key={tone} className="w-full pt-300 text-lg leading-body text-text-default">
               Typing here
               <RemoteCaret name={`${tone} person`} tone={tone} />
             </p>
           ))}
         </Row>
-        <Row label="at the edge of the screen, where the name runs back">
+        <Row label="at the end of its line, where the name runs back">
           <p className="w-full pt-300 text-right text-lg leading-body text-text-default">
             Typing at the end of a line
             <RemoteCaret name="Ann Writer" tone="blue" />

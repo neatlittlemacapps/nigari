@@ -270,8 +270,9 @@ Where someone else is in the text you are editing. `RemoteCaret` is their
 caret: a line in their `tone` with their name above it. `RemoteSelection`
 underlines what they have selected in the same tone. The editor draws both
 inline in the text (slate-yjs decorations), so they move with it. The tone is
-`toneFor(their id)`, the same as their avatar's. Near the right edge of the
-screen the name runs back over the text, so it never widens the page.
+`toneFor(their id)`, the same as their avatar's. Near the end of its
+block (or of the box that scrolls it) the name runs back over the text, so it
+never widens the page and is never cut off.
 
 ## TextSurface
 
