@@ -99,6 +99,8 @@ export function RemoteCaret({ name, tone }: { name: string; tone: Tone }) {
     typed.observe(block, { subtree: true, childList: true, characterData: true });
     const sized = new ResizeObserver(place);
     sized.observe(block);
+    // A wide table keeps its cells' size when the box around it narrows.
+    if (box && box !== block) sized.observe(box);
     window.addEventListener('resize', place);
     document.addEventListener('scroll', place, true);
     return () => {

@@ -731,6 +731,14 @@ function Catalog() {
             <RemoteCaret name="Ann Writer" tone="blue" />
           </p>
         </Row>
+        <Row label="in a box that scrolls, as a wide table does">
+          <div role="group" aria-label="A wide table" tabIndex={0} className="w-full overflow-x-auto">
+            <p className="w-max pt-300 text-lg leading-body whitespace-nowrap text-text-default">
+              Typing in a cell
+              <RemoteCaret name="Ann Writer" tone="blue" /> of a table with more columns than the page has room for, so that it scrolls sideways in a box of its own on every screen
+            </p>
+          </div>
+        </Row>
         <Row label="a selection">
           <p className="text-lg leading-body text-text-default">
             The three goals, and what we <RemoteSelection tone="blue">turned down</RemoteSelection>.

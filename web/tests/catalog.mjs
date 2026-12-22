@@ -406,6 +406,11 @@ try {
       await typing.evaluate((p, x) => (p.scrollLeft += p.querySelector('[aria-hidden]').getBoundingClientRect().left - p.getBoundingClientRect().left - x), x);
       await inside(what);
     }
+    // The box narrows and what it scrolls keeps its size: a panel beside a table.
+    const wide = page.getByRole('group', { name: 'A wide table' });
+    const cut = () => wide.evaluate((box) => Math.round(box.querySelector('[aria-hidden] > span').getBoundingClientRect().right - box.getBoundingClientRect().right));
+    await wide.evaluate((box) => (box.style.width = `${box.querySelector('[aria-hidden]').getBoundingClientRect().left - box.getBoundingClientRect().left + 20}px`));
+    await eventually(async () => (await cut()) <= 0).catch(() => assert.fail('RemoteCaret: a narrower box around a wide table cut the name off'));
     await page.goto(`${base}?theme=light`);
 
     // SearchBox (spec 034, T005): focus in the field, ↓ moves the active
