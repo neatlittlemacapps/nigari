@@ -123,7 +123,7 @@ the gate, `/code-review`, CodeGraph `sync` and `callers` on what it added, and
 
 - [x] T043 [wiki] Issue #1215, "Wiki to write at the switch": lines for the sidebar, both tree modes, tabs, Notes mode, search, trash, the user menu and the phone drawer.
 - [x] T044 [perf] The main chunk measured against `nextBundleGzip` at each slice; if over, load the trash, search results or notes list on demand, measured again; never raise the budget without the owner.
-- [ ] T045 [ui] `ux-ui-audit` of the whole shell on the test instance, light and dark, 1280 and 390 px; findings fixed or filed under #1215.
+- [x] T045 [ui] `ux-ui-audit` of the whole shell on the test instance, light and dark, 1280 and 390 px; findings fixed or filed under #1215.
 
 **Checkpoint**: slice 5 pull request (US8, US9, Polish).
 

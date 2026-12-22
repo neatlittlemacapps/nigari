@@ -48,9 +48,8 @@ export function trashRows(pages: PageMeta[], workspace: string): PageMeta[] {
 }
 
 function deleted(p: PageMeta): string {
-  const when = formatRelative(p.trashedAt);
-  if (!p.trashedBy) return t('Deleted · {when}', { when });
-  return p.trashedByAgent ? t('Deleted by the agent {name} · {when}', { name: p.trashedBy, when }) : t('Deleted by {name} · {when}', { name: p.trashedBy, when });
+  if (!p.trashedBy) return t('Deleted');
+  return p.trashedByAgent ? t('Deleted by the agent {name}', { name: p.trashedBy }) : t('Deleted by {name}', { name: p.trashedBy });
 }
 
 export default function Trash({ open, onClose, pages, workspace, canWrite, touch, onRestore, onDeleteForever }: TrashProps) {
@@ -65,7 +64,7 @@ export default function Trash({ open, onClose, pages, workspace, canWrite, touch
   const q = query.trim().toLowerCase();
   const rows: SearchRow[] = all
     .filter((p) => !q || (p.title || t('Untitled')).toLowerCase().includes(q))
-    .map((p) => ({ id: p.id, title: p.title || t('Untitled'), icon: p.type === 'collection' ? <DatabaseIcon /> : <PageIcon />, hint: deleted(p) }));
+    .map((p) => ({ id: p.id, title: p.title || t('Untitled'), icon: p.type === 'collection' ? <DatabaseIcon /> : <PageIcon />, hint: deleted(p), time: formatRelative(p.trashedAt) }));
   const size = touch ? 'finger' : 'sm';
   const done = (ok: boolean) => {
     if (!ok) onClose();

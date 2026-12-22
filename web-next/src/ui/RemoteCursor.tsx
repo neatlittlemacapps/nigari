@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { cva } from 'class-variance-authority';
 import type { Tone } from './Avatar';
 
@@ -42,6 +42,8 @@ const caretName = cva(
         pink: 'bg-data-pink-strong',
         yellow: 'bg-data-yellow-strong',
       },
+      // Which way the name runs from the caret: on, or back over the text.
+      back: { true: 'right-0', false: '' },
     },
   },
 );
@@ -66,9 +68,56 @@ const tint = cva('border-b-(length:--focus-width)', {
 
 /** Someone's caret, at the end of the text it follows. */
 export function RemoteCaret({ name, tone }: { name: string; tone: Tone }) {
+  const line = useRef<HTMLSpanElement>(null);
+  const tag = useRef<HTMLSpanElement>(null);
+  const [back, setBack] = useState(false);
+  // Near the end of its text the name runs back over it: past it, the name
+  // widened a phone's page (found by the catalogue at 390 px), was cut off in
+  // a code block or table that scrolls, or went under the comments panel. The
+  // end is the block's own, or the box it scrolls in where that is nearer,
+  // not the window's (code review). A name with no room before the caret
+  // either stays as it is.
+  useLayoutEffect(() => {
+    const inline = (el: Element) => getComputedStyle(el).display.startsWith('inline');
+    let block = line.current!.parentElement!;
+    while (block.parentElement && inline(block)) block = block.parentElement;
+    let box: HTMLElement | null = block;
+    while (box && getComputedStyle(box).overflowX === 'visible') box = box.parentElement;
+    const place = () => {
+      if (!line.current || !tag.current) return;
+      const at = line.current.getBoundingClientRect().left;
+      const width = tag.current.offsetWidth;
+      const around = box?.getBoundingClientRect();
+      const own = block.getBoundingClientRect();
+      const end = Math.min(own.right, around?.right ?? Infinity, document.documentElement.clientWidth);
+      setBack(at + width > end && at - width >= (around ?? own).left);
+    };
+    place();
+    // The caret moves without being drawn again (code review): text typed
+    // before it in the block, a phone turned, a panel opened, a code block
+    // scrolled (capture: a scroll does not bubble).
+    const typed = new MutationObserver(place);
+    typed.observe(box ?? block, { subtree: true, childList: true, characterData: true });
+    const sized = new ResizeObserver(place);
+    // The name itself: it grows when its font arrives.
+    sized.observe(tag.current!);
+    // Everything up to the box that scrolls: a wide table keeps its cells'
+    // size when the box narrows, and a cell moves when the one beside it grows.
+    for (let el: HTMLElement | null = block; el; el = box && el !== box ? el.parentElement : null) sized.observe(el);
+    window.addEventListener('resize', place);
+    document.addEventListener('scroll', place, true);
+    return () => {
+      typed.disconnect();
+      sized.disconnect();
+      window.removeEventListener('resize', place);
+      document.removeEventListener('scroll', place, true);
+    };
+  }, [name]);
   return (
-    <span contentEditable={false} aria-hidden="true" className={caretLine({ tone })}>
-      <span className={caretName({ tone })}>{name}</span>
+    <span ref={line} contentEditable={false} aria-hidden="true" className={caretLine({ tone })}>
+      <span ref={tag} className={caretName({ tone, back })}>
+        {name}
+      </span>
       {'\u2060'}
     </span>
   );

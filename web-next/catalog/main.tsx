@@ -113,6 +113,13 @@ const SEARCH_ROWS: SearchRow[] = [
   { id: 'first-week', title: 'First week', hint: 'in Handbook / Onboarding' },
 ];
 
+// The trash's rows: a long title and a long name, which give way to when.
+const TRASH_ROWS: SearchRow[] = [
+  { id: 'old', title: 'Old draft', hint: 'Deleted by Ann Writer', time: '3 days ago' },
+  { id: 'agent', title: 'Notes', hint: 'Deleted by the agent Quarterly reporting assistant', time: 'yesterday' },
+  { id: 'long', title: 'Everything we decided about the launch in the third quarter', hint: 'Deleted by Ann Writer', time: '12 minutes ago' },
+];
+
 const OPTION_GROUPS: OptionGroup[] = [
   {
     label: 'Text',
@@ -178,7 +185,7 @@ function Catalog() {
   const [sheet, setSheet] = useState(false);
   const [treeOpen, setTreeOpen] = useState<string[]>(['handbook']);
   const [drawer, setDrawer] = useState(false);
-  const [search, setSearch] = useState<'' | 'search' | 'phone' | 'trash'>('');
+  const [search, setSearch] = useState<'' | 'search' | 'phone' | 'trash' | 'phone-trash'>('');
   const [confirm, setConfirm] = useState<'' | 'pointer' | 'touch'>('');
   const [treeRenaming, setTreeRenaming] = useState<string | null>(null);
   const [query, setQuery] = useState('');
@@ -422,6 +429,25 @@ function Catalog() {
           <Button onClick={() => setSearch('search')}>Open search</Button>
           <Button onClick={() => setSearch('phone')}>Open search on a phone</Button>
           <Button onClick={() => setSearch('trash')}>Open the trash</Button>
+          <Button onClick={() => setSearch('phone-trash')}>Open the trash on a phone</Button>
+          <SearchBox
+            open={search === 'phone-trash'}
+            onClose={() => setSearch('')}
+            label="Trash on a phone"
+            placeholder="Search the trash…"
+            query=""
+            onQueryChange={() => setLast('phone trash typed')}
+            rows={TRASH_ROWS}
+            onPick={(id) => setLast(`phone trash open ${id}`)}
+            empty="The trash is empty"
+            touch
+            actions={(row) => (
+              <>
+                <Button emphasis="low" size="finger" icon={DOT} label={`Restore ${row.title}`} onClick={() => setLast(`phone trash restore ${row.id}`)} />
+                <Button emphasis="low" tone="destructive" size="finger" icon={DOT} label={`Delete ${row.title} for ever`} onClick={() => setLast(`phone trash delete ${row.id}`)} />
+              </>
+            )}
+          />
           <SearchBox
             open={search === 'phone'}
             onClose={() => setSearch('')}
@@ -465,7 +491,7 @@ function Catalog() {
             placeholder="Search the trash…"
             query=""
             onQueryChange={() => setLast('trash typed')}
-            rows={SEARCH_ROWS}
+            rows={TRASH_ROWS}
             onPick={(id) => setLast(`trash open ${id}`)}
             empty="The trash is empty"
             actions={(row) => (
@@ -693,11 +719,33 @@ function Catalog() {
       <Section id="remote-cursor" title="RemoteCursor">
         <Row label="a caret in every tone">
           {AVATAR_TONES.map((tone) => (
-            <p key={tone} className="pt-300 text-lg leading-body text-text-default">
+            <p key={tone} className="w-full pt-300 text-lg leading-body text-text-default">
               Typing here
               <RemoteCaret name={`${tone} person`} tone={tone} />
             </p>
           ))}
+        </Row>
+        <Row label="at the end of its line, where the name runs back">
+          <p className="w-full pt-300 text-right text-lg leading-body text-text-default">
+            Typing at the end of a line
+            <RemoteCaret name="Ann Writer" tone="blue" />
+          </p>
+        </Row>
+        <Row label="in a box that scrolls, as a wide table does">
+          <div role="group" aria-label="A wide table" tabIndex={0} className="w-full overflow-x-auto">
+            <table className="w-max text-lg leading-body whitespace-nowrap text-text-default">
+              <tbody>
+                <tr>
+                  <td className="pt-300 pr-200">First</td>
+                  <td className="pt-300 pr-200">
+                    Typing
+                    <RemoteCaret name="Ann Writer" tone="blue" /> in the middle of a cell
+                  </td>
+                  <td className="pt-300">and more columns than the page has room for, so that it scrolls sideways in a box of its own</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
         </Row>
         <Row label="a selection">
           <p className="text-lg leading-body text-text-default">

@@ -65,21 +65,58 @@ jobs:
   # drawn differently), so the reference is drawn here, like the storage
   # benchmarks' base. Not a required check until it has been green on three
   # pull requests.
+  #
+  # Only the catalogues the change can alter are drawn (owner, 2026-12-22):
+  # catalog-touched.mjs reads what each one loads from its imports. A change
+  # that reaches neither passes without installing anything.
   catalog:
     name: Component catalogue
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read # the last green run on main
     steps:
       - uses: actions/checkout@v4
         with:
           path: head
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      # On main, since the last commit whose CI passed, not since the push
+      # before: that one's run may have failed, or been cancelled by this push,
+      # and its components would never be drawn (code review). With no commit
+      # to compare with, both are drawn.
+      - name: Which catalogues can this change alter?
+        id: touched
+        shell: bash
+        working-directory: head
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -z "$BASE" ]; then
+            BASE=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?branch=main&event=push&status=success&per_page=1" --jq '.workflow_runs[0].head_sha // empty') || BASE=""
+          fi
+          if [ -n "$BASE" ] && git cat-file -e "$BASE^{commit}"; then
+            names=$(git diff --name-only --no-renames "$BASE"...HEAD | node web/scripts/catalog-touched.mjs)
+          else
+            names=$'web\nweb-next'
+          fi
+          if grep -qx web <<< "$names"; then echo "web=true" >> "$GITHUB_OUTPUT"; fi
+          if grep -qx web-next <<< "$names"; then echo "next=true" >> "$GITHUB_OUTPUT"; fi
+          echo "Catalogues this change can alter: ${names:-none, so none is drawn}" >> "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/checkout@v4
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' && (steps.touched.outputs.web == 'true' || steps.touched.outputs.next == 'true')
         with:
           path: base
           ref: ${{ github.event.pull_request.base.sha }}
 
       - uses: actions/setup-node@v4
+        if: steps.touched.outputs.web == 'true' || steps.touched.outputs.next == 'true'
         with:
           node-version: "22"
           cache: npm
@@ -88,7 +125,9 @@ jobs:
             head/web-next/package-lock.json
             head/web/tests/package-lock.json
 
+      # web/'s packages in both cases: web-next's components use files of web/.
       - name: Install
+        if: steps.touched.outputs.web == 'true' || steps.touched.outputs.next == 'true'
         run: |
           npm ci --prefix head/web
           npm ci --prefix head/web-next
@@ -97,7 +136,7 @@ jobs:
 
       # A base from before the catalogue existed has nothing to compare with.
       - name: Draw the base branch's catalogue
-        if: github.event_name == 'pull_request' && hashFiles('base/web/catalog.html') != ''
+        if: github.event_name == 'pull_request' && steps.touched.outputs.web == 'true' && hashFiles('base/web/catalog.html') != ''
         env:
           CATALOG_WEB: base/web
           CATALOG_BASELINES: ${{ runner.temp }}/catalog-reference
@@ -108,6 +147,7 @@ jobs:
           node head/web/tests/catalog.mjs
 
       - name: Catalogue
+        if: steps.touched.outputs.web == 'true'
         env:
           CATALOG_BASELINES: ${{ runner.temp }}/catalog-reference
           CATALOG_ACTUAL: ${{ runner.temp }}/catalog-actual
@@ -116,7 +156,7 @@ jobs:
       # The new frontend's catalogue (spec 032), through the same script; its
       # shots go to a web-next folder of their own under the same reference.
       - name: Draw the base branch's next catalogue
-        if: github.event_name == 'pull_request' && hashFiles('base/web-next/catalog.html') != ''
+        if: github.event_name == 'pull_request' && steps.touched.outputs.next == 'true' && hashFiles('base/web-next/catalog.html') != ''
         env:
           CATALOG_BASELINES: ${{ runner.temp }}/catalog-reference
           CATALOG_SHOTS_ONLY: "1"
@@ -126,6 +166,7 @@ jobs:
           node head/web/tests/catalog.mjs base/web-next
 
       - name: Next catalogue
+        if: steps.touched.outputs.next == 'true'
         env:
           CATALOG_BASELINES: ${{ runner.temp }}/catalog-reference
           CATALOG_ACTUAL: ${{ runner.temp }}/catalog-actual/web-next

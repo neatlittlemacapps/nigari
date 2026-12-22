@@ -18,6 +18,9 @@ import { eventually } from './fixture.mjs';
 //      change the pull request is for.
 //   2. axe finds no serious or critical violation, in either theme, with the
 //      dialogs closed and open.
+//      Both again at a phone's width (390 px), where nothing may be wider
+//      than the screen: the trash's rows lost when a page was deleted there
+//      and only there (#1474), and a screen's audit is a late place to find it.
 //   3. The keyboard does what the contract says: arrows, typeahead and Escape
 //      in Select; focus trapped in a dialog and returned on close; Cancel first
 //      in a destructive AlertDialog, which an outside click does not close;
@@ -64,6 +67,8 @@ const changes = [];
 // changedPixels. A count, not a share: two recoloured 14px checkboxes are
 // 0.3% of their section, and a share let them through.
 const MAX_CHANGED = 25;
+const DESKTOP = { width: 1000, height: 900 };
+const PHONE = { width: 390, height: 844 };
 
 const listener = createServer();
 listener.listen(0, '127.0.0.1');
@@ -93,7 +98,7 @@ try {
     headless: true,
     ...(process.env.PLAYWRIGHT_CHANNEL ? { channel: process.env.PLAYWRIGHT_CHANNEL } : {}),
   });
-  const context = await browser.newContext({ viewport: { width: 1000, height: 900 }, deviceScaleFactor: 1, reducedMotion: 'reduce' });
+  const context = await browser.newContext({ viewport: DESKTOP, deviceScaleFactor: 1, reducedMotion: 'reduce' });
   const page = await context.newPage();
   page.setDefaultTimeout(15000);
   page.on('pageerror', (e) => failures.push(`page error: ${e.message}`));
@@ -179,6 +184,48 @@ try {
   }
 
   if (update) mkdirSync(baselines, { recursive: true });
+
+  // At a phone's width first: every section, both themes.
+  await page.setViewportSize(PHONE);
+  for (const theme of ['light', 'dark']) {
+    await page.goto(`${base}?theme=${theme}`);
+    await page.locator('[data-section]').first().waitFor();
+    await page.evaluate(() => document.fonts.ready);
+    for (const section of await page.locator('[data-section]').all()) {
+      const id = await section.getAttribute('data-section');
+      await matches(`${id}-${theme}-390`, await section.screenshot({ animations: 'disabled' }));
+      if (shotsOnly) continue;
+      const over = await section.evaluate((el) => Math.round(el.getBoundingClientRect().left + el.scrollWidth - document.documentElement.clientWidth));
+      if (over > 0) failures.push(`390 px (${theme}): the ${id} section is ${over} px wider than the screen`);
+    }
+    if (shotsOnly) continue;
+    await axe(`${theme}, 390 px`);
+    if (!next) continue;
+    // The phone form of the search box: a finger's 44 px on every row and
+    // button, and each row's time whole beside a long title or name.
+    for (const [opener, name] of [['Open search on a phone', 'Search pages on a phone'], ['Open the trash on a phone', 'Trash on a phone']]) {
+      await page.getByRole('button', { name: opener }).click();
+      const box = page.getByRole('dialog', { name });
+      await box.waitFor();
+      await axe(`${theme}, 390 px, ${name}`);
+      for (const el of await box.locator('button, [role=option]').all()) {
+        const { height, width } = await el.boundingBox();
+        if (height < 44 || width < 44) failures.push(`${name} (${theme}): "${(await el.textContent()) || (await el.getAttribute('aria-label'))}" is ${width}×${height} px, below 44`);
+      }
+      for (const when of name.startsWith('Trash') ? ['3 days ago', 'yesterday', '12 minutes ago'] : []) {
+        const el = box.getByText(when, { exact: true });
+        const inside = await el.evaluate((node) => {
+          const r = node.getBoundingClientRect();
+          const row = node.closest('button').getBoundingClientRect();
+          return node.scrollWidth <= node.clientWidth + 1 && r.left >= row.left && r.right <= row.right + 1 && r.height < 30;
+        }).catch(() => false);
+        if (!inside) failures.push(`${name} (${theme}): "${when}" is cut off`);
+      }
+      await page.keyboard.press('Escape');
+      await box.waitFor({ state: 'hidden' });
+    }
+  }
+  await page.setViewportSize(DESKTOP);
 
   // 1 and 2: every section, both themes; the dialogs open.
   for (const theme of ['light', 'dark']) {
@@ -317,6 +364,81 @@ try {
     await eventually(async () => (await last.textContent()) === 'tree menu holidays').catch(() => {
       assert.fail("Tree: Shift+F10 did not open the row's menu");
     });
+
+    // RemoteCaret (#1475): its name stays inside its text when the caret comes
+    // to an edge without being drawn again: the window made narrower, text
+    // typed before it, the box around it scrolled.
+    const typing = page.locator('p', { hasText: 'Typing at the end of a line' });
+    const at = () => typing.evaluate((p) => {
+      const tag = p.querySelector('[aria-hidden] > span').getBoundingClientRect();
+      const box = p.getBoundingClientRect();
+      const caret = p.querySelector('[aria-hidden]').getBoundingClientRect().left;
+      return { over: Math.round(tag.right - Math.min(box.right, document.documentElement.clientWidth)), before: Math.round(box.left - tag.left), caret: Math.round(caret) };
+    });
+    const inside = (what) => eventually(async () => (await at()).over <= 0 && (await at()).before <= 0).catch(() => assert.fail(`RemoteCaret: ${what} left the name outside its text`));
+    await typing.evaluate((p) => Object.assign(p.style, { textAlign: 'left', whiteSpace: 'nowrap' }));
+    // From the top, so the page does not scroll as it narrows: a scroll asks too.
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.setViewportSize({ width: 999, height: DESKTOP.height });
+    await page.setViewportSize(DESKTOP);
+    await page.waitForTimeout(100);
+    assert((await at()).over < -100, 'RemoteCaret: the name does not start away from the edge');
+    // Twice: the page's own margin shrinks with the window and moves the caret.
+    for (let i = 0; i < 2; i++) await page.setViewportSize({ width: (await at()).caret + 20, height: DESKTOP.height });
+    const room = page.viewportSize().width - (await at()).caret;
+    assert(room > 0 && room <= 30, `RemoteCaret: the caret is ${room} px from the edge, not at it`);
+    await inside('a narrower window');
+    await page.setViewportSize(DESKTOP);
+    // A column that ends well before the window, as beside the comments.
+    await typing.evaluate((p) => (p.style.width = '400px'));
+    await page.waitForTimeout(100);
+    await typing.evaluate((p) => {
+      const caret = p.querySelector('[aria-hidden]');
+      while (caret.getBoundingClientRect().left < p.getBoundingClientRect().right - 20) p.firstChild.data += 'i';
+    });
+    await inside('typing before it');
+    // A box that scrolls, as a code block: the caret at its end, then at its start.
+    await typing.evaluate((p) => {
+      p.style.overflowX = 'auto';
+      p.append('z'.repeat(200));
+    });
+    for (const [x, what] of [[10, 'scrolling to its start'], [380, 'scrolling to its end']]) {
+      await typing.evaluate((p, x) => (p.scrollLeft += p.querySelector('[aria-hidden]').getBoundingClientRect().left - p.getBoundingClientRect().left - x), x);
+      await inside(what);
+    }
+    // No room for the name before the caret in its own text: it runs on, not
+    // back over what stands beside the page (the sidebar).
+    const first = page.locator('[data-section="remote-cursor"] p').first();
+    await first.evaluate((p) => {
+      p.firstChild.data = 'Ty';
+      Object.assign(p.style, { marginLeft: '200px', width: '30px' });
+    });
+    await page.waitForTimeout(200);
+    assert(await first.evaluate((p) => p.querySelector('[aria-hidden] > span').getBoundingClientRect().left >= p.getBoundingClientRect().left), 'RemoteCaret: the name runs back past the start of its text');
+    // The box narrows and what it scrolls keeps its size: a panel beside a table.
+    const wide = page.getByRole('group', { name: 'A wide table' });
+    assert.equal(await wide.evaluate((box) => { const [c, t] = [box.querySelector('[aria-hidden]'), box.querySelector('[aria-hidden] > span')].map((el) => el.getBoundingClientRect().left); return t >= c; }), true, 'RemoteCaret: mid-cell the name does not start by running on');
+    const cut = () => wide.evaluate((box) => Math.round(box.querySelector('[aria-hidden] > span').getBoundingClientRect().right - box.getBoundingClientRect().right));
+    // The name grows, as when its font arrives.
+    await wide.evaluate((box) => (box.style.width = `${box.querySelector('[aria-hidden] > span').getBoundingClientRect().right - box.getBoundingClientRect().left + 5}px`));
+    await page.waitForTimeout(100);
+    await wide.evaluate((box) => (box.querySelector('[aria-hidden] > span').style.letterSpacing = '1px'));
+    await eventually(async () => (await cut()) <= 0).catch(() => assert.fail('RemoteCaret: a name grown wider was cut off'));
+    await wide.evaluate((box) => (box.querySelector('[aria-hidden] > span').style.letterSpacing = ''));
+    await wide.evaluate((box) => (box.style.width = '400px'));
+    await page.waitForTimeout(100);
+    await wide.evaluate((box) => (box.style.width = `${box.querySelector('[aria-hidden]').getBoundingClientRect().left - box.getBoundingClientRect().left + 20}px`));
+    await eventually(async () => (await cut()) <= 0).catch(() => assert.fail('RemoteCaret: a narrower box around a wide table cut the name off'));
+    // The cell beside it grows and pushes it to the edge.
+    await wide.evaluate((box) => (box.style.width = '400px'));
+    await page.waitForTimeout(100);
+    assert((await cut()) < 0, 'RemoteCaret: the name does not start inside the box');
+    await wide.evaluate((box) => {
+      const caret = box.querySelector('[aria-hidden]');
+      while (caret.getBoundingClientRect().left < box.getBoundingClientRect().right - 20) box.querySelector('td').firstChild.data += 'i';
+    });
+    await eventually(async () => (await cut()) <= 0).catch(() => assert.fail('RemoteCaret: a wider cell beside it cut the name off'));
+    await page.goto(`${base}?theme=light`);
 
     // SearchBox (spec 034, T005): focus in the field, ↓ moves the active
     // row, Enter picks it, Escape closes and focus goes back.

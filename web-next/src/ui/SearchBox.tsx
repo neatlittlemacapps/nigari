@@ -26,6 +26,10 @@ export type SearchRow = {
   icon?: ReactNode;
   /** Muted, after the title: where it lives ("in Projects / Q4"). */
   hint?: string;
+  /** Muted, at the row's end: when it happened, already formatted. Apart
+   *  from the hint because it is short and never cut: at the end of a hint
+   *  it was the first thing a phone lost (#1474). */
+  time?: string;
 };
 
 export type SearchKey = {
@@ -111,9 +115,13 @@ export function SearchBox({ open, onClose, label, placeholder, query, onQueryCha
   const inside = (row: SearchRow) => (
     <>
       {row.icon && <span className="flex size-button-icon-size-md shrink-0 items-center justify-center">{row.icon}</span>}
-      {/* The title keeps its width; the hint gives way first. */}
-      <span className="max-w-full shrink-0 truncate">{row.title}</span>
-      {row.hint && <span className="min-w-0 truncate text-sm text-text-muted">{row.hint}</span>}
+      {/* The title keeps its width; the hint gives way first. The time
+          keeps its own beside them, whatever their length. */}
+      <span className="flex w-full min-w-0 items-center gap-200">
+        <span className="max-w-full shrink-0 truncate">{row.title}</span>
+        {row.hint && <span className="min-w-0 truncate text-sm text-text-muted">{row.hint}</span>}
+      </span>
+      {row.time && <span className="shrink-0 text-sm text-text-muted">{row.time}</span>}
     </>
   );
 

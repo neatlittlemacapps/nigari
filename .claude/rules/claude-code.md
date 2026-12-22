@@ -38,8 +38,18 @@ shared instructions.
   developer's second look; a finding they make goes into the pull request or
   gets an issue, never dropped (2026-10-29):
   - `/code-review` on the branch's diff, before any pull request is offered.
-  - `ux-ui-audit` after a change anyone can see in the interface, in light
-    and dark, at desktop and phone width.
+  - **The look, in three layers, each checked once** (owner, 2026-12-22,
+    `docs/decisions.md`). Contrast belongs to the tokens: the token build
+    checks each pair, so an audit does not measure it again; a pair that is
+    missing becomes a token rule. Components are checked in the catalogue
+    (`node web/tests/catalog.mjs [../../web-next]`: axe, light and dark, 1000
+    and 390 px), run only when something it loads changed
+    (`git diff --name-only origin/main... | node web/scripts/catalog-touched.mjs`
+    names them, as CI does). `ux-ui-audit` goes over a new or changed
+    component there, in its states, with long text.
+  - A screen gets one short `ux-ui-audit` for each feature, for what only
+    shows once the parts stand together: landmarks, layout, focus order,
+    wording; light and dark, 1280 and 390 px.
   - `/security-review` when sign-in, sessions, permissions, tokens or a
     `canRead`/`canWrite`/`credentialMayEnter` gate change.
   The pull request names which ran and what each found.
