@@ -406,10 +406,27 @@ try {
       await typing.evaluate((p, x) => (p.scrollLeft += p.querySelector('[aria-hidden]').getBoundingClientRect().left - p.getBoundingClientRect().left - x), x);
       await inside(what);
     }
+    // No room for the name before the caret in its own text: it runs on, not
+    // back over what stands beside the page (the sidebar).
+    const first = page.locator('[data-section="remote-cursor"] p').first();
+    await first.evaluate((p) => {
+      p.firstChild.data = 'Ty';
+      Object.assign(p.style, { marginLeft: '200px', width: '30px' });
+    });
+    await page.waitForTimeout(200);
+    assert(await first.evaluate((p) => p.querySelector('[aria-hidden] > span').getBoundingClientRect().left >= p.getBoundingClientRect().left), 'RemoteCaret: the name runs back past the start of its text');
     // The box narrows and what it scrolls keeps its size: a panel beside a table.
     const wide = page.getByRole('group', { name: 'A wide table' });
     assert.equal(await wide.evaluate((box) => { const [c, t] = [box.querySelector('[aria-hidden]'), box.querySelector('[aria-hidden] > span')].map((el) => el.getBoundingClientRect().left); return t >= c; }), true, 'RemoteCaret: mid-cell the name does not start by running on');
     const cut = () => wide.evaluate((box) => Math.round(box.querySelector('[aria-hidden] > span').getBoundingClientRect().right - box.getBoundingClientRect().right));
+    // The name grows, as when its font arrives.
+    await wide.evaluate((box) => (box.style.width = `${box.querySelector('[aria-hidden] > span').getBoundingClientRect().right - box.getBoundingClientRect().left + 5}px`));
+    await page.waitForTimeout(100);
+    await wide.evaluate((box) => (box.querySelector('[aria-hidden] > span').style.letterSpacing = '1px'));
+    await eventually(async () => (await cut()) <= 0).catch(() => assert.fail('RemoteCaret: a name grown wider was cut off'));
+    await wide.evaluate((box) => (box.querySelector('[aria-hidden] > span').style.letterSpacing = ''));
+    await wide.evaluate((box) => (box.style.width = '400px'));
+    await page.waitForTimeout(100);
     await wide.evaluate((box) => (box.style.width = `${box.querySelector('[aria-hidden]').getBoundingClientRect().left - box.getBoundingClientRect().left + 20}px`));
     await eventually(async () => (await cut()) <= 0).catch(() => assert.fail('RemoteCaret: a narrower box around a wide table cut the name off'));
     // The cell beside it grows and pushes it to the edge.

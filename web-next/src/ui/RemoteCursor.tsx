@@ -88,8 +88,9 @@ export function RemoteCaret({ name, tone }: { name: string; tone: Tone }) {
       const at = line.current.getBoundingClientRect().left;
       const width = tag.current.offsetWidth;
       const around = box?.getBoundingClientRect();
-      const end = Math.min(block.getBoundingClientRect().right, around?.right ?? Infinity, document.documentElement.clientWidth);
-      setBack(at + width > end && at - width >= Math.max(around?.left ?? 0, 0));
+      const own = block.getBoundingClientRect();
+      const end = Math.min(own.right, around?.right ?? Infinity, document.documentElement.clientWidth);
+      setBack(at + width > end && at - width >= (around ?? own).left);
     };
     place();
     // The caret moves without being drawn again (code review): text typed
@@ -98,6 +99,8 @@ export function RemoteCaret({ name, tone }: { name: string; tone: Tone }) {
     const typed = new MutationObserver(place);
     typed.observe(box ?? block, { subtree: true, childList: true, characterData: true });
     const sized = new ResizeObserver(place);
+    // The name itself: it grows when its font arrives.
+    sized.observe(tag.current!);
     // Everything up to the box that scrolls: a wide table keeps its cells'
     // size when the box narrows, and a cell moves when the one beside it grows.
     for (let el: HTMLElement | null = block; el; el = box && el !== box ? el.parentElement : null) sized.observe(el);
