@@ -42,7 +42,7 @@ try {
   check('a line that is gone', go('gone', 0, 'ArrowDown'), null);
 
   // Blocks: a row keeps its block, whatever is added or removed around it.
-  const cut = (rows, before) => blocks([...rows], 3, (r) => r, before);
+  const cut = (rows, before, used) => blocks([...rows], 3, (r) => r, before, (r) => r === used);
   const say = (bs) => bs.map((b) => `${b.id}:${b.rows.join('')}`);
   const first = cut('abcdefg');
   check('blocks', say(first), ['0:abc', '1:def', '2:g']);
@@ -50,7 +50,30 @@ try {
   check('a row added at the top moves no other', say(cut('Xabcdefg', first)), ['0:Xabc', '1:def', '2:g']);
   check('nor one in the middle, or at the end', say(cut('abcXdefgY', first)), ['0:abcX', '1:def', '2:gY']);
   check('a row taken out', say(cut('bcdefg', first)), ['0:bc', '1:def', '2:g']);
-  check('many at once get blocks of their own', say(cut('abcPQRSTUdefg', first)), ['0:abcPQR', '3:STU', '1:def', '2:g']);
+  check('many at once get blocks of their own', say(cut('abcPQRSTUdefg', first)), ['0:abc', '3:PQR', '4:STU', '1:def', '2:g']);
+  check('one row moved to the top moves no other', say(cut('eabcdfg', first)), ['0:eabc', '1:df', '2:g']);
+  check('nor one moved down', say(cut('acdefbg', first)), ['0:ac', '1:defb', '2:g']);
+  let grown = first;
+  for (const r of 'ABCDEFGHIJKLMNOP') grown = cut(r + grown.flatMap((b) => b.rows).join(''), grown);
+  check('added one at a time, no block passes twice the size', Math.max(...grown.map((b) => b.rows.length)), 6);
+  const long = cut('abABCDEcdefg', first, 'c');
+  check('a block grown too long is cut, and the row in use stays in it', [say(long), long.find((b) => b.rows.includes('c')).id], [['3:abA', '4:BCD', '0:Ec', '1:def', '2:g'], 0]);
+  // A thousand changes at random places: every row once and in order, no block
+  // twice or too long, and the same rows again change nothing.
+  let seed = 7;
+  const any = (n) => (seed = (seed * 48271) % 2147483647) % n;
+  let list = Array.from({ length: 40 }, (_, i) => `r${i}`);
+  let now = blocks(list, 5, (r) => r);
+  const wrong = [];
+  for (let i = 0; i < 1000; i++) {
+    const [row] = list.splice(any(list.length), any(3) ? 1 : 0);
+    if (row === undefined || any(3)) list.splice(any(list.length + 1), 0, any(2) && row ? row : `n${i}`);
+    list = list.length ? [...list] : ['r0'];
+    now = blocks(list, 5, (r) => r, now);
+    const again = blocks(list, 5, (r) => r, now);
+    if (now.flatMap((b) => b.rows).join() !== list.join() || new Set(now.map((b) => b.id)).size !== now.length || now.some((b) => b.rows.length > 10 || !b.rows.length) || say(again).join() !== say(now).join()) wrong.push(i);
+  }
+  check('a thousand changes', wrong, []);
   check('every row once when the order is another', cut('gfedcba', first).flatMap((b) => b.rows).join(''), 'gfedcba');
   check('and no block twice', new Set(cut('gfedcba', first).map((b) => b.id)).size, cut('gfedcba', first).length);
   check('pairs, a long one alone', pairs(['a', 'b', 'LONG', 'c', 'LONG2', 'd', 'e'], (c) => c.length > 1), [['a', 'b'], ['LONG'], ['c'], ['LONG2'], ['d', 'e']]);

@@ -253,12 +253,15 @@ function LiveDemo({ stacked }: { stacked?: boolean }) {
   const [rows, setRows] = useState(() => THOUSAND.slice(0, 199));
   return (
     <div className="flex w-full flex-col gap-200">
-      <div className="flex gap-200">
+      <div className="flex flex-wrap gap-200">
         <Button size={stacked ? 'finger' : 'sm'} onClick={() => setRows([{ id: `new${rows.length}`, title: `New ${rows.length}` }, ...rows])}>
           Add a row on top
         </Button>
         <Button size={stacked ? 'finger' : 'sm'} onClick={() => setRows(rows.filter((r) => r.id !== 't150'))}>
           Remove task 150
+        </Button>
+        <Button size={stacked ? 'finger' : 'sm'} onClick={() => setRows(rows.filter((r) => r.id !== 't151'))}>
+          Remove task 151
         </Button>
       </div>
       <div role="group" aria-label={stacked ? 'A phone table that grows' : 'A table that grows'} className="h-popover-list-height overflow-y-auto">

@@ -145,25 +145,27 @@ const Dots = () => (
 /** The table without groups is one group with no header. */
 type Part<R> = { key: string; group?: TableGroup<R>; rows: readonly R[]; blocks: Block<R>[] };
 
-function useParts<R>({ rows, groups, rowKey }: TableProps<R>): Part<R>[] {
+function useParts<R>({ rows, groups, rowKey, keep }: TableProps<R>, focused: { readonly current: string | undefined }): Part<R>[] {
   // What each part's blocks were, so a row keeps its block.
   const before = useRef(new Map<string, Block<R>[]>());
   return useMemo(() => {
-    const part = (key: string, shown: readonly R[], group?: TableGroup<R>) => ({ key, group, rows: shown, blocks: blocks(shown, BLOCK, rowKey, before.current.get(key)) });
+    const part = (key: string, shown: readonly R[], group?: TableGroup<R>) => ({ key, group, rows: shown, blocks: blocks(shown, BLOCK, rowKey, before.current.get(key), (k) => k === focused.current || !!keep?.includes(k)) });
     const parts = groups ? groups.map((g) => part(g.key, g.open ? g.rows : [], g)) : [part('', rows ?? [])];
     before.current = new Map(parts.map((p) => [p.key, p.blocks]));
     return parts;
-    // rowKey is the caller's function and may be new on each of its renders.
+    // rowKey is the caller's function and may be new on each of its renders;
+    // keep and the focus only say which piece of a cut block stays.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rows, groups]);
 }
 
 export function Table<R>(props: TableProps<R>) {
-  const parts = useParts(props);
+  const focused = useRef<string>();
+  const parts = useParts(props, focused);
   const none = props.groups ? props.groups.length === 0 : parts[0].rows.length === 0;
   const windowed = parts.reduce((n, p) => n + p.rows.length, 0) > WINDOW_ABOVE;
   return (
-    <div>
+    <div onFocus={(e) => (focused.current = e.target.closest<HTMLElement>('[data-row]')?.dataset.row)}>
       {props.stacked ? <Stacked {...props} parts={parts} windowed={windowed} /> : <Grid {...props} parts={parts} windowed={windowed} />}
       {none && (
         <div className={props.stacked ? undefined : 'px-50'}>
@@ -249,7 +251,7 @@ function Grid<R>(props: FormProps<R>) {
     return l && [...all].find((c) => c.dataset.line === to.line && Number(c.dataset.cell) === cellOn(l, to.cell));
   };
   const wanted = useRef<At | null>(null);
-  const held = useRef<Element | null>(null);
+  const held = useRef<HTMLElement | null>(null);
   const go = (to: At) => {
     // Remembered with its column first, so focus (below) keeps it.
     wanted.current = to;
@@ -260,13 +262,17 @@ function Grid<R>(props: FormProps<R>) {
     const to = wanted.current;
     wanted.current = null;
     if (to) find(to)?.focus();
-    // The cell in use was taken off the page (its row was deleted, or moved
-    // to another group): the focus goes to the cell in the tab order rather
-    // than to the top of the page.
-    else if (held.current && !held.current.isConnected) {
+    // Drawing took the focus: the row in use was deleted, or changed places. It
+    // goes back there, or to the cell in the tab order, not to the top of the
+    // page. Nothing scrolls: the reader may be elsewhere in the table.
+    else if (held.current && document.activeElement === document.body) {
+      const back = held.current.isConnected ? held.current : find(at);
       held.current = null;
-      if (document.activeElement === document.body) find(at)?.focus();
+      back?.focus({ preventScroll: true });
     }
+    // The line that took its place is the one in use from here on, wherever
+    // later rows push it.
+    if (saved && indexOf(saved.line) < 0) setSaved(at);
     lastIndex.current = indexOf(at.line);
   });
 
@@ -380,7 +386,7 @@ function Grid<R>(props: FormProps<R>) {
         onFocus={(e) => {
           const cell = (e.target as HTMLElement).closest<HTMLElement>('[data-line]');
           if (!cell || !table.current?.contains(cell)) return;
-          held.current = e.target;
+          held.current = e.target as HTMLElement;
           const next = { line: cell.dataset.line!, cell: Number(cell.dataset.cell) };
           if (next.line !== at.line || next.cell !== activeCell) setSaved(next);
         }}

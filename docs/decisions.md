@@ -14,8 +14,8 @@ Built for spec 035, slice 2.
 - **A row keeps its block.** Above 200 rows a table draws only the blocks of
   rows near the screen (plan R4). Cutting blocks by count alone moved a row to
   another block whenever one was added above it, which draws it anew: the
-  focus and any editor open in it were lost. New rows join the block they
-  stand in instead.
+  focus and any editor open in it were lost. Rows that did not move keep their
+  block instead; new and moved rows join one beside them.
 - **A column's width and the height of rows left out are HTML attributes**
   (`<col width>`, `<td height>`), a bar's fill is an SVG one. They are data,
   so no token can hold them, and `check-ui.mjs` refuses styles. Turned down:

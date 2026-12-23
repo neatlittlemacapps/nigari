@@ -438,6 +438,16 @@ try {
     assert((await live.locator('[data-row]').count()) < 202, 'Table: above 200 rows, all are still drawn');
     await page.getByRole('button', { name: 'Remove task 150' }).first().evaluate((el) => el.click());
     await on('the row in use is removed: the one in its place', 'Task 151');
+    await add.evaluate((el) => el.click());
+    await page.waitForTimeout(150);
+    await on('and it stays there when a row arrives', 'Task 151');
+    assert.equal(await live.locator('[tabindex="0"]').textContent(), 'Task 151', 'Table: the Tab stop left the cell in focus');
+    // The same with the reader elsewhere: nothing scrolls under them.
+    await liveBox.evaluate((el) => (el.scrollTop = 0));
+    await page.waitForTimeout(150);
+    await page.getByRole('button', { name: 'Remove task 151' }).first().evaluate((el) => el.click());
+    await on('removed out of sight', 'Task 152');
+    assert((await liveBox.evaluate((el) => el.scrollTop)) < 40, 'Table: a row removed elsewhere scrolled the table');
 
     // The same on a phone, with nothing in use: a reader far down keeps their
     // place when the 201st row arrives and the rows above are left out.

@@ -40,30 +40,73 @@ export const cellOn = (line: Line, cell: number): number => Math.min(cell, line.
 export type Block<R> = { id: number; rows: readonly R[] };
 
 /** Rows in blocks of about `size`, so what is out of sight can be left out
- *  whole. A row stays in the block it was in (`before`): were blocks cut by
- *  count alone, a row added at the top would push one row of every block into
- *  the next, which draws it anew and throws away an editor open in it. New
- *  rows join the block they stand in, until it is twice the size. */
-export function blocks<R>(rows: readonly R[], size: number, rowKey: (r: R) => string, before: readonly Block<R>[] = []): Block<R>[] {
-  const home = new Map<string, number>();
-  for (const b of before) for (const r of b.rows) home.set(rowKey(r), b.id);
-  let fresh = before.reduce((n, b) => Math.max(n, b.id + 1), 0);
-  const known = new Set(home.values());
-  const used = new Set<number>();
-  const out: { id: number; rows: R[] }[] = [];
-  for (const r of rows) {
-    const mine = home.get(rowKey(r));
-    let last = out[out.length - 1];
-    if (mine !== undefined && !used.has(mine)) {
-      // New rows in front of an old block become part of it.
-      if (last && !known.has(last.id) && last.rows.length < size) last.id = mine;
-      else out.push((last = { id: mine, rows: [] }));
-      used.add(mine);
-    } else if (!last || (mine !== last.id && last.rows.length >= (known.has(last.id) ? 2 * size : size))) {
-      out.push((last = { id: fresh++, rows: [] }));
+ *  whole. A row that did not move stays in the block it was in (`before`):
+ *  were blocks cut by count alone, a row added at the top would push one row
+ *  of every block into the next, which draws it anew and throws away an editor
+ *  open in it. New and moved rows join a block beside them while it has room.
+ *  No block holds more than twice the size; one that would is cut up, and the
+ *  piece with a row in use (`inUse`) stays the block it was. */
+export function blocks<R>(rows: readonly R[], size: number, rowKey: (r: R) => string, before: readonly Block<R>[] = [], inUse: (key: string) => boolean = () => false): Block<R>[] {
+  const place = new Map<string, { at: number; block: number }>();
+  for (const b of before) for (const r of b.rows) place.set(rowKey(r), { at: place.size, block: b.id });
+  const was = rows.map((r) => place.get(rowKey(r)));
+  const still = unmoved(was.map((p) => p?.at));
+
+  // Runs: the rows of an old block with what now stands between them, and the
+  // loose rows between two blocks.
+  const runs: { id: number | null; rows: R[] }[] = [];
+  let loose: R[] = [];
+  rows.forEach((r, i) => {
+    if (!still.has(i)) return void loose.push(r);
+    const id = was[i]!.block;
+    const last = runs[runs.length - 1];
+    if (last?.id === id) last.rows.push(...loose, r);
+    else {
+      if (loose.length) runs.push({ id: null, rows: loose });
+      runs.push({ id, rows: [r] });
     }
-    last.rows.push(r);
-  }
+    loose = [];
+  });
+  if (loose.length) runs.push({ id: null, rows: loose });
+
+  let fresh = before.reduce((n, b) => Math.max(n, b.id + 1), 0);
+  const most = 2 * size;
+  const out: { id: number; rows: R[] }[] = [];
+  runs.forEach((run, i) => {
+    const last = out[out.length - 1];
+    const next = runs[i + 1];
+    if (run.id === null) {
+      if (last && last.rows.length + run.rows.length <= most) return void last.rows.push(...run.rows);
+      if (next && next.rows.length + run.rows.length <= most) return void next.rows.unshift(...run.rows);
+    } else if (run.rows.length <= most) return void out.push({ id: run.id, rows: run.rows });
+    const pieces: R[][] = [];
+    for (let k = 0; k < run.rows.length; k += size) pieces.push(run.rows.slice(k, k + size));
+    const same = Math.max(0, pieces.findIndex((piece) => piece.some((r) => inUse(rowKey(r)))));
+    pieces.forEach((piece, k) => out.push({ id: run.id !== null && k === same ? run.id : fresh++, rows: piece }));
+  });
+  return out;
+}
+
+/** The indexes of the most rows that still stand in the order they had: the
+ *  longest rising run of old places, new rows (undefined) left out. One row
+ *  dragged elsewhere is then the one that moved, not all the rows it passed. */
+function unmoved(at: readonly (number | undefined)[]): Set<number> {
+  const ends: number[] = []; // ends[n]: where the best run of n + 1 rows ends
+  const prev: number[] = [];
+  at.forEach((a, i) => {
+    if (a === undefined) return;
+    let lo = 0;
+    let hi = ends.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (at[ends[mid]]! < a) lo = mid + 1;
+      else hi = mid;
+    }
+    prev[i] = lo > 0 ? ends[lo - 1] : -1;
+    ends[lo] = i;
+  });
+  const out = new Set<number>();
+  for (let i = ends[ends.length - 1] ?? -1; i >= 0; i = prev[i]) out.add(i);
   return out;
 }
 
