@@ -3,7 +3,7 @@ import { cva } from 'class-variance-authority';
 import { scrollParent } from '../../../web/src/dragScroll';
 import { Button } from './Button';
 import { Checkbox } from './Checkbox';
-import { blocks, cellOn, pairs, step, type At, type Line } from './tableGrid';
+import { blocks, cellOn, pairs, step, type At, type Block, type Line } from './tableGrid';
 
 // The table of a database (spec 035, T007 and T008; plan R2, R4): headings,
 // rows, groups with their own foot, a foot for the whole. From one set of
@@ -143,15 +143,18 @@ const Dots = () => (
 );
 
 /** The table without groups is one group with no header. */
-type Part<R> = { key: string; group?: TableGroup<R>; rows: readonly R[]; blocks: (readonly R[])[] };
+type Part<R> = { key: string; group?: TableGroup<R>; rows: readonly R[]; blocks: Block<R>[] };
 
-function useParts<R>({ rows, groups }: TableProps<R>): Part<R>[] {
+function useParts<R>({ rows, groups, rowKey }: TableProps<R>): Part<R>[] {
+  // What each part's blocks were, so a row keeps its block.
+  const before = useRef(new Map<string, Block<R>[]>());
   return useMemo(() => {
-    if (!groups) return [{ key: '', rows: rows ?? [], blocks: blocks(rows ?? [], BLOCK) }];
-    return groups.map((g) => {
-      const shown = g.open ? g.rows : [];
-      return { key: g.key, group: g, rows: shown, blocks: blocks(shown, BLOCK) };
-    });
+    const part = (key: string, shown: readonly R[], group?: TableGroup<R>) => ({ key, group, rows: shown, blocks: blocks(shown, BLOCK, rowKey, before.current.get(key)) });
+    const parts = groups ? groups.map((g) => part(g.key, g.open ? g.rows : [], g)) : [part('', rows ?? [])];
+    before.current = new Map(parts.map((p) => [p.key, p.blocks]));
+    return parts;
+    // rowKey is the caller's function and may be new on each of its renders.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rows, groups]);
 }
 
@@ -180,18 +183,23 @@ type FormProps<R> =
  *  it is not drawn. `held` keeps it drawn wherever the screen is. */
 function useNear(windowed: boolean, held: boolean, count: number, guess: number, first: boolean) {
   const [el, setEl] = useState<HTMLElement | null>(null);
-  const [near, setNear] = useState(first);
+  // Windowing can start under someone's eyes, when the 201st row arrives: a
+  // block that is drawn stays until the observer has said where it is.
+  const [near, setNear] = useState(first || !windowed);
   const perRow = useRef(guess);
   const drawn = !windowed || near || held;
   useEffect(() => {
-    if (!windowed || !el) return;
+    if (!windowed || !el) {
+      setNear((was) => was || !windowed);
+      return;
+    }
     // The block is watched against what scrolls it, one screen ahead.
     const io = new IntersectionObserver((entries) => setNear(entries[entries.length - 1].isIntersecting), { root: scrollParent(el), rootMargin: '100% 0px' });
     io.observe(el);
     return () => io.disconnect();
   }, [windowed, el]);
   useLayoutEffect(() => {
-    if (windowed && drawn && el && count) perRow.current = el.getBoundingClientRect().height / count;
+    if (drawn && el && count) perRow.current = el.getBoundingClientRect().height / count;
   });
   return { ref: setEl, drawn, height: Math.round(perRow.current * count) };
 }
@@ -229,9 +237,11 @@ function Grid<R>(props: FormProps<R>) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [parts, cells, foot]);
 
-  // The one cell in the tab order. When its row is gone, the first cell.
+  // The one cell in the tab order.
   const [saved, setSaved] = useState<At | null>(null);
-  const at = saved && indexOf(saved.line) >= 0 ? saved : { line: lines[0].id, cell: 0 };
+  // When its row is gone, the line that took its place.
+  const lastIndex = useRef(0);
+  const at = saved && indexOf(saved.line) >= 0 ? saved : { line: lines[Math.min(lastIndex.current, lines.length - 1)].id, cell: saved?.cell ?? 0 };
   const activeCell = cellOn(lines[indexOf(at.line)], at.cell);
   const find = (to: At) => {
     const l = lines[indexOf(to.line)];
@@ -239,6 +249,7 @@ function Grid<R>(props: FormProps<R>) {
     return l && [...all].find((c) => c.dataset.line === to.line && Number(c.dataset.cell) === cellOn(l, to.cell));
   };
   const wanted = useRef<At | null>(null);
+  const held = useRef<Element | null>(null);
   const go = (to: At) => {
     // Remembered with its column first, so focus (below) keeps it.
     wanted.current = to;
@@ -249,6 +260,14 @@ function Grid<R>(props: FormProps<R>) {
     const to = wanted.current;
     wanted.current = null;
     if (to) find(to)?.focus();
+    // The cell in use was taken off the page (its row was deleted, or moved
+    // to another group): the focus goes to the cell in the tab order rather
+    // than to the top of the page.
+    else if (held.current && !held.current.isConnected) {
+      held.current = null;
+      if (document.activeElement === document.body) find(at)?.focus();
+    }
+    lastIndex.current = indexOf(at.line);
   });
 
   // One Tab stop: what is inside a cell is reached through the cell. Cells
@@ -361,8 +380,12 @@ function Grid<R>(props: FormProps<R>) {
         onFocus={(e) => {
           const cell = (e.target as HTMLElement).closest<HTMLElement>('[data-line]');
           if (!cell || !table.current?.contains(cell)) return;
+          held.current = e.target;
           const next = { line: cell.dataset.line!, cell: Number(cell.dataset.cell) };
           if (next.line !== at.line || next.cell !== activeCell) setSaved(next);
+        }}
+        onBlur={(e) => {
+          if (e.target.isConnected) held.current = null;
         }}
         onContextMenu={(e) => {
           const cell = (e.target as HTMLElement).closest<HTMLElement>('[data-line]');
@@ -449,15 +472,15 @@ function GridPart<R>({ part, shared, start, windowed, first, at, cell, keep, hea
           {head}
         </tbody>
       )}
-      {part.blocks.map((rows, i) => {
+      {part.blocks.map(({ id, rows }, i) => {
         const holds = rows.some((r) => lineId.row(part.key, rowKey(r)) === at);
         return (
           <GridBlock
-            key={i}
+            key={id}
             rows={rows}
             group={part.key}
             shared={shared}
-            index={start + i * BLOCK + 1}
+            index={start + 1 + part.blocks.slice(0, i).reduce((n, b) => n + b.rows.length, 0)}
             windowed={windowed}
             first={first && i === 0}
             at={holds ? at : null}
@@ -604,8 +627,8 @@ function Stacked<R>(props: FormProps<R>) {
                 </span>
               </div>
             )}
-            {p.blocks.map((rows, k) => (
-              <StackedBlock key={k} rows={rows} shared={props} windowed={windowed} first={i === 0 && k === 0} kept={!!keep && rows.some((r) => keep.includes(rowKey(r)))} />
+            {p.blocks.map(({ id, rows }, k) => (
+              <StackedBlock key={id} rows={rows} shared={props} windowed={windowed} first={i === 0 && k === 0} kept={!!keep && rows.some((r) => keep.includes(rowKey(r)))} />
             ))}
             {g?.open && g.foot && figures(g.foot)}
           </section>

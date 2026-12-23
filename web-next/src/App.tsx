@@ -4,6 +4,7 @@ import { api, ApiError, type Me } from './api';
 import { loadLanguage, pickLanguage, t } from './i18n';
 import { Page } from './ui/Page';
 import { Field } from './ui/Field';
+import { setFormatPrefs } from './format';
 import { Button } from './ui/Button';
 import { Alert } from './ui/Alert';
 import { Shell } from './shell/Shell';
@@ -19,6 +20,9 @@ declare const __NIGARI_VERSION__: string;
 
 export function App({ initial }: { initial: Me }) {
   const [me, setMe] = useState(initial);
+  // Before anything below words a date: the time zone and clock of whoever is
+  // signed in now, a second person on this browser included.
+  setFormatPrefs(me.prefs);
   const [error, setError] = useState('');
   // The language the shell is drawn in, and the language change in flight
   // (changeLanguage, below).

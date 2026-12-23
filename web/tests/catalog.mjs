@@ -205,7 +205,7 @@ try {
     // control, a sub-item says what it is part of, and a property without a
     // value is not there at all.
     const phone = page.getByRole('group', { name: 'Tasks on a phone' });
-    for (const el of await phone.locator('button, a, [role=checkbox]').all()) {
+    for (const el of await page.locator('[data-section="table-stacked"]').locator('button, a, [role=checkbox]:not([data-disabled])').all()) {
       const { height, width } = await el.boundingBox();
       if (height < 44 || width < 44) failures.push(`Table, stacked (${theme}): "${(await el.getAttribute('aria-label')) || (await el.textContent())}" is ${width}×${height} px, below 44`);
     }
@@ -417,6 +417,43 @@ try {
     await on('Ctrl+End reaches a row that was not drawn', '999');
     await press('Control+Home', 'ArrowDown');
     await on('and Ctrl+Home the first', 'Task 1');
+
+    // Rows added above the one in use, the 201st among them, neither draw it
+    // anew nor move what is on the screen.
+    const live = page.getByRole('grid', { name: 'Live', exact: true });
+    const liveBox = page.getByRole('group', { name: 'A table that grows' });
+    const mark = live.locator('[data-row=t150]');
+    await mark.scrollIntoViewIfNeeded();
+    await mark.getByText('Task 150').click();
+    await mark.evaluate((el) => (el.dataset.mine = 'yes'));
+    const add = page.getByRole('button', { name: 'Add a row on top' }).first();
+    for (const n of [200, 201, 202]) {
+      await add.evaluate((el) => el.click());
+      await page.waitForTimeout(150);
+      assert.equal(await mark.getAttribute('data-mine'), 'yes', `Table: with ${n} rows, a row further down was drawn anew`);
+      await on(`with ${n} rows the focus stays`, 'Task 150');
+      const [r, b] = [await mark.boundingBox(), await liveBox.boundingBox()];
+      assert(r && r.y > b.y - 40 && r.y < b.y + b.height, `Table: with ${n} rows the row in use left the screen`);
+    }
+    assert((await live.locator('[data-row]').count()) < 202, 'Table: above 200 rows, all are still drawn');
+    await page.getByRole('button', { name: 'Remove task 150' }).first().evaluate((el) => el.click());
+    await on('the row in use is removed: the one in its place', 'Task 151');
+
+    // The same on a phone, with nothing in use: a reader far down keeps their
+    // place when the 201st row arrives and the rows above are left out.
+    const phoneBox = page.getByRole('group', { name: 'A phone table that grows' });
+    const read = phoneBox.locator('[data-row=t150]');
+    await read.scrollIntoViewIfNeeded();
+    await read.evaluate((el) => (el.dataset.mine = 'yes'));
+    const grow = page.getByRole('button', { name: 'Add a row on top' }).last();
+    for (const n of [200, 201, 202]) {
+      await grow.evaluate((el) => el.click());
+      await page.waitForTimeout(150);
+      assert.equal(await read.getAttribute('data-mine'), 'yes', `Table, stacked: with ${n} rows, a row on the screen was drawn anew`);
+      const [r, b] = [await read.boundingBox({ timeout: 1000 }).catch(() => null), await phoneBox.boundingBox()];
+      assert(r && r.y > b.y - 60 && r.y < b.y + b.height, `Table, stacked: with ${n} rows the reader lost their place`);
+    }
+    assert((await phoneBox.locator('[data-row]').count()) < 202, 'Table, stacked: above 200 rows, all are still drawn');
 
     // Tree (spec 034, T003): one row in the tab order, the current page; the
     // arrows move, → opens a branch and ← closes it, Enter opens the page,

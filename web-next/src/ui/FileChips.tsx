@@ -1,3 +1,5 @@
+import { cva } from 'class-variance-authority';
+
 // The files of a value, small (spec 035, T009): each a thumbnail of itself or
 // a page glyph, and its name, opening the file in a new tab. On one line with
 // "+N" in a cell; wrapping, all of them, on a row's page. The editor for files
@@ -11,9 +13,16 @@ export type FileChipsProps = {
   /** Files left out after these, already translated ("+2"). */
   more?: string;
   wrap?: boolean;
+  /** finger: 44px high, for a phone. */
+  size?: 'xs' | 'finger';
 };
 
-export function FileChips({ label, files, more, wrap }: FileChipsProps) {
+const chip = cva(
+  'inline-flex min-w-0 max-w-file-list-chip-max items-center gap-100 rounded-sm bg-hover px-100 text-sm text-text-default hover:bg-active focus-visible:outline-(length:--focus-width) focus-visible:outline-solid focus-visible:outline-focus',
+  { variants: { size: { xs: 'h-button-height-xs', finger: 'h-button-height-finger' } } },
+);
+
+export function FileChips({ label, files, more, wrap, size = 'xs' }: FileChipsProps) {
   return (
     <span role="group" aria-label={label} className={`inline-flex min-w-0 max-w-full items-center gap-(--file-list-gap) ${wrap ? 'flex-wrap' : ''}`}>
       {files.map((f, i) => (
@@ -23,7 +32,7 @@ export function FileChips({ label, files, more, wrap }: FileChipsProps) {
           target="_blank"
           rel="noopener noreferrer"
           title={f.name}
-          className="inline-flex h-button-height-xs min-w-0 max-w-file-list-chip-max items-center gap-100 rounded-sm bg-hover px-100 text-sm text-text-default hover:bg-active focus-visible:outline-(length:--focus-width) focus-visible:outline-solid focus-visible:outline-focus"
+          className={chip({ size })}
         >
           {f.image ? (
             <img src={f.url} alt="" loading="lazy" draggable={false} className="size-file-list-thumb-compact shrink-0 rounded-xs object-cover" />

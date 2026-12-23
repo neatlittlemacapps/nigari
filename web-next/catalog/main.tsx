@@ -244,9 +244,29 @@ function wideCell(r: Task, column: string): ReactNode {
 // On a phone a long value has the full width, and wraps.
 function phoneCell(r: Task, column: string): ReactNode {
   const p = propAt(column);
-  return hasValue(p, SAMPLE[p.id]) ? <Value prop={p} value={SAMPLE[p.id]} names={NAMES} /> : null;
+  return hasValue(p, SAMPLE[p.id]) ? <Value prop={p} value={SAMPLE[p.id]} names={NAMES} finger /> : null;
 }
 const wideLong = (_: Task, column: string) => isLong(propAt(column), SAMPLE[propAt(column).id]);
+
+// Rows arriving from elsewhere, as in a database others work in.
+function LiveDemo({ stacked }: { stacked?: boolean }) {
+  const [rows, setRows] = useState(() => THOUSAND.slice(0, 199));
+  return (
+    <div className="flex w-full flex-col gap-200">
+      <div className="flex gap-200">
+        <Button size={stacked ? 'finger' : 'sm'} onClick={() => setRows([{ id: `new${rows.length}`, title: `New ${rows.length}` }, ...rows])}>
+          Add a row on top
+        </Button>
+        <Button size={stacked ? 'finger' : 'sm'} onClick={() => setRows(rows.filter((r) => r.id !== 't150'))}>
+          Remove task 150
+        </Button>
+      </div>
+      <div role="group" aria-label={stacked ? 'A phone table that grows' : 'A table that grows'} className="h-popover-list-height overflow-y-auto">
+        <Table<Task> stacked={stacked} label={stacked ? 'Live on a phone' : 'Live'} nameLabel="Name" columns={TASK_COLUMNS} rows={rows} rowKey={taskKey} name={taskName} cell={taskCell} empty="No rows" />
+      </div>
+    </div>
+  );
+}
 
 function TableDemo({ stacked, onLast }: { stacked?: boolean; onLast: (what: string) => void }) {
   const [folded, setFolded] = useState<string[]>([]);
@@ -507,6 +527,9 @@ function Catalog() {
             <Table<Task> label="Forty columns" nameLabel="Name" columns={FORTY} rows={WIDE_ROWS} rowKey={taskKey} name={taskName} cell={wideCell} empty="No rows" />
           </div>
         </Row>
+        <Row label="a table that grows past 200 rows">
+          <LiveDemo />
+        </Row>
         <Row label="a thousand rows, drawn near the screen only">
           <div role="group" aria-label="A thousand rows" className="h-popover-list-height w-full overflow-y-auto">
             <Table<Task> label="Thousand" nameLabel="Name" columns={TASK_COLUMNS} rows={THOUSAND} rowKey={taskKey} name={taskName} cell={taskCell} empty="No rows" />
@@ -518,6 +541,11 @@ function Catalog() {
         <Row label="a phone's rows: groups, a sub-item, a long value, one without">
           <div className="w-dialog-width-sm max-w-full border-(length:--border-width-hairline) border-border-default">
             <TableDemo stacked onLast={setLast} />
+          </div>
+        </Row>
+        <Row label="a table that grows past 200 rows">
+          <div className="w-dialog-width-sm max-w-full">
+            <LiveDemo stacked />
           </div>
         </Row>
         <Row label="every type; no rows">

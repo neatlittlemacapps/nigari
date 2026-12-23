@@ -36,6 +36,8 @@ export type ValueProps = {
   names: Names;
   /** One line, for a table's cell: long text is cut, a list counts its rest. */
   line?: boolean;
+  /** On a phone: a link and a file are 44px high. */
+  finger?: boolean;
 };
 
 /** How many chips or files a cell shows before "+N". */
@@ -46,7 +48,12 @@ const peopleOf = (value: unknown) => (Array.isArray(value) ? value : [value]).ma
 
 /** The option ids a value holds. A status holds one, though one converted from
  *  a multi-select may still be stored as a list (spec 016, FR-011). */
-const optionsOf = (prop: PropDef, value: unknown) => (prop.type === 'multiselect' ? idList(value) : idList(value).slice(0, 1));
+const optionsOf = (prop: PropDef, value: unknown) => {
+  if (prop.type === 'multiselect') return idList(value);
+  // A number an agent stored in a select still shows, as in web/.
+  if (prop.type === 'select' && !Array.isArray(value)) return [String(value)];
+  return idList(value).slice(0, 1);
+};
 
 /** Whether there is anything to draw: a phone's row leaves the rest out (D3).
  *  A checkbox always says something. */
@@ -96,7 +103,12 @@ const words = cva('text-sm', {
   },
 });
 
-export function Value({ prop, value, names, line = false }: ValueProps) {
+const link = cva(
+  'inline-flex max-w-full items-center rounded-sm text-sm text-text-default underline focus-visible:outline-(length:--focus-width) focus-visible:outline-solid focus-visible:outline-focus',
+  { variants: { finger: { true: 'min-h-button-height-finger min-w-button-height-finger', false: 'min-w-0' } } },
+);
+
+export function Value({ prop, value, names, line = false, finger = false }: ValueProps) {
   if (!hasValue(prop, value)) return null;
   const text = (s: string, tone: 'plain' | 'late' | 'soon' = 'plain') => (
     <span title={line ? s : undefined} className={words({ tone, line })}>
@@ -149,24 +161,28 @@ export function Value({ prop, value, names, line = false }: ValueProps) {
           target="_blank"
           rel="noopener noreferrer"
           title={raw}
-          className="min-w-0 truncate rounded-sm text-sm text-text-default underline focus-visible:outline-(length:--focus-width) focus-visible:outline-solid focus-visible:outline-focus"
+          className={link({ finger })}
         >
-          {label}
+          <span className="truncate">{label}</span>
         </a>
       );
     }
     case 'files': {
       const files = fileListItems(readFiles(value));
-      return <FileChips label={prop.name} files={cut(files)} more={more(files)} wrap={!line} />;
+      return <FileChips label={prop.name} files={cut(files)} more={more(files)} wrap={!line} size={finger ? 'finger' : 'xs'} />;
     }
     case 'person': {
-      const people = peopleOf(value);
+      // One chip for each person: an id and a typed name can be the same one.
+      const found = new Map(peopleOf(value).map((raw) => {
+        const hit = findPerson(raw, names.people);
+        return [hit?.userId ?? raw, hit ?? { name: raw, avatar: '' }] as const;
+      }));
+      const people = [...found];
       return (
         <ChipRow wrap={!line} more={more(people)}>
-          {cut(people).map((raw) => {
-            const hit = findPerson(raw, names.people);
-            return <OptionChip key={raw} kind="person" id={hit?.userId ?? raw} label={hit?.name ?? raw} picture={hit?.avatar || undefined} />;
-          })}
+          {cut(people).map(([id, p]) => (
+            <OptionChip key={id} kind="person" id={id} label={p.name} picture={p.avatar || undefined} />
+          ))}
         </ChipRow>
       );
     }
