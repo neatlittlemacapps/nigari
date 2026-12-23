@@ -18,6 +18,10 @@ Built for spec 035, slice 3.
   page and back. Signing out drops it: it is never sent as somebody else.
   Turned down: keeping it across a reload, which needs a store of its own;
   the browser asks before it closes such a tab instead.
+- **What takes a while is added to the value as it is by then.** An upload or
+  a new option ends after its cell may be gone, or its value changed
+  (`amend`): the value is read again first. Writing the one the cell was
+  drawn with brought a removed file back.
 - **A date's calendar opens for a mouse or a finger, not for a key.** Chrome's
   calendar takes the keys while it is open: a date typed there is lost and
   Enter saves today. `web/` still opens it both ways.

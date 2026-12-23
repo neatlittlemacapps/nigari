@@ -329,6 +329,8 @@ function EditDemo({ finger }: { finger?: boolean }) {
           line={!finger}
           finger={finger}
           onChange={(v) => set({ ...held, [p.id]: v })}
+          place={`${what} ${p.id} ${finger}`}
+          onAmend={(next) => set({ ...held, [p.id]: next(held[p.id]) })}
           onNewOption={async (_, name) => name.toLowerCase()}
           onError={() => {}}
         />

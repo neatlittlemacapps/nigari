@@ -217,6 +217,14 @@ export function Shell({
   // (T024: the caret in its title). In the drawer the page opens and the
   // drawer closes, so there is no row to type in; the page's text has it.
   const [renaming, setRenaming] = useState<string | null>(null);
+  // A document tab where the tabs are drawn; in the drawer, where they are
+  // not, a tab of the browser, as before (code review: it opened in place,
+  // its tab added to a row nobody sees).
+  const openInNewTab = (id: string) => {
+    setDrawer(false);
+    if (drawerForm) window.open(pagePath(id), '_blank', 'noopener');
+    else tabs.openBeside(id);
+  };
   const commands = usePageCommands({
     pages,
     favorites,
@@ -234,14 +242,7 @@ export function Shell({
       if (!drawerForm && !(notesMode && workspace?.treeMode !== 'mixed')) setRenaming(id);
     },
     onRenaming: setRenaming,
-    // A document tab where the tabs are drawn; in the drawer, where they
-    // are not, a tab of the browser, as before (code review: it opened in
-    // place, its tab added to a row nobody sees).
-    onOpenInNewTab: (id) => {
-      setDrawer(false);
-      if (drawerForm) window.open(pagePath(id), '_blank', 'noopener');
-      else tabs.openBeside(id);
-    },
+    onOpenInNewTab: openInNewTab,
   });
   const newPage = () => {
     setDrawer(false);
@@ -433,7 +434,7 @@ export function Shell({
         </>
       }
     >
-      <DatabaseScreen id={id} title={title} userId={me.id} canEdit={canEdit} lead={lead} onOpenInNewTab={(row) => tabs.openBeside(row)} />
+      <DatabaseScreen id={id} title={title} userId={me.id} canEdit={canEdit} lead={lead} onOpenInNewTab={openInNewTab} />
     </OnDemand>
   );
   const screen =

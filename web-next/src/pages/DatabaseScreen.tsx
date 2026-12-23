@@ -6,7 +6,8 @@ import { viewScope } from '../../../web/src/viewState';
 import { ROW_ACTIONS, rowMenu } from '../actions/row';
 import { api, type Row } from '../api';
 import { EditableValue, isEditable } from '../database/EditableValue';
-import { TITLE, useConfig, useRows } from '../database/useDatabase';
+import { amend, reason, TITLE } from '../database/unsent';
+import { useConfig, useRows } from '../database/useDatabase';
 import { useNames } from '../database/useNames';
 import { hasValue, isLong } from '../database/Value';
 import { inOrder, tableColumns, viewQuery } from '../database/viewQuery';
@@ -95,6 +96,14 @@ export default function DatabaseScreen({ id, title, userId, canEdit, lead, onOpe
     [set, refuse],
   );
 
+  const amendValue = useCallback(
+    (row: string, prop: string, next: (current: unknown) => unknown) => {
+      if (known.current?.some((p) => p.id === prop)) void amend(id, row, prop, next);
+      else refuse(t('This property is no longer there.'));
+    },
+    [id, refuse],
+  );
+
   // A phone's row lays out what has a value, and long values wide. While an
   // editor is open in a row that stays as it was: a value emptied, or grown
   // long, would otherwise move its own open sheet away.
@@ -107,10 +116,12 @@ export default function DatabaseScreen({ id, title, userId, canEdit, lead, onOpe
       if (phone && !(editing?.row === row.id ? editing.shown.has(key) : hasValue(prop, value))) return null;
       return (
         <EditableValue
+          place={`${row.id} ${key}`}
           prop={prop}
           value={value}
           names={names}
           onChange={canEdit && isEditable(prop) ? (next) => change(row.id, key, next) : undefined}
+          onAmend={(next) => amendValue(row.id, key, next)}
           onNewOption={addOption}
           onError={refuse}
           line={!phone}
@@ -128,7 +139,7 @@ export default function DatabaseScreen({ id, title, userId, canEdit, lead, onOpe
         />
       );
     },
-    [props, phone, editing, names, canEdit, change, addOption, refuse],
+    [props, phone, editing, names, canEdit, change, amendValue, addOption, refuse],
   );
   const rowName = useCallback((r: Row) => ({ title: r.title || t('Untitled'), href: pagePath(r.id), icon: r.icon ? <SymbolGlyph value={r.icon} /> : undefined }), []);
   const long = useCallback((r: Row, key: string) => (editing?.row === r.id ? editing.long.has(key) : isLong(props.find((p) => p.id === key)!, r.props[key])), [props, editing]);
@@ -173,20 +184,24 @@ export default function DatabaseScreen({ id, title, userId, canEdit, lead, onOpe
     [renamed, set],
   );
   const [adding, setAdding] = useState(false);
+  const current = useRef(data.key);
+  current.current = data.key;
   const addRow = async () => {
     if (!view || adding) return;
     setAdding(true);
     setSaid(null);
+    const to = data.key;
     try {
       // The server gives the row what the view's filters ask for (FR-009).
       const row = await api.addRow(id, view.id);
       if (row.matchesView === false) setSaid({ text: t("The new row doesn't match this view's filters, so it isn't shown here."), open: row.id });
       else {
-        data.add({ id: row.id, title: row.title ?? '', icon: row.icon ?? '', props: row.props ?? {} });
-        setRenaming(row.id);
+        data.add({ id: row.id, title: row.title ?? '', icon: row.icon ?? '', props: row.props ?? {} }, to);
+        // Another view may be open by now, where the row need not belong.
+        if (current.current === to) setRenaming(row.id);
       }
     } catch (err) {
-      refuse(err instanceof Error && err.message ? err.message : t('Something went wrong. Try again.'));
+      refuse(reason(err));
     }
     setAdding(false);
   };

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { PropDef } from '../../../web/src/types';
 import { api, type Row } from '../api';
 import { onRows } from '../live';
@@ -51,9 +51,18 @@ export function useNames(schema: readonly PropDef[]): LoadedNames {
     };
   }, [wantsPeople]);
 
+  // Reads overlap (a picker opens, a change arrives): one that ends after a
+  // newer read is dropped, or it would take a new row's name away again.
+  const asked = useRef(0);
+  const shown = useRef(new Map<string, number>());
   const refresh = useCallback((id: string) => {
+    const n = ++asked.current;
     everyRow(id).then(
-      (found) => setRows((cur) => new Map(cur).set(id, found)),
+      (found) => {
+        if (n < (shown.current.get(id) ?? 0)) return;
+        shown.current.set(id, n);
+        setRows((cur) => new Map(cur).set(id, found));
+      },
       () => {
         /* not reached: "…" stays, and the next change asks again */
       },

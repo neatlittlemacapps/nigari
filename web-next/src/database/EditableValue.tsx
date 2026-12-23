@@ -1,17 +1,17 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { checklistItems, checklistProgress, findPerson, idList } from '../../../web/src/cellValue';
-import { addFiles, fileListItems, moveFile, readFiles, removeFile, type FileItem } from '../../../web/src/filesValue';
+import { addFiles, fileListItems, moveFile, readFiles, removeFile } from '../../../web/src/filesValue';
 import { STATUS_GROUPS } from '../../../web/src/statusPick';
 import type { ChecklistItem, PropDef, StatusGroup } from '../../../web/src/types';
-import { api } from '../api';
 import { compareText, formatNumber } from '../format';
 import { t } from '../i18n';
 import { Button } from '../ui/Button';
 import { Checkbox } from '../ui/Checkbox';
 import { OptionChip } from '../ui/OptionChip';
 import { SymbolGlyph } from '../ui/SymbolGlyph';
-import { ChecklistEditor, ChoiceEditor, EditorPanel, EditTrigger, FilesEditor, LineEditor, type ChoiceGroup, type Upload } from '../ui/ValueEditor';
+import { ChecklistEditor, ChoiceEditor, EditorPanel, EditTrigger, FilesEditor, LineEditor, type ChoiceGroup } from '../ui/ValueEditor';
 import { optionHue } from './optionHue';
+import { dismissUpload, sendFiles, useUploads } from './uploads';
 import type { LoadedNames } from './useNames';
 import { hasValue, Value } from './Value';
 
@@ -26,11 +26,15 @@ const COMPUTED = new Set(['rollup', 'formula', 'backrelation', 'lastActivity']);
 export const isEditable = (prop: PropDef) => !COMPUTED.has(prop.type);
 
 export type EditableValueProps = {
+  /** Names the value among all others: its row and property. */
+  place: string;
   prop: PropDef;
   value: unknown;
   names: LoadedNames;
   /** Absent for someone who may only read. */
   onChange?: (value: unknown) => void;
+  /** Changes whatever the value is by then: for what took a while. */
+  onAmend: (next: (current: unknown) => unknown) => void;
   /** Adds an option to the property; answers its id. */
   onNewOption: (propId: string, name: string) => Promise<string>;
   onError: (why: string) => void;
@@ -50,11 +54,18 @@ const Pencil = () => (
 );
 
 export function EditableValue(props: EditableValueProps) {
-  const { prop, value, names, onChange, line = false, finger = false, align, onEditing } = props;
+  const { place, prop, value, names, onChange, onAmend, onError, line = false, finger = false, align, onEditing } = props;
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   const pointer = useRef(false);
-  const files = useFiles(value, onChange);
+  const files = readFiles(value);
+  const uploads = useUploads(place);
+  // Whether the panel that says why a file did not arrive is on the screen.
+  const listening = useRef(false);
+  useEffect(() => {
+    listening.current = open;
+    return () => void (listening.current = false);
+  }, [open]);
   const show = (on: boolean) => {
     setOpen(on);
     onEditing?.(on);
@@ -118,14 +129,18 @@ export function EditableValue(props: EditableValueProps) {
           {prop.type === 'files' ? (
             <FilesEditor
               label={prop.name}
-              files={fileListItems(files.list)}
-              uploads={files.uploads}
+              files={fileListItems(files)}
+              uploads={uploads}
               finger={finger}
               labels={{ ...listLabels(), add: t('Add files'), uploading: (name) => t('Uploading {name}', { name }), dismiss: (name) => `${t('Dismiss')}: ${name}` }}
-              onAdd={files.add}
-              onMove={(from, to) => files.write(moveFile(files.list, from, to))}
-              onRemove={(i) => files.write(removeFile(files.list, i))}
-              onDismiss={files.dismiss}
+              onAdd={(chosen) =>
+                void sendFiles(place, chosen, (why) => listening.current || onError(why)).then((arrived) => {
+                  if (arrived.length) onAmend((current) => addFiles(readFiles(current), arrived));
+                })
+              }
+              onMove={(from, to) => onChange(moveFile(files, from, to))}
+              onRemove={(i) => onChange(removeFile(files, i))}
+              onDismiss={(key) => dismissUpload(place, key)}
             />
           ) : prop.type === 'checklist' ? (
             <Checklist value={value} onChange={onChange} finger={finger} />
@@ -148,7 +163,7 @@ const listLabels = () => ({
 
 const groupName = (g: StatusGroup) => (g === 'todo' ? t('To-do') : g === 'in_progress' ? t('In progress') : t('Complete'));
 
-function Choose({ prop, value, names, onChange, onNewOption, onError, finger, close }: EditableValueProps & { onChange: (value: unknown) => void; close: () => void }) {
+function Choose({ prop, value, names, onChange, onAmend, onNewOption, onError, finger, close }: EditableValueProps & { onChange: (value: unknown) => void; close: () => void }) {
   // What was linked when it opened stands first, and stays there: a list that
   // moved under each press would be picked from wrongly.
   const [first] = useState(() => new Set(idList(value)));
@@ -258,9 +273,8 @@ function Choose({ prop, value, names, onChange, onNewOption, onError, finger, cl
         first: true,
         onCreate: (name) => {
           onNewOption(prop.id, name).then(
-            (id) => {
-              if (!held.includes(id)) onChange(several ? [...held, id] : id);
-            },
+            // The others may have been picked or taken away meanwhile.
+            (id) => (several ? onAmend((current) => [...idList(current).filter((x) => x !== id), id]) : onChange(id)),
             (err) => onError(err instanceof Error && err.message ? err.message : t('Something went wrong. Try again.')),
           );
           if (!several) close();
@@ -301,41 +315,4 @@ function Checklist({ value, onChange, finger }: { value: unknown; onChange: (val
       }}
     />
   );
-}
-
-// ---- Files ----
-
-/** A value's files and those on their way. Kept with the value, not with its
- *  panel: closing the panel does not stop what is being sent. */
-function useFiles(value: unknown, onChange?: (value: unknown) => void) {
-  const list = readFiles(value);
-  const [uploads, setUploads] = useState<Upload[]>([]);
-  const now = useRef({ list, onChange });
-  now.current = { list, onChange };
-  const write = (next: FileItem[]) => {
-    now.current.list = next;
-    now.current.onChange?.(next);
-  };
-  const add = (chosen: File[]) => {
-    // One write for all of them, in the order they were chosen: a write for
-    // each can arrive out of order and lose one (web/'s FilesValue).
-    const sent = chosen.map(async (file): Promise<FileItem | null> => {
-      const key = Math.random().toString(36).slice(2);
-      const patch = (p: Partial<Upload>) => setUploads((all) => all.map((u) => (u.key === key ? { ...u, ...p } : u)));
-      setUploads((all) => [...all, { key, name: file.name, share: 0 }]);
-      try {
-        const url = await api.upload(file, (share) => patch({ share }));
-        setUploads((all) => all.filter((u) => u.key !== key));
-        return { url, name: file.name };
-      } catch (err) {
-        patch({ error: err instanceof Error ? err.message : t('Upload failed') });
-        return null;
-      }
-    });
-    void Promise.all(sent).then((done) => {
-      const arrived = done.filter((f): f is FileItem => f !== null);
-      if (arrived.length) write(addFiles(now.current.list, arrived));
-    });
-  };
-  return { list, uploads, add, write, dismiss: (key: string) => setUploads((all) => all.filter((u) => u.key !== key)) };
 }

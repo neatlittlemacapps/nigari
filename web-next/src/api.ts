@@ -67,6 +67,8 @@ export type PageMeta = {
  *  (spec 033, data-model.md), which this editor does not open. */
 export type Page = PageMeta & {
   content: unknown;
+  /** A row's values. */
+  props?: Record<string, unknown>;
   docGen?: number;
 };
 

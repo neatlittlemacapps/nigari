@@ -515,7 +515,7 @@ export type Upload = { key: string; name: string; /** 0 to 1, while it is sent. 
 export type FilesEditorProps = {
   label: string;
   files: { url: string; name: string; image: boolean }[];
-  uploads: Upload[];
+  uploads: readonly Upload[];
   labels: ListLabels & { add: string; uploading: (name: string) => string; dismiss: (name: string) => string };
   finger?: boolean;
   onAdd: (files: File[]) => void;
