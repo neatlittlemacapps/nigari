@@ -2,7 +2,6 @@ import { lazy, useCallback, useEffect, useMemo, useState, type ReactNode } from 
 import { api, type Me, type Page } from '../api';
 import { plural, t } from '../i18n';
 import { useTouch } from '../router';
-import { NotYet } from './NotYet';
 import { readBody } from '../editor/body';
 import type { Peer, SaveState } from '../editor/Editor';
 import { Alert } from '../ui/Alert';
@@ -26,7 +25,7 @@ const CommentsPanel = lazy(() => import('./Comments'));
 
 type User = NonNullable<Me['user']>;
 
-export function PageScreen({ id, me, lead }: { id: string; me: User; lead?: ReactNode }) {
+export function PageScreen({ id, me, lead, database }: { id: string; me: User; lead?: ReactNode; database: (page: Page, canEdit: boolean) => ReactNode }) {
   const [page, setPage] = useState<Page | null>(null);
   const [canEdit, setCanEdit] = useState(false);
   const [error, setError] = useState('');
@@ -99,9 +98,8 @@ export function PageScreen({ id, me, lead }: { id: string; me: User; lead?: Reac
   const [editorFailed, setEditorFailed] = useState(false);
   const editing = !!page && shape !== 'blocknote' && !editorFailed;
 
-  // A database opened by its address before the sidebar knew what it was:
-  // its screen comes in a later version (FR-010).
-  if (page?.type === 'collection') return <NotYet title={page.title} lead={lead} />;
+  // A database opened by its address before the sidebar knew what it was.
+  if (page?.type === 'collection') return <>{database(page, canEdit)}</>;
 
   const people = [{ key: me.id, name: me.name || me.email, picture: me.avatar }, ...peers.map((p) => ({ key: p.id, name: p.name, picture: p.avatar }))];
   const saveLabel = save === 'saving' ? t('Saving…') : save === 'failed' ? t('Not saved') : t('Saved');

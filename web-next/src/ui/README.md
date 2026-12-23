@@ -115,7 +115,8 @@ A row of tabs over one panel: the views of a database embed. `items` are the
 tabs, `value` the open one, `children` what the panel shows for it. Base UI
 gives the roles and the arrow keys along the row; `label` names the row. The
 open tab has a background, the others are muted. A row wider than its place
-scrolls sideways.
+scrolls sideways. `end` stands beside the tabs at the end of the row: a
+screen's main button.
 
 ## DataTable
 
@@ -135,7 +136,8 @@ On a wide screen it is a grid with one Tab stop. The arrow keys move between
 cells, Home and End to a line's ends, with Ctrl/⌘ to the table's. Enter presses
 a cell's one control (with Ctrl/⌘, as Ctrl/⌘+click) or steps into a cell with
 several, where Tab goes through them; Escape goes back to the cell. A right
-click or Shift+F10 opens the row's `menu`.
+click, ⋯ under the pointer or Shift+F10 opens the row's `menu`. `naming` makes
+one row's name a field, for a new row and for Rename.
 
 `stacked` is the same rows on a phone: the name with its checkbox (`lead`) and
 ⋯, the properties under it two side by side with the label above the value. A
@@ -146,6 +148,20 @@ the focus stays, and so do the rows named in `keep`. The browser's own find
 does not see the others. Give it stable `cell` and `name` functions there, or
 every block is drawn again whenever its parent is. A plain list of text
 without any of this is `DataTable`.
+
+## ValueEditor
+
+The parts a database's values are edited with, the same in a table's cell, on a
+phone's row and on a row's page. `EditTrigger` is the value as a button.
+`LineEditor` is text, a name, a number, a date or a link typed in its place:
+Enter or leaving saves, Escape keeps the old value. `EditorPanel` holds the
+longer ones, a popover under the value or, with `sheet`, a sheet on a phone:
+`ChoiceEditor` (one or several from a list, found by typing, with `create` for
+a new one), `ChecklistEditor` and `FilesEditor`. `finger` makes every control
+44px high.
+
+They know nothing of properties: `database/EditableValue.tsx` turns a property
+into these and says what is stored. Use that one on a screen.
 
 ## OptionChip
 

@@ -7,6 +7,31 @@ entries are not edited away.
 
 ---
 
+## 2026-12-23 — The database screen of the new frontend: what is typed is kept, a date by key, one flat table
+
+Built for spec 035, slice 3.
+
+- **What a person typed outlives the screen it was typed on.** A value is
+  shown at once and sent; one that did not get through is kept outside the
+  screen (`database/unsent.ts`), said as "Not saved", and sent again every
+  five seconds and when the connection is back, also after going to another
+  page and back. Signing out drops it: it is never sent as somebody else.
+  Turned down: keeping it across a reload, which needs a store of its own;
+  the browser asks before it closes such a tab instead.
+- **A date's calendar opens for a mouse or a finger, not for a key.** Chrome's
+  calendar takes the keys while it is open: a date typed there is lost and
+  Enter saves today. `web/` still opens it both ways.
+- **Grouping and sub-items are drawn flat until their slices** (6 and 8). The
+  settings stay in the view. Turned down: hiding such views, which would hide
+  their rows too.
+- **A phone gets stacked rows up to 640 px, whatever points at it.** Wider,
+  the table: a tablet has room for it.
+- **Rules both frontends need moved to modules without interface**
+  (`optionRules.ts`, `statusRules.ts`, `columnOrder.ts`). The one exception is
+  whether a filter is finished, which is copied into `database/viewQuery.ts`:
+  it lives in `CollectionView.tsx`, and twelve wiki screenshots are held to
+  that file. `next-database-parity.mjs` compares the two on ten views.
+
 ## 2026-12-23 — Table pieces of the new frontend: blocks that stay, sizes as attributes, no brown
 
 Built for spec 035, slice 2.

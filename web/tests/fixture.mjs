@@ -175,8 +175,10 @@ export async function signIn(context, base, who) {
 // frontend, stopped, converted with `nigari convert-blocks`, and started
 // again with NIGARI_NEXT=1. Needs web-next/dist built (make build). The test
 // gets the browser and the address and makes its own contexts: some need a
-// phone, a second person or clipboard permissions.
-export async function withNextFixture(test) {
+// phone, a second person or clipboard permissions. `before` runs on the same
+// data while the current frontend still serves it, for a test that compares
+// the two: after the conversion the current one refuses to start.
+export async function withNextFixture(test, before) {
   const temp = await mkdtemp(join(tmpdir(), 'nigari-next-test-'));
   const data = join(temp, 'data');
   let server;
@@ -192,11 +194,18 @@ export async function withNextFixture(test) {
       body: JSON.stringify(nextOwner),
     });
     assert(setup.ok, `setup: HTTP ${setup.status}`);
+    browser = await launchBrowser();
+    if (before) {
+      const context = await browser.newContext({ viewport: { width: 1600, height: 1000 }, locale: 'en-US' });
+      const login = await context.request.post(`${base}/api/login`, { data: { email: nextOwner.email, password: nextOwner.password } });
+      assert(login.ok(), `login: HTTP ${login.status()}`);
+      await before({ context, base });
+      await context.close();
+    }
     await stopServer(server);
     const convert = spawnSync(binary, ['convert-blocks'], { env: { ...cleanEnv(), NIGARI_DATA: data }, encoding: 'utf8' });
     assert.equal(convert.status, 0, convert.stderr || convert.stdout);
     server = await startServer(binary, data, port, { NIGARI_NEXT: '1' });
-    browser = await launchBrowser();
     await test({ browser, base, owner: nextOwner });
   } finally {
     await browser?.close();

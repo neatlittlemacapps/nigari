@@ -26,6 +26,19 @@ export function serverMessage(code: string, status: number, fallback: string, da
     // A table's calculation per column (spec 035).
     case 'invalid_view_calculation':
       return t('This calculation cannot be used: a table can sum, average or show the minimum or maximum of a number, formula or rollup, and show the earliest or latest of a date, so the view was not saved.');
+    // A database's screen (spec 035): a value, a row or an option refused.
+    case 'views_locked':
+      return t("This database's views are locked. Unlock them to change a view.");
+    case 'invalid_status_options':
+      return t('These status options cannot be saved: every option needs a group, every group at least one option, and each name can be used once.');
+    case 'invalid_files_value':
+      return t('These files could not be saved: a file is no longer there, or it belongs to another workspace.');
+    case 'view_not_in_database':
+      return t('This view does not belong to this database, so the row was not created.');
+    case 'workspace_read_only':
+      return t('You can only read this workspace, so nothing can be created or reordered in it.');
+    case 'query_timeout':
+      return t('The query took longer than 5 seconds and was stopped. Narrow the filter or ask for fewer rows.');
   }
   // The login limiter answers 429 without a code.
   if (status === 429) return t('Too many sign-in attempts. Wait a minute, then try again.');

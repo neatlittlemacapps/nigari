@@ -107,9 +107,9 @@ await withNextFixture(async ({ browser, base, owner }) => {
   await page.goto(`${base}/p/${deep.id}`);
   await eventually(async () => (await item('Week one').getAttribute('aria-current')) === 'page');
 
-  // A database opens its "later version" screen (FR-010), not an error.
+  // A database opens its own screen (spec 035; next-database.mjs).
   await item('Tasks').click();
-  await page.getByText('This opens in a later version of the new frontend.').waitFor();
+  await page.getByRole('tablist', { name: 'Views' }).waitFor();
   await page.getByRole('heading', { name: 'Tasks', level: 1 }).waitFor();
 
   // "/" at the start opens the last page opened (FR-012); an unknown address

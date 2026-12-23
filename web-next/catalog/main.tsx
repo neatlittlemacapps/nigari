@@ -24,6 +24,8 @@ import { SymbolGlyph } from '../src/ui/SymbolGlyph';
 import type { Hue } from '../src/ui/hues';
 import { Tabs } from '../src/ui/Tabs';
 import { DataTable } from '../src/ui/DataTable';
+import { ChecklistEditor, ChoiceEditor, FilesEditor, type ChecklistEntry } from '../src/ui/ValueEditor';
+import { EditableValue } from '../src/database/EditableValue';
 import { NAME, Table, type TableColumn, type TableGroup } from '../src/ui/Table';
 import { ChipRow, OptionChip } from '../src/ui/OptionChip';
 import { Meter } from '../src/ui/Meter';
@@ -311,6 +313,113 @@ function TableDemo({ stacked, onLast }: { stacked?: boolean; onLast: (what: stri
   );
 }
 
+// Every type with its editor, in a cell's form and a phone's.
+const EDIT_NAMES = { ...NAMES, refresh: () => {} };
+function EditDemo({ finger }: { finger?: boolean }) {
+  const [values, setValues] = useState<Record<string, unknown>>(SAMPLE);
+  const [empty, setEmpty] = useState<Record<string, unknown>>({});
+  const row = (held: Record<string, unknown>, set: (next: Record<string, unknown>) => void, what: string) =>
+    PROPS.map((p) => (
+      <div key={p.id} data-prop={`${what} ${p.id}`} className="flex w-popover-width max-w-full flex-col gap-50">
+        <span className="text-xs text-text-muted">{p.name}</span>
+        <EditableValue
+          prop={{ ...p, name: finger ? `${p.name}, on a phone, ${what}` : `${p.name}, ${what}` }}
+          value={held[p.id]}
+          names={EDIT_NAMES}
+          line={!finger}
+          finger={finger}
+          onChange={(v) => set({ ...held, [p.id]: v })}
+          onNewOption={async (_, name) => name.toLowerCase()}
+          onError={() => {}}
+        />
+      </div>
+    ));
+  return (
+    <div className="flex w-full flex-wrap gap-300">
+      {row(values, setValues, 'filled')}
+      {row(empty, setEmpty, 'empty')}
+    </div>
+  );
+}
+
+const MANY = Array.from({ length: 140 }, (_, i) => ({ key: `o${i}`, text: `Option ${i + 1}`, checked: i === 1 || i === 3, content: <OptionChip kind="option" hue={i % 2 ? 'blue' : 'yellow'} label={i === 2 ? LONG : `Option ${i + 1}`} /> }));
+const LIST_LABELS = { moveUp: (n: string) => `Move ${n} up`, moveDown: (n: string) => `Move ${n} down`, remove: (n: string) => `Remove ${n}` };
+function ListsDemo({ finger, onLast }: { finger?: boolean; onLast: (what: string) => void }) {
+  const [items, setItems] = useState<ChecklistEntry[]>([
+    { id: 'a', text: 'Write the text', done: true },
+    { id: 'b', text: LONG, done: false },
+  ]);
+  const at = finger ? ' on a phone' : '';
+  return (
+    <div className="flex w-full flex-wrap items-start gap-300">
+      <div className="w-popover-width max-w-full">
+        <ChoiceEditor label={`Many${at}`} finger={finger} multiple groups={[{ label: 'First', choices: MANY.slice(0, 2) }, { choices: MANY.slice(2) }]} searchLabel="Search or create…" empty="Nothing" more={(n) => `${n} more`} onPick={(k) => onLast(`choice ${k}`)} create={{ label: (n) => `Create “${n}”`, onCreate: (n) => onLast(`create ${n}`), first: true }} clear={{ label: 'Remove', onClear: () => onLast('choice cleared') }} />
+      </div>
+      <div className="w-popover-width max-w-full">
+        <ChoiceEditor label={`None${at}`} finger={finger} multiple={false} groups={[]} searchLabel="Search…" empty="No options. Type to create one." more={String} onPick={() => {}} />
+      </div>
+      <div className="w-popover-width max-w-full">
+        <ChecklistEditor
+          items={items}
+          finger={finger}
+          labels={{ ...LIST_LABELS, item: `Sub-task${at}`, add: `Add sub-task${at}`, progress: `${items.filter((i) => i.done).length} / ${items.length}` }}
+          onTick={(id, done) => setItems(items.map((i) => (i.id === id ? { ...i, done } : i)))}
+          onRename={(id, text) => setItems(items.map((i) => (i.id === id ? { ...i, text } : i)))}
+          onRemove={(id) => setItems(items.filter((i) => i.id !== id))}
+          onAdd={(text) => setItems([...items, { id: text, text, done: false }])}
+          onMove={(id, to) => {
+            const rest = items.filter((i) => i.id !== id);
+            setItems([...rest.slice(0, to), items.find((i) => i.id === id)!, ...rest.slice(to)]);
+          }}
+        />
+      </div>
+      <div className="w-popover-width max-w-full">
+        <FilesEditor
+          label={`Files${at}`}
+          finger={finger}
+          files={[
+            { url: '/files/plan.pdf', name: 'plan.pdf', image: false },
+            { url: '/files/long.txt', name: `${LONG}.txt`, image: false },
+          ]}
+          uploads={[
+            { key: 'u', name: 'photo.png', share: 0.4 },
+            { key: 'e', name: 'film.mov', share: 0, error: 'File too large (80 MB), 50 MB max.' },
+          ]}
+          labels={{ ...LIST_LABELS, add: `Add files${at}`, uploading: (n) => `Uploading ${n}`, dismiss: (n) => `Dismiss ${n}` }}
+          onAdd={(f) => onLast(`files ${f.length}`)}
+          onMove={(from, to) => onLast(`file ${from} to ${to}`)}
+          onRemove={(i) => onLast(`file ${i} removed`)}
+          onDismiss={(k) => onLast(`dismissed ${k}`)}
+        />
+      </div>
+    </div>
+  );
+}
+
+function NamingDemo({ stacked }: { stacked?: boolean }) {
+  const [rows, setRows] = useState(NEXT);
+  const [naming, setNaming] = useState(false);
+  return (
+    <div className="flex w-full min-w-0 flex-col gap-200">
+      <Button size={stacked ? 'finger' : 'sm'} onClick={() => setNaming(true)}>
+        {stacked ? 'Rename on a phone' : 'Rename'}
+      </Button>
+      <Table<Task>
+        stacked={stacked}
+        label={stacked ? 'Named on a phone' : 'Named'}
+        nameLabel="Name"
+        columns={TASK_COLUMNS}
+        rows={rows}
+        rowKey={taskKey}
+        name={taskName}
+        cell={taskCell}
+        empty="No rows"
+        naming={naming ? { row: 'spring', label: stacked ? 'Name on a phone' : 'Name', value: rows[0].title, onSave: (title) => setRows([{ ...rows[0], title }]), onClose: () => setNaming(false) } : undefined}
+      />
+    </div>
+  );
+}
+
 function Section({ id, title, children }: { id: string; title: string; children: ReactNode }) {
   return (
     <section data-section={id} aria-labelledby={`cat-${id}`} className="flex flex-col gap-300 py-400">
@@ -556,6 +665,33 @@ function Catalog() {
             <Table<Task> stacked label="Every type" nameLabel="Name" columns={FORTY.slice(0, PROPS.length)} rows={WIDE_ROWS.slice(0, 1)} rowKey={taskKey} name={taskName} cell={phoneCell} long={wideLong} empty="No rows" />
             <Table<Task> stacked label="No tasks here" nameLabel="Name" columns={TASK_COLUMNS} rows={[]} rowKey={taskKey} name={taskName} cell={taskCell} empty="No rows" />
           </div>
+        </Row>
+      </Section>
+
+      <Section id="table-naming" title="Table, a name as a field">
+        <Row label="a grid; a phone's rows">
+          <NamingDemo />
+          <div className="w-dialog-width-sm max-w-full">
+            <NamingDemo stacked />
+          </div>
+        </Row>
+      </Section>
+
+      <Section id="value-editor" title="ValueEditor">
+        <Row label="every type in a cell, filled and empty; press one to edit it">
+          <EditDemo />
+        </Row>
+        <Row label="the lists its panels hold">
+          <ListsDemo onLast={setLast} />
+        </Row>
+      </Section>
+
+      <Section id="value-editor-phone" title="ValueEditor, on a phone">
+        <Row label="every type, 44 px high; panels open as sheets">
+          <EditDemo finger />
+        </Row>
+        <Row label="the lists its panels hold">
+          <ListsDemo finger onLast={setLast} />
         </Row>
       </Section>
 

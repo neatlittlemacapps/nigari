@@ -9,7 +9,7 @@ import { OnDemand } from '../ui/OnDemand';
 import { DocTabs } from '../ui/DocTabs';
 import { PageScreen } from '../pages/PageScreen';
 import { Home } from '../pages/Home';
-import { NotYet } from '../pages/NotYet';
+import { TopBar } from './TopBar';
 import { Sidebar } from './Sidebar';
 import { useShelf } from './useShelf';
 import { usePageCommands } from './usePageCommands';
@@ -43,6 +43,8 @@ const Drawer = lazy(() => import('../ui/Drawer').then((m) => ({ default: m.Drawe
 // not arrive (offline, or a tab left open over a release) closes the box and
 // says so, rather than taking the whole app down (code review; ui/OnDemand).
 const Search = lazy(() => import('./Search'));
+// A database's screen: its table and editors are no part of reading a page.
+const DatabaseScreen = lazy(() => import('../pages/DatabaseScreen'));
 
 /** Ctrl+K, and ⌘K: the search box. Both on a Mac, as web/ takes both (⌃K
  *  has always opened it there). Not with Shift or Alt, which other chords
@@ -419,12 +421,36 @@ export function Shell({
       <Alert>{said}</Alert>
     </div>
   ) : null;
+  const database = (id: string, title: string, canEdit: boolean) => (
+    <OnDemand
+      key={id}
+      failed={
+        <>
+          <TopBar lead={lead} title={title || t('Untitled')} />
+          <div className="px-400 py-300">
+            <Alert>{t('This database could not be loaded. Reload the page and try again.')}</Alert>
+          </div>
+        </>
+      }
+    >
+      <DatabaseScreen id={id} title={title} userId={me.id} canEdit={canEdit} lead={lead} onOpenInNewTab={(row) => tabs.openBeside(row)} />
+    </OnDemand>
+  );
   const screen =
     route.name === 'page' ? (
       meta?.type === 'collection' ? (
-        <NotYet title={meta.title} lead={lead} />
+        // A viewer is offered no change the server would refuse.
+        database(meta.id, meta.title, !!workspaces.length && workspaces.find((w) => w.id === meta.workspaceId)?.role !== 'viewer')
       ) : (
-        <PageScreen key={route.id} id={route.id} me={me} lead={lead} />
+        <PageScreen
+          key={route.id}
+          id={route.id}
+          me={me}
+          lead={lead}
+          // Once the sidebar has its pages it names the database itself, above:
+          // drawn here before that, it would be loaded twice.
+          database={(page, canEdit) => (pages || failed ? database(page.id, page.title, canEdit) : null)}
+        />
       )
     ) : (
       <Home recent={recent} onNewPage={newPage} lead={lead} />
