@@ -1470,5 +1470,6 @@
   "Restore “{title}” first: this page belongs inside it, and it is still in the trash.": "Restaura primero «{title}»: esta página va dentro de ella, y sigue en la papelera.",
   "restored from trash": "restauró de la papelera",
   "{name}: {date}": "{name}: {date}",
-  "This page was opened in the other version of nigari. Reload it to edit it here.": "Esta página se abrió en la otra versión de nigari. Vuelve a cargarla para editarla aquí."
+  "This page was opened in the other version of nigari. Reload it to edit it here.": "Esta página se abrió en la otra versión de nigari. Vuelve a cargarla para editarla aquí.",
+  "This calculation cannot be used: a table can sum, average or show the minimum or maximum of a number, formula or rollup, and show the earliest or latest of a date, so the view was not saved.": "No se puede usar este cálculo: una tabla puede sumar un número, una fórmula o un rollup, mostrar su media, mínimo o máximo, y mostrar la fecha más temprana o más tardía de una fecha, así que la vista no se guardó."
 }

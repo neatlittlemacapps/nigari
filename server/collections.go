@@ -103,7 +103,11 @@ func (s *Server) handlePutCollection(w http.ResponseWriter, r *http.Request) {
 		var groupErr errGroupFilter
 		var typeErr errViewType
 		var cardErr errViewCardImage
+		var calcErr errViewCalcs
 		switch {
+		case errors.As(err, &calcErr):
+			httpErrorCode(w, 400, "invalid_view_calculation", err.Error())
+			return
 		case errors.As(err, &cardErr):
 			httpErrorCode(w, 400, "invalid_view_card_image", err.Error())
 			return

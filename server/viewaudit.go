@@ -45,6 +45,9 @@ var viewAuditKeys = []string{
 	// A table's or list's grouping (spec 024): regrouping is a change of
 	// what the view shows, like a new sort.
 	"grouped", "groupReverse", "showEmptyGroups", "statusGroups",
+	// A column's calculation (spec 035): a total that became an average is a
+	// change of what the view says, unlike the column's width.
+	"calcs",
 }
 
 // auditViewChanges writes the entries for one save. u is the person or the

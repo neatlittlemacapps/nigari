@@ -372,6 +372,11 @@ export interface ViewDef {
   // is Automatic. Read through cardImage.ts, which treats a stale id as
   // Automatic.
   cardImage?: string;
+  // table view: the calculation under each column, by property id (spec 035).
+  // Missing means the default. Read through viewCalcs.ts, which treats a name
+  // that no longer fits its property as the default. Set in web-next/; web/
+  // draws the default and keeps the key when it saves a view.
+  calcs?: Record<string, string>;
   // table and list views (spec 024, research R1): draw groupBy as folding
   // groups. Without it a table or list is flat, whatever groupBy holds (a
   // board changed into a table keeps its groupBy, spec 018).

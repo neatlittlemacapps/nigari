@@ -503,6 +503,11 @@ type viewSpec struct {
 	// none, a Files & media or URL property id, or "" for automatic. Checked
 	// by checkViewCardImage, the rule PUT /api/collections applies too.
 	CardImage *string `json:"card_image"`
+	// A table's calculation per column (spec 035): property id to a name from
+	// viewCalcNames, merged into what is stored as calcs; "" goes back to the
+	// default. Checked by checkViewCalcs, the rule PUT /api/collections
+	// applies too.
+	Calculations *map[string]string `json:"calculations"`
 }
 
 var validFilterOps = map[string]bool{
@@ -744,6 +749,30 @@ func applyViewSpec(view map[string]any, spec viewSpec, schema []map[string]any) 
 		view["cardImage"] = *spec.CardImage
 	}
 	if err := checkViewCardImage(view, schema, spec.CardImage != nil); err != nil {
+		return err
+	}
+	calcsWas := view["calcs"]
+	if spec.Calculations != nil {
+		// Refused here too when it changes nothing: "" for a name passed as an
+		// id would otherwise be answered as done.
+		// An entry stored for a property deleted since can still be cleared.
+		stored, _ := calcsWas.(map[string]any)
+		for id := range *spec.Calculations {
+			if _, had := stored[id]; !had && !has(id) {
+				return fmt.Errorf("calculations: %q is not a property of this database (use the property ids from get_collection)", id)
+			}
+		}
+		view["calcs"] = mergeViewCalcs(calcsWas, *spec.Calculations)
+		// What the call names is judged even where it repeats what is stored:
+		// an agent asking for an average of a property that is text by now
+		// must not hear that it worked (code review).
+		unnamed := mergeViewCalcs(calcsWas, nil)
+		for id := range *spec.Calculations {
+			delete(unnamed, id)
+		}
+		calcsWas = unnamed
+	}
+	if err := checkViewCalcs(view, schema, calcsWas); err != nil {
 		return err
 	}
 	// Both on every create and update, as normalizeViews does for REST.

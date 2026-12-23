@@ -1,0 +1,23 @@
+{
+  "databaseViews": [
+    {
+      "id": "all",
+      "name": "All",
+      "type": "table"
+    }
+  ],
+  "local": "{\"v\": 2, \"viewId\": \"mine\", \"views\": [{\"id\": \"mine\", \"name\": \"Totals\", \"type\": \"table\", \"calcs\": {\"effort\": \"avg\"}}]}",
+  "expect": {
+    "viewId": "mine",
+    "views": [
+      {
+        "id": "mine",
+        "name": "Totals",
+        "type": "table",
+        "calcs": {
+          "effort": "avg"
+        }
+      }
+    ]
+  }
+}

@@ -47,7 +47,7 @@ const pad = (n: number) => String(n).padStart(2, '0');
 
 /** The day part of a stored date: "2026-03-14", "2026-03-14T09:30", or a
  *  range {start, end} (its start). Null when there is no day. */
-function dayOf(value: unknown): string | null {
+export function dayOf(value: unknown): string | null {
   const v = value && typeof value === 'object' && !Array.isArray(value) ? (value as { start?: unknown }).start : value;
   if (typeof v !== 'string') return null;
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(v);

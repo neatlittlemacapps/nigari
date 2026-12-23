@@ -346,6 +346,9 @@ func skillHowto() string {
   ` + "`group_by`" + ` or ` + "`date_prop`" + ` in the same call wins.
 - A table: ` + "`column_order`" + ` sets this view's column order without changing other
   views or the schema; ` + "`get_collection`" + ` returns it on the view as colOrder.
+- A table: ` + "`calculations`" + ` sets the figure under a column, by property id (sum,
+  avg, earliest, percent_filled, none and more; "" is the default). It comes
+  back on the view as calcs.
 - A table or list groups with ` + "`group_by`" + `, and with ` + "`period`" + ` for a date,
   ` + "`show_empty_groups`" + `, ` + "`hidden_groups`" + `, ` + "`group_reverse`" + ` and ` + "`status_groups`" + `. A
   board changed to a table or list stays grouped by its columns' property.

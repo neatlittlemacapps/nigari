@@ -1435,6 +1435,7 @@ Create a view, or change one.
 | `group_reverse` | boolean | grouped table/list |
 | `show_empty_groups` | boolean | grouped table/list |
 | `card_image` | string | gallery |
+| `calculations` | object | table |
 | `embed_id` | string | no: the views of an embedded database |
 | `copy_of` | string | creating, with `embed_id` |
 
@@ -1538,6 +1539,30 @@ property, or a card image on a view that is not a gallery, is refused.
 same rule, with the code `invalid_view_card_image`. A property chosen earlier
 that has since been deleted or changed type stays stored and is drawn as
 automatic.
+
+`calculations` sets the figure under a table's columns, as a map from property
+id to calculation:
+
+| Calculation | Fits |
+| --- | --- |
+| `none`, `count`, `filled`, `empty`, `percent_filled` | every property |
+| `sum`, `avg`, `min`, `max` | number, formula, rollup |
+| `earliest`, `latest` | date |
+
+What you pass is merged into what is there: a column you leave out keeps its
+calculation, and `""` sets one back to the default (a sum for numbers, the
+number of filled values for the rest). A calculation that does not fit its
+property, an id that is not a property, and calculations on a view that is not
+a table are refused. The figures are computed in the browser over the rows the
+view shows; `query_rows` with `aggregate` gives an agent the count, sum,
+average, minimum and maximum. `get_collection` returns the choice on the view
+as `calcs`; the interface's own save checks the same rule, with the code
+`invalid_view_calculation`. A property that has since changed type keeps its
+entry, and its column shows the default.
+
+The current interface shows the default under every column and keeps what an
+agent set. The new version of the interface, still being built, draws the
+calculation.
 
 **A table or a list groups its rows** under a header per value when you pass
 `group_by`: a select, multi-select, status, relation, person, checkbox, date,

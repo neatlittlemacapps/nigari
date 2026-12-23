@@ -7,6 +7,7 @@ import { readFiles } from '../filesValue';
 import { usePersonalViews } from '../usePersonalViews';
 import { hasPersonalChange, mergeViewState, viewScope, withFoldedGroups, withFoldedLane, withPersonalEdit, withQuickPick, withoutViewChanges } from '../viewState';
 import { groupAcceptsDrops, groupDropPatch, groupRows, type GroupProp, type GroupSettings } from '../rowGroups';
+import { columnFigure } from '../viewCalcs';
 import ViewGroupMenu from './ViewGroupMenu';
 import RowGroupHeader, { useGroupLabel, type RowGrouping } from './RowGroupHeader';
 import { laneIsReadOnly, quickFilterProps } from '../quickFilters';
@@ -2717,30 +2718,13 @@ function TableView({
       .filter(Boolean)
       .join(' ') || undefined;
 
-  // Per-column footer aggregate: numeric columns (number/rollup/formula) show a
-  // sum, everything else a count of filled cells — a lightweight Notion-style
-  // calc row so a table gives totals at a glance.
+  // Per-column footer: the default calculation (viewCalcs.ts), a sum for a
+  // number, rollup or formula and a count of filled cells for the rest. A
+  // calculation chosen on the view (calcs, spec 035) is web-next/'s to draw.
   const footer = (p: PropDef, list: readonly Row[] = rows): string => {
-    const isNumeric = p.type === 'number' || p.type === 'rollup' || p.type === 'formula';
-    if (isNumeric) {
-      let sum = 0;
-      let any = false;
-      for (const r of list) {
-        const n = Number(r.props[p.id]);
-        if (r.props[p.id] != null && r.props[p.id] !== '' && !Number.isNaN(n)) {
-          sum += n;
-          any = true;
-        }
-      }
-      if (!any) return '';
-      return 'Σ ' + String(Math.round(sum * 1e6) / 1e6);
-    }
-    const filled = list.filter((r) => {
-      const v = r.props[p.id];
-      if (Array.isArray(v)) return v.length > 0;
-      return v !== undefined && v !== '' && v !== null && v !== false;
-    }).length;
-    return filled ? t('{n} filled', { n: filled }) : '';
+    const figure = columnFigure(list.map((r) => r.props[p.id]), p.type);
+    if (!figure) return '';
+    return figure.calc === 'sum' ? 'Σ ' + String(figure.value) : t('{n} filled', { n: figure.value });
   };
 
   // Which copy of a row edits its name: the copy clicked (its group and its

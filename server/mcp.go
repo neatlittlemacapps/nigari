@@ -485,6 +485,7 @@ var mcpTools = []map[string]any{
 				"group_reverse":      map[string]any{"type": "boolean", "description": "grouped table or list: true draws the groups in reverse order (No value stays last)."},
 				"show_empty_groups":  map[string]any{"type": "boolean", "description": "grouped table or list: true also draws the options that have no rows (default false)."},
 				"card_image":         map[string]any{"type": "string", "description": "gallery: where each card's picture comes from. cover, content (the first image in the row's page), none (no image area), a Files & media or URL property as prop:<id> (a bare id that is none of these words is taken too; stored as prop:<id>), or \"\" for automatic (the first image of the first Files & media property, then the cover, the icon, the first content image). Rows carry firstImage for content."},
+				"calculations":       map[string]any{"type": "object", "additionalProperties": map[string]any{"type": "string", "enum": append([]string{""}, viewCalcNames...)}, "description": "table: the figure under each column, as property id to calculation, merged into what is stored. none, count (rows), filled, empty and percent_filled fit every property; sum, avg, min and max a number, formula or rollup; earliest and latest a date. One that does not fit is refused. \"\" goes back to the default (a sum for numbers, filled for the rest). The interface computes the figures over the rows the view shows; query_rows' aggregate gives you count, sum, avg, min and max. Refused on any view that is not a table."},
 				"chart_style":        map[string]any{"type": "object", "description": "chart: how it looks, merged into what is stored. palette (auto, colorful, colorless, blue, yellow, green, purple, teal, orange, pink, red), height (small, medium, large, xlarge), legend (bottom, right, none), labels (values on the chart, true/false), center (a donut's total in its centre), center_label (≤ 60 characters), caption (≤ 280), title (a number chart's, ≤ 120). A key set to null is removed."},
 				"date_prop":          map[string]any{"type": "string", "description": "calendar/timeline: the date property"},
 				"end_date_prop":      map[string]any{"type": "string", "description": "timeline: optional end date, otherwise one-day bars"},
@@ -852,9 +853,12 @@ func (s *Server) mcpCallAsk(u *user, name string, rawArgs json.RawMessage, publi
 		GroupReverse    *bool `json:"group_reverse"`
 		ShowEmptyGroups *bool `json:"show_empty_groups"`
 		// A gallery's card image (spec 028): set_view.
-		CardImage *string         `json:"card_image"`
-		Rows      json.RawMessage `json:"rows"`
-		Updates   json.RawMessage `json:"updates"`
+		CardImage *string `json:"card_image"`
+		// A table's calculation per column (spec 035): set_view.
+		Calculations *map[string]string `json:"calculations"`
+
+		Rows    json.RawMessage `json:"rows"`
+		Updates json.RawMessage `json:"updates"`
 		// Agent parity A3.
 		RevisionID string `json:"revision_id"`
 		CommentID  string `json:"comment_id"`
@@ -1347,7 +1351,8 @@ func (s *Server) mcpCallAsk(u *user, name string, rawArgs json.RawMessage, publi
 				ChartKind: args.ChartKind, Period: args.Period, Aggregate: args.Aggregate,
 				AggregateProperty: args.AggregateProperty, ShowEmpty: args.ShowEmpty, ShowZero: args.ShowZero,
 				ChartSort: args.ChartSort, HiddenGroups: args.HiddenGroups, ChartStyle: args.ChartStyle,
-				StatusGroups: args.StatusGroups, GroupReverse: args.GroupReverse, ShowEmptyGroups: args.ShowEmptyGroups, CardImage: args.CardImage}
+				StatusGroups: args.StatusGroups, GroupReverse: args.GroupReverse, ShowEmptyGroups: args.ShowEmptyGroups, CardImage: args.CardImage,
+				Calculations: args.Calculations}
 			// embed_id: the views of an embed in the document page_id
 			// (spec 014). page_id passed canWrite above; the database is
 			// gated inside (embedViewOf).
