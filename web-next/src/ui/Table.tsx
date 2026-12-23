@@ -149,7 +149,7 @@ function useParts<R>({ rows, groups, rowKey, keep }: TableProps<R>, focused: { r
   // What each part's blocks were, so a row keeps its block.
   const before = useRef(new Map<string, Block<R>[]>());
   return useMemo(() => {
-    const part = (key: string, shown: readonly R[], group?: TableGroup<R>) => ({ key, group, rows: shown, blocks: blocks(shown, BLOCK, rowKey, before.current.get(key), (k) => k === focused.current || !!keep?.includes(k)) });
+    const part = (key: string, shown: readonly R[], group?: TableGroup<R>) => ({ key, group, rows: shown, blocks: blocks(shown, BLOCK, rowKey, before.current.get(key), [...(keep ?? []), ...(focused.current ? [focused.current] : [])]) });
     const parts = groups ? groups.map((g) => part(g.key, g.open ? g.rows : [], g)) : [part('', rows ?? [])];
     before.current = new Map(parts.map((p) => [p.key, p.blocks]));
     return parts;
@@ -165,7 +165,12 @@ export function Table<R>(props: TableProps<R>) {
   const none = props.groups ? props.groups.length === 0 : parts[0].rows.length === 0;
   const windowed = parts.reduce((n, p) => n + p.rows.length, 0) > WINDOW_ABOVE;
   return (
-    <div onFocus={(e) => (focused.current = e.target.closest<HTMLElement>('[data-row]')?.dataset.row)}>
+    <div
+      onFocus={(e) => (focused.current = e.target.closest<HTMLElement>('[data-row]')?.dataset.row)}
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget)) focused.current = undefined;
+      }}
+    >
       {props.stacked ? <Stacked {...props} parts={parts} windowed={windowed} /> : <Grid {...props} parts={parts} windowed={windowed} />}
       {none && (
         <div className={props.stacked ? undefined : 'px-50'}>
@@ -269,7 +274,7 @@ function Grid<R>(props: FormProps<R>) {
       const back = held.current.isConnected ? held.current : find(at);
       held.current = null;
       back?.focus({ preventScroll: true });
-    }
+    } else if (held.current && !held.current.isConnected) held.current = null;
     // The line that took its place is the one in use from here on, wherever
     // later rows push it.
     if (saved && indexOf(saved.line) < 0) setSaved(at);
@@ -478,7 +483,7 @@ function GridPart<R>({ part, shared, start, windowed, first, at, cell, keep, hea
           {head}
         </tbody>
       )}
-      {part.blocks.map(({ id, rows }, i) => {
+      {part.blocks.map(({ id, rows, cut }, i) => {
         const holds = rows.some((r) => lineId.row(part.key, rowKey(r)) === at);
         return (
           <GridBlock
@@ -488,7 +493,7 @@ function GridPart<R>({ part, shared, start, windowed, first, at, cell, keep, hea
             shared={shared}
             index={start + 1 + part.blocks.slice(0, i).reduce((n, b) => n + b.rows.length, 0)}
             windowed={windowed}
-            first={first && i === 0}
+            first={(first && i === 0) || !!cut}
             at={holds ? at : null}
             cell={holds ? cell : 0}
             kept={!!keep && rows.some((r) => keep.includes(rowKey(r)))}
@@ -633,8 +638,8 @@ function Stacked<R>(props: FormProps<R>) {
                 </span>
               </div>
             )}
-            {p.blocks.map(({ id, rows }, k) => (
-              <StackedBlock key={id} rows={rows} shared={props} windowed={windowed} first={i === 0 && k === 0} kept={!!keep && rows.some((r) => keep.includes(rowKey(r)))} />
+            {p.blocks.map(({ id, rows, cut }, k) => (
+              <StackedBlock key={id} rows={rows} shared={props} windowed={windowed} first={(i === 0 && k === 0) || !!cut} kept={!!keep && rows.some((r) => keep.includes(rowKey(r)))} />
             ))}
             {g?.open && g.foot && figures(g.foot)}
           </section>

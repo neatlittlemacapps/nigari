@@ -42,7 +42,7 @@ try {
   check('a line that is gone', go('gone', 0, 'ArrowDown'), null);
 
   // Blocks: a row keeps its block, whatever is added or removed around it.
-  const cut = (rows, before, used) => blocks([...rows], 3, (r) => r, before, (r) => r === used);
+  const cut = (rows, before, used) => blocks([...rows], 3, (r) => r, before, used);
   const say = (bs) => bs.map((b) => `${b.id}:${b.rows.join('')}`);
   const first = cut('abcdefg');
   check('blocks', say(first), ['0:abc', '1:def', '2:g']);
@@ -52,11 +52,14 @@ try {
   check('a row taken out', say(cut('bcdefg', first)), ['0:bc', '1:def', '2:g']);
   check('many at once get blocks of their own', say(cut('abcPQRSTUdefg', first)), ['0:abc', '3:PQR', '4:STU', '1:def', '2:g']);
   check('one row moved to the top moves no other', say(cut('eabcdfg', first)), ['0:eabc', '1:df', '2:g']);
+  check('of two that change places, neither changes block', say(cut('abcedfg', first)), ['0:abc', '1:edf', '2:g']);
+  check('a kept row goes before the one in focus', cut('abABCDEcdefg', first, ['c', 'a']).find((b) => b.rows.includes('c')).id, 0);
+  check('a hundred and fifty thousand rows at once', blocks(['a', ...Array.from({ length: 150000 }, (_, i) => `n${i}`), 'b'], 50, (r) => r, blocks(['a', 'b'], 50, (r) => r)).length, 3001);
   check('nor one moved down', say(cut('acdefbg', first)), ['0:ac', '1:defb', '2:g']);
   let grown = first;
   for (const r of 'ABCDEFGHIJKLMNOP') grown = cut(r + grown.flatMap((b) => b.rows).join(''), grown);
   check('added one at a time, no block passes twice the size', Math.max(...grown.map((b) => b.rows.length)), 6);
-  const long = cut('abABCDEcdefg', first, 'c');
+  const long = cut('abABCDEcdefg', first, ['c']);
   check('a block grown too long is cut, and the row in use stays in it', [say(long), long.find((b) => b.rows.includes('c')).id], [['3:abA', '4:BCD', '0:Ec', '1:def', '2:g'], 0]);
   // A thousand changes at random places: every row once and in order, no block
   // twice or too long, and the same rows again change nothing.

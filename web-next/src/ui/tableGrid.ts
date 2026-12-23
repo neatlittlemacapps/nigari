@@ -37,7 +37,12 @@ export function step(lines: readonly Line[], at: At, key: string, mod: boolean, 
 /** The cell a line has in that column: its last one when it has fewer. */
 export const cellOn = (line: Line, cell: number): number => Math.min(cell, line.cells - 1);
 
-export type Block<R> = { id: number; rows: readonly R[] };
+export type Block<R> = {
+  id: number;
+  rows: readonly R[];
+  /** Just cut from a block that may be on the screen: draw it at once. */
+  cut?: boolean;
+};
 
 /** Rows in blocks of about `size`, so what is out of sight can be left out
  *  whole. A row that did not move stays in the block it was in (`before`):
@@ -45,8 +50,9 @@ export type Block<R> = { id: number; rows: readonly R[] };
  *  of every block into the next, which draws it anew and throws away an editor
  *  open in it. New and moved rows join a block beside them while it has room.
  *  No block holds more than twice the size; one that would is cut up, and the
- *  piece with a row in use (`inUse`) stays the block it was. */
-export function blocks<R>(rows: readonly R[], size: number, rowKey: (r: R) => string, before: readonly Block<R>[] = [], inUse: (key: string) => boolean = () => false): Block<R>[] {
+ *  piece with a row in use stays the block it was (`inUse`: their keys, the
+ *  one that matters most first). */
+export function blocks<R>(rows: readonly R[], size: number, rowKey: (r: R) => string, before: readonly Block<R>[] = [], inUse: readonly string[] = []): Block<R>[] {
   const place = new Map<string, { at: number; block: number }>();
   for (const b of before) for (const r of b.rows) place.set(rowKey(r), { at: place.size, block: b.id });
   const was = rows.map((r) => place.get(rowKey(r)));
@@ -60,8 +66,11 @@ export function blocks<R>(rows: readonly R[], size: number, rowKey: (r: R) => st
     if (!still.has(i)) return void loose.push(r);
     const id = was[i]!.block;
     const last = runs[runs.length - 1];
-    if (last?.id === id) last.rows.push(...loose, r);
-    else {
+    if (last?.id === id) {
+      // One at a time: a hundred thousand arguments break the call.
+      for (const l of loose) last.rows.push(l);
+      last.rows.push(r);
+    } else {
       if (loose.length) runs.push({ id: null, rows: loose });
       runs.push({ id, rows: [r] });
     }
@@ -71,18 +80,22 @@ export function blocks<R>(rows: readonly R[], size: number, rowKey: (r: R) => st
 
   let fresh = before.reduce((n, b) => Math.max(n, b.id + 1), 0);
   const most = 2 * size;
-  const out: { id: number; rows: R[] }[] = [];
+  const out: { id: number; rows: R[]; cut?: boolean }[] = [];
   runs.forEach((run, i) => {
     const last = out[out.length - 1];
     const next = runs[i + 1];
     if (run.id === null) {
-      if (last && last.rows.length + run.rows.length <= most) return void last.rows.push(...run.rows);
-      if (next && next.rows.length + run.rows.length <= most) return void next.rows.unshift(...run.rows);
+      const fits = (b?: { rows: R[] }) => !!b && b.rows.length + run.rows.length <= most;
+      // Of two rows that changed places either may count as the one that
+      // moved: back to the block it was in, when that is the next one.
+      const home = !!next && run.rows.some((r) => place.get(rowKey(r))?.block === next.id);
+      if (fits(last) && !(home && fits(next))) return void last.rows.push(...run.rows);
+      if (fits(next)) return void next.rows.unshift(...run.rows);
     } else if (run.rows.length <= most) return void out.push({ id: run.id, rows: run.rows });
     const pieces: R[][] = [];
     for (let k = 0; k < run.rows.length; k += size) pieces.push(run.rows.slice(k, k + size));
-    const same = Math.max(0, pieces.findIndex((piece) => piece.some((r) => inUse(rowKey(r)))));
-    pieces.forEach((piece, k) => out.push({ id: run.id !== null && k === same ? run.id : fresh++, rows: piece }));
+    const holding = inUse.map((key) => pieces.findIndex((piece) => piece.some((r) => rowKey(r) === key))).find((k) => k >= 0) ?? 0;
+    pieces.forEach((piece, k) => out.push(run.id === null ? { id: fresh++, rows: piece } : { id: k === holding ? run.id : fresh++, rows: piece, cut: true }));
   });
   return out;
 }
