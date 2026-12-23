@@ -158,6 +158,9 @@ func normalizeViews(raw []byte, schema []map[string]any, stored []map[string]any
 			// A gallery's card image (spec 028): strict only when this save
 			// changes it, so a property deleted since is kept as Automatic.
 			{"cardImage", func() error { return checkViewCardImage(view, schema, changedKey("cardImage")) }, func(m string) error { return errViewCardImage{m} }},
+			// The calculation per column (spec 035): it compares entry by
+			// entry with the stored view itself.
+			{"calcs", func() error { return checkViewCalcs(view, schema, storedByID[vid]["calcs"]) }, func(m string) error { return errViewCalcs{m} }},
 		} {
 			moved, err := normalizeKey(view, k.key, k.check)
 			if err != nil {

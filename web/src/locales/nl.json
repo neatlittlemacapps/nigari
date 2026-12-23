@@ -1470,5 +1470,6 @@
   "Restore “{title}” first: this page belongs inside it, and it is still in the trash.": "Herstel eerst “{title}”: deze pagina hoort daarin, en die staat nog in de prullenbak.",
   "restored from trash": "uit de prullenbak hersteld",
   "{name}: {date}": "{name}: {date}",
-  "This page was opened in the other version of nigari. Reload it to edit it here.": "Deze pagina is geopend in de andere versie van nigari. Laad haar opnieuw om haar hier te bewerken."
+  "This page was opened in the other version of nigari. Reload it to edit it here.": "Deze pagina is geopend in de andere versie van nigari. Laad haar opnieuw om haar hier te bewerken.",
+  "This calculation cannot be used: a table can sum, average or show the minimum or maximum of a number, formula or rollup, and show the earliest or latest of a date, so the view was not saved.": "Deze berekening kan niet worden gebruikt: een tabel kan een getal, formule of rollup optellen, het gemiddelde, minimum of maximum ervan tonen, en van een datum de vroegste of laatste, dus de weergave is niet opgeslagen."
 }

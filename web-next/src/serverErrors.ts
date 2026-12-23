@@ -23,6 +23,9 @@ export function serverMessage(code: string, status: number, fallback: string, da
       return t('Restore “{title}” first: this page belongs inside it, and it is still in the trash.', {
         title: (typeof data.parent === 'string' && data.parent) || t('Untitled'),
       });
+    // A table's calculation per column (spec 035).
+    case 'invalid_view_calculation':
+      return t('This calculation cannot be used: a table can sum, average or show the minimum or maximum of a number, formula or rollup, and show the earliest or latest of a date, so the view was not saved.');
   }
   // The login limiter answers 429 without a code.
   if (status === 429) return t('Too many sign-in attempts. Wait a minute, then try again.');

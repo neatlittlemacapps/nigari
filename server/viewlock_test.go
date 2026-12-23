@@ -94,6 +94,12 @@ func TestEveryViewDoorIsRefusedWhileLocked(t *testing.T) {
 	if rec.Code != 409 {
 		t.Errorf("REST PUT of a column width: %d, want 409", rec.Code)
 	}
+	// And a column's calculation (spec 035, FR-004a).
+	rec = requestAs(t, f.s, f.cookie, "PUT", "/api/collections/"+f.col,
+		`{"views":[{"id":"t","name":"Table","type":"table","calcs":{"status":"count"}},{"id":"b","name":"Board","type":"board","groupBy":"status"}]}`)
+	if rec.Code != 409 {
+		t.Errorf("REST PUT of a calculation: %d, want 409", rec.Code)
+	}
 	// A layout change is a view change (spec 018, FR-007).
 	rec = requestAs(t, f.s, f.cookie, "PUT", "/api/collections/"+f.col,
 		`{"views":[{"id":"t","name":"Table","type":"list"},{"id":"b","name":"Board","type":"board","groupBy":"status"}]}`)
@@ -106,6 +112,7 @@ func TestEveryViewDoorIsRefusedWhileLocked(t *testing.T) {
 		{"set_view", `{"page_id":"` + f.col + `","view_id":"t","name":"Renamed"}`},
 		{"set_view", `{"page_id":"` + f.col + `","view_id":"t","filters":[{"property":"status","op":"is","value":"open"}]}`},
 		{"set_view", `{"page_id":"` + f.col + `","view_id":"t","type":"list"}`},
+		{"set_view", `{"page_id":"` + f.col + `","view_id":"t","calculations":{"status":"count"}}`},
 		{"delete_view", `{"page_id":"` + f.col + `","view_id":"b"}`},
 	} {
 		_, err := callTool(t, f.s, f.agent, c.tool, c.args)

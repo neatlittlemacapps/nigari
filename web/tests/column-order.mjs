@@ -22,7 +22,9 @@ await withFixture(async ({ page, api, base, path }) => {
   await api('PUT', path, {
     schema,
     views: [
-      { id: 'table', name: 'Table', type: 'table' },
+      // A calculation this frontend does not draw (spec 035): every save
+      // below must leave it on the view.
+      { id: 'table', name: 'Table', type: 'table', calcs: { effort: 'avg', due: 'latest' } },
       { id: 'second', name: 'Second', type: 'table' },
     ],
   });
@@ -110,6 +112,7 @@ await withFixture(async ({ page, api, base, path }) => {
   await page.mouse.up();
   await eventually(async () => ((await view('table')).colWidths?.effort ?? 0) > effort.width + 30);
   assert.equal((await headers()).join(), 'Name,Owner,Effort,Status,Due', 'a resize moves nothing');
+  assert.deepEqual((await view('table')).calcs, { effort: 'avg', due: 'latest' }, 'saving a width or an order keeps the calculations');
 
   // ---- The title stays first ----
   const title = await page.locator('.db-table thead th.db-title-col').boundingBox();
