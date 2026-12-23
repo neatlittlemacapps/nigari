@@ -16,8 +16,8 @@ server: a calculation per column, kept on the view (R3).
 Slices, each its own pull request to main:
 
 0. **Mockup**: the private Design canvas "Databases mockup (spec 035)"
-   (table grouped with totals, filter editor, side peek, the phone's rows two
-   ways, the filter sheet), with questions D1–D5. Nothing below that draws one
+   (table grouped with totals, the filter bar, side peek, the phone's rows two
+   ways, a filter chip's sheet), with questions D1–D6. Nothing below that draws one
    of them starts before the owner's answers are written here.
 1. **Calculations on the server** (FR-004, FR-004a): the view key, its check,
    `set_view`, the wiki's tool page. Alone, because it is the only part people
@@ -28,7 +28,7 @@ Slices, each its own pull request to main:
    updates, `ui/` cell editors, New, keyboard, the phone's rows. `NotYet` goes
    for databases with a table view.
 4. **A row's page and peeks** (US2).
-5. **Filter, sort, personal state, quick filters** (US3, first half).
+5. **The filter bar: filter, sort, personal state, quick filters** (US3, first half).
 6. **Grouping, totals, + New in a group, + New group** (US3, second half).
 7. **The schema** (US4), New database included.
 8. **Views and arranging rows** (US5, US6).
@@ -75,12 +75,13 @@ Slices, each its own pull request to main:
 ## Decisions
 
 - **R1. The rules are shared, the screen is not.** `web-next/` imports the rule modules from `web/src/`, as spec 034 did with `treeMode.ts`. A module that mixes a rule with `web/`'s own interface gets the rule moved to a module of its own, which both import, with no change in behaviour. Turned down: importing `CollectionView` or its parts (they bring Mantine and `web/`'s look); copying the rules (two answers to what a filter means).
-- **R2. New `ui/` components**, built before a screen uses them: `OptionChip` (one chip everywhere: #1180, #1032, #1178); `Table` (cells, headings, groups, foot; the grid's keyboard pattern; a `stacked` form for a phone, from the same rows); `ValueEditor` parts per kind of value (text, number, date, choice, person, relation, files, checklist), each opened from a cell, a property row or a phone's sheet; `PropertyList` for a row's page; `Peek` (side or centre); `FilterEditor`. Turned down: growing `DataTable`, which is plain text and has users that need no more; `SidePanel` for the peek (it takes no focus, a peek does).
+- **R2. New `ui/` components**, built before a screen uses them: `OptionChip` (one chip everywhere: #1180, #1032, #1178); `Table` (cells, headings, groups, foot; the grid's keyboard pattern; a `stacked` form for a phone, from the same rows); `ValueEditor` parts per kind of value (text, number, date, choice, person, relation, files, checklist), each opened from a cell, a property row or a phone's sheet; `PropertyList` for a row's page; `Peek` (side or centre); `FilterBar` (R8), whose chips are `ChipPopover`, given a set and an unset look. Turned down: growing `DataTable`, which is plain text and has users that need no more; `SidePanel` for the peek (it takes no focus, a peek does).
 - **R3. A calculation is `calcs` on the view**, a map from property id to one of `none`, `count`, `filled`, `empty`, `percent_filled`, `sum`, `avg`, `min`, `max`, `earliest`, `latest`; `sum` to `max` as charts name them. `sum`, `avg`, `min`, `max` need a number, formula or rollup; `earliest` and `latest` a date. No key means today's default, so nothing stored changes. As with `colOrder`: refused when this save sets something wrong, dropped when a later schema change made it stale, and it does not keep a locked view's property from being deleted. It is layout with a meaning people look for, so unlike `colOrder` it is in the activity log. The error code is `invalid_view_calculation`. The figures are computed in the browser from the rows it holds; an agent reads the choice, and gets count, sum, average, minimum and maximum from `query_rows`' aggregates as it does today. Turned down: a default written into every view (a change to each stored view, and the current frontend would show nothing for it); figures computed by the server (a request per edit for rows already here).
 - **R4. Long tables draw what is near the screen.** Rows are drawn in blocks; a block out of sight is an empty space of its measured height. Focus, an open editor and a dragged row keep their block drawn. The cost: the browser's own find does not see rows out of sight, so this starts only above 200 rows. Turned down: a windowing library (a dependency for one screen, and row heights vary here); drawing everything (#994's 30 seconds).
 - **R5. + New group shows its empty group** to the person who added it until they leave the screen; then the view's Show empty groups decides, as for any group. Turned down: turning Show empty groups on (changes the view for everyone, as a side effect).
 - **R6. One screen for page and document.** The table takes where its views are read and saved as a parameter: the database, or the embed's own block. Slice 3 builds it so; slice 9 adds the second. Turned down: a separate embed table, which is what exists.
 - **R7. Saving a cell is one request per value**, shown at once and put back with the reason when refused. A live update never replaces the cell being edited; the later save stands, as today.
+- **R8. One filter bar** (owner, 2026-12-23), over the state that exists: a chip is a stored filter, the person's own, or a quick filter's pick; `viewState.ts` merges them as today, so nothing new is stored and both frontends show the same rows. A chip added without a value is the person's until Save for everyone, which stores it in `quickFilters` within its types and limit, and says so when it cannot. Whether the bar is shown is kept in the browser. A filter the bar cannot edit is a chip that can only be removed. Turned down: a panel of all conditions (the first mockup); separate rows for quick filters and personal changes, which is what `web/` has.
 
 ## Surfaces
 
@@ -103,7 +104,7 @@ Slices, each its own pull request to main:
 | Page containers | Rows open as full page, side peek and centre peek through one `PageScreen`; its top bar, comments and save state work in each; a phone's peek fills the screen. | ui |
 | Aggregation | No property type is added. The calculation names shared with `server/aggregate.go` keep its spelling and its rounding. | backend |
 | Stored data | An optional key inside existing JSON, absent on everything stored: no value to upgrade, so no upgrade step; the fixture test shows older views read the same. | backend |
-| Outside names | No new browser key or address: rows, peeks and views keep `web/`'s addresses. | ui |
+| Outside names | One new browser key, `nigari-filter-bar` (shown or hidden, per view; R8). Rows, peeks and views keep `web/`'s addresses. | ui |
 | Menu icons | Row, property, view, heading and calculation menus are `ui/Menu`; each new function one icon in `web-next/src/editor/menuIcons.tsx`, checked by `check-editor.mjs`. | ui |
 | View lock | Both doors already check the lock before saving; a case with a calculation joins the lock test. While locked the menus do not offer it. | backend |
 | Cross-origin requests | No change: no new route or socket. | backend |
@@ -126,7 +127,7 @@ Slices, each its own pull request to main:
 specs/035-next-databases/
 ├── spec.md
 ├── plan.md
-└── tasks.md         # /speckit-tasks, after the owner's answers to D1–D5
+└── tasks.md         # /speckit-tasks, after the owner's answers to D1–D6
 ```
 
 No `research.md` (decisions above), no `data-model.md` or `contracts/` (one

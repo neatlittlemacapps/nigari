@@ -130,10 +130,15 @@ second's view unchanged, save for everyone, and see it change for the second.
 1. **Given** any filter the current frontend can make, for every type and
    every condition, **When** the view opens in the new one, **Then** it shows
    the same rows and the filter can be edited.
-2. **Given** a person's own filter or sort, **Then** a bar says only they see
-   it, with Reset, and Save for everyone for those who may.
-3. **Given** a view with quick filters, **When** a chip's value is picked,
-   **Then** the view narrows for that person only.
+2. **Given** a view with a filter, a sort or a quick filter, **Then** one bar
+   under the view tabs shows them: the sort first, a chip for each filter that
+   says what it does ("Status is not Done"), and + Filter.
+3. **Given** a chip, **When** it is pressed, **Then** its condition and values
+   are changed there, the rows follow at once, and Remove takes it away.
+3a. **Given** + Filter, **When** a property is picked, **Then** its chip stands
+   in the bar with its values open; with no value yet it narrows nothing.
+3b. **Given** a person's own change, **Then** the bar ends with Reset, and Save
+   for everyone for those who may; both go when nothing is changed.
 4. **Given** a table grouped by any property that can group, **Then** each
    group has its header, count and totals, folds for that person only, and can
    be hidden for everyone.
@@ -322,6 +327,13 @@ its status and open its page.
 
 - **FR-011**: Filters MUST cover every condition the current frontend offers
   for each type; filter and sort MUST be personal until saved for everyone.
+- **FR-011a**: Filters, sort and quick filters MUST stand in one filter bar, as
+  in Notion (owner, 2026-12-23), in place of a filter panel, a row of quick
+  filters and a bar for personal changes. The toolbar's filter button shows or
+  hides it for that person; hidden, the button says how many filters are on. A
+  chip without a value is a quick filter: Save for everyone keeps it as one
+  where its type allows. On a phone the bar scrolls sideways and a chip opens a
+  sheet.
 - **FR-012**: Quick filters, grouping (with its order, periods, hidden and
   empty groups, folding) and sub-items MUST work as today, on the same stored
   settings.
@@ -362,7 +374,8 @@ its status and open its page.
 - **FR-022**: Not in this spec: every other view type, including forms (group
   3); row templates, Markdown and CSV import and export, sharing, history
   (group 4); the workspace's own settings (group 5); a view's own row order
-  (#870); moving a row to another database (#869); a second level of grouping.
+  (#870); filters joined by "or" or in groups on a view (Notion's advanced
+  filter; neither frontend can store one); moving a row to another database (#869); a second level of grouping.
 
 ### Key Entities
 
@@ -407,6 +420,16 @@ frontends work on the same data at the same time.
   part), a calculation per column (#1004) and + New group (#1005). Turned
   down: A, none; B, + New in a group only. A second level of grouping (#996's
   first part) was not asked and stays out.
+
+### Session 2026-12-23
+
+- The owner, on the mockup: "I want a filter bar like notion." → FR-011a. Its
+  sources: #19 and #279 (what Notion's bar does), Notion's
+  [views page](https://www.notion.com/help/views-filters-and-sorts) (the
+  toolbar, Save for everyone) and its
+  [views guide](https://developers.notion.com/guides/data-apis/working-with-views.md)
+  (quick filters in the bar, + Filter, a chip without a value). Turned down:
+  the first mockup's panel listing every condition.
 
 ## Assumptions
 
