@@ -24,6 +24,13 @@ import { SymbolGlyph } from '../src/ui/SymbolGlyph';
 import type { Hue } from '../src/ui/hues';
 import { Tabs } from '../src/ui/Tabs';
 import { DataTable } from '../src/ui/DataTable';
+import { NAME, Table, type TableColumn, type TableGroup } from '../src/ui/Table';
+import { ChipRow, OptionChip } from '../src/ui/OptionChip';
+import { Meter } from '../src/ui/Meter';
+import { FileChips } from '../src/ui/FileChips';
+import { hasValue, isLong, Value, type Names } from '../src/database/Value';
+import type { PropDef } from '../../web/src/types';
+import { HUE_ORDER } from '../src/ui/hues';
 import { ChipPopover } from '../src/ui/ChipPopover';
 import { TextArea } from '../src/ui/TextArea';
 import { SidePanel } from '../src/ui/SidePanel';
@@ -144,6 +151,165 @@ const PICKER_LABELS: IconPickerLabels = {
   remove: 'Remove symbol',
   hues: { gray: 'Grey', red: 'Red', orange: 'Orange', yellow: 'Yellow', green: 'Green', teal: 'Teal', blue: 'Blue', purple: 'Purple', pink: 'Pink' },
 };
+
+const LONG = 'A name that goes on for much longer than the place it stands in has room for';
+const FILES = [
+  { url: 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 4 4"%3E%3Crect width="4" height="4" fill="teal"/%3E%3C/svg%3E', name: 'cover.svg', image: true },
+  { url: '/files/a.pdf', name: 'offer.pdf', image: false },
+  { url: '/files/b.pdf', name: 'the signed contract with every appendix.pdf', image: false },
+];
+
+// One property of each of the 16 types, and a value for each.
+const PROPS: PropDef[] = [
+  { id: 'text', name: 'Text', type: 'text' },
+  { id: 'number', name: 'Number', type: 'number' },
+  { id: 'bar', name: 'Bar', type: 'number', numberDisplay: 'bar', numberMax: 60 },
+  { id: 'ring', name: 'Ring', type: 'rollup', numberDisplay: 'ring' },
+  { id: 'select', name: 'Select', type: 'select', options: [{ id: 'web', name: 'Website', color: '#337ea9' }] },
+  { id: 'multi', name: 'Multi', type: 'multiselect', options: ['Red', 'Brown', 'Green', 'Odd'].map((n, i) => ({ id: n, name: n, color: ['#d44c47', '#9f6b53', '#448361', '#00c8ff'][i] })) },
+  { id: 'status', name: 'Status', type: 'status', options: [{ id: 'doing', name: 'In progress', color: '#cb912f', group: 'in_progress' }] },
+  { id: 'date', name: 'Date', type: 'date' },
+  { id: 'check', name: 'Checkbox', type: 'checkbox' },
+  { id: 'list', name: 'Checklist', type: 'checklist' },
+  { id: 'url', name: 'Link', type: 'url' },
+  { id: 'bad', name: 'Not a link', type: 'url' },
+  { id: 'files', name: 'Files', type: 'files' },
+  { id: 'person', name: 'Person', type: 'person', personMultiple: true },
+  { id: 'rel', name: 'Relation', type: 'relation', relationCollection: 'c' },
+  { id: 'back', name: 'Back', type: 'backrelation', backrelationCollection: 'c' },
+  { id: 'formula', name: 'Formula', type: 'formula' },
+  { id: 'wrong', name: 'Broken', type: 'formula' },
+  { id: 'last', name: 'Activity', type: 'lastActivity' },
+  { id: 'none', name: 'Empty', type: 'text' },
+];
+const SAMPLE: Record<string, unknown> = {
+  text: LONG,
+  number: 1234.5,
+  bar: 40,
+  ring: 72,
+  select: 'web',
+  multi: ['Red', 'Brown', 'Green', 'Odd'],
+  status: ['doing'],
+  date: '2020-03-14',
+  check: true,
+  list: [{ id: 'a', text: 'One', done: true }, { id: 'b', text: 'Two', done: false }, { id: 'c', text: 'Three', done: true }],
+  url: 'https://www.example.com/a/long/path?with=more',
+  bad: 'javascript:alert(1)',
+  files: FILES.slice(1).map(({ url, name }) => ({ url, name })),
+  person: ['u1', 'Someone without an account'],
+  rel: ['r1', 'gone'],
+  back: 'r1',
+  formula: 13.0000000001,
+  wrong: '⚠ Division by zero',
+  last: { at: '2020-03-14T09:30:00Z', by: 'Ann Writer' },
+};
+const NAMES: Names = { people: [{ userId: 'u1', name: 'Ann Writer' }], rows: () => new Map([['r1', { title: 'Website', icon: '🌐' }]]) };
+
+type Task = { id: string; title: string; status?: string; owner?: string; due?: string; estimate?: number; done?: boolean; partOf?: string };
+const TASK_COLUMNS: TableColumn[] = [
+  { key: 'status', label: 'Status', width: 120 },
+  { key: 'owner', label: 'Owner', width: 120 },
+  { key: 'due', label: 'Due', width: 110 },
+  { key: 'estimate', label: 'Estimate', width: 90, align: 'end' },
+];
+const TASKS: Task[] = [
+  { id: 'launch', title: 'Launch the website', status: 'Doing', owner: 'Mila', due: '23 Dec', estimate: 8 },
+  { id: 'contact', title: 'Contact page', status: 'Doing', owner: 'Mila', due: '22 Dec', estimate: 2, partOf: 'Launch the website' },
+  { id: 'notes', title: `Write the release notes. ${LONG}`, status: 'Doing', due: 'Whenever the last change is in and somebody read it', estimate: 3 },
+];
+const NEXT: Task[] = [{ id: 'spring', title: 'Plan the spring release', status: 'Next', owner: 'Frank' }];
+const THOUSAND: Task[] = Array.from({ length: 1000 }, (_, i) => ({ id: `t${i + 1}`, title: `Task ${i + 1}`, status: 'Next', estimate: i }));
+const taskKey = (r: Task) => r.id;
+const taskName = (r: Task) => ({ title: r.title, href: `#${r.id}`, depth: r.partOf ? 1 : 0, partOf: r.partOf && `Part of ${r.partOf}` });
+function taskCell(r: Task, column: string): ReactNode {
+  switch (column) {
+    case 'status':
+      return r.status ? <OptionChip kind="option" hue={r.status === 'Doing' ? 'blue' : 'yellow'} label={r.status} /> : null;
+    case 'owner':
+      return r.owner ? <OptionChip kind="person" id={r.owner} label={r.owner} /> : null;
+    case 'due':
+      return r.due ? <span className="min-w-0 truncate text-sm text-text-default">{r.due}</span> : null;
+  }
+  return r.estimate === undefined ? null : <span className="text-sm text-text-default">{r.estimate}</span>;
+}
+// Forty columns: every type, twice over. The second row has no values.
+const FORTY: TableColumn[] = Array.from({ length: 40 }, (_, i) => ({ key: String(i), label: `${PROPS[i % PROPS.length].name} ${i + 1}` }));
+const WIDE_ROWS: Task[] = [{ id: 'all', title: LONG }, { id: 'nothing', title: 'Nothing filled in' }];
+const propAt = (column: string) => PROPS[Number(column) % PROPS.length];
+function wideCell(r: Task, column: string): ReactNode {
+  const p = propAt(column);
+  const value = r.id === 'all' ? SAMPLE[p.id] : undefined;
+  return hasValue(p, value) ? <Value prop={p} value={value} names={NAMES} line /> : null;
+}
+// On a phone a long value has the full width, and wraps.
+function phoneCell(r: Task, column: string): ReactNode {
+  const p = propAt(column);
+  return hasValue(p, SAMPLE[p.id]) ? <Value prop={p} value={SAMPLE[p.id]} names={NAMES} finger /> : null;
+}
+const wideLong = (_: Task, column: string) => isLong(propAt(column), SAMPLE[propAt(column).id]);
+
+// Rows arriving from elsewhere, as in a database others work in.
+function LiveDemo({ stacked }: { stacked?: boolean }) {
+  const [rows, setRows] = useState(() => THOUSAND.slice(0, 199));
+  return (
+    <div className="flex w-full flex-col gap-200">
+      <div className="flex flex-wrap gap-200">
+        <Button size={stacked ? 'finger' : 'sm'} onClick={() => setRows([{ id: `new${rows.length}`, title: `New ${rows.length}` }, ...rows])}>
+          Add a row on top
+        </Button>
+        <Button size={stacked ? 'finger' : 'sm'} onClick={() => setRows(rows.filter((r) => r.id !== 't150'))}>
+          Remove task 150
+        </Button>
+        <Button size={stacked ? 'finger' : 'sm'} onClick={() => setRows(rows.filter((r) => r.id !== 't151'))}>
+          Remove task 151
+        </Button>
+      </div>
+      <div role="group" aria-label={stacked ? 'A phone table that grows' : 'A table that grows'} className="h-popover-list-height overflow-y-auto">
+        <Table<Task> stacked={stacked} label={stacked ? 'Live on a phone' : 'Live'} nameLabel="Name" columns={TASK_COLUMNS} rows={rows} rowKey={taskKey} name={taskName} cell={taskCell} empty="No rows" />
+      </div>
+    </div>
+  );
+}
+
+function TableDemo({ stacked, onLast }: { stacked?: boolean; onLast: (what: string) => void }) {
+  const [folded, setFolded] = useState<string[]>([]);
+  const [done, setDone] = useState<string[]>([]);
+  const group = (key: string, rows: Task[], foot: Record<string, string>): TableGroup<Task> => ({
+    key,
+    label: key,
+    heading: <OptionChip kind="option" hue={key === 'Doing' ? 'blue' : 'yellow'} label={key} />,
+    count: String(rows.length),
+    rows,
+    open: !folded.includes(key),
+    toggleLabel: `Rows of ${key}`,
+    foot,
+  });
+  return (
+    <div className="w-full min-w-0">
+      <Table<Task>
+        stacked={stacked}
+        label={stacked ? 'Tasks on a phone' : 'Tasks'}
+        nameLabel="Name"
+        columns={TASK_COLUMNS}
+        groups={[group('Doing', TASKS, { [NAME]: '3 rows', due: 'earliest 22 Dec', estimate: 'average 4.3' }), group('Next', NEXT, { [NAME]: '1 row' })]}
+        rowKey={taskKey}
+        name={taskName}
+        cell={taskCell}
+        long={(r, c) => c === 'due' && (r.due?.length ?? 0) > 24}
+        lead={{ heading: 'Done', label: (r) => `Done: ${r.title}`, checked: (r) => done.includes(r.id), onChange: (r, on) => setDone(on ? [...done, r.id] : done.filter((x) => x !== r.id)) }}
+        onOpen={(r, e) => {
+          e.preventDefault();
+          onLast(`table open ${r.id}${e.ctrlKey ? ' in a tab' : ''}`);
+        }}
+        menu={{ label: (r) => `Actions for ${r.title}`, open: (r) => onLast(`table menu ${r.id}`) }}
+        onToggleGroup={(key) => setFolded(folded.includes(key) ? folded.filter((x) => x !== key) : [...folded, key])}
+        addToGroup={{ text: 'New', label: (g) => `New in ${g.label}`, add: (key) => onLast(`table new ${key}`) }}
+        foot={{ [NAME]: '4 rows', estimate: 'average 4.3' }}
+        empty="No rows"
+      />
+    </div>
+  );
+}
 
 function Section({ id, title, children }: { id: string; title: string; children: ReactNode }) {
   return (
@@ -293,6 +459,103 @@ function Catalog() {
         </Row>
         <Row label="no rows">
           <DataTable label="Empty roadmap" columns={TABLE_COLUMNS} rows={[]} empty="No rows" />
+        </Row>
+      </Section>
+
+      <Section id="option-chip" title="OptionChip">
+        <Row label="an option in every hue">
+          {HUE_ORDER.map((hue) => (
+            <OptionChip key={hue} kind="option" hue={hue} label={hue} />
+          ))}
+        </Row>
+        <Row label="a person; a row of another database, one that is not shown">
+          <OptionChip kind="person" id="ann" label="Ann Writer" />
+          <OptionChip kind="row" label="Website" symbol={<SymbolGlyph value="🌐" />} />
+          <OptionChip kind="row" label="No symbol" />
+          <OptionChip kind="row" muted label="Row not shown" />
+        </Row>
+        <Row label="too long for its place; several, and the rest counted">
+          <span className="flex w-popover-width">
+            <OptionChip kind="option" hue="blue" label={LONG} />
+          </span>
+          <span className="flex w-popover-width">
+            <ChipRow more="+4">
+              <OptionChip kind="option" hue="green" label="Waiting for the printer" />
+              <OptionChip kind="person" id="ann" label="Ann Writer of the second floor" />
+            </ChipRow>
+          </span>
+        </Row>
+      </Section>
+
+      <Section id="meter" title="Meter">
+        {(['bar', 'ring'] as const).map((shape) => (
+          <Row key={shape} label={`${shape}: none, part, whole, more than whole`}>
+            {[0, 40, 100, 140].map((n) => (
+              <Meter key={n} shape={shape} share={n / 100} text={String(n)} title={`${n} / 100`} />
+            ))}
+          </Row>
+        ))}
+      </Section>
+
+      <Section id="file-chips" title="FileChips">
+        <Row label="a picture, a file, a long name, and two more">
+          <FileChips label="Files" files={FILES} more="+2" />
+        </Row>
+      </Section>
+
+      <Section id="value" title="Value (database/)">
+        <Row label="every type, as on a row's page">
+          <dl className="flex w-full flex-col gap-150">
+            {PROPS.map((p) => (
+              <div key={p.id} className="flex gap-200">
+                <dt className="w-button-height-finger shrink-0 truncate text-xs text-text-muted">{p.name}</dt>
+                <dd className="flex min-w-0">{hasValue(p, SAMPLE[p.id]) ? <Value prop={p} value={SAMPLE[p.id]} names={NAMES} /> : 'none'}</dd>
+              </div>
+            ))}
+          </dl>
+        </Row>
+      </Section>
+
+      <Section id="table" title="Table">
+        <Row label="groups, a checkbox in front, totals">
+          <TableDemo onLast={setLast} />
+        </Row>
+        <Row label="no rows">
+          <div className="w-full">
+            <Table<Task> label="No tasks" nameLabel="Name" columns={TASK_COLUMNS} rows={[]} rowKey={taskKey} name={taskName} cell={taskCell} empty="No rows" />
+          </div>
+        </Row>
+        <Row label="forty columns, long text, every type">
+          <div className="w-full min-w-0">
+            <Table<Task> label="Forty columns" nameLabel="Name" columns={FORTY} rows={WIDE_ROWS} rowKey={taskKey} name={taskName} cell={wideCell} empty="No rows" />
+          </div>
+        </Row>
+        <Row label="a table that grows past 200 rows">
+          <LiveDemo />
+        </Row>
+        <Row label="a thousand rows, drawn near the screen only">
+          <div role="group" aria-label="A thousand rows" className="h-popover-list-height w-full overflow-y-auto">
+            <Table<Task> label="Thousand" nameLabel="Name" columns={TASK_COLUMNS} rows={THOUSAND} rowKey={taskKey} name={taskName} cell={taskCell} empty="No rows" />
+          </div>
+        </Row>
+      </Section>
+
+      <Section id="table-stacked" title="Table, stacked">
+        <Row label="a phone's rows: groups, a sub-item, a long value, one without">
+          <div className="w-dialog-width-sm max-w-full border-(length:--border-width-hairline) border-border-default">
+            <TableDemo stacked onLast={setLast} />
+          </div>
+        </Row>
+        <Row label="a table that grows past 200 rows">
+          <div className="w-dialog-width-sm max-w-full">
+            <LiveDemo stacked />
+          </div>
+        </Row>
+        <Row label="every type; no rows">
+          <div className="w-dialog-width-sm max-w-full">
+            <Table<Task> stacked label="Every type" nameLabel="Name" columns={FORTY.slice(0, PROPS.length)} rows={WIDE_ROWS.slice(0, 1)} rowKey={taskKey} name={taskName} cell={phoneCell} long={wideLong} empty="No rows" />
+            <Table<Task> stacked label="No tasks here" nameLabel="Name" columns={TASK_COLUMNS} rows={[]} rowKey={taskKey} name={taskName} cell={taskCell} empty="No rows" />
+          </div>
         </Row>
       </Section>
 

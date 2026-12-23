@@ -1,5 +1,6 @@
 import type { MouseEvent } from 'react';
 import { Checkbox as BaseCheckbox } from '@base-ui/react/checkbox';
+import { cva } from 'class-variance-authority';
 
 // A checkbox (spec 033, T037), from shadcn's Base UI checkbox: the box of a
 // to-do in the editor. Base UI gives the role, the keyboard (Space) and the
@@ -12,12 +13,27 @@ export type CheckboxProps = {
   /** What the box is about, already translated: the box has no visible label. */
   label: string;
   disabled?: boolean;
+  /** md: the box. finger: the same box in a 44px target, for a phone's row. */
+  size?: 'md' | 'finger';
   /** The editor keeps its selection where it was: a press on the box must not
    *  move the text cursor into it. */
   onMouseDown?: (e: MouseEvent) => void;
 };
 
-export function Checkbox({ checked, onCheckedChange, label, disabled, onMouseDown }: CheckboxProps) {
+const shape = 'inline-flex size-button-icon-size-md shrink-0 items-center justify-center rounded-sm border-(length:--border-width-hairline)';
+// The finger form's target is the control; the box in it is drawn from the prop.
+const fingerBox = cva(shape, { variants: { checked: { true: 'border-primary bg-primary', false: 'border-border-strong bg-surface-raised' } } });
+const ring = 'focus-visible:outline-(length:--focus-width) focus-visible:outline-solid focus-visible:outline-focus focus-visible:outline-offset-(length:--focus-offset)';
+
+export function Checkbox({ checked, onCheckedChange, label, disabled, size = 'md', onMouseDown }: CheckboxProps) {
+  const tick = (
+    <BaseCheckbox.Indicator className="flex text-on-primary">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" aria-hidden="true" className="size-button-icon-size-sm">
+        <path d="M5 12l5 5 9-10" />
+      </svg>
+    </BaseCheckbox.Indicator>
+  );
+  const finger = size === 'finger';
   return (
     <BaseCheckbox.Root
       checked={checked}
@@ -25,19 +41,13 @@ export function Checkbox({ checked, onCheckedChange, label, disabled, onMouseDow
       disabled={disabled}
       aria-label={label}
       onMouseDown={onMouseDown}
-      className={[
-        'inline-flex size-button-icon-size-md shrink-0 items-center justify-center cursor-pointer',
-        'rounded-sm border-(length:--border-width-hairline) border-border-strong bg-surface-raised',
-        'data-checked:border-primary data-checked:bg-primary',
-        'focus-visible:outline-(length:--focus-width) focus-visible:outline-solid focus-visible:outline-focus focus-visible:outline-offset-(length:--focus-offset)',
-        'data-disabled:cursor-default',
-      ].join(' ')}
+      className={
+        finger
+          ? `inline-flex size-button-height-finger shrink-0 items-center justify-center rounded-sm cursor-pointer data-disabled:cursor-default ${ring}`
+          : `${shape} border-border-strong bg-surface-raised cursor-pointer data-checked:border-primary data-checked:bg-primary data-disabled:cursor-default ${ring}`
+      }
     >
-      <BaseCheckbox.Indicator className="flex text-on-primary">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" aria-hidden="true" className="size-button-icon-size-sm">
-          <path d="M5 12l5 5 9-10" />
-        </svg>
-      </BaseCheckbox.Indicator>
+      {finger ? <span className={fingerBox({ checked })}>{tick}</span> : tick}
     </BaseCheckbox.Root>
   );
 }

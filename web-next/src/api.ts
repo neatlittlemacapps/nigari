@@ -18,7 +18,7 @@ export type Me = {
 
 /** The account's preferences. Only the language is read here; the rest
  *  (region, time zone, clock, …) are kept as the server gave them. */
-export type Prefs = { language?: string } & Record<string, unknown>;
+export type Prefs = { language?: string; timeZone?: string; clock?: string } & Record<string, unknown>;
 
 /** A refused request: the reader's sentence, the server's code and the
  *  HTTP status (a gone page is told from an unreachable server by it). */

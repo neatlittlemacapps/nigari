@@ -14,7 +14,10 @@ import { PageIcon } from '../pageIcon';
 import { t } from '../i18n';
 import { Button } from '../ui/Button';
 import { isUnset } from '../isUnset';
+import { checklistItems, checklistProgress, findPerson, idList, linkTarget } from '../cellValue';
 import FilesValue from './FilesValue';
+
+export { idList };
 
 interface Props {
   def: PropDef;
@@ -75,17 +78,6 @@ function EmptyEdit({ name, show, onClick }: { name: string; show?: boolean; onCl
       <EmptyValue show={show} />
     </Button>
   );
-}
-
-// idList reads a list-shaped value (relation, multiselect). A single id stored
-// WITHOUT its list counts as a one-element list: agents used to write
-// {"system": "abc"} and the server stored it verbatim, after which this cell
-// rendered nothing at all while the row still grouped and filtered correctly —
-// so the property looked switched off rather than misshapen. Writes are
-// normalised on the server now; this keeps older rows readable.
-export function idList(value: unknown): string[] {
-  if (Array.isArray(value)) return value as string[];
-  return typeof value === 'string' && value !== '' ? [value] : [];
 }
 
 export function chip(opt: PropOption | undefined, fallback: string) {
@@ -414,30 +406,10 @@ function NumberDisplay({ value, def, compact }: { value: unknown; def: PropDef; 
 // percentage: two truths that drift apart, and the reason a Trello-style card
 // reads as "half done" is that the ticks and the bar cannot disagree.
 
-function checklistItems(value: unknown): ChecklistItem[] {
-  if (!Array.isArray(value)) return [];
-  // Tolerant like the select cell: an agent may write plain strings, and older
-  // rows may carry items without an id.
-  //
-  // Empty items are KEPT. Dropping them here looked tidy and broke adding
-  // entirely: a fresh sub-task starts empty, so it vanished on the very next
-  // render and the + button appeared to do nothing. They are cleaned up when
-  // the editor closes instead.
-  return value.map((v, i) =>
-    typeof v === 'string'
-      ? { id: 'i' + i, text: v, done: false }
-      : ({ id: String((v as ChecklistItem)?.id ?? 'i' + i), text: String((v as ChecklistItem)?.text ?? ''), done: (v as ChecklistItem)?.done === true } as ChecklistItem),
-  );
-}
-
 /** The compact face of a checklist: a bar and "3/5". Used on cards and in
     table cells, where a full list would blow up the row. */
 function ChecklistSummary({ items, compact }: { items: ChecklistItem[]; compact?: boolean }) {
-  // A half-typed sub-task must not dilute the percentage, so the summary counts
-  // only items that say something.
-  const named = items.filter((i) => i.text.trim() !== '');
-  const total = named.length;
-  const done = named.filter((i) => i.done).length;
+  const { done, total } = checklistProgress(items);
   if (!total) return compact ? null : <span className="prop-empty" />;
   const pct = Math.round((done / total) * 100);
   return (
@@ -547,8 +519,7 @@ export function loadMembers(): Promise<Member[]> {
     value an agent wrote as plain text still finds its person; an unknown value
     stays readable text rather than disappearing. */
 function PersonChip({ raw, members }: { raw: string; members: Member[] }) {
-  const lower = raw.toLowerCase();
-  const hit = members.find((m) => m.userId === raw) ?? members.find((m) => m.name.toLowerCase() === lower);
+  const hit = findPerson(raw, members);
   const name = hit?.name ?? raw;
   return (
     <span className="prop-person" title={name}>
@@ -585,8 +556,7 @@ export function PersonStack({ values, max = 3 }: { values: string[]; max?: numbe
   for (const raw of values) {
     const v = raw.trim();
     if (!v) continue;
-    const lower = v.toLowerCase();
-    const hit = members.find((m) => m.userId === v) ?? members.find((m) => m.name.toLowerCase() === lower);
+    const hit = findPerson(v, members);
     const name = hit?.name ?? v;
     // Dedupe on the resolved person: the same human written once as an id and
     // once as a name is one face, not two.
@@ -939,20 +909,7 @@ function UrlValue({ def, value, onChange, readOnly, compact, showEmpty }: Props)
   const [draft, setDraft] = useState(raw);
   const trigger = useRef<HTMLButtonElement>(null);
   const cancelled = useRef(false);
-  let href = '';
-  let label = raw;
-  // The chip shows the host, the full address is what opens; a whole URL on a
-  // board card is noise. A scheme counts only when no port number follows its
-  // colon: "intranet.local:8080/wiki" would otherwise parse as the scheme
-  // "intranet.local:" and lose the link it always had. Only http and https may
-  // be opened, so a stored javascript: address stays text.
-  try {
-    const url = new URL(/^[a-z][a-z\d+.-]*:(?!\d)/i.test(raw) ? raw : 'https://' + raw);
-    if (url.protocol === 'http:' || url.protocol === 'https:') {
-      href = url.href;
-      label = url.hostname.replace(/^www\./, '');
-    }
-  } catch { /* An unfinished address can still be edited. */ }
+  const { href, label } = linkTarget(raw);
   const begin = () => { cancelled.current = false; setDraft(raw); setEditing(true); };
   const finish = () => {
     if (!cancelled.current && draft.trim() !== raw) onChange?.(draft.trim());

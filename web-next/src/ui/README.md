@@ -125,6 +125,46 @@ under each row, `footer` muted below (the row count), `empty` in place of
 rows when there are none. Wider than its place, it scrolls sideways inside
 itself. `label` is its accessible name.
 
+## Table
+
+A database's table: headings, rows, groups with a foot each, a foot for the
+whole. The caller gives the rows and says what a cell shows; the table owns
+the layout, the keyboard and the two forms.
+
+On a wide screen it is a grid with one Tab stop. The arrow keys move between
+cells, Home and End to a line's ends, with Ctrl/⌘ to the table's. Enter presses
+a cell's one control (with Ctrl/⌘, as Ctrl/⌘+click) or steps into a cell with
+several, where Tab goes through them; Escape goes back to the cell. A right
+click or Shift+F10 opens the row's `menu`.
+
+`stacked` is the same rows on a phone: the name with its checkbox (`lead`) and
+⋯, the properties under it two side by side with the label above the value. A
+value of `null` is left out; one that is `long` gets the full width.
+
+Above 200 rows, only the blocks of 50 near the screen are drawn. The block with
+the focus stays, and so do the rows named in `keep`. The browser's own find
+does not see the others. Give it stable `cell` and `name` functions there, or
+every block is drawn again whenever its parent is. A plain list of text
+without any of this is `DataTable`.
+
+## OptionChip
+
+One value picked from a list, the same wherever it stands: `kind="option"` on
+its hue's wash, `person` with a face, `row` for a row of another database with
+its symbol (`muted` when its title is not known). A long name is cut; the whole
+one is its tooltip and is read out. `ChipRow` puts several on one line with the
+rest counted, or wraps them.
+
+## Meter
+
+A number against its whole, as a `bar` or a `ring`, with the figure beside it.
+The drawing is hidden from a screen reader; the figure says it.
+
+## FileChips
+
+The files of a value, small: a thumbnail or a page glyph and the name, opening
+the file in a new tab.
+
 ## ChipPopover
 
 A quiet chip that says what is set (`icon`, `text`: "Status is Next") and

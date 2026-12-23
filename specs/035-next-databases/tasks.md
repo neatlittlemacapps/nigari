@@ -37,12 +37,12 @@ one open bug is closed in its own small pull request.
 
 **Purpose**: what every later slice draws with. Each has a catalogue section and a `web-next/src/ui/README.md` entry.
 
-- [ ] T005 [ui] **Rules that mix with web/'s interface get a module of their own.** From `web/src/rowDrag.ts`, `pageOpen.ts`, `filesValue.ts` and `layoutChange.ts`, move the pure part into modules both frontends import (R1). No change in behaviour: `web/`'s specs on row dragging, opening rows and files pass unchanged.
-- [ ] T006 [P] [ui] **`ui/OptionChip`.** One chip for a select, multi-select, status, person and relation, in every place (FR-021); a long name is cut with its full name on hover and read out; colours from the data roles, in light and dark.
-- [ ] T007 [P] [ui] **`ui/Table`, on a wide screen.** Headings, cells, group headers, a foot; the grid keyboard pattern (arrows, Home, End, Enter, Escape, one Tab stop); column widths; blocks of rows out of sight replaced by their measured height above 200 rows, never the block with focus, an open editor or a dragged row (R4).
-- [ ] T008 [ui] **`ui/Table`, stacked on a phone.** From the same rows (D1, 4A): the name with its leading checkbox and ⋯, the properties under it two side by side with the label above the value, a long value over the full width, an empty property left out (D3), "Part of …" above a sub-item's name (D2); every control 44 px high, nothing scrolls sideways.
-- [ ] T009 [P] [ui] **A value drawn for every property type.** `web-next/src/database/Value.tsx`: the 16 types, computed ones included, read only, the same in a cell and on a row's page; numbers, bars and rings as set; links, files, the checklist's progress.
-- [ ] T010 [test] **Catalogue and keyboard checks for the new pieces.** `web/tests/catalog.mjs web-next` over the new sections with long text, no value and forty columns, at 1000 and 390 px, and the table's keyboard path.
+- [x] T005 [ui] **Rules that mix with web/'s interface get a module of their own.** From `web/src/rowDrag.ts`, `pageOpen.ts`, `filesValue.ts` and `layoutChange.ts`, move the pure part into modules both frontends import (R1). No change in behaviour: `web/`'s specs on row dragging, opening rows and files pass unchanged.
+- [x] T006 [P] [ui] **`ui/OptionChip`.** One chip for a select, multi-select, status, person and relation, in every place (FR-021); a long name is cut with its full name on hover and read out; colours from the data roles, in light and dark.
+- [x] T007 [P] [ui] **`ui/Table`, on a wide screen.** Headings, cells, group headers, a foot; the grid keyboard pattern (arrows, Home, End, Enter, Escape, one Tab stop); column widths; blocks of rows out of sight replaced by their measured height above 200 rows, never the block with focus, an open editor or a dragged row (R4).
+- [x] T008 [ui] **`ui/Table`, stacked on a phone.** From the same rows (D1, 4A): the name with its leading checkbox and ⋯, the properties under it two side by side with the label above the value, a long value over the full width, an empty property left out (D3), "Part of …" above a sub-item's name (D2); every control 44 px high, nothing scrolls sideways.
+- [x] T009 [P] [ui] **A value drawn for every property type.** `web-next/src/database/Value.tsx`: the 16 types, computed ones included, read only, the same in a cell and on a row's page; numbers, bars and rings as set; links, files, the checklist's progress.
+- [x] T010 [test] **Catalogue and keyboard checks for the new pieces.** `web/tests/catalog.mjs web-next` over the new sections with long text, no value and forty columns, at 1000 and 390 px, and the table's keyboard path.
 
 **Checkpoint**: slice 2 pull request.
 

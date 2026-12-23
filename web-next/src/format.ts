@@ -1,11 +1,48 @@
 // Dates for the new frontend (spec 033), on the contract of web/src/format.ts:
 // the one module allowed to touch Intl, so every screen words a time the same
 // way, in the reader's language. Only what a screen uses is here; the rest of
-// web/'s helpers (days, time zones, clocks) come with the screens that need
-// them (#1211).
+// web/'s helpers come with the screens that need them (#1211).
 
 /** The language the page is in: i18n.ts sets <html lang> when it loads one. */
 const locale = () => document.documentElement.lang || 'en';
+
+// The account's time zone and 12 or 24-hour clock (web/'s setFormatPrefs):
+// empty and undefined follow the browser.
+let zone = '';
+let hour12: boolean | undefined;
+export function setFormatPrefs(prefs: { timeZone?: string; clock?: string } | undefined): void {
+  zone = prefs?.timeZone ?? '';
+  hour12 = prefs?.clock === '12' ? true : prefs?.clock === '24' ? false : undefined;
+}
+
+// Building a formatter costs far more than using one, and a table asks for a
+// date in every row: one is kept for each language and style.
+const made = new Map<string, Intl.DateTimeFormat>();
+function dateFormat(style: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
+  const key = JSON.stringify([locale(), style]);
+  let f = made.get(key);
+  if (!f) made.set(key, (f = new Intl.DateTimeFormat(locale(), style)));
+  return f;
+}
+
+/** A formatter in the reader's zone. The server checks only the shape of a
+ *  stored zone, so one this browser does not know falls back to its own. */
+function inZone(style: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
+  if (zone) {
+    try {
+      return dateFormat({ ...style, timeZone: zone });
+    } catch { /* below */ }
+  }
+  return dateFormat(style);
+}
+
+/** Today for the reader, as its midnight on UTC's calendar, where every day
+ *  has 24 hours. */
+function today(now: number): number {
+  const parts = inZone({ year: 'numeric', month: 'numeric', day: 'numeric', calendar: 'gregory', numberingSystem: 'latn' }).formatToParts(now);
+  const part = (type: string) => Number(parts.find((p) => p.type === type)?.value);
+  return Date.UTC(part('year'), part('month') - 1, part('day'));
+}
 
 /** "5 minutes ago", "yesterday", then the date: web/'s formatRelative, with
  *  the same thresholds, so a page's last change reads the same in both. */
@@ -31,19 +68,40 @@ export function compareText(a: string, b: string): number {
   return a.localeCompare(b, locale(), { sensitivity: 'base' });
 }
 
-/** A day as a database stores it ("2026-12-12"), worded like a page's date:
- *  "12 Dec", the year only when it is not this one. Anything else is shown
- *  as it is stored. */
+/** A day as a database stores it ("2026-12-12", or with a time,
+ *  "2026-12-12T09:30"), worded like a page's date: "12 Dec", the year only
+ *  when it is not this one, the time when it has one. Never through a time
+ *  zone: a deadline on the 12th is the 12th everywhere (web/src/format.ts).
+ *  Anything else is shown as it is stored. */
 export function formatDay(value: string, now = Date.now()): string {
-  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(value);
+  const m = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2}))?/.exec(value);
   if (!m) return value;
-  const day = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
-  const sameYear = day.getFullYear() === new Date(now).getFullYear();
-  const style: Intl.DateTimeFormatOptions = sameYear ? { day: 'numeric', month: 'short' } : { day: 'numeric', month: 'short', year: 'numeric' };
-  return new Intl.DateTimeFormat(locale(), style).format(day);
+  // Built and worded on UTC's calendar, which has every hour of every day:
+  // 02:30 on the night the clocks go forward would otherwise read 03:30.
+  const day = Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4] ?? 0), Number(m[5] ?? 0));
+  const style: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short', timeZone: 'UTC' };
+  if (Number(m[1]) !== new Date(today(now)).getUTCFullYear()) style.year = 'numeric';
+  if (m[4]) Object.assign(style, { hour: '2-digit', minute: '2-digit', hour12 });
+  return dateFormat(style).format(day);
 }
 
-/** A number in the reader's language: 1,234.5 or 1.234,5. */
+/** Whole days from today to a stored day; negative when it has passed, null
+ *  when it is no day. */
+export function daysUntil(value: string, now = Date.now()): number | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(value);
+  if (!m) return null;
+  return (Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])) - today(now)) / 86400000;
+}
+
+/** An instant in the reader's own time zone: "12 Dec 2026, 09:30". */
+export function formatMoment(iso: string): string {
+  const at = new Date(iso);
+  if (Number.isNaN(at.getTime())) return '';
+  return inZone({ day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12 }).format(at);
+}
+
+/** A number in the reader's language: 1,234.5 or 1.234,5. Six decimals, as
+ *  web/ rounds a computed value: enough for a price, without 13.000000001. */
 export function formatNumber(n: number): string {
-  return new Intl.NumberFormat(locale()).format(n);
+  return new Intl.NumberFormat(locale(), { maximumFractionDigits: 6 }).format(n);
 }
