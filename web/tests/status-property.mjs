@@ -95,7 +95,9 @@ await withFixture(async ({ page, api, base, path, open, read }) => {
   // The toast on the screen: the same words also stand in the live region a
   // screen reader hears them from (Toaster.tsx).
   await page.locator('.toast', { hasText: 'Each group needs at least one option. Add another to this group first.' }).waitFor();
-  assert.equal(await page.getByRole('dialog').count(), 0, 'a delete confirmation opened');
+  // A confirmation is an alertdialog (dialog.tsx). Counting role dialog here
+  // found nothing whether or not one was open (#1238).
+  assert.equal(await page.getByRole('alertdialog').count(), 0, 'a delete confirmation opened');
   await chipsAre(0, ['Not started'], 'the refused option disappeared');
 
   // ---- a select becomes a status: groups guessed by name, in group order ----

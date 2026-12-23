@@ -41,7 +41,7 @@ await withFixture(async ({ page, open, chip, field, read, assertRows, schema }) 
   await open();
   await chip(0, 'Ready').click();
   await page.getByRole('button', { name: 'Delete option', exact: true }).click();
-  const dialog = page.getByRole('dialog');
+  const dialog = page.getByRole('alertdialog');
   await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
   await chip(0, 'Ready').click();
   await page.getByRole('button', { name: 'Delete option', exact: true }).click();
