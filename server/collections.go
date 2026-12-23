@@ -146,9 +146,10 @@ func (s *Server) handlePutCollection(w http.ResponseWriter, r *http.Request) {
 		// can come out changed. That is the server's tidying and not the
 		// caller's change (#1535): nothing is refused, and nothing is tidied
 		// either, so locked views stay as stored and the check below still sees
-		// every property they use.
+		// every property they use. A type change in this same save that a view
+		// cannot live with is the caller's, and stays refused.
 		if err := s.checkViewsUnlocked(id, marshalViews(stored), views); err != nil {
-			if !jsonEqual(string(marshalViews(stored)), string(body.Views)) {
+			if !jsonEqual(string(marshalViews(stored)), string(body.Views)) || s.retypeBreaksViews(id, schema, stored) {
 				httpErrorCode(w, 409, "views_locked", err.Error())
 				return
 			}

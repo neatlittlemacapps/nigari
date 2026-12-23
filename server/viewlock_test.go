@@ -224,6 +224,20 @@ func TestTheLockKeepsAQuickFiltersProperty(t *testing.T) {
 	if rec.Code != 409 || !strings.Contains(rec.Body.String(), "property_in_locked_view") {
 		t.Errorf("deleting a quick filter's property while locked: %d %s", rec.Code, rec.Body.String())
 	}
+	// Nor round a type change the quick filter cannot live with (code review).
+	rec = requestAs(t, f.s, f.cookie, "PUT", "/api/collections/"+f.col,
+		`{"schema":[{"id":"status","name":"Status","type":"text"},{"id":"due","name":"Due","type":"date"}],"views":`+views+`}`)
+	if rec.Code != 409 || !strings.Contains(rec.Body.String(), "views_locked") {
+		t.Errorf("retyping a quick filter's property while locked: %d %s", rec.Code, rec.Body.String())
+	}
+	// Left stale by a schema save on its own, the views still go back as stored.
+	if rec := requestAs(t, f.s, f.cookie, "PUT", "/api/collections/"+f.col,
+		`{"schema":[{"id":"status","name":"Status","type":"text"},{"id":"due","name":"Due","type":"date"}]}`); rec.Code != 200 {
+		t.Fatalf("schema on its own: %d", rec.Code)
+	}
+	if code, body := f.putViews(t, views); code != 200 {
+		t.Errorf("the views as stored after a type change: %d %s", code, body)
+	}
 }
 
 // The lock routes: a person who can edit locks and unlocks; a reader cannot
