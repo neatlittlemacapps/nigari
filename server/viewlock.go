@@ -240,6 +240,32 @@ func viewPropertyRefs(v map[string]any) []string {
 	return out
 }
 
+// retypeBreaksViews says whether next, a schema about to be saved, changes a
+// property's type so that a stored view loses a setting: a quick filter or a
+// lane on a select that becomes text (#1535, code review). The stored views are
+// tidied (normalizeViews) once with the schema as it is and once with next, and
+// a difference is this save's doing; what an earlier change left stale is
+// tidied away in both. Properties next removes are kept for the comparison:
+// checkLockedViewsKeepProperties judges those, and names the property.
+func (s *Server) retypeBreaksViews(colID string, next, views []map[string]any) bool {
+	current, _, err := s.loadCollection(colID)
+	if err != nil {
+		return true
+	}
+	removed := removedProperties(current, next)
+	kept := append([]map[string]any{}, next...)
+	for _, p := range current {
+		id, _ := p["id"].(string)
+		if _, gone := removed[id]; gone {
+			kept = append(kept, p)
+		}
+	}
+	raw := marshalViews(views)
+	was, errWas := normalizeViews(raw, current, views)
+	now, errNow := normalizeViews(raw, kept, views)
+	return errWas != nil || errNow != nil || !jsonEqual(string(was), string(now))
+}
+
 // checkLockedViewsKeepProperties refuses removing a property a locked view
 // uses: removed maps each removed property id to its name, views are the
 // views as they will be stored. Called by both doors that remove properties,

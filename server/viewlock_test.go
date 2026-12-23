@@ -170,6 +170,76 @@ func TestTheLockLetsUnchangedViewsSchemaAndRowsThrough(t *testing.T) {
 	}
 }
 
+// #1535: a column order that names a property deleted since is tidied on
+// save, so views sent back exactly as stored came out changed and were refused
+// as if somebody had changed a locked view. They go through, and stay as they
+// are stored; a real change beside the stale entry is still refused.
+func TestTheLockTakesBackViewsWithAStaleEntry(t *testing.T) {
+	f := newLockFixture(t)
+	const views = `[{"id":"t","name":"Table","type":"table","colOrder":["system","due"]},{"id":"b","name":"Board","type":"board","groupBy":"status"}]`
+	const without = `[{"id":"status","name":"Status","type":"select","options":[{"id":"open","name":"Open"}]},{"id":"due","name":"Due","type":"date"}]`
+	put := func(body string) (int, string) {
+		rec := requestAs(t, f.s, f.cookie, "PUT", "/api/collections/"+f.col, body)
+		return rec.Code, rec.Body.String()
+	}
+	if code, body := put(`{"views":` + views + `}`); code != 200 {
+		t.Fatalf("setup: %d %s", code, body)
+	}
+	f.lock(t)
+	stored := f.storedViews(t)
+	mark := lastAuditID(t, f.s)
+	// The property goes in the same save that sends the views along, then the
+	// views are saved again on their own.
+	if code, body := put(`{"schema":` + without + `,"views":` + views + `}`); code != 200 {
+		t.Errorf("deleting an ordered property with the views unchanged: %d %s", code, body)
+	}
+	if code, body := put(`{"views":` + views + `}`); code != 200 {
+		t.Errorf("the views as stored: %d %s", code, body)
+	}
+	if !jsonEqual(f.storedViews(t), stored) {
+		t.Errorf("the locked views changed: %s", f.storedViews(t))
+	}
+	if got := viewLog(t, f.s, f.col, mark); len(got) != 0 {
+		t.Errorf("unchanged views logged %q", actionsOf(got))
+	}
+	if code, _ := put(`{"views":` + strings.Replace(views, `"Table"`, `"Renamed"`, 1) + `}`); code != 409 {
+		t.Errorf("a rename beside a stale entry: %d, want 409", code)
+	}
+	if code, _ := put(`{"views":` + strings.Replace(views, `"system",`, ``, 1) + `}`); code != 409 {
+		t.Errorf("a changed column order: %d, want 409", code)
+	}
+}
+
+// The tidying must not become a way round the refusal to delete a property a
+// locked view uses: a quick filter on it is dropped by the same tidying.
+func TestTheLockKeepsAQuickFiltersProperty(t *testing.T) {
+	f := newLockFixture(t)
+	const views = `[{"id":"t","name":"Table","type":"table","quickFilters":["status"]}]`
+	if code, body := f.putViews(t, views); code != 200 {
+		t.Fatalf("setup: %d %s", code, body)
+	}
+	f.lock(t)
+	rec := requestAs(t, f.s, f.cookie, "PUT", "/api/collections/"+f.col,
+		`{"schema":[{"id":"due","name":"Due","type":"date"}],"views":`+views+`}`)
+	if rec.Code != 409 || !strings.Contains(rec.Body.String(), "property_in_locked_view") {
+		t.Errorf("deleting a quick filter's property while locked: %d %s", rec.Code, rec.Body.String())
+	}
+	// Nor round a type change the quick filter cannot live with (code review).
+	rec = requestAs(t, f.s, f.cookie, "PUT", "/api/collections/"+f.col,
+		`{"schema":[{"id":"status","name":"Status","type":"text"},{"id":"due","name":"Due","type":"date"}],"views":`+views+`}`)
+	if rec.Code != 409 || !strings.Contains(rec.Body.String(), "views_locked") {
+		t.Errorf("retyping a quick filter's property while locked: %d %s", rec.Code, rec.Body.String())
+	}
+	// Left stale by a schema save on its own, the views still go back as stored.
+	if rec := requestAs(t, f.s, f.cookie, "PUT", "/api/collections/"+f.col,
+		`{"schema":[{"id":"status","name":"Status","type":"text"},{"id":"due","name":"Due","type":"date"}]}`); rec.Code != 200 {
+		t.Fatalf("schema on its own: %d", rec.Code)
+	}
+	if code, body := f.putViews(t, views); code != 200 {
+		t.Errorf("the views as stored after a type change: %d %s", code, body)
+	}
+}
+
 // The lock routes: a person who can edit locks and unlocks; a reader cannot
 // (US2 scenario 6) but sees the lock; a token cannot, whatever its scope
 // (session only, FR-011); get_collection shows it to an agent and GET to
