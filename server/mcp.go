@@ -857,8 +857,8 @@ func (s *Server) mcpCallAsk(u *user, name string, rawArgs json.RawMessage, publi
 		// A table's calculation per column (spec 035): set_view.
 		Calculations *map[string]string `json:"calculations"`
 
-		Rows      json.RawMessage `json:"rows"`
-		Updates   json.RawMessage `json:"updates"`
+		Rows    json.RawMessage `json:"rows"`
+		Updates json.RawMessage `json:"updates"`
 		// Agent parity A3.
 		RevisionID string `json:"revision_id"`
 		CommentID  string `json:"comment_id"`

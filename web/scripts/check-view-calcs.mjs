@@ -72,6 +72,12 @@ try {
   check('empty list', fig([[], ['x']], 'multiselect', 'empty'), ['empty', 1]);
   check('count', fig([null, 'x', ''], 'text', 'count'), ['count', 3]);
   check('percent filled', fig(['a', '', 'b'], 'text', 'percent_filled'), ['percent_filled', 67]);
+  const mostly = (n) => Array.from({ length: 1000 }, (_, i) => (i < n ? 'a' : ''));
+  check('nearly all is not all', fig(mostly(996), 'text', 'percent_filled'), ['percent_filled', 99]);
+  check('nearly none is not none', fig(mostly(4), 'text', 'percent_filled'), ['percent_filled', 1]);
+  check('all', fig(mostly(1000), 'text', 'percent_filled'), ['percent_filled', 100]);
+  check('none filled', fig(mostly(0), 'text', 'percent_filled'), ['percent_filled', 0]);
+  check('max rounds the binary tail away', fig([0.1 + 0.2], 'formula', 'max'), ['max', 0.3]);
   check('percent of no rows', fig([], 'text', 'percent_filled'), null);
   check('none', fig([1, 2], 'number', 'none'), null);
   const days = ['2026-03-14T09:30', '2026-01-02', null, { start: '2026-02-01', end: '2026-05-01' }];

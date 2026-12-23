@@ -116,6 +116,10 @@ func TestAStaleCalculationDoesNotBlockSaves(t *testing.T) {
 	if got := mustJSON(t, f.calcs(t)); got != `{"due":"latest","effort":"avg","status":"count"}` {
 		t.Errorf("stored %s", got)
 	}
+	// Named by an agent, it is judged, though it is what is stored.
+	if _, err := callTool(t, f.s, f.agent, "set_view", `{"page_id":"`+f.col+`","view_id":"t","calculations":{"effort":"avg"}}`); err == nil || !strings.Contains(err.Error(), "calculations") {
+		t.Errorf("an agent repeating a stale entry: %v, want a refusal", err)
+	}
 	// Set anew, the same mistake is refused.
 	if code, _ := f.putViews(t, tableWith(`{"effort":"max"}`)); code != 400 {
 		t.Errorf("a new wrong entry: %d, want 400", code)
@@ -135,12 +139,17 @@ func TestAStaleCalculationDoesNotBlockSaves(t *testing.T) {
 func TestCalculationsSurviveAnotherLayout(t *testing.T) {
 	f := calcsFixture(t)
 	f.putViews(t, tableWith(`{"effort":"avg"}`))
-	for _, args := range []string{`"type":"board","group_by":"status"`, `"name":"Later"`, `"type":"table"`} {
+	for i, args := range []string{`"type":"board","group_by":"status"`, `"name":"Later"`, `"type":"table"`} {
 		if _, err := callTool(t, f.s, f.agent, "set_view", `{"page_id":"`+f.col+`","view_id":"t",`+args+`}`); err != nil {
 			t.Fatalf("%s: %v", args, err)
 		}
 		if got := mustJSON(t, f.calcs(t)); got != `{"effort":"avg"}` {
 			t.Errorf("after %s: %s", args, got)
+		}
+		if i == 1 {
+			if _, err := callTool(t, f.s, f.agent, "set_view", `{"page_id":"`+f.col+`","view_id":"t","calculations":{"effort":"avg"}}`); err == nil {
+				t.Error("a board took the calculation it kept from its time as a table")
+			}
 		}
 	}
 }

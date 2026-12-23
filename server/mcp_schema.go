@@ -763,6 +763,14 @@ func applyViewSpec(view map[string]any, spec viewSpec, schema []map[string]any) 
 			}
 		}
 		view["calcs"] = mergeViewCalcs(calcsWas, *spec.Calculations)
+		// What the call names is judged even where it repeats what is stored:
+		// an agent asking for an average of a property that is text by now
+		// must not hear that it worked (code review).
+		unnamed := mergeViewCalcs(calcsWas, nil)
+		for id := range *spec.Calculations {
+			delete(unnamed, id)
+		}
+		calcsWas = unnamed
 	}
 	if err := checkViewCalcs(view, schema, calcsWas); err != nil {
 		return err

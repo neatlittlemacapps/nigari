@@ -50,6 +50,11 @@ const isFilled = (v: unknown): boolean =>
 /** Six decimals, so 0.1 + 0.2 reads as 0.3. */
 const round = (n: number) => Math.round(n * 1e6) / 1e6;
 
+/** A whole percentage, but 100 only when all are and 0 only when none is: a
+ *  column with 4 of 1000 missing is not complete. */
+const percent = (n: number, of: number) =>
+  n === 0 || n === of ? (n / of) * 100 : Math.min(99, Math.max(1, Math.round((n / of) * 100)));
+
 /** The figure over one column's values. chosen is the view's stored entry; one
  *  that is missing or no longer fits the type (the property was changed since)
  *  counts as the default. Null when there is nothing to show: none chosen, no
@@ -70,9 +75,7 @@ export function columnFigure(values: readonly unknown[], type: PropType, chosen?
     case 'empty':
       return { calc, value: values.filter((v) => !isFilled(v)).length };
     case 'percent_filled':
-      return values.length
-        ? { calc, value: Math.round((values.filter(isFilled).length / values.length) * 100) }
-        : null;
+      return values.length ? { calc, value: percent(values.filter(isFilled).length, values.length) } : null;
     case 'earliest':
     case 'latest': {
       // A range counts from its start to its end.
@@ -95,8 +98,8 @@ export function columnFigure(values: readonly unknown[], type: PropType, chosen?
     case 'avg':
       return { calc, value: round(sum / numbers.length) };
     case 'min':
-      return { calc, value: numbers.reduce((a, b) => Math.min(a, b)) };
+      return { calc, value: round(numbers.reduce((a, b) => Math.min(a, b))) };
     case 'max':
-      return { calc, value: numbers.reduce((a, b) => Math.max(a, b)) };
+      return { calc, value: round(numbers.reduce((a, b) => Math.max(a, b))) };
   }
 }
