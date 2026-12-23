@@ -430,6 +430,12 @@ frontends work on the same data at the same time.
   [views guide](https://developers.notion.com/guides/data-apis/working-with-views.md)
   (quick filters in the bar, + Filter, a chip without a value). Turned down:
   the first mockup's panel listing every condition.
+- The owner approved the mockup ("Ok"): D1, a phone's row shows its properties
+  two side by side (4A; turned down: one on each line). D2, a sub-item says
+  "Part of …" above its name. D3, a property without a value is left out of a
+  phone's row and set from its ⋯ menu or page. D4, a total is chosen at the
+  column's foot, the same for every group and the table. D5, an added group
+  shows while empty to who added it, until they leave. D6, the filter bar.
 
 ## Assumptions
 

@@ -17,8 +17,8 @@ Slices, each its own pull request to main:
 
 0. **Mockup**: the private Design canvas "Databases mockup (spec 035)"
    (table grouped with totals, the filter bar, side peek, the phone's rows two
-   ways, a filter chip's sheet), with questions D1–D6. Nothing below that draws one
-   of them starts before the owner's answers are written here.
+   ways, a filter chip's sheet), with questions D1–D6. Approved by
+   the owner on 2026-12-23, with 4A for a phone's rows (spec, Clarifications).
 1. **Calculations on the server** (FR-004, FR-004a): the view key, its check,
    `set_view`, the wiki's tool page. Alone, because it is the only part people
    on the current frontend run.
@@ -127,7 +127,7 @@ Slices, each its own pull request to main:
 specs/035-next-databases/
 ├── spec.md
 ├── plan.md
-└── tasks.md         # /speckit-tasks, after the owner's answers to D1–D6
+└── tasks.md         # /speckit-tasks
 ```
 
 No `research.md` (decisions above), no `data-model.md` or `contracts/` (one
