@@ -140,9 +140,19 @@ func (s *Server) handlePutCollection(w http.ResponseWriter, r *http.Request) {
 		// out as they are, so a schema save that sends the views back unchanged
 		// still goes through. After normalizeViews, so what is compared is what
 		// would be stored.
+		//
+		// normalizeViews drops a stored entry that a schema change made stale (a
+		// deleted property in a column order), so views sent back as they are
+		// can come out changed. That is the server's tidying and not the
+		// caller's change (#1535): nothing is refused, and nothing is tidied
+		// either, so locked views stay as stored and the check below still sees
+		// every property they use.
 		if err := s.checkViewsUnlocked(id, marshalViews(stored), views); err != nil {
-			httpErrorCode(w, 409, "views_locked", err.Error())
-			return
+			if !jsonEqual(string(marshalViews(stored)), string(body.Views)) {
+				httpErrorCode(w, 409, "views_locked", err.Error())
+				return
+			}
+			views = body.Views
 		}
 		body.Views = views
 		_ = json.Unmarshal(views, &savedViews)
