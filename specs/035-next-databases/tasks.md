@@ -12,7 +12,7 @@ mutation-checked: switch off the code it guards, rebuild, see it fail, restore.
 Browser tests run on `withNextFixture` (`web/tests/fixture.mjs`) after
 `cd web-next && npm run build` on the branch.
 
-**Issues**: none yet
+**Issues**: parent #1478 (sub-issue of #1211); tasks T001–T055 are #1479–#1533
 
 **Delivery**: one pull request per slice (plan, Summary), named at each
 checkpoint. Each ends with the gate, `/code-review`, CodeGraph `sync` and
