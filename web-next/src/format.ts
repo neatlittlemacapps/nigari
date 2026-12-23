@@ -44,6 +44,12 @@ function today(now: number): number {
   return Date.UTC(part('year'), part('month') - 1, part('day'));
 }
 
+/** Today for the reader as a stored day, "2026-12-23": what a filter such as
+ *  "today" is counted from, sent with a database's query. */
+export function todayString(now = Date.now()): string {
+  return new Date(today(now)).toISOString().slice(0, 10);
+}
+
 /** "5 minutes ago", "yesterday", then the date: web/'s formatRelative, with
  *  the same thresholds, so a page's last change reads the same in both. */
 export function formatRelative(iso: string | null | undefined, now = Date.now()): string {

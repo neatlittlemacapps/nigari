@@ -1,0 +1,268 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { OPTION_HEXES, optionSlug } from '../../../web/src/optionRules';
+import { guessStatusGroup, orderByGroup } from '../../../web/src/statusRules';
+import { normalizeCollectionConfig, type PropDef, type PropOption } from '../../../web/src/types';
+import type { PersonalViewState } from '../../../web/src/viewState';
+import { api, ApiError, type CollectionConfig, type Row } from '../api';
+import { todayString } from '../format';
+import { t } from '../i18n';
+import { onRows } from '../live';
+import { change, sendAgain, TITLE, unsentOf, type Edit } from './unsent';
+import type { ViewQuery } from './viewQuery';
+
+// A database's data, live (spec 035, T011; plan R6, R7). Two hooks:
+// useConfig reads its properties, views and what this person changed in them;
+// useRows reads the rows of one query. Apart, because a database inside a
+// document takes its views from the document (R6) and its rows from here.
+
+/** An event for each row an agent writes: one reload for the lot. */
+const SETTLE_MS = 400;
+/** The first answer is small, so rows show soon (SC-002); the rest come in
+ *  the largest batches the server gives. */
+const FIRST = 100;
+const BATCH = 500;
+const RETRY_MS = 5000;
+
+/** Options as they should be stored. Old data may hold a bare string, or an
+ *  option without a name, which web/ draws too (its SelectCell). */
+const optionsOf = (p: PropDef): PropOption[] =>
+  ((p.options ?? []) as unknown[]).flatMap((o): PropOption[] => {
+    if (typeof o === 'string') return [{ id: o, name: o, color: '' }];
+    const { id, name } = (o ?? {}) as Partial<PropOption>;
+    return id || name ? [{ ...(o as PropOption), id: String(id ?? name), name: String(name ?? id) }] : [];
+  });
+const readable = (config: CollectionConfig): CollectionConfig => ({ ...config, schema: config.schema.map((p) => (p.options ? { ...p, options: optionsOf(p) } : p)) });
+
+/** Calls `reload` after changes to a database, together for a burst of them,
+ *  and at once after a gap in the stream. */
+function useLive(id: string, reload: () => void, afterGap = reload) {
+  const timer = useRef<number>();
+  const soon = useCallback(() => {
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(reload, SETTLE_MS);
+  }, [reload]);
+  useEffect(() => {
+    const stop = onRows(id, soon, afterGap);
+    return () => {
+      stop();
+      window.clearTimeout(timer.current);
+    };
+  }, [id, soon, afterGap]);
+  return soon;
+}
+
+export type Config = {
+  /** null until the first answer. */
+  config: CollectionConfig | null;
+  /** This person's own filters and sort, by view. */
+  personal: Record<string, PersonalViewState>;
+  failed: boolean;
+  reload: () => void;
+  /** Adds an option to a property that holds options; answers its id. */
+  addOption: (propId: string, name: string) => Promise<string>;
+};
+
+export function useConfig(id: string): Config {
+  const [state, setState] = useState<{ config: CollectionConfig; personal: Record<string, PersonalViewState> } | null>(null);
+  const [failed, setFailed] = useState(false);
+  const seq = useRef(0);
+  const reload = useCallback(() => {
+    const n = ++seq.current;
+    Promise.all([api.collection(id), api.personal(id)]).then(
+      ([config, { states }]) => {
+        if (n !== seq.current) return;
+        const next = { config: readable(normalizeCollectionConfig(config)), personal: states };
+        // The same answer keeps the old one: a row changed by somebody else
+        // must not draw every cell anew.
+        setState((cur) => (JSON.stringify(cur) === JSON.stringify(next) ? cur : next));
+        setFailed(false);
+      },
+      () => {
+        if (n === seq.current) setFailed(true);
+      },
+    );
+  }, [id]);
+  useEffect(() => {
+    reload();
+    return () => void seq.current++;
+  }, [reload]);
+  useLive(id, reload);
+
+  // One after another: the properties are read and saved whole, so two at a
+  // time would each save without the other's option.
+  const last = useRef<Promise<unknown>>(Promise.resolve());
+  const addOption = useCallback(
+    (propId: string, name: string) => {
+      const add = async () => {
+        // The properties as they are now: those on the screen may be older
+        // than what an agent just added.
+        const { schema } = await api.collection(id);
+        const prop = schema.find((p) => p.id === propId);
+        if (!prop) throw new ApiError(t('This property is no longer there.'), '');
+        const options = optionsOf(prop);
+        const known = options.find((o) => o.name.trim().toLowerCase() === name.toLowerCase());
+        if (known) return known.id;
+        const made: PropOption = { id: optionSlug(name, options), name, color: OPTION_HEXES[options.length % OPTION_HEXES.length] };
+        if (prop.type === 'status') made.group = guessStatusGroup(name);
+        const next = [...options, made];
+        const saved = schema.map((p) => (p.id === propId ? { ...p, options: prop.type === 'status' ? orderByGroup(next) : next } : p));
+        await api.putSchema(id, saved);
+        // Shown at once; an answer under way may be from before it.
+        seq.current++;
+        setState((cur) => cur && { ...cur, config: readable({ ...cur.config, schema: saved }) });
+        reload();
+        return made.id;
+      };
+      const mine = last.current.then(add, add);
+      last.current = mine;
+      return mine;
+    },
+    [id, reload],
+  );
+
+  return { config: state?.config ?? null, personal: state?.personal ?? {}, failed, reload, addOption };
+}
+
+export type Rows = {
+  /** null until the first answer to this query. */
+  rows: readonly Row[] | null;
+  /** Every row is here: until then a total would be a wrong one. */
+  complete: boolean;
+  failed: boolean;
+  /** Something typed has not reached the server. */
+  unsaved: boolean;
+  /** Which query these are the rows of. */
+  key: string | null;
+  reload: () => void;
+  /** Shows a value at once and saves it; refused, it goes back and
+   *  `onRefused` says why. */
+  set: (rowId: string, field: string, value: unknown) => void;
+  /** A row just made for the query `key`, shown before the next answer holds
+   *  it. Nothing happens once another query is shown. */
+  add: (row: Row, key: string | null) => void;
+};
+
+/** The rows of one query; null asks nothing (the views are not known yet, or
+ *  the view is drawn otherwise). */
+export function useRows(id: string, query: ViewQuery | null, onRefused: (why: string) => void): Rows {
+  const today = todayString();
+  const key = query && JSON.stringify([id, query, today]);
+  const [answer, setAnswer] = useState<{ key: string; rows: Row[]; complete: boolean } | null>(null);
+  const [failed, setFailed] = useState<string | null>(null);
+  const epoch = useRef(0);
+  const loading = useRef(false);
+  // Something changed while a load ran: it is followed by another, not begun
+  // again, or a database somebody keeps writing to would never be read whole.
+  const again = useRef(false);
+  // Values saved while a load runs: its answer may be from before them.
+  const late = useRef<Edit[]>([]);
+
+  const load = useCallback(async () => {
+    const mine = ++epoch.current;
+    if (!key) return;
+    const [, { filters, sort }] = JSON.parse(key) as [string, ViewQuery];
+    loading.current = true;
+    again.current = false;
+    late.current = [];
+    const found = new Map<string, Row>();
+    let offset = 0;
+    try {
+      for (let complete = false; !complete; ) {
+        const got = await api.rows(id, filters, sort, offset ? BATCH : FIRST, { offset, today });
+        if (mine !== epoch.current) return;
+        offset += got.rows.length;
+        // By id: a row added meanwhile pushes one into the next batch again.
+        for (const r of got.rows) found.set(r.id, r);
+        complete = offset >= got.total || got.rows.length === 0;
+        for (const e of late.current) {
+          const r = found.get(e.row);
+          if (r) found.set(e.row, patched(r, e.field, e.value));
+        }
+        const next = { key, rows: [...found.values()], complete };
+        // Drawn batch by batch only while it shows more than is there: rows
+        // would otherwise vanish and come back.
+        setAnswer((cur) => (complete || cur?.key !== key || (!cur.complete && cur.rows.length < next.rows.length) ? next : cur));
+      }
+      setFailed(null);
+    } catch {
+      if (mine === epoch.current) setFailed(key);
+    }
+    if (mine !== epoch.current) return;
+    loading.current = false;
+    if (again.current) void load();
+  }, [id, key, today]);
+  // From the start, also when a load runs: one asked for before the
+  // connection went away may never be answered.
+  const reload = useCallback(() => void load(), [load]);
+  const follow = useCallback(() => {
+    if (loading.current) again.current = true;
+    else void load();
+  }, [load]);
+  useEffect(() => {
+    reload();
+    return () => {
+      epoch.current++;
+      loading.current = false;
+    };
+  }, [reload]);
+  const soon = useLive(id, follow, reload);
+
+  // What this person changed and the server has not yet confirmed (unsent.ts)
+  // is laid over its answers: a reload in between must not bring the old
+  // value back (R7).
+  const unsent = useMemo(() => unsentOf(id), [id]);
+  const [version, setVersion] = useState(0);
+  const now = useRef({ onRefused, soon });
+  now.current = { onRefused, soon };
+  useEffect(() => {
+    const listener = {
+      changed: () => setVersion((v) => v + 1),
+      saved: (e: Edit) => {
+        setAnswer((cur) => cur && { ...cur, rows: cur.rows.map((r) => (r.id === e.row ? patched(r, e.field, e.value) : r)) });
+        if (loading.current) late.current.push(e);
+        // What is computed from it, and whether the row still belongs here.
+        now.current.soon();
+      },
+      refused: (why: string) => now.current.onRefused(why),
+    };
+    unsent.listeners.add(listener);
+    if (unsent.unheard) {
+      listener.refused(unsent.unheard);
+      unsent.unheard = undefined;
+    }
+    return () => void unsent.listeners.delete(listener);
+  }, [unsent]);
+  const set = useCallback((row: string, field: string, value: unknown) => change(id, row, field, value), [id]);
+
+  // What did not get through is sent again when the connection is back.
+  const unsaved = unsent.stuck.size > 0;
+  useEffect(() => {
+    if (!unsaved) return;
+    const retry = () => sendAgain(unsent);
+    const timer = window.setInterval(retry, RETRY_MS);
+    window.addEventListener('online', retry);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('online', retry);
+    };
+  }, [unsaved, unsent]);
+
+  const add = useCallback(
+    (row: Row, to: string | null) => setAnswer((cur) => (!cur || cur.key !== to || cur.rows.some((r) => r.id === row.id) ? cur : { ...cur, rows: [...cur.rows, row] })),
+    [],
+  );
+
+  const shown = answer && answer.key === key ? answer : null;
+  const rows = useMemo(() => {
+    if (!shown || unsent.edits.size === 0) return shown?.rows ?? null;
+    const by = new Map<string, Edit[]>();
+    for (const e of unsent.edits.values()) by.set(e.row, [...(by.get(e.row) ?? []), e]);
+    return shown.rows.map((r) => (by.get(r.id) ?? []).reduce((row, e) => patched(row, e.field, e.value), r));
+    // `version` stands for the edits, which are kept outside React's state.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shown, unsent, version]);
+
+  return { rows, complete: !!shown?.complete, failed: !!key && failed === key, unsaved, key, reload, set, add };
+}
+
+const patched = (r: Row, field: string, value: unknown): Row => (field === TITLE ? { ...r, title: String(value) } : { ...r, props: { ...r.props, [field]: value } });

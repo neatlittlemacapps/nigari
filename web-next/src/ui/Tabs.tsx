@@ -21,6 +21,8 @@ export type TabsProps = {
   items: TabItem[];
   value: string;
   onValueChange: (value: string) => void;
+  /** At the end of the row, beside the tabs: a screen's main button. */
+  end?: ReactNode;
   children: ReactNode;
 };
 
@@ -36,16 +38,19 @@ const tab = cva(
   },
 );
 
-export function Tabs({ label, items, value, onValueChange, children }: TabsProps) {
+export function Tabs({ label, items, value, onValueChange, end, children }: TabsProps) {
   return (
     <BaseTabs.Root value={value} onValueChange={(v) => onValueChange(String(v))}>
-      <BaseTabs.List aria-label={label} className="flex gap-50 overflow-x-auto">
-        {items.map((item) => (
-          <BaseTabs.Tab key={item.value} value={item.value} className={tab({ on: item.value === value })}>
-            {item.label}
-          </BaseTabs.Tab>
-        ))}
-      </BaseTabs.List>
+      <div className="flex items-center justify-between gap-200">
+        <BaseTabs.List aria-label={label} className="flex min-w-0 gap-50 overflow-x-auto">
+          {items.map((item) => (
+            <BaseTabs.Tab key={item.value} value={item.value} className={tab({ on: item.value === value })}>
+              {item.label}
+            </BaseTabs.Tab>
+          ))}
+        </BaseTabs.List>
+        {end && <div className="flex shrink-0">{end}</div>}
+      </div>
       <BaseTabs.Panel value={value} className="mt-100 focus-visible:outline-(length:--focus-width) focus-visible:outline-solid focus-visible:outline-focus">
         {children}
       </BaseTabs.Panel>

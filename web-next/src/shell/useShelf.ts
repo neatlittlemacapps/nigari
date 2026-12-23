@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, type PageMeta, type Workspace } from '../api';
+import { announceCaughtUp, announceRows } from '../live';
 
 // The shell's pages, favourites and workspaces, kept current (spec 034, T009,
 // R6); named apart from the editor's usePages, which caches the list for its
@@ -12,6 +13,8 @@ import { api, type PageMeta, type Workspace } from '../api';
 //   dead connection never fires onerror, it just goes quiet;
 // - coming back to the window reloads too: a machine that slept may not
 //   notice its stream died.
+// A `rows` event is a database's: passed on to the screen that draws it
+// (live.ts), as is every reconnect, after which that screen reads again.
 // The page screen's own socket (the document's) is apart and unchanged.
 
 export type Shelf = {
@@ -33,6 +36,7 @@ export function useShelf(): Shelf {
   // Loads can overlap (an event, the window's focus): only the newest
   // answer counts, or a slow older one would bring back a page just moved.
   const seq = useRef(0);
+  const opened = useRef(false);
 
   const reload = useCallback(() => {
     const n = ++seq.current;
@@ -67,15 +71,18 @@ export function useShelf(): Shelf {
     es.onopen = () => {
       heard();
       reload();
+      // Not the first connection: what is on the screen is being read now.
+      if (opened.current) announceCaughtUp();
+      opened.current = true;
     };
     es.onmessage = (e) => {
       heard();
       try {
-        const msg = JSON.parse(e.data as string) as { type?: string };
+        const msg = JSON.parse(e.data as string) as { type?: string; collection?: string };
         if (msg.type === 'pages') {
           window.clearTimeout(timer);
           timer = window.setTimeout(reload, 250);
-        }
+        } else if (msg.type === 'rows' && msg.collection) announceRows(msg.collection);
       } catch {
         /* not ours to read: a later server's message */
       }
@@ -86,12 +93,14 @@ export function useShelf(): Shelf {
     document.addEventListener('visibilitychange', onVisible);
     window.addEventListener('focus', onVisible);
     window.addEventListener('online', onVisible);
+    window.addEventListener('online', announceCaughtUp);
     return () => {
       window.clearTimeout(watchdog);
       window.clearTimeout(timer);
       document.removeEventListener('visibilitychange', onVisible);
       window.removeEventListener('focus', onVisible);
       window.removeEventListener('online', onVisible);
+      window.removeEventListener('online', announceCaughtUp);
       es.close();
     };
   }, [reload, nonce]);

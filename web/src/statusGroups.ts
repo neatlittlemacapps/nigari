@@ -6,7 +6,9 @@ import { t } from './i18n';
 import type { PropOption, StatusGroup } from './types';
 
 import { STATUS_GROUPS } from './statusPick';
+import { guessStatusGroup } from './statusRules';
 export { STATUS_GROUPS };
+export { STATUS_WORDS, normalizeStatusName, guessStatusGroup, orderByGroup } from './statusRules';
 
 export function statusGroupLabel(g: StatusGroup): string {
   switch (g) {
@@ -17,35 +19,6 @@ export function statusGroupLabel(g: StatusGroup): string {
     case 'complete':
       return t('Complete');
   }
-}
-
-// Must equal "words" in server/testdata/statusgroups.json: the check compares
-// the two, so a word added on one side and not the other fails the build.
-export const STATUS_WORDS: Record<'complete' | 'in_progress', string[]> = {
-  complete: ['done', 'complete', 'completed', 'finished', 'closed', 'shipped', "won't do", 'wont do', 'cancelled', 'canceled', 'discarded'],
-  in_progress: ['in progress', 'doing', 'started', 'active', 'review', 'in review'],
-};
-
-/** How a name is compared with the word list: lower case, straight
- *  apostrophes, hyphens and underscores as spaces, single spaces, no
- *  surrounding punctuation. Identical to normalizeStatusName in server/status.go. */
-export function normalizeStatusName(name: string): string {
-  let s = name.trim().toLowerCase();
-  s = s.replace(/[’‘]/g, "'").replace(/[-_]/g, ' ');
-  s = s.split(/\s+/).filter(Boolean).join(' ');
-  return s.replace(/^[.!?:;,]+/, '').replace(/[.!?:;,]+$/, '');
-}
-
-const WORD_GROUP: Map<string, StatusGroup> = new Map(
-  (Object.keys(STATUS_WORDS) as Array<keyof typeof STATUS_WORDS>).flatMap((g) =>
-    STATUS_WORDS[g].map((w): [string, StatusGroup] => [normalizeStatusName(w), g]),
-  ),
-);
-
-/** Places an option by its name: a whole-name match on the word list, else
- *  To-do ("Not started" holds "started" and is still to-do). */
-export function guessStatusGroup(name: string): StatusGroup {
-  return WORD_GROUP.get(normalizeStatusName(name)) ?? 'todo';
 }
 
 /** Makes an option id from a name; `taken` holds the ids already used. */
@@ -96,17 +69,4 @@ export function fillEmptyGroups(options: PropOption[], newId: NewOptionId): Prop
  *  left over from a grouping that has changed means nothing. */
 export function chartByGroup(view: { statusGroups?: boolean }, groupProp: { type: string } | undefined): boolean {
   return !!view.statusGroups && groupProp?.type === 'status';
-}
-
-/** Options in group order, their order inside a group unchanged (R2). An
- *  option with no known group goes last. */
-export function orderByGroup(options: PropOption[]): PropOption[] {
-  const rank = (o: PropOption) => {
-    const i = o.group ? STATUS_GROUPS.indexOf(o.group) : -1;
-    return i < 0 ? STATUS_GROUPS.length : i;
-  };
-  return options
-    .map((o, i) => ({ o, i }))
-    .sort((a, b) => rank(a.o) - rank(b.o) || a.i - b.i)
-    .map((x) => x.o);
 }

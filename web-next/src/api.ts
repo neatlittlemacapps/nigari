@@ -1,5 +1,8 @@
 import { serverMessage } from './serverErrors';
-import type { ViewDef } from '../../web/src/types';
+import type { CollectionConfig, PropDef } from '../../web/src/types';
+import type { PersonalViewState } from '../../web/src/viewState';
+import { formatNumber } from './format';
+import { t } from './i18n';
 
 // The existing routes the new frontend uses: the shell's three (spec 031,
 // FR-005), and since spec 033 the page list, a page, its workspaces, the
@@ -64,13 +67,14 @@ export type PageMeta = {
  *  (spec 033, data-model.md), which this editor does not open. */
 export type Page = PageMeta & {
   content: unknown;
+  /** A row's values. */
+  props?: Record<string, unknown>;
   docGen?: number;
 };
 
-/** A database's properties and views (GET /api/collections/{id}): what an
- *  embed draws its columns and tabs from. Only the fields read here. */
-export type PropDef = { id: string; name: string; type: string; options?: { id: string; name: string }[] };
-export type CollectionConfig = { schema: PropDef[]; views: ViewDef[] };
+/** A database's properties and views (GET /api/collections/{id}), in the
+ *  stored shape both frontends read. */
+export type { CollectionConfig, PropDef };
 export type Row = { id: string; title: string; icon: string; props: Record<string, unknown> };
 export type RowFilter = { property: string; op?: string; value: string; values?: string[]; value2?: string };
 
@@ -136,6 +140,41 @@ export async function send<T>(method: string, url: string, body?: unknown, keepa
   return (await res.json()) as T;
 }
 
+/** Everyone in a workspace, whom a person property can name. */
+export type Member = { userId: string; name: string; role: string; avatar?: string };
+
+/** What a file may weigh (the server's cap, server/files.go). */
+export const UPLOAD_MAX = 50 << 20;
+
+/** Sends one file and answers its address. XHR, not fetch, which tells no
+ *  upload progress. No page is named: the server records which row holds the
+ *  file when the value is stored (server/filesprop.go). */
+function upload(file: File, onProgress: (share: number) => void): Promise<string> {
+  return new Promise((resolve, reject) => {
+    if (file.size > UPLOAD_MAX) return reject(new ApiError(t('File too large ({size}), 50 MB max.', { size: `${formatNumber(Math.ceil(file.size / (1 << 20)))} MB` }), 'file_too_large', 413));
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', '/api/upload');
+    xhr.upload.onprogress = (e) => {
+      if (e.lengthComputable) onProgress(e.loaded / e.total);
+    };
+    xhr.onload = () => {
+      let body: { url?: string; error?: string; code?: string } = {};
+      try {
+        body = JSON.parse(xhr.responseText);
+      } catch {
+        /* a proxy's page: the sentence below */
+      }
+      if (xhr.status >= 200 && xhr.status < 300 && body.url) return resolve(body.url);
+      const said = xhr.status === 413 ? t('The file is too large for this instance.') : (body.error ?? t('Upload failed'));
+      reject(new ApiError(body.code ? serverMessage(body.code, xhr.status, said) : said, body.code ?? '', xhr.status));
+    };
+    xhr.onerror = () => reject(new ApiError(t('Upload failed: no connection to the server.'), '', 0));
+    const form = new FormData();
+    form.append('file', file);
+    xhr.send(form);
+  });
+}
+
 /** A page found by its text (GET /api/search). */
 export type SearchResult = { id: string; title: string; icon: string; snippet: string };
 
@@ -170,8 +209,11 @@ export const api = {
   /** A database embed's columns and views, and its rows under the open
    *  view's filters and sort, sent as web/src/api.ts sends them. */
   collection: (id: string) => send<CollectionConfig>('GET', `/api/collections/${encodeURIComponent(id)}`),
-  rows: (id: string, filters: RowFilter[], sort: { property: string; dir: 'asc' | 'desc' } | null | undefined, limit: number) => {
+  rows: (id: string, filters: RowFilter[], sort: { property: string; dir: 'asc' | 'desc' } | null | undefined, limit: number, more: { offset?: number; today?: string } = {}) => {
     const p = new URLSearchParams({ limit: String(limit) });
+    if (more.offset) p.set('offset', String(more.offset));
+    // The reader's day: "today" in a filter is theirs, not the server's.
+    if (more.today) p.set('today', more.today);
     for (const f of filters) {
       if (f.values?.length || f.value2) p.append('filter', JSON.stringify(f));
       else p.append('filter', `${f.property}:${f.op ?? ''}:${f.value}`);
@@ -179,6 +221,18 @@ export const api = {
     if (sort) p.set('sort', `${sort.property}:${sort.dir}`);
     return send<{ rows: Row[]; total: number }>('GET', `/api/collections/${encodeURIComponent(id)}/rows?${p}`);
   },
+  /** Replaces a database's properties; its views stay as they are. */
+  putSchema: (id: string, schema: PropDef[]) => send<unknown>('PUT', `/api/collections/${encodeURIComponent(id)}`, { schema }),
+  /** What this person changed in a database's views for themselves. */
+  personal: (id: string) => send<{ states: Record<string, PersonalViewState> }>('GET', `/api/collections/${encodeURIComponent(id)}/personal`),
+  /** One value of a row, the others left alone. */
+  setValue: (rowId: string, prop: string, value: unknown) => send<unknown>('PATCH', `/api/pages/${encodeURIComponent(rowId)}`, { propsPatch: { [prop]: value } }),
+  /** A row made in a view: the server gives it the values the view's filters
+   *  ask for, and says whether the view shows it. */
+  addRow: (collectionId: string, viewId: string) =>
+    send<Row & { matchesView?: boolean }>('POST', '/api/pages', { parentId: collectionId, title: '', type: 'doc', props: {}, viewId }),
+  members: (workspaceId: string) => send<Member[]>('GET', `/api/workspaces/${encodeURIComponent(workspaceId)}/members`),
+  upload,
   comments: (pageId: string) => send<Comment[]>('GET', `/api/pages/${encodeURIComponent(pageId)}/comments`),
   /** The editor's autosave. keepalive for the one sent as the page closes,
    *  which a normal request would lose. */

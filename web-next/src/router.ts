@@ -82,3 +82,8 @@ export const useNarrow = () => useMedia('(max-width: 900px)');
  *  900 px and the column's 320 (code review: at 960 px the page kept 320,
  *  less the comments panel). */
 export const useNarrowForNotes = () => useMedia('(max-width: 1220px)');
+
+/** A phone's width, whatever points at it: a database's rows are stacked, so
+ *  nothing scrolls sideways (spec 035, T017). Wider than any phone upright;
+ *  one held sideways has room for the table. */
+export const usePhone = () => useMedia('(max-width: 640px)');

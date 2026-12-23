@@ -27,8 +27,8 @@ const MIN = 4.5;
 
 // ---- inputs -----------------------------------------------------------------
 
-const hexes = [...read('src/selectOptions.ts').matchAll(/^\s*'(#[0-9a-f]{6})',/gim)].map((m) => m[1]);
-if (hexes.length < 9) throw new Error(`selectOptions.ts: found ${hexes.length} OPTION_HEXES, expected 9 or more`);
+const hexes = [...read('src/optionRules.ts').matchAll(/^\s*'(#[0-9a-f]{6})',/gim)].map((m) => m[1]);
+if (hexes.length < 9) throw new Error(`optionRules.ts: found ${hexes.length} OPTION_HEXES, expected 9 or more`);
 
 const theme = read('src/theme.css');
 function chipRule(selector) {
