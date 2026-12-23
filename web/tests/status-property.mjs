@@ -92,7 +92,9 @@ await withFixture(async ({ page, api, base, path, open, read }) => {
   // ---- the last option of a group cannot be deleted ----
   await chip('Not started').click();
   await page.getByRole('button', { name: 'Delete option', exact: true }).click();
-  await page.getByText('Each group needs at least one option. Add another to this group first.').waitFor();
+  // The toast on the screen: the same words also stand in the live region a
+  // screen reader hears them from (Toaster.tsx).
+  await page.locator('.toast', { hasText: 'Each group needs at least one option. Add another to this group first.' }).waitFor();
   assert.equal(await page.getByRole('dialog').count(), 0, 'a delete confirmation opened');
   await chipsAre(0, ['Not started'], 'the refused option disappeared');
 
