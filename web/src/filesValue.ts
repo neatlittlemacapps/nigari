@@ -9,8 +9,6 @@
 // property changed to Files & media shows an empty cell, not a crash or a
 // broken image.
 
-import type { FileListItem } from './ui/FileList';
-
 /** One file of a value. `claim` only on a public form's upload before it is
  *  sent: the server takes it back with the submission (form_uploads.go) and
  *  never stores it. */
@@ -54,8 +52,10 @@ export function fileLabel(f: FileItem): string {
   return f.name || f.url.slice('/files/'.length);
 }
 
-/** ui/FileList's items for a value. */
-export function fileListItems(files: FileItem[]): FileListItem[] {
+/** A value's files as a list draws them (web/'s ui/FileList). The shape is
+ *  written out rather than imported, so this module brings no interface with
+ *  it: both frontends read a files value with it (spec 035, R1). */
+export function fileListItems(files: FileItem[]): { url: string; name: string; image: boolean }[] {
   return files.map((f) => ({ url: f.url, name: fileLabel(f), image: isImageUrl(f.url) }));
 }
 

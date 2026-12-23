@@ -1,0 +1,675 @@
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
+import { cva } from 'class-variance-authority';
+import { scrollParent } from '../../../web/src/dragScroll';
+import { Button } from './Button';
+import { Checkbox } from './Checkbox';
+import { blocks, cellOn, pairs, step, type At, type Line } from './tableGrid';
+
+// The table of a database (spec 035, T007 and T008; plan R2, R4): headings,
+// rows, groups with their own foot, a foot for the whole. From one set of
+// props it draws two forms:
+//
+// - on a wide screen, a grid: one Tab stop, the arrow keys, Home and End move
+//   between cells (with Ctrl/⌘ to the table's ends), Enter goes into a cell,
+//   Escape back out of it. A cell with one control is pressed by Enter; with
+//   several, Enter steps in and Tab goes through them.
+// - `stacked`, on a phone: each row its name with its checkbox and ⋯, and the
+//   properties under it two side by side (4A), one without a value left out.
+//   Every control is 44px high and nothing scrolls sideways.
+//
+// Above 200 rows only the blocks of rows near the screen are drawn; the others
+// are an empty space of the height they had. The block that holds the cell in
+// focus stays, and so do the rows in `keep` (an open editor, a dragged row).
+//
+// Widths and heights are attributes (<col width>, <td height>), not styles: a
+// column's width is stored data, and no token can hold every one.
+//
+// Owns its look: no className or style from where it is used. Every string is
+// the caller's, already translated.
+
+export type TableColumn = {
+  key: string;
+  label: string;
+  /** Its stored width in pixels; without one, a usual width. */
+  width?: number;
+  /** Numbers stand at the end, so their digits line up. */
+  align?: 'start' | 'end';
+};
+
+/** A foot's figures by column key; the name column's is under NAME. */
+export type TableFoot = Readonly<Record<string, ReactNode>>;
+export const NAME = '__name';
+
+export type TableGroup<R> = {
+  key: string;
+  /** The group in words, for a screen reader. */
+  label: string;
+  /** What its header shows: a chip, usually. */
+  heading: ReactNode;
+  count: string;
+  rows: readonly R[];
+  open: boolean;
+  /** Names the arrow: "Fold Doing". */
+  toggleLabel: string;
+  foot?: TableFoot;
+};
+
+export type RowName = {
+  title: string;
+  href: string;
+  icon?: ReactNode;
+  /** A sub-item's depth, indented on a wide screen. */
+  depth?: number;
+  /** "Part of Launch", above a sub-item's name on a phone. */
+  partOf?: string;
+};
+
+export type TableProps<R> = {
+  /** The table's name. */
+  label: string;
+  nameLabel: string;
+  nameWidth?: number;
+  columns: readonly TableColumn[];
+  /** The rows, or the groups that hold them. */
+  rows?: readonly R[];
+  groups?: readonly TableGroup<R>[];
+  rowKey: (row: R) => string;
+  name: (row: R) => RowName;
+  /** A value; null when there is none. */
+  cell: (row: R, column: string) => ReactNode;
+  /** Whether a value wants a phone's full width. */
+  long?: (row: R, column: string) => boolean;
+  /** The checkbox that leads each row, before its name. */
+  lead?: { heading: string; label: (row: R) => string; checked: (row: R) => boolean; onChange?: (row: R, checked: boolean) => void };
+  /** A press on a name, before the browser follows the link. */
+  onOpen?: (row: R, e: MouseEvent<HTMLAnchorElement>) => void;
+  /** The row's menu: ⋯ on a phone, a right click or Shift+F10 on a wide
+   *  screen. `anchor` is what it opens at. */
+  menu?: { label: (row: R) => string; open: (row: R, anchor: HTMLElement) => void };
+  onToggleGroup?: (key: string) => void;
+  /** + New in a group; null where a row cannot be given the group's value. */
+  addToGroup?: { text: string; label: (group: TableGroup<R>) => string | null; add: (key: string) => void };
+  foot?: TableFoot;
+  /** In place of the rows when there are none. */
+  empty: ReactNode;
+  stacked?: boolean;
+  /** Rows that stay drawn wherever the screen is. */
+  keep?: readonly string[];
+};
+
+const WINDOW_ABOVE = 200;
+const BLOCK = 50;
+// Used only until a block has been drawn and measured.
+const ROW_GUESS = { wide: 37, stacked: 150 };
+const LEAD_WIDTH = 32;
+const NAME_WIDTH = 280;
+const COLUMN_WIDTH = 160;
+
+const CONTROLS = 'a[href], button:not([disabled]), input:not([aria-hidden=true]):not([disabled]), select, textarea, [contenteditable=true], [role=checkbox]:not([data-disabled])';
+const controlsIn = (cell: Element) => [...cell.querySelectorAll<HTMLElement>(CONTROLS)];
+/** Where the arrow keys belong to the text or the list, not to the table. */
+const takesArrows = (el: Element) => !!el.closest('input:not([type=checkbox]), textarea, select, [contenteditable=true], [role=combobox], [role=listbox]');
+
+const ring = 'focus-visible:outline-(length:--focus-width) focus-visible:outline-solid focus-visible:outline-focus';
+const line = 'border-b-(length:--border-width-hairline) border-border-default';
+const cellBox = cva('flex h-button-height-xs min-w-0 items-center', { variants: { align: { start: 'justify-start', end: 'justify-end' } } });
+
+const emptyLook = cva('py-300 text-sm text-text-muted', { variants: { stacked: { true: 'px-400', false: 'px-200' } } });
+
+const lineId = {
+  head: 'head',
+  foot: 'foot',
+  group: (g: string) => `group ${g}`,
+  row: (g: string, r: string) => `row ${g} ${r}`,
+  groupFoot: (g: string) => `foot ${g}`,
+};
+
+const Arrow = ({ open }: { open: boolean }) => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true" className="size-button-icon-size-md text-text-muted">
+    <path d={open ? 'M6 9l6 6 6-6' : 'M9 6l6 6-6 6'} />
+  </svg>
+);
+const Plus = () => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true" className="size-button-icon-size-sm">
+    <path d="M12 5v14M5 12h14" />
+  </svg>
+);
+const Dots = () => (
+  <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className="size-button-icon-size-md text-text-muted">
+    <circle cx="5" cy="12" r="2" />
+    <circle cx="12" cy="12" r="2" />
+    <circle cx="19" cy="12" r="2" />
+  </svg>
+);
+
+/** The table without groups is one group with no header. */
+type Part<R> = { key: string; group?: TableGroup<R>; rows: readonly R[]; blocks: (readonly R[])[] };
+
+function useParts<R>({ rows, groups }: TableProps<R>): Part<R>[] {
+  return useMemo(() => {
+    if (!groups) return [{ key: '', rows: rows ?? [], blocks: blocks(rows ?? [], BLOCK) }];
+    return groups.map((g) => {
+      const shown = g.open ? g.rows : [];
+      return { key: g.key, group: g, rows: shown, blocks: blocks(shown, BLOCK) };
+    });
+  }, [rows, groups]);
+}
+
+export function Table<R>(props: TableProps<R>) {
+  const parts = useParts(props);
+  const none = props.groups ? props.groups.length === 0 : parts[0].rows.length === 0;
+  const windowed = parts.reduce((n, p) => n + p.rows.length, 0) > WINDOW_ABOVE;
+  return (
+    <div>
+      {props.stacked ? <Stacked {...props} parts={parts} windowed={windowed} /> : <Grid {...props} parts={parts} windowed={windowed} />}
+      {none && (
+        <div className={props.stacked ? undefined : 'px-50'}>
+          <p className={emptyLook({ stacked: !!props.stacked })}>{props.empty}</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+type FormProps<R> =
+  TableProps<R> & { parts: Part<R>[]; windowed: boolean };
+
+// ---- What is out of sight is not drawn (R4) ----
+
+/** Whether a block of rows is near the screen, and the height it takes while
+ *  it is not drawn. `held` keeps it drawn wherever the screen is. */
+function useNear(windowed: boolean, held: boolean, count: number, guess: number, first: boolean) {
+  const [el, setEl] = useState<HTMLElement | null>(null);
+  const [near, setNear] = useState(first);
+  const perRow = useRef(guess);
+  const drawn = !windowed || near || held;
+  useEffect(() => {
+    if (!windowed || !el) return;
+    // The block is watched against what scrolls it, one screen ahead.
+    const io = new IntersectionObserver((entries) => setNear(entries[entries.length - 1].isIntersecting), { root: scrollParent(el), rootMargin: '100% 0px' });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [windowed, el]);
+  useLayoutEffect(() => {
+    if (windowed && drawn && el && count) perRow.current = el.getBoundingClientRect().height / count;
+  });
+  return { ref: setEl, drawn, height: Math.round(perRow.current * count) };
+}
+
+// ---- The grid ----
+
+function Grid<R>(props: FormProps<R>) {
+  const { label, nameLabel, nameWidth, columns, parts, windowed, rowKey, lead, foot, keep, menu } = props;
+  const table = useRef<HTMLTableElement>(null);
+  const before = lead ? 1 : 0; // cells before the name
+  const cells = before + 1 + columns.length;
+
+  // Every line in order, and which rows are behind the row lines.
+  const { lines, at: indexOf, rowOf, starts } = useMemo(() => {
+    const lines: Line[] = [];
+    const rowOf = new Map<string, R>();
+    const starts: number[] = [];
+    parts.forEach((p, i) => {
+      if (p.group) lines.push({ id: lineId.group(p.key), cells: 1 });
+      // Under the first group's header, as the mockup has it.
+      if (i === 0) lines.push({ id: lineId.head, cells });
+      starts.push(lines.length);
+      for (const r of p.rows) {
+        const id = lineId.row(p.key, rowKey(r));
+        lines.push({ id, cells });
+        rowOf.set(id, r);
+      }
+      if (p.group?.open && p.group.foot) lines.push({ id: lineId.groupFoot(p.key), cells });
+    });
+    if (parts.length === 0) lines.push({ id: lineId.head, cells });
+    if (foot) lines.push({ id: lineId.foot, cells });
+    const index = new Map(lines.map((l, i) => [l.id, i]));
+    return { lines, at: (id: string) => index.get(id) ?? -1, rowOf, starts };
+    // rowKey is the caller's function and new on each of its renders.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [parts, cells, foot]);
+
+  // The one cell in the tab order. When its row is gone, the first cell.
+  const [saved, setSaved] = useState<At | null>(null);
+  const at = saved && indexOf(saved.line) >= 0 ? saved : { line: lines[0].id, cell: 0 };
+  const activeCell = cellOn(lines[indexOf(at.line)], at.cell);
+  const find = (to: At) => {
+    const l = lines[indexOf(to.line)];
+    const all = table.current?.querySelectorAll<HTMLElement>('[data-line]') ?? [];
+    return l && [...all].find((c) => c.dataset.line === to.line && Number(c.dataset.cell) === cellOn(l, to.cell));
+  };
+  const wanted = useRef<At | null>(null);
+  const go = (to: At) => {
+    // Remembered with its column first, so focus (below) keeps it.
+    wanted.current = to;
+    setSaved(to);
+  };
+  useLayoutEffect(() => {
+    // The row's block is drawn by now: it holds the cell in the tab order.
+    const to = wanted.current;
+    wanted.current = null;
+    if (to) find(to)?.focus();
+  });
+
+  // One Tab stop: what is inside a cell is reached through the cell. Cells
+  // draw what they like, so their controls are taken out of the tab order
+  // here, as they arrive.
+  useLayoutEffect(() => {
+    const el = table.current;
+    if (!el) return;
+    const quiet = (from: Element) => {
+      for (const c of from.querySelectorAll<HTMLElement>(`${CONTROLS}, [tabindex="0"]`)) {
+        if (c.dataset.line === undefined && c.tabIndex !== -1) c.tabIndex = -1;
+      }
+    };
+    quiet(el);
+    const seen = new MutationObserver((changes) => {
+      for (const c of changes) if (c.target instanceof Element) quiet(c.type === 'attributes' ? (c.target.parentElement ?? el) : c.target);
+    });
+    seen.observe(el, { childList: true, subtree: true, attributes: true, attributeFilter: ['tabindex', 'href', 'disabled'] });
+    return () => seen.disconnect();
+  }, []);
+
+  const onKeyDown = (e: KeyboardEvent<HTMLTableElement>) => {
+    const target = e.target as HTMLElement;
+    const cell = target.closest<HTMLElement>('[data-line]');
+    // A menu or a picker opened from a cell is drawn elsewhere on the page,
+    // but its keys still come through here (React's tree, not the page's).
+    if (!cell || !table.current?.contains(cell) || e.defaultPrevented || e.nativeEvent.isComposing) return;
+    const inside = target !== cell;
+    if (inside) {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        cell.focus();
+        return;
+      }
+      if (e.key === 'Tab') {
+        const all = controlsIn(cell);
+        const next = all[all.indexOf(target) + (e.shiftKey ? -1 : 1)];
+        if (next) {
+          e.preventDefault();
+          next.focus();
+        }
+        return;
+      }
+      if (e.key === 'Enter' || e.key === ' ' || takesArrows(target)) return;
+    }
+    if (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) {
+      const row = rowOf.get(cell.dataset.line!);
+      if (row === undefined || !menu) return;
+      e.preventDefault();
+      menu.open(row, cell);
+      return;
+    }
+    if (e.key === 'Enter' || e.key === ' ') {
+      const all = controlsIn(cell);
+      if (all.length === 0) return;
+      e.preventDefault();
+      if (all.length === 1 && !takesArrows(all[0])) {
+        // Space ticks a box and presses a button; a link takes Enter only.
+        if (e.key === ' ' && all[0] instanceof HTMLAnchorElement) return;
+        // Ctrl/⌘+Enter on a name opens a tab, as Ctrl/⌘+click does.
+        all[0].dispatchEvent(new window.MouseEvent('click', { bubbles: true, cancelable: true, ctrlKey: e.ctrlKey, metaKey: e.metaKey }));
+      } else all[0].focus();
+      return;
+    }
+    if (e.altKey || e.shiftKey) return;
+    const from = cell.dataset.line === at.line ? at : { line: cell.dataset.line!, cell: Number(cell.dataset.cell) };
+    const to = step(lines, from, e.key, e.ctrlKey || e.metaKey, indexOf);
+    if (to) {
+      e.preventDefault();
+      go(to);
+    }
+  };
+
+  // The name column takes what is left; when its width was set, the last does.
+  const widths = [...(lead ? [LEAD_WIDTH] : []), nameWidth ?? NAME_WIDTH, ...columns.map((c) => c.width ?? COLUMN_WIDTH)];
+  const loose = nameWidth && columns.length ? widths.length - 1 : before;
+
+  const shared: Shared<R> = { ...props, cells };
+  const active = (id: string) => (at.line === id ? activeCell : null);
+  const head = (
+    <tr aria-rowindex={indexOf(lineId.head) + 1}>
+      {lead && (
+        <Cell line={lineId.head} cell={0} active={active(lineId.head)} heading name={lead.heading}>
+          {null}
+        </Cell>
+      )}
+      <Cell line={lineId.head} cell={before} active={active(lineId.head)} heading>
+        <span className="truncate">{nameLabel}</span>
+      </Cell>
+      {columns.map((c, i) => (
+        <Cell key={c.key} line={lineId.head} cell={before + 1 + i} active={active(lineId.head)} align={c.align} heading>
+          <span title={c.label} className="truncate">
+            {c.label}
+          </span>
+        </Cell>
+      ))}
+    </tr>
+  );
+
+  return (
+    <div className="overflow-x-auto p-50">
+      <table
+        ref={table}
+        role="grid"
+        aria-label={label}
+        aria-rowcount={lines.length}
+        width={widths.reduce((a, b) => a + b, 0)}
+        className="min-w-full table-fixed border-separate border-spacing-0"
+        onKeyDown={onKeyDown}
+        onFocus={(e) => {
+          const cell = (e.target as HTMLElement).closest<HTMLElement>('[data-line]');
+          if (!cell || !table.current?.contains(cell)) return;
+          const next = { line: cell.dataset.line!, cell: Number(cell.dataset.cell) };
+          if (next.line !== at.line || next.cell !== activeCell) setSaved(next);
+        }}
+        onContextMenu={(e) => {
+          const cell = (e.target as HTMLElement).closest<HTMLElement>('[data-line]');
+          const row = cell && table.current?.contains(cell) ? rowOf.get(cell.dataset.line!) : undefined;
+          // Text or a link's own menu stays the browser's where there is no other.
+          if (row === undefined || !menu) return;
+          e.preventDefault();
+          menu.open(row, cell!);
+        }}
+      >
+        <colgroup>
+          {widths.map((w, i) => (
+            <col key={i} width={i === loose ? undefined : w} />
+          ))}
+        </colgroup>
+        {(parts.length === 0 || !parts[0].group) && <thead>{head}</thead>}
+        {parts.map((p, i) => (
+          <GridPart key={p.key} part={p} shared={shared} start={starts[i]} windowed={windowed} first={i === 0} at={at.line} cell={activeCell} keep={keep} head={i === 0 && p.group ? head : null} headerIndex={indexOf(lineId.group(p.key)) + 1} />
+        ))}
+        {foot && (
+          <tfoot>
+            <FootRow id={lineId.foot} index={indexOf(lineId.foot) + 1} foot={foot} shared={shared} active={active(lineId.foot)} top />
+          </tfoot>
+        )}
+      </table>
+    </div>
+  );
+}
+
+type Shared<R> =
+  TableProps<R> & { cells: number };
+
+function Cell({ line: id, cell, active, align = 'start', heading, name, span, children }: { line: string; cell: number; active: number | null; align?: 'start' | 'end'; heading?: boolean; name?: string; span?: number; children: ReactNode }) {
+  const place = { 'data-line': id, 'data-cell': cell, tabIndex: active === cell ? 0 : -1, colSpan: span };
+  const box = <div className={cellBox({ align })}>{children}</div>;
+  if (heading) {
+    return (
+      <th {...place} scope="col" aria-label={name} className={`px-200 py-100 text-left text-xs font-sans text-text-muted ${line} ${ring}`}>
+        {box}
+      </th>
+    );
+  }
+  return (
+    <td {...place} className={`px-200 py-150 ${span ? '' : line} ${ring}`}>
+      {box}
+    </td>
+  );
+}
+
+function GridPart<R>({ part, shared, start, windowed, first, at, cell, keep, head, headerIndex }: {
+  part: Part<R>;
+  shared: Shared<R>;
+  start: number;
+  windowed: boolean;
+  first: boolean;
+  at: string;
+  cell: number;
+  keep?: readonly string[];
+  head: ReactNode;
+  headerIndex: number;
+}) {
+  const g = part.group;
+  const { onToggleGroup, addToGroup, rowKey } = shared;
+  const add = g && addToGroup?.label(g);
+  const own = (id: string) => (at === id ? cell : null);
+  return (
+    <>
+      {g && (
+        <tbody>
+          <tr aria-rowindex={headerIndex}>
+            <Cell line={lineId.group(g.key)} cell={0} active={own(lineId.group(g.key))} span={shared.cells}>
+              <span className="flex min-w-0 items-center gap-200">
+                <Button emphasis="low" size="xs" icon={<Arrow open={g.open} />} label={g.toggleLabel} aria-expanded={g.open} onClick={() => onToggleGroup?.(g.key)} />
+                {g.heading}
+                <span className="shrink-0 text-sm text-text-muted">{g.count}</span>
+                {add && (
+                  <Button emphasis="low" size="xs" icon={<Plus />} aria-label={add} onClick={() => addToGroup!.add(g.key)}>
+                    {addToGroup!.text}
+                  </Button>
+                )}
+              </span>
+            </Cell>
+          </tr>
+          {head}
+        </tbody>
+      )}
+      {part.blocks.map((rows, i) => {
+        const holds = rows.some((r) => lineId.row(part.key, rowKey(r)) === at);
+        return (
+          <GridBlock
+            key={i}
+            rows={rows}
+            group={part.key}
+            shared={shared}
+            index={start + i * BLOCK + 1}
+            windowed={windowed}
+            first={first && i === 0}
+            at={holds ? at : null}
+            cell={holds ? cell : 0}
+            kept={!!keep && rows.some((r) => keep.includes(rowKey(r)))}
+          />
+        );
+      })}
+      {g?.open && g.foot && (
+        <tbody>
+          <FootRow id={lineId.groupFoot(g.key)} index={start + part.rows.length + 1} foot={g.foot} shared={shared} active={own(lineId.groupFoot(g.key))} />
+        </tbody>
+      )}
+    </>
+  );
+}
+
+type BlockProps<R> = {
+  rows: readonly R[];
+  group: string;
+  shared: Shared<R>;
+  index: number;
+  windowed: boolean;
+  first: boolean;
+  /** The line in the tab order, when it is one of this block's. */
+  at: string | null;
+  cell: number;
+  kept: boolean;
+};
+
+function GridBlockOf<R>({ rows, group, shared, index, windowed, first, at, cell, kept }: BlockProps<R>) {
+  const { ref, drawn, height } = useNear(windowed, kept || at !== null, rows.length, ROW_GUESS.wide, first);
+  const { columns, rowKey, name, lead, onOpen, cell: value } = shared;
+  if (!drawn) {
+    return (
+      <tbody ref={ref}>
+        <tr aria-hidden="true">
+          <td colSpan={shared.cells} height={height} />
+        </tr>
+      </tbody>
+    );
+  }
+  const before = lead ? 1 : 0;
+  return (
+    <tbody ref={ref}>
+      {rows.map((r, i) => {
+        const id = lineId.row(group, rowKey(r));
+        const active = at === id ? cell : null;
+        const n = name(r);
+        return (
+          <tr key={rowKey(r)} aria-rowindex={index + i} data-row={rowKey(r)} className="hover:bg-hover">
+            {lead && (
+              <Cell line={id} cell={0} active={active}>
+                <Checkbox checked={lead.checked(r)} onCheckedChange={(on) => lead.onChange?.(r, on)} label={lead.label(r)} disabled={!lead.onChange} />
+              </Cell>
+            )}
+            <Cell line={id} cell={before} active={active}>
+              {Array.from({ length: n.depth ?? 0 }, (_, d) => (
+                <span key={d} className="w-400 shrink-0" />
+              ))}
+              <NameLink name={n} onOpen={onOpen && ((e) => onOpen(r, e))} />
+            </Cell>
+            {columns.map((c, k) => (
+              <Cell key={c.key} line={id} cell={before + 1 + k} active={active} align={c.align}>
+                {value(r, c.key)}
+              </Cell>
+            ))}
+          </tr>
+        );
+      })}
+    </tbody>
+  );
+}
+// A block is drawn again only when something of its own changed: moving the
+// focus one row down must not draw five thousand.
+const GridBlock = memo(GridBlockOf, (a, b) => {
+  const { shared: x, ...restA } = a;
+  const { shared: y, ...restB } = b;
+  const same = (p: object, q: object) => Object.entries(p).every(([k, v]) => Object.is(v, (q as Record<string, unknown>)[k]));
+  // `parts`, `foot` and the group callbacks are not a block's.
+  return same(restA, restB) && x.columns === y.columns && x.cell === y.cell && x.name === y.name && x.lead === y.lead && x.onOpen === y.onOpen && x.rowKey === y.rowKey;
+}) as typeof GridBlockOf;
+
+function NameLink({ name, onOpen, stacked }: { name: RowName; onOpen?: (e: MouseEvent<HTMLAnchorElement>) => void; stacked?: boolean }) {
+  return (
+    <a href={name.href} title={stacked ? undefined : name.title} onClick={onOpen} className={nameLook({ stacked: !!stacked })}>
+      {name.icon && (
+        <span aria-hidden="true" className="flex shrink-0">
+          {name.icon}
+        </span>
+      )}
+      <span className={stacked ? 'min-w-0 break-words' : 'truncate'}>{name.title}</span>
+    </a>
+  );
+}
+const nameLook = cva(`flex min-w-0 items-center gap-150 rounded-sm font-button text-text-default hover:underline ${ring}`, {
+  variants: { stacked: { true: 'min-h-button-height-finger w-full text-lg', false: 'text-md' } },
+});
+
+function FootRow<R>({ id, index, foot, shared, active, top }: { id: string; index: number; foot: TableFoot; shared: Shared<R>; active: number | null; top?: boolean }) {
+  const before = shared.lead ? 1 : 0;
+  const box = (cell: number, content: ReactNode, align: 'start' | 'end' = 'start') => (
+    <td key={cell} data-line={id} data-cell={cell} tabIndex={active === cell ? 0 : -1} className={`px-200 py-100 text-xs text-text-muted ${top ? 'border-t-(length:--border-width-hairline) border-border-default' : ''} ${ring}`}>
+      <div className={cellBox({ align })}>{content}</div>
+    </td>
+  );
+  return (
+    <tr aria-rowindex={index}>
+      {shared.lead && box(0, null)}
+      {box(before, foot[NAME])}
+      {shared.columns.map((c, i) => box(before + 1 + i, foot[c.key], c.align))}
+    </tr>
+  );
+}
+
+// ---- A phone's rows ----
+
+function Stacked<R>(props: FormProps<R>) {
+  const { label, parts, windowed, columns, nameLabel, foot, keep, onToggleGroup, addToGroup, rowKey } = props;
+  const figures = (f: TableFoot) => (
+    <div className="flex flex-wrap gap-x-400 gap-y-100 px-400 py-300 text-sm text-text-muted">
+      {f[NAME] != null && <span>{f[NAME]}</span>}
+      {columns.map((c) => f[c.key] != null && f[c.key] !== '' && (
+        <span key={c.key}>
+          {c.label}: {f[c.key]}
+        </span>
+      ))}
+    </div>
+  );
+  return (
+    <div role="group" aria-label={label}>
+      {parts.map((p, i) => {
+        const g = p.group;
+        const add = g && addToGroup?.label(g);
+        return (
+          <section key={p.key} aria-label={g?.label ?? nameLabel}>
+            {g && (
+              <div className={`flex items-center gap-200 bg-surface-sidebar pl-400 ${line}`}>
+                {g.heading}
+                <span className="shrink-0 text-sm text-text-muted">{g.count}</span>
+                <span className="ml-auto flex shrink-0">
+                  {add && <Button emphasis="low" size="finger" icon={<Plus />} label={add} onClick={() => addToGroup!.add(g.key)} />}
+                  <Button emphasis="low" size="finger" icon={<Arrow open={g.open} />} label={g.toggleLabel} aria-expanded={g.open} onClick={() => onToggleGroup?.(g.key)} />
+                </span>
+              </div>
+            )}
+            {p.blocks.map((rows, k) => (
+              <StackedBlock key={k} rows={rows} shared={props} windowed={windowed} first={i === 0 && k === 0} kept={!!keep && rows.some((r) => keep.includes(rowKey(r)))} />
+            ))}
+            {g?.open && g.foot && figures(g.foot)}
+          </section>
+        );
+      })}
+      {foot && figures(foot)}
+    </div>
+  );
+}
+
+function StackedBlock<R>({ rows, shared, windowed, first, kept }: { rows: readonly R[]; shared: TableProps<R>; windowed: boolean; first: boolean; kept: boolean }) {
+  // Nothing says which row is in use here as the grid's Tab stop does: the
+  // block that focus is in stays drawn.
+  const [focused, setFocused] = useState(false);
+  const { ref, drawn, height } = useNear(windowed, kept || focused, rows.length, ROW_GUESS.stacked, first);
+  const blur = useCallback((e: { currentTarget: Element; relatedTarget: EventTarget | null }) => {
+    if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setFocused(false);
+  }, []);
+  if (!drawn) {
+    return (
+      <div ref={ref} aria-hidden="true">
+        <svg width="1" height={height} className="block" />
+      </div>
+    );
+  }
+  const { columns, rowKey, name, lead, onOpen, menu, cell, long } = shared;
+  return (
+    <div ref={ref} role="list" onFocus={() => setFocused(true)} onBlur={blur}>
+      {rows.map((r) => {
+        const n = name(r);
+        const values = columns.map((c) => ({ c, value: cell(r, c.key) })).filter((x) => x.value !== null && x.value !== undefined && x.value !== '');
+        return (
+          <div key={rowKey(r)} role="listitem" data-row={rowKey(r)} className={`flex flex-col gap-100 py-150 ${line}`}>
+            <div className="flex items-center">
+              {lead ? <Checkbox size="finger" checked={lead.checked(r)} onCheckedChange={(on) => lead.onChange?.(r, on)} label={lead.label(r)} disabled={!lead.onChange} /> : <span className="w-400 shrink-0" />}
+              <div className="w-full min-w-0">
+                {n.partOf && <p className="truncate text-xs text-text-muted">{n.partOf}</p>}
+                <NameLink name={n} stacked onOpen={onOpen && ((e) => onOpen(r, e))} />
+              </div>
+              {menu ? (
+                <span className="flex shrink-0">
+                  <Button emphasis="low" size="finger" icon={<Dots />} label={menu.label(r)} onClick={(e) => menu.open(r, e.currentTarget)} />
+                </span>
+              ) : (
+                <span className="w-400 shrink-0" />
+              )}
+            </div>
+            {values.length > 0 && (
+              <div className={lead ? 'flex flex-col gap-150 pr-400 pl-button-height-finger' : 'flex flex-col gap-150 px-400'}>
+                {pairs(values, ({ c }) => !!long?.(r, c.key)).map((pair) => (
+                  <dl key={pair[0].c.key} className="flex gap-300">
+                    {pair.map(({ c, value }) => (
+                      <div key={c.key} className="flex w-full min-w-0 flex-col gap-50">
+                        <dt className="truncate text-xs text-text-muted">{c.label}</dt>
+                        <dd className="flex min-h-button-height-xs min-w-0 items-center">{value}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                ))}
+              </div>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}

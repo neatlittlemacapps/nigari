@@ -1,5 +1,6 @@
 // Changing a view's layout from its Settings (spec 018, R3, R6): the steps
-// around the pure rule in viewLayout.ts that need the person. Kept out of
+// around the pure rules in viewLayout.ts and layoutPlan.ts (both frontends'
+// since spec 035, R1) that need the person. Kept out of
 // CollectionView.tsx, which is already past the size one reads at once.
 //
 //   1. A database's only form view, while a public form link exists: the link
@@ -16,6 +17,7 @@ import { confirm } from './dialog';
 import { t } from './i18n';
 import { toast, toastError } from './toast';
 import type { PropDef, ViewDef } from './types';
+import { endsFormLink, givenDefault, settleLayout } from './layoutPlan';
 import { newDateProperty, switchLayout } from './viewLayout';
 
 export interface LayoutChangeContext {
@@ -45,7 +47,7 @@ export async function changeLayout(ctx: LayoutChangeContext, viewId: string, typ
   const stored = first.views.find((v) => v.id === viewId);
   if (!stored || stored.type === type) return;
 
-  if (stored.type === 'form' && !ctx.embedded && first.views.filter((v) => v.type === 'form').length === 1) {
+  if (endsFormLink(first.views, stored, ctx.embedded)) {
     const shared = await api.formShareStatus(ctx.collectionId).then((s) => s.shared, () => false);
     if (
       shared &&
@@ -57,7 +59,7 @@ export async function changeLayout(ctx: LayoutChangeContext, viewId: string, typ
     }
   }
 
-  let needsDate = switchLayout(stored, type, first.schema, ctx.label).needsDate;
+  const needsDate = switchLayout(stored, type, first.schema, ctx.label).needsDate;
   let added: PropDef | null = null;
   if (needsDate) {
     if (!ctx.canEditSchema) {
@@ -73,20 +75,9 @@ export async function changeLayout(ctx: LayoutChangeContext, viewId: string, typ
 
   // From here on, what is current: the waits above may have taken a while.
   const now = ctx.current();
-  const latest = now.views.find((v) => v.id === viewId);
-  if (!latest) return;
-  let schema = now.schema;
-  if (added) {
-    // Someone may have added a date property meanwhile; then it is used and
-    // nothing is added.
-    needsDate = switchLayout(latest, type, schema, ctx.label).needsDate;
-    if (needsDate) {
-      const prop = schema.some((p) => p.id === added!.id) ? newDateProperty(schema, added.name) : added;
-      schema = [...schema, prop];
-    }
-  }
-  const { view } = switchLayout(latest, type, schema, ctx.label);
-  const next = now.views.map((v) => (v.id === viewId ? view : v));
+  const settled = settleLayout(now, viewId, type, ctx.label, added);
+  if (!settled) return;
+  const { before, view, views: next, schema } = settled;
   if (schema === now.schema) {
     ctx.saveViews(next);
   } else if (ctx.embedded) {
@@ -100,29 +91,23 @@ export async function changeLayout(ctx: LayoutChangeContext, viewId: string, typ
   const said =
     schema !== now.schema && (view.type === 'calendar' || view.type === 'timeline')
       ? t('Added the date property {name}. Change the dates in Settings.', { name: schema[schema.length - 1].name })
-      : defaultSaid(latest, view, schema);
+      : defaultSaid(before, view, schema);
   if (said) toast(said);
 }
 
 /** The default the switch gave the view, and where it is changed (FR-006);
  *  "" when it chose nothing (the view already had what the layout needs). */
 function defaultSaid(before: ViewDef, after: ViewDef, schema: PropDef[]): string {
-  const name = (id: string | undefined) => schema.find((p) => p.id === id)?.name;
-  switch (after.type) {
-    case 'board': {
-      const g = name(after.groupBy);
-      return g && after.groupBy !== before.groupBy ? t('Grouped by {name}. Change it with Group.', { name: g }) : '';
-    }
-    case 'calendar':
-    case 'timeline': {
-      const d = name(after.dateProp);
-      return d && after.dateProp !== before.dateProp ? t('Dates from {name}. Change them in Settings.', { name: d }) : '';
-    }
-    case 'chart': {
-      if (before.chartKind && after.groupBy === before.groupBy) return '';
-      const g = name(after.groupBy);
-      return g ? t('Counted by {name}. Change it in the chart settings.', { name: g }) : t('Shown as a chart. Change it in the chart settings.');
-    }
+  const given = givenDefault(before, after, schema);
+  switch (given?.kind) {
+    case 'grouped':
+      return t('Grouped by {name}. Change it with Group.', { name: given.name });
+    case 'dates':
+      return t('Dates from {name}. Change them in Settings.', { name: given.name });
+    case 'counted':
+      return t('Counted by {name}. Change it in the chart settings.', { name: given.name });
+    case 'chart':
+      return t('Shown as a chart. Change it in the chart settings.');
   }
   return '';
 }

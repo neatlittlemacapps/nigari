@@ -201,6 +201,21 @@ try {
     if (shotsOnly) continue;
     await axe(`${theme}, 390 px`);
     if (!next) continue;
+    // The table's phone form (spec 035, T008): a finger's 44 px on every
+    // control, a sub-item says what it is part of, and a property without a
+    // value is not there at all.
+    const phone = page.getByRole('group', { name: 'Tasks on a phone' });
+    for (const el of await phone.locator('button, a, [role=checkbox]').all()) {
+      const { height, width } = await el.boundingBox();
+      if (height < 44 || width < 44) failures.push(`Table, stacked (${theme}): "${(await el.getAttribute('aria-label')) || (await el.textContent())}" is ${width}×${height} px, below 44`);
+    }
+    const part = phone.getByRole('listitem').filter({ hasText: 'Contact page' });
+    if (!(await part.getByText('Part of Launch the website').count())) failures.push('Table, stacked: a sub-item does not say what it is part of');
+    const long = phone.getByRole('listitem').filter({ hasText: 'release notes' });
+    if (await long.getByText('Owner', { exact: true }).count()) failures.push('Table, stacked: a property without a value is drawn');
+    // The long value stands alone, at the full width; two short ones share it.
+    const wide = async (row, name) => (await row.locator('dl > div', { has: page.getByText(name, { exact: true }) }).boundingBox()).width;
+    if ((await wide(long, 'Due')) < 1.8 * (await wide(part, 'Status'))) failures.push('Table, stacked: a long value does not get the full width');
     // The phone form of the search box: a finger's 44 px on every row and
     // button, and each row's time whole beside a long title or name.
     for (const [opener, name] of [['Open search on a phone', 'Search pages on a phone'], ['Open the trash on a phone', 'Trash on a phone']]) {
@@ -333,6 +348,75 @@ try {
     assert.equal(await wrong.evaluate((el) => el.labels?.length), 1, 'Field: the input has no label');
     const desc = await page.getByLabel('Shares the next field\'s error').getAttribute('aria-describedby');
     assert.equal(desc && (await page.locator(`#${desc}`).textContent()), 'Wrong email or password', "Field: errorFrom does not describe the field by the other field's message");
+
+    // Table (spec 035, T007): a grid with one Tab stop. The arrows move
+    // between cells and keep their column through a group's header, Enter goes
+    // into a cell and Escape back out, Shift+F10 opens the row's menu.
+    const grid = page.getByRole('grid', { name: 'Tasks', exact: true });
+    const focus = () => page.evaluate(() => (document.activeElement?.textContent || document.activeElement?.getAttribute('aria-label')) ?? '');
+    const press = async (...keys) => {
+      for (const key of keys) await page.keyboard.press(key);
+    };
+    const on = async (what, want) => eventually(async () => (await focus()) === want).catch(async () => assert.fail(`Table: ${what}: focus is on "${await focus()}", not "${want}"`));
+    const said = async (what, want) => eventually(async () => (await last.textContent()) === want).catch(async () => assert.fail(`Table: ${what}: "${await last.textContent()}", not "${want}"`));
+    assert.equal(await grid.locator('[tabindex="0"]').count(), 1, 'Table: not exactly one Tab stop');
+    await grid.locator('[tabindex="0"]').focus();
+    await press('ArrowDown', 'End');
+    await on('End goes to the last heading', 'Estimate');
+    await press('ArrowDown');
+    await on('down goes to the cell under it', '8');
+    await press('Home', 'ArrowRight');
+    await on('the name is after the checkbox', 'Launch the website');
+    await press('Enter');
+    await said('Enter opens the row', 'table open launch');
+    await press('Control+Enter');
+    await said('Ctrl+Enter opens it in a tab', 'table open launch in a tab');
+    await press('Shift+F10');
+    await said("Shift+F10 opens the row's menu", 'table menu launch');
+    await press('ArrowLeft', 'Space');
+    assert(await grid.getByRole('checkbox', { name: 'Done: Launch the website' }).isChecked(), 'Table: Space on the checkbox cell does not tick it');
+    // Down the Estimate column, through the foot and the next group's header.
+    await press('End', 'ArrowDown', 'ArrowDown', 'ArrowDown');
+    await on("a group's foot is a line too", 'average 4.3');
+    await press('ArrowDown', 'ArrowDown', 'ArrowDown', 'Control+End');
+    await on('Ctrl+End goes to the last cell', 'average 4.3');
+    await press('Control+Home', 'Enter');
+    await on("Enter steps into a group's header", 'Rows of Doing');
+    await press('Tab', 'Enter');
+    await said('Tab goes on to + New', 'table new Doing');
+    await press('Escape');
+    assert(await page.evaluate(() => document.activeElement?.hasAttribute('data-line')), 'Table: Escape does not go back to the cell');
+    await press('Enter', 'Enter');
+    await eventually(async () => (await grid.getByText('Contact page').count()) === 0).catch(() => assert.fail('Table: the arrow does not fold the group'));
+    await press('Enter');
+    await eventually(async () => (await grid.getByText('Contact page').count()) === 1).catch(() => assert.fail('Table: the arrow does not open the group again'));
+    await press('Escape', 'Tab');
+    assert(!(await grid.evaluate((el) => el.contains(document.activeElement))), 'Table: Tab does not leave the table in one press');
+    await grid.getByText('Contact page').click({ button: 'right' });
+    await said('a right click opens the menu', 'table menu contact');
+
+    // Above 200 rows only what is near the screen is drawn, the table stays as
+    // tall as all of it, and the cell in focus stays where it is.
+    const many = page.getByRole('grid', { name: 'Thousand' });
+    const box = page.getByRole('group', { name: 'A thousand rows' });
+    await box.scrollIntoViewIfNeeded();
+    const drawn = () => many.locator('[data-row]').count();
+    const tall = () => box.evaluate((el) => el.scrollHeight);
+    assert((await drawn()) <= 150, `Table: ${await drawn()} of 1000 rows are drawn`);
+    assert.equal(await many.getAttribute('aria-rowcount'), '1001', 'Table: the number of rows is not said');
+    const before = await tall();
+    await many.locator('[tabindex="0"]').focus();
+    await press('ArrowDown', 'ArrowDown');
+    await on('down to the second row', 'Task 2');
+    await box.evaluate((el) => (el.scrollTop = el.scrollHeight));
+    await many.getByText('Task 1000', { exact: true }).waitFor();
+    await on('scrolled away, the focus stays', 'Task 2');
+    assert((await drawn()) <= 200, `Table: ${await drawn()} of 1000 rows are drawn at the end`);
+    assert(Math.abs((await tall()) - before) < 60, `Table: it was ${before} px tall and is ${await tall()} once scrolled`);
+    await press('Control+End');
+    await on('Ctrl+End reaches a row that was not drawn', '999');
+    await press('Control+Home', 'ArrowDown');
+    await on('and Ctrl+Home the first', 'Task 1');
 
     // Tree (spec 034, T003): one row in the tab order, the current page; the
     // arrows move, → opens a branch and ← closes it, Enter opens the page,

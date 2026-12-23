@@ -31,19 +31,40 @@ export function compareText(a: string, b: string): number {
   return a.localeCompare(b, locale(), { sensitivity: 'base' });
 }
 
-/** A day as a database stores it ("2026-12-12"), worded like a page's date:
- *  "12 Dec", the year only when it is not this one. Anything else is shown
- *  as it is stored. */
+/** A day as a database stores it ("2026-12-12", or with a time,
+ *  "2026-12-12T09:30"), worded like a page's date: "12 Dec", the year only
+ *  when it is not this one, the time when it has one. Never through a time
+ *  zone: a deadline on the 12th is the 12th everywhere (web/src/format.ts).
+ *  Anything else is shown as it is stored. */
 export function formatDay(value: string, now = Date.now()): string {
-  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(value);
+  const m = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2}))?/.exec(value);
   if (!m) return value;
-  const day = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
-  const sameYear = day.getFullYear() === new Date(now).getFullYear();
-  const style: Intl.DateTimeFormatOptions = sameYear ? { day: 'numeric', month: 'short' } : { day: 'numeric', month: 'short', year: 'numeric' };
+  const day = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4] ?? 0), Number(m[5] ?? 0));
+  const style: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short' };
+  if (day.getFullYear() !== new Date(now).getFullYear()) style.year = 'numeric';
+  if (m[4]) Object.assign(style, { hour: '2-digit', minute: '2-digit' });
   return new Intl.DateTimeFormat(locale(), style).format(day);
 }
 
-/** A number in the reader's language: 1,234.5 or 1.234,5. */
+/** Whole days from today to a stored day; negative when it has passed, null
+ *  when it is no day. */
+export function daysUntil(value: string, now = Date.now()): number | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(value);
+  if (!m) return null;
+  const today = new Date(now);
+  // Midnights on UTC's calendar, where every day has 24 hours.
+  return (Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])) - Date.UTC(today.getFullYear(), today.getMonth(), today.getDate())) / 86400000;
+}
+
+/** An instant in the reader's own time zone: "12 Dec 2026, 09:30". */
+export function formatMoment(iso: string): string {
+  const at = new Date(iso);
+  if (Number.isNaN(at.getTime())) return '';
+  return new Intl.DateTimeFormat(locale(), { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(at);
+}
+
+/** A number in the reader's language: 1,234.5 or 1.234,5. Six decimals, as
+ *  web/ rounds a computed value: enough for a price, without 13.000000001. */
 export function formatNumber(n: number): string {
-  return new Intl.NumberFormat(locale()).format(n);
+  return new Intl.NumberFormat(locale(), { maximumFractionDigits: 6 }).format(n);
 }
