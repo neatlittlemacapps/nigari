@@ -12,6 +12,8 @@ import { Meter } from './Meter';
 //
 // - EditTrigger: the value as a button that opens its editor;
 // - LineEditor: text, a number, a date or a link typed in the value's place;
+// - LiveField: the same typed in a panel, and counting as it is typed (a
+//   filter's value, T028);
 // - EditorPanel: what the longer editors open in, beside the value on a wide
 //   screen, a sheet along the bottom of a phone;
 // - ChoiceEditor: one or several from a list, found by typing: an option, a
@@ -164,11 +166,86 @@ export function LineEditor({ kind, label, value, finger = false, align = 'start'
   return <input {...props} type={kind === 'name' ? 'text' : kind} inputMode={kind === 'number' ? 'decimal' : undefined} step={kind === 'number' ? 'any' : undefined} />;
 }
 
+// ---- Typed, and acted on while typing ----
+
+/** How long after the last key what is typed counts: a filter that followed
+ *  every letter would ask the server for each. */
+const SETTLE_MS = 300;
+
+export type LiveFieldProps = {
+  kind: 'text' | 'number' | 'date';
+  label: string;
+  hint?: string;
+  value: string;
+  finger?: boolean;
+  /** Takes the focus when its panel opens. */
+  first?: boolean;
+  onChange: (value: string) => void;
+};
+
+/** A field whose value counts as it is typed: after a short rest, on Enter, on
+ *  leaving it, and when it goes. */
+export function LiveField({ kind, label, hint, value, finger = false, first, onChange }: LiveFieldProps) {
+  const [text, setText] = useState(value);
+  const now = useRef({ text, value, onChange, timer: 0 });
+  now.current.onChange = onChange;
+  const save = useRef(() => {
+    const cur = now.current;
+    window.clearTimeout(cur.timer);
+    if (cur.text === cur.value) return;
+    cur.value = cur.text;
+    cur.onChange(cur.text);
+  });
+  // Changed from outside while nobody was typing here.
+  useEffect(() => {
+    const cur = now.current;
+    if (cur.text === cur.value) {
+      cur.text = value;
+      setText(value);
+    }
+    cur.value = value;
+  }, [value]);
+  useEffect(() => {
+    const leave = save.current;
+    return () => leave();
+  }, []);
+  return (
+    <input
+      type={kind}
+      aria-label={label}
+      placeholder={hint}
+      autoComplete="off"
+      data-first={first ? '' : undefined}
+      inputMode={kind === 'number' ? 'decimal' : undefined}
+      step={kind === 'number' ? 'any' : undefined}
+      value={text}
+      className={lineLook({ finger, kind: 'line', align: 'start' })}
+      onChange={(e) => {
+        const cur = now.current;
+        setText(e.target.value);
+        // Half a number or half a date reads as empty: not a wish to clear it.
+        if (e.target.validity.badInput) return;
+        cur.text = e.target.value;
+        window.clearTimeout(cur.timer);
+        cur.timer = window.setTimeout(save.current, SETTLE_MS);
+      }}
+      onBlur={() => save.current()}
+      onKeyDown={(e) => {
+        if (e.key !== 'Enter' || e.nativeEvent.isComposing) return;
+        e.preventDefault();
+        save.current();
+      }}
+    />
+  );
+}
+
 // ---- The panel ----
 
 export type EditorPanelProps = {
   open: boolean;
   onClose: () => void;
+  /** Once it has left the page and the focus is back where it came from. */
+  onClosed?: () => void;
   /** The value it was opened from: where it hangs, and where focus returns. */
   from: RefObject<HTMLElement>;
   /** On a phone. */
@@ -182,9 +259,20 @@ export type EditorPanelProps = {
 /** The search field takes the focus as it appears, not a moment later: what
  *  is typed right after opening would lose its first letters. Without
  *  scrolling, as the panel has not been placed yet. */
-const focusSearch = (popup: HTMLElement | null) => popup?.querySelector<HTMLElement>('[role=combobox]')?.focus({ preventScroll: true });
+const focusSearch = (popup: HTMLElement | null) => popup?.querySelector<HTMLElement>('[data-first], [role=combobox]')?.focus({ preventScroll: true });
 
-export function EditorPanel({ open, onClose, from, sheet, label, doneLabel, children }: EditorPanelProps) {
+/** Tells when the panel has left the page. Base UI's own word for it comes
+ *  before it gives the focus back, which then takes it from whatever opened
+ *  meanwhile; it does that as the panel is taken down, in a microtask queued
+ *  before this one. */
+function Leaving({ onGone }: { onGone?: () => void }) {
+  const now = useRef(onGone);
+  now.current = onGone;
+  useEffect(() => () => queueMicrotask(() => now.current?.()), []);
+  return null;
+}
+
+export function EditorPanel({ open, onClose, onClosed, from, sheet, label, doneLabel, children }: EditorPanelProps) {
   const popup = useRef<HTMLDivElement>(null);
   if (sheet) {
     return (
@@ -206,6 +294,7 @@ export function EditorPanel({ open, onClose, from, sheet, label, doneLabel, chil
               </Button>
             </div>
             <div className="flex min-h-0 flex-col overflow-y-auto">{children}</div>
+            <Leaving onGone={onClosed} />
           </Dialog.Popup>
         </Dialog.Portal>
       </Dialog.Root>
@@ -217,6 +306,7 @@ export function EditorPanel({ open, onClose, from, sheet, label, doneLabel, chil
         <Popover.Positioner anchor={from} side="bottom" align="start" sideOffset={4} collisionPadding={8} className="z-(--popover-layer)">
           <Popover.Popup ref={focusSearch} aria-label={label} finalFocus={from} className="flex w-popover-width flex-col rounded-lg bg-surface-raised p-100 text-text-default shadow-overlay outline-none">
             {children}
+            <Leaving onGone={onClosed} />
           </Popover.Popup>
         </Popover.Positioner>
       </Popover.Portal>
@@ -238,7 +328,7 @@ export type ChoiceEditorProps = {
   onPick: (key: string) => void;
   /** Offered when no choice is called what was typed. `first`: Enter makes it
    *  even when others match in part. */
-  create?: { label: (typed: string) => string; onCreate: (typed: string) => void; first: boolean };
+  create?: { label: (typed: string) => string; onCreate: (typed: string) => void; first: boolean; /** Not everything typed will do. */ takes?: (typed: string) => boolean };
   /** Takes the whole value away, when there is one. */
   clear?: { label: string; onClear: () => void };
   /** Said when nothing is left: nothing to pick, or nothing found. */
@@ -281,7 +371,7 @@ export function ChoiceEditor({ label, groups, multiple, searchLabel, onPick, cre
     .filter((g) => g.choices.length > 0);
   const flat = shown.flatMap((g) => g.choices);
   const exact = groups.flatMap((g) => g.choices).find((c) => c.text.trim().toLowerCase() === q);
-  const offered = q && !exact ? create : undefined;
+  const offered = q && !exact && (create?.takes?.(typed.trim()) ?? true) ? create : undefined;
   const keys = [...flat.map((c) => c.key), ...(offered ? [CREATE] : [])];
   const first = q ? (exact && keys.includes(exact.key) ? exact.key : offered?.first ? CREATE : keys[0]) : undefined;
   const active = moved !== null && keys.includes(moved) ? moved : first;

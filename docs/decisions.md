@@ -7,6 +7,32 @@ entries are not edited away.
 
 ---
 
+## 2026-12-24 — The filter bar: what a chip is, and what Save for everyone does with an empty one
+
+Built for spec 035, slice 5, over the state spec 013 stores.
+
+- **A quick filter's chip holds one pick**, or one whole group of a status, as
+  in `web/`: it is the same stored `quickPicks`, which the current frontend
+  reads as one value. Its panel clears the pick; taking the quick filter off
+  the view belongs to the view's settings (slice 8). Turned down: several
+  picks, which `web/` would show wrongly until the switch. Whoever wants
+  several adds a filter with + Filter.
+- **Save for everyone turns a chip without a value into a quick filter**, where
+  its type may be one and the view has fewer than eight. One that cannot stays
+  the person's own, and a message names it. Turned down: storing it on the
+  view as a filter that does nothing, and dropping it without a word.
+- **A person's own pick is saved with it**, as `web/` does: everyone gets what
+  the person sees.
+- **The bar shows itself while there is something on it**, until somebody
+  hides or shows it with the toolbar's button; that is kept per view in the
+  browser (`nigari-filter-bar`), not on the account, so a phone and a desktop
+  can differ. Once shown it stays for the visit: removing the last filter does
+  not take the bar from under the pointer.
+- **While a changed filter loads, the old rows stay.** Turned down: "Loading…"
+  at every option ticked, which made the table jump.
+- **A condition the bar does not offer is kept as stored** (an agent may set
+  one) and can only be removed there.
+
 ## 2026-12-24 — A row beside its table: every row a step back, 520 px, one tree at every width
 
 Built for spec 035, slice 4.

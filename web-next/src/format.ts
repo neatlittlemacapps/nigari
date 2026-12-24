@@ -99,6 +99,32 @@ export function daysUntil(value: string, now = Date.now()): number | null {
   return (Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])) - today(now)) / 86400000;
 }
 
+/** A relative day as a filter stores it ("today-7d", "tomorrow", "today+1M"),
+ *  in words: "7 days ago", "tomorrow", "in 1 month". Null for a day counted
+ *  from yesterday or tomorrow in weeks or longer, which no language has a
+ *  word for, and for anything else. The grammar is resolveSmartDate's
+ *  (web/src/format.ts). */
+export function formatRelativeDay(value: string): string | null {
+  const m = /^(today|yesterday|tomorrow)(?:([+-]\d+)([dwmy])?)?$/.exec(value.toLowerCase().replace(/ /g, ''));
+  if (!m) return null;
+  const from = m[1] === 'yesterday' ? -1 : m[1] === 'tomorrow' ? 1 : 0;
+  const unit = m[3] ?? 'd';
+  const n = Number(m[2] ?? 0);
+  if (unit !== 'd') {
+    if (from !== 0) return null;
+    return new Intl.RelativeTimeFormat(locale()).format(n, unit === 'w' ? 'week' : unit === 'm' ? 'month' : 'year');
+  }
+  // "yesterday" for one day; "7 days ago" and never "the day before
+  // yesterday", which some languages have a word for and others do not.
+  const days = from + n;
+  return new Intl.RelativeTimeFormat(locale(), { numeric: Math.abs(days) <= 1 ? 'auto' : 'always' }).format(days, 'day');
+}
+
+/** The first letter a capital, for a word that stands alone in a list. */
+export function sentenceCase(text: string): string {
+  return text.charAt(0).toLocaleUpperCase(locale()) + text.slice(1);
+}
+
 /** An instant in the reader's own time zone: "12 Dec 2026, 09:30". */
 export function formatMoment(iso: string): string {
   const at = new Date(iso);

@@ -164,7 +164,7 @@ const listLabels = () => ({
 
 // ---- Options, people, rows ----
 
-const groupName = (g: StatusGroup) => (g === 'todo' ? t('To-do') : g === 'in_progress' ? t('In progress') : t('Complete'));
+export const groupName = (g: StatusGroup) => (g === 'todo' ? t('To-do') : g === 'in_progress' ? t('In progress') : t('Complete'));
 
 function Choose({ prop, value, names, onChange, onAmend, onNewOption, onError, finger, close }: EditableValueProps & { onChange: (value: unknown) => void; close: () => void }) {
   // What was linked when it opened stands first, and stays there: a list that

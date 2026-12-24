@@ -595,6 +595,30 @@ try {
       assert.fail('SearchBox: Escape did not close it and give focus back');
     });
 
+    // FilterBar and ChipPopover (spec 035, T027): a property found by typing,
+    // focus back on + Filter; a chip's panel by the keyboard, on a phone a
+    // sheet; axe with each open.
+    const bar = page.getByRole('group', { name: 'Filters', exact: true });
+    const more = bar.getByRole('button', { name: 'Filter', exact: true });
+    await more.focus();
+    await page.keyboard.press('Enter');
+    await page.getByRole('combobox', { name: 'Filter' }).waitFor();
+    await axe('light, FilterBar: adding');
+    await page.keyboard.type('own');
+    await page.keyboard.press('Enter');
+    await eventually(async () => (await last.textContent()) === 'filter Owner').catch(() => assert.fail('FilterBar: Enter did not add the property found'));
+    await eventually(async () => more.evaluate((el) => el === document.activeElement)).catch(() => assert.fail('FilterBar: focus did not come back to + Filter'));
+    for (const name of ['Filters', 'Filters, phone']) {
+      const chip = page.getByRole('group', { name, exact: true }).getByRole('button', { name: 'Status is not Done' });
+      await chip.focus();
+      await page.keyboard.press('Enter');
+      const panel = page.getByRole('dialog', { name: 'Status filter' });
+      await panel.waitFor();
+      await axe(`light, ChipPopover: ${name}`);
+      await page.keyboard.press('Escape');
+      await panel.waitFor({ state: 'detached' });
+      await eventually(async () => chip.evaluate((el) => el === document.activeElement)).catch(() => assert.fail(`ChipPopover, ${name}: Escape did not give the focus back`));
+    }
     // DocTabs (spec 034, T006): a tab closed by its × from the keyboard
     // hands focus to the tab that takes its place.
     await page.getByRole('button', { name: 'Close tab Onboarding' }).focus();

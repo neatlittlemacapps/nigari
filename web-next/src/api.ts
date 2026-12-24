@@ -1,5 +1,5 @@
 import { serverMessage } from './serverErrors';
-import type { CollectionConfig, PropDef } from '../../web/src/types';
+import type { CollectionConfig, PropDef, ViewDef } from '../../web/src/types';
 import type { PersonalViewState } from '../../web/src/viewState';
 import { formatNumber } from './format';
 import { t } from './i18n';
@@ -225,6 +225,11 @@ export const api = {
   putSchema: (id: string, schema: PropDef[]) => send<unknown>('PUT', `/api/collections/${encodeURIComponent(id)}`, { schema }),
   /** What this person changed in a database's views for themselves. */
   personal: (id: string) => send<{ states: Record<string, PersonalViewState> }>('GET', `/api/collections/${encodeURIComponent(id)}/personal`),
+  /** null: nothing of their own is left there. keepalive as for saveBody. */
+  putPersonal: (id: string, scope: string, state: PersonalViewState | null, keepalive = false) =>
+    send<unknown>(state ? 'PUT' : 'DELETE', `/api/collections/${encodeURIComponent(id)}/personal/${encodeURIComponent(scope)}`, state ?? undefined, keepalive),
+  /** Replaces a database's views; its properties stay as they are. */
+  putViews: (id: string, views: ViewDef[]) => send<unknown>('PUT', `/api/collections/${encodeURIComponent(id)}`, { views }),
   /** One value of a row, the others left alone. */
   setValue: (rowId: string, prop: string, value: unknown) => send<unknown>('PATCH', `/api/pages/${encodeURIComponent(rowId)}`, { propsPatch: { [prop]: value } }),
   /** A row made in a view: the server gives it the values the view's filters

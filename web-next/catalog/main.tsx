@@ -24,7 +24,7 @@ import { SymbolGlyph } from '../src/ui/SymbolGlyph';
 import type { Hue } from '../src/ui/hues';
 import { Tabs } from '../src/ui/Tabs';
 import { DataTable } from '../src/ui/DataTable';
-import { ChecklistEditor, ChoiceEditor, FilesEditor, type ChecklistEntry } from '../src/ui/ValueEditor';
+import { ChecklistEditor, ChoiceEditor, FilesEditor, LiveField, type ChecklistEntry } from '../src/ui/ValueEditor';
 import { EditableValue } from '../src/database/EditableValue';
 import { NAME, Table, type TableColumn, type TableGroup } from '../src/ui/Table';
 import { ChipRow, OptionChip } from '../src/ui/OptionChip';
@@ -34,6 +34,7 @@ import { hasValue, isLong, Value, type Names } from '../src/database/Value';
 import type { PropDef } from '../../web/src/types';
 import { HUE_ORDER } from '../src/ui/hues';
 import { ChipPopover } from '../src/ui/ChipPopover';
+import { FilterBar, OwnButtons } from '../src/ui/FilterBar';
 import { TextArea } from '../src/ui/TextArea';
 import { SidePanel } from '../src/ui/SidePanel';
 import { Tree, type TreeNode } from '../src/ui/Tree';
@@ -401,6 +402,39 @@ function EditDemo({ finger }: { finger?: boolean }) {
 
 const MANY = Array.from({ length: 140 }, (_, i) => ({ key: `o${i}`, text: `Option ${i + 1}`, checked: i === 1 || i === 3, content: <OptionChip kind="option" hue={i % 2 ? 'blue' : 'yellow'} label={i === 2 ? LONG : `Option ${i + 1}`} /> }));
 const LIST_LABELS = { moveUp: (n: string) => `Move ${n} up`, moveDown: (n: string) => `Move ${n} down`, remove: (n: string) => `Remove ${n}` };
+function FilterBarDemo({ label, own, finger = false, onLast }: { label: string; own?: boolean; finger?: boolean; onLast: (what: string) => void }) {
+  const phone = { sheet: finger, doneLabel: 'Done' };
+  const names = ['Status', 'Owner', 'Due', 'Kind'];
+  return (
+    <FilterBar
+      label={label}
+      finger={finger}
+      sort={own && <ChipPopover {...phone} icon={DOT} name="Due" text="earliest first" panelLabel="Sort">Sort</ChipPopover>}
+      add={{
+        label: 'Filter',
+        searchLabel: 'Filter by…',
+        empty: 'No properties',
+        more: (n) => `${n} more`,
+        doneLabel: 'Done',
+        groups: [{ choices: names.map((n) => ({ key: n, text: n, checked: false, content: <span>{n}</span> })) }],
+        onPick: (key) => onLast(`filter ${key}`),
+      }}
+      own={own ? { label: 'Only you see these changes', resetLabel: 'Reset', onReset: () => onLast('reset'), save: { label: 'Save for everyone', busy: false, onSave: () => onLast('save') } } : undefined}
+    >
+      {own && (
+        <>
+          <ChipPopover {...phone} name="Status" text="is not Done" panelLabel="Status filter">
+            <OwnButtons wide finger={finger} label="Only you see these changes" resetLabel="Reset" onReset={() => onLast('reset')} save={{ label: 'Save for everyone', busy: false, onSave: () => onLast('save') }} />
+          </ChipPopover>
+          <ChipPopover {...phone} look="unset" name="Owner" panelLabel="Owner filter">
+            Nothing yet
+          </ChipPopover>
+        </>
+      )}
+    </FilterBar>
+  );
+}
+
 function ListsDemo({ finger, onLast }: { finger?: boolean; onLast: (what: string) => void }) {
   const [items, setItems] = useState<ChecklistEntry[]>([
     { id: 'a', text: 'Write the text', done: true },
@@ -758,12 +792,45 @@ function Catalog() {
       </Section>
 
       <Section id="chip-popover" title="ChipPopover">
-        <Row label="closed (press to open)">
+        <Row label="set, with a glyph, without a value (press to open)">
           <ChipPopover icon={DOT} text="Status is Next" panelLabel="Filter">
             <Button emphasis="low" size="sm" onClick={() => setLast('chip panel')}>
               Clear the filter
             </Button>
           </ChipPopover>
+          <ChipPopover name="Status" text="is not Done" panelLabel="Status filter">
+            <LiveField first kind="text" label="Status" hint="Value" value="Done" onChange={() => setLast('chip field')} />
+          </ChipPopover>
+          <ChipPopover look="unset" name="Owner" panelLabel="Owner filter">
+            <p className="text-sm text-text-muted">Nothing yet</p>
+          </ChipPopover>
+        </Row>
+        <Row label="on a phone; a long value">
+          <ChipPopover sheet doneLabel="Done" name="Due" text="before in 7 days" panelLabel="Due filter">
+            <LiveField finger kind="date" label="Due" value="2026-12-24" onChange={() => setLast('chip field')} />
+          </ChipPopover>
+          <ChipPopover sheet doneLabel="Done" look="unset" name="Owner" panelLabel="Owner, phone">
+            <p className="text-sm text-text-muted">Nothing yet</p>
+          </ChipPopover>
+          <ChipPopover name="Kind" text="is any of Website, App, Print, Radio, Newsletter, Exhibition, Conference, Leaflet, Podcast, Interview" panelLabel="Kind filter">
+            <p className="text-sm text-text-muted">Many</p>
+          </ChipPopover>
+        </Row>
+      </Section>
+
+      <Section id="filter-bar" title="FilterBar">
+        <Row label="a sort, filters, one's own change; nothing yet">
+          <div className="w-full">
+            <FilterBarDemo label="Filters" own onLast={setLast} />
+          </div>
+          <div className="w-full">
+            <FilterBarDemo label="No filters" onLast={setLast} />
+          </div>
+        </Row>
+        <Row label="on a phone: one line that scrolls">
+          <div className="w-dialog-width-sm max-w-full">
+            <FilterBarDemo label="Filters, phone" own finger onLast={setLast} />
+          </div>
         </Row>
       </Section>
 

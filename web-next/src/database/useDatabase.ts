@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { OPTION_HEXES, optionSlug } from '../../../web/src/optionRules';
 import { guessStatusGroup, orderByGroup } from '../../../web/src/statusRules';
-import { normalizeCollectionConfig, type PropDef, type PropOption } from '../../../web/src/types';
+import { normalizeCollectionConfig, type PropDef, type PropOption, type ViewDef } from '../../../web/src/types';
 import type { PersonalViewState } from '../../../web/src/viewState';
 import { api, ApiError, type CollectionConfig, type Row } from '../api';
 import { todayString } from '../format';
@@ -60,6 +60,8 @@ export type Config = {
   reload: () => void;
   /** Adds an option to a property that holds options; answers its id. */
   addOption: (propId: string, name: string) => Promise<string>;
+  /** Changes a view for everyone, from the view as it is by then. */
+  changeView: (viewId: string, change: (view: ViewDef, schema: PropDef[]) => Partial<ViewDef>) => Promise<void>;
 };
 
 export function useConfig(id: string): Config {
@@ -120,11 +122,33 @@ export function useConfig(id: string): Config {
     [id, reload],
   );
 
-  return { config: state?.config ?? null, personal: state?.personal ?? {}, failed, reload, addOption };
+  const changeView = useCallback(
+    (viewId: string, change: (view: ViewDef, schema: PropDef[]) => Partial<ViewDef>) => {
+      const save = async () => {
+        // Views are saved whole: what others did to them meanwhile stays.
+        const { schema, views } = normalizeCollectionConfig(await api.collection(id));
+        if (!views.some((v) => v.id === viewId)) throw new ApiError(t('This view is no longer there.'), '');
+        const saved = views.map((v) => (v.id === viewId ? { ...v, ...change(v, schema) } : v));
+        await api.putViews(id, saved);
+        seq.current++;
+        setState((cur) => cur && { ...cur, config: { ...cur.config, views: saved } });
+        reload();
+      };
+      const mine = last.current.then(save, save);
+      last.current = mine;
+      return mine;
+    },
+    [id, reload],
+  );
+
+  return { config: state?.config ?? null, personal: state?.personal ?? NOTHING, failed, reload, addOption, changeView };
 }
 
+const NOTHING: Record<string, PersonalViewState> = {};
+
 export type Rows = {
-  /** null until the first answer to this query. */
+  /** null until the first answer in this view. While another filter or sort
+   *  of the same view is asked for, the rows it had. */
   rows: readonly Row[] | null;
   /** Every row is here: until then a total would be a wrong one. */
   complete: boolean;
@@ -142,12 +166,12 @@ export type Rows = {
   add: (row: Row, key: string | null) => void;
 };
 
-/** The rows of one query; null asks nothing (the views are not known yet, or
- *  the view is drawn otherwise). */
-export function useRows(id: string, query: ViewQuery | null, onRefused: (why: string) => void): Rows {
+/** The rows of one query of the view `scope`; null asks nothing (the views are
+ *  not known yet, or the view is drawn otherwise). */
+export function useRows(id: string, scope: string | undefined, query: ViewQuery | null, onRefused: (why: string) => void): Rows {
   const today = todayString();
   const key = query && JSON.stringify([id, query, today]);
-  const [answer, setAnswer] = useState<{ key: string; rows: Row[]; complete: boolean } | null>(null);
+  const [answer, setAnswer] = useState<{ key: string; scope: string | undefined; rows: Row[]; complete: boolean } | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
   const epoch = useRef(0);
   const loading = useRef(false);
@@ -178,7 +202,7 @@ export function useRows(id: string, query: ViewQuery | null, onRefused: (why: st
           const r = found.get(e.row);
           if (r) found.set(e.row, patched(r, e.field, e.value));
         }
-        const next = { key, rows: [...found.values()], complete };
+        const next = { key, scope, rows: [...found.values()], complete };
         // Drawn batch by batch only while it shows more than is there: rows
         // would otherwise vanish and come back.
         setAnswer((cur) => (complete || cur?.key !== key || (!cur.complete && cur.rows.length < next.rows.length) ? next : cur));
@@ -190,7 +214,7 @@ export function useRows(id: string, query: ViewQuery | null, onRefused: (why: st
     if (mine !== epoch.current) return;
     loading.current = false;
     if (again.current) void load();
-  }, [id, key, today]);
+  }, [id, scope, key, today]);
   // From the start, also when a load runs: one asked for before the
   // connection went away may never be answered.
   const reload = useCallback(() => void load(), [load]);
@@ -223,7 +247,7 @@ export function useRows(id: string, query: ViewQuery | null, onRefused: (why: st
     [],
   );
 
-  const shown = answer && answer.key === key ? answer : null;
+  const shown = answer && key && answer.scope === scope ? answer : null;
   const rows = useMemo(() => {
     if (!shown || unsent.edits.size === 0) return shown?.rows ?? null;
     const by = new Map<string, Edit[]>();

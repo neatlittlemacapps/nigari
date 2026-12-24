@@ -1,11 +1,11 @@
 import { orderedColumns } from '../../../web/src/columnOrder';
 import { formatLocale, isReadableDay, isUnfinishedRelativeDay, setFormatLocale } from '../../../web/src/format';
-import { quickFilterProps } from '../../../web/src/quickFilters';
 import { leadCheckbox, movableColumns } from '../../../web/src/tableLead';
 import type { Filter, PropDef, Sort, ViewDef } from '../../../web/src/types';
 import { sortComparator } from '../../../web/src/viewSort';
 import { mergeViewState, type PersonalViewState } from '../../../web/src/viewState';
 import type { Row } from '../api';
+import { withLiveQuickFilters } from './filters';
 
 // What a view asks the server for and how its answer is laid out (spec 035,
 // T012), on web/'s own rules, so both frontends show the same rows in the same
@@ -19,7 +19,7 @@ export type ViewQuery = { filters: Filter[]; sort: Sort | null };
  *  a screen) nor have the rule moved out of it here: twelve wiki screenshots
  *  are held to that file, and would all have to be taken again. The parity
  *  test runs both over the same views. */
-function armed(f: Filter, isDate: boolean): boolean {
+export function armed(f: Filter, isDate: boolean): boolean {
   const op = f.op ?? (f.value ? 'is' : 'is_not_empty');
   if (op === 'is_empty' || op === 'is_not_empty') return true;
   const live = (v: string) => (isDate && op !== 'contains' ? isReadableDay(v) : !isUnfinishedRelativeDay(v));
@@ -30,10 +30,7 @@ function armed(f: Filter, isDate: boolean): boolean {
 
 /** The view's filters and sort as this person sees them. */
 export function viewQuery(view: ViewDef, schema: PropDef[], personal: PersonalViewState | undefined): ViewQuery {
-  // A pick on a quick filter whose property is gone or changed its type would
-  // narrow the view with nothing on screen to say so.
-  const offered = new Set(quickFilterProps(schema).map((p) => p.id));
-  const { filters, sort } = mergeViewState({ ...view, quickFilters: view.quickFilters?.filter((id) => offered.has(id)) }, personal);
+  const { filters, sort } = mergeViewState(withLiveQuickFilters(view, schema), personal);
   const dates = new Set(schema.filter((p) => p.type === 'date').map((p) => p.id));
   return {
     filters: filters.filter((f) => armed(f, dates.has(f.property))).map(({ property, op, value, values, value2 }) => ({ property, op, value, values, value2 })),
