@@ -80,14 +80,23 @@ func (s *Server) handlePutCollection(w http.ResponseWriter, r *http.Request) {
 		httpError(w, 400, "schema and views must be valid JSON")
 		return
 	}
+	// What is stored, for every rule below. A read that fails ends the save:
+	// its error was dropped here, so the rules ran against no properties and a
+	// good save lost its column order or was refused (#476). A page that is no
+	// database yet has nothing stored, and this save makes it one.
+	storedSchema, storedViews, err := s.loadCollection(id)
+	var notYet errNotDatabase
+	if err != nil && !errors.As(err, &notYet) {
+		httpError(w, 500, err.Error())
+		return
+	}
 	// The views half is stored as sent, but the rules MCP set_view applies to
 	// a view apply here too: its open mode (spec 007), a table's column order
 	// (spec 012) and a chart's settings (spec 004). A value the interface cannot honour would otherwise be stored
 	// by any script that can PUT.
-	var storedViews, savedViews []map[string]any
+	var savedViews []map[string]any
 	if hasViews {
-		schema, stored, _ := s.loadCollection(id)
-		storedViews = stored
+		schema, stored := storedSchema, storedViews
 		if hasSchema {
 			var sent []map[string]any
 			if json.Unmarshal(body.Schema, &sent) == nil {
@@ -174,7 +183,6 @@ func (s *Server) handlePutCollection(w http.ResponseWriter, r *http.Request) {
 		// A status's groups (spec 016, R9): guessed for a conversion, kept in
 		// group order, refused when one cannot be drawn. The same function as
 		// update_schema and create_database.
-		storedSchema, _, _ := s.loadCollection(id)
 		if err := s.prepareStatusSchema(id, snapshotStatus(storedSchema), sent); err != nil {
 			var groupErr errGroupFilter
 			if errors.As(err, &groupErr) {
@@ -200,7 +208,7 @@ func (s *Server) handlePutCollection(w http.ResponseWriter, r *http.Request) {
 	// review): the views it would leave are the stored ones, since a locked
 	// save cannot change them.
 	if hasSchema {
-		storedSchema, views, _ := s.loadCollection(id)
+		views := storedViews
 		if hasViews {
 			views = savedViews
 		}
@@ -222,7 +230,6 @@ func (s *Server) handlePutCollection(w http.ResponseWriter, r *http.Request) {
 		httpError(w, 404, "page not found")
 		return
 	}
-	var err error
 	switch {
 	case hasSchema && hasViews:
 		_, err = s.db.Exec(`INSERT INTO collections (page_id, schema, views) VALUES (?, ?, ?)
