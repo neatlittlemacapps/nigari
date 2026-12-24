@@ -508,5 +508,19 @@ await withNextFixture(async ({ browser, base, owner }) => {
   assert(heading, 'Tab picked the heading');
   assert.equal(heading.indent ?? 0, 0, 'and did not indent it');
 
+  // The hint of an empty line takes the room its text needs: as wide as the
+  // whole line, it stuck out by its indent and the page scrolled sideways
+  // (#1546).
+  const deep = await makePage('An indented empty line', [{ type: 'p', id: 'dp', indent: 7, children: [{ text: '' }] }]);
+  await pageA.goto(`${base}/p/${deep.id}`);
+  const hint = pageA.locator('[data-slate-placeholder]').getByText('Type / for blocks');
+  for (const width of [1200, 390]) {
+    await pageA.setViewportSize({ width, height: 900 });
+    await hint.waitFor();
+    const starts = (await hint.boundingBox()).x - (await editorOf(pageA).boundingBox()).x;
+    assert(starts > 100, `the line is indented, or nothing is checked here (${starts} px)`);
+    assert.equal(await pageA.evaluate(() => document.documentElement.scrollWidth), width, `the page scrolls sideways at ${width} px`);
+  }
+
   console.log('next-editor: two browsers converge, reload, offline, reader, every block, old generation refused, outside write applied, bad link drawn inert, keyboard path');
 });
