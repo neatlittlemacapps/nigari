@@ -10,7 +10,9 @@ import { EditableValue, isEditable } from '../database/EditableValue';
 import { amend, reason, TITLE } from '../database/unsent';
 import { RowProperties } from '../database/RowProperties';
 import { useConfig, useRows } from '../database/useDatabase';
+import { useFilterBar } from '../database/useFilterBar';
 import { useNames } from '../database/useNames';
+import { usePersonal } from '../database/usePersonal';
 import { hasValue, isLong } from '../database/Value';
 import { inOrder, tableColumns, viewQuery } from '../database/viewQuery';
 import { MenuIcon } from '../editor/menuIcons';
@@ -31,10 +33,10 @@ import { PageScreen } from './PageScreen';
 // and the open one as a table whose values are edited in place. Its own
 // chunk (Shell.tsx): reading a document never loads it (SC-006).
 //
-// The view is drawn as this person sees it (their own filters and sort laid
-// over the shared ones). Changing filters, sorts, groups and views comes in
-// later slices; what a view already holds of them is followed, but for
-// grouping and sub-items, which are drawn flat until their own slices. Other
+// The view is drawn as this person sees it: their own filters and sort laid
+// over the shared ones, changed in the filter bar (useFilterBar.tsx). Changing
+// groups and views comes in later slices; until then grouping and sub-items
+// are drawn flat. Other
 // types of view say that they come later, and nothing of theirs is changed
 // (FR-014).
 
@@ -63,7 +65,8 @@ export default function DatabaseScreen({ id, title, me, rowsInNewTab, canEdit, l
   const narrow = useNarrow();
   const [said, setSaid] = useState<Said | null>(null);
   const refuse = useCallback((text: string) => setSaid({ text }), []);
-  const { config, personal, failed, reload: reloadConfig, addOption } = useConfig(id);
+  const { config, personal: loaded, failed, reload: reloadConfig, addOption, changeView } = useConfig(id);
+  const personal = usePersonal(id, loaded, () => refuse(t('Your change to this view was not saved')));
   const [chosen, setChosen] = useState(() => {
     setUiAccount(me.id);
     return readViewId(id);
@@ -72,9 +75,21 @@ export default function DatabaseScreen({ id, title, me, rowsInNewTab, canEdit, l
   const view = views?.find((v) => v.id === chosen) ?? views?.[0];
   const schema = config?.schema;
   const isTable = view?.type === 'table';
-  const query = useMemo(() => (view && schema && isTable ? viewQuery(view, schema, personal[viewScope(view.id)]) : null), [view, schema, isTable, personal]);
-  const data = useRows(id, query, refuse);
+  const query = useMemo(() => (view && schema && isTable ? viewQuery(view, schema, personal.states[viewScope(view.id)]) : null), [view, schema, isTable, personal.states]);
+  const data = useRows(id, view?.id, query, refuse);
   const names = useNames(schema ?? NONE);
+  const { buttons: filterButtons, bar: filterBar } = useFilterBar({
+    id,
+    view: isTable ? view : undefined,
+    schema: schema ?? NONE,
+    personal,
+    names,
+    me: me.id,
+    phone,
+    maySave: canEdit && !config?.viewsLocked,
+    changeView,
+    onSay: refuse,
+  });
   const name = title || t('Untitled');
 
   useEffect(() => {
@@ -247,7 +262,9 @@ export default function DatabaseScreen({ id, title, me, rowsInNewTab, canEdit, l
     setSaid(null);
     const to = data.key;
     try {
-      // The server gives the row what the view's filters ask for (FR-009).
+      // The server gives the row what the view's filters ask for (FR-009),
+      // as this person has them: a change still on its way goes first.
+      await personal.flush();
       const row = await api.addRow(id, view.id);
       if (row.matchesView === false) setSaid({ text: t("The new row doesn't match this view's filters, so it isn't shown here."), open: row.id });
       else {
@@ -274,10 +291,15 @@ export default function DatabaseScreen({ id, title, me, rowsInNewTab, canEdit, l
   }, [rows, data.complete, schema, props, leading, view]);
 
   // ---- What is on the screen ----
-  const newButton = canEdit && isTable && (
-    <Button emphasis="high" tone="primary" size={phone ? 'finger' : 'sm'} icon={<Plus />} disabled={adding} focusableWhenDisabled onClick={() => void addRow()}>
-      {t('New')}
-    </Button>
+  const toolbar = isTable && (
+    <span className="flex shrink-0 items-center gap-50">
+      {filterButtons}
+      {canEdit && (
+        <Button emphasis="high" tone="primary" size={phone ? 'finger' : 'sm'} icon={<Plus />} disabled={adding} focusableWhenDisabled onClick={() => void addRow()}>
+          {t('New')}
+        </Button>
+      )}
+    </span>
   );
   const messages = (said || data.unsaved || failed || data.failed) && (
     <div className="flex flex-col gap-100 bg-surface-default py-100">
@@ -319,7 +341,7 @@ export default function DatabaseScreen({ id, title, me, rowsInNewTab, canEdit, l
 
   const filtered = !!query?.filters.length;
   const empty = filtered
-    ? t('No rows match this view’s filters. Open another view to see the other rows.')
+    ? t('No rows match the filters. Change or remove one to see more rows.')
     : !canEdit
       ? t('No rows yet.')
       : schema?.length
@@ -400,8 +422,9 @@ export default function DatabaseScreen({ id, title, me, rowsInNewTab, canEdit, l
         <main className="flex flex-col gap-200 py-200">
           <div className="flex items-center justify-between gap-200 px-400">
             {views && view && <ViewButton views={views} view={view} onPick={pickView} />}
-            {newButton}
+            {toolbar}
           </div>
+          {filterBar}
           {body}
         </main>
         {rowMenuBox}
@@ -418,8 +441,11 @@ export default function DatabaseScreen({ id, title, me, rowsInNewTab, canEdit, l
         </div>
         {messages && <div className="sticky top-0 z-(--layer-sticky)">{messages}</div>}
         {views && view && (
-          <Tabs label={t('Views')} items={views.map((v) => ({ value: v.id, label: v.name }))} value={view.id} onValueChange={pickView} end={newButton}>
-            {body}
+          <Tabs label={t('Views')} items={views.map((v) => ({ value: v.id, label: v.name }))} value={view.id} onValueChange={pickView} end={toolbar}>
+            <div className="flex flex-col gap-100">
+              {filterBar}
+              {body}
+            </div>
           </Tabs>
         )}
       </main>

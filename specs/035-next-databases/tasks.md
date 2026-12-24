@@ -86,11 +86,11 @@ one open bug is closed in its own small pull request.
 
 **Independent Test**: as two people on one view, filter as the first, see the second's unchanged, save for everyone, see it change.
 
-- [ ] T027 [US3] [ui] **`ui/FilterBar`.** The sort, a chip per filter in words, a chip without a value in a quieter look, + Filter with a property search, Reset and Save for everyone at the end only when there is something to save; wraps on a wide screen, scrolls sideways on a phone; `ChipPopover` given a set and an unset look, and a sheet on a phone; catalogue.
-- [ ] T028 [US3] [ui] **Every condition of every type in a chip.** The condition's menu, the values with the editors' choosers, dates relative and exact, a status's groups, "me"; Remove; what the bar cannot edit is kept as stored and can only be removed.
-- [ ] T029 [US3] [ui] **Personal filter, sort and quick filters.** Through `viewState.ts` and the existing route: chips are stored filters, the person's own, or quick picks; Save for everyone turns a chip without a value into a quick filter within its types and limit, and says when it cannot; the toolbar's button shows or hides the bar (`nigari-filter-bar`) and, hidden, counts the filters; while locked only one's own.
-- [ ] T030 [P] [US3] [i18n] **Strings of the filter bar** in `web-next/src/locales/{de,es,nl}.json`, conditions in `web/`'s wording.
-- [ ] T031 [US3] [test] **Browser tests of the filter bar.** `web/tests/next-filter-bar.mjs`: two people; Reset; a chip without a value; a quick filter; a filter made in `web/` for every type and condition shown and giving the same rows (T020's file); keyboard; 390 px.
+- [x] T027 [US3] [ui] **`ui/FilterBar`.** The sort, a chip per filter in words, a chip without a value in a quieter look, + Filter with a property search, Reset and Save for everyone at the end only when there is something to save; wraps on a wide screen, scrolls sideways on a phone; `ChipPopover` given a set and an unset look, and a sheet on a phone; catalogue.
+- [x] T028 [US3] [ui] **Every condition of every type in a chip.** The condition's menu, the values with the editors' choosers, dates relative and exact, a status's groups, "me"; Remove; what the bar cannot edit is kept as stored and can only be removed.
+- [x] T029 [US3] [ui] **Personal filter, sort and quick filters.** Through `viewState.ts` and the existing route: chips are stored filters, the person's own, or quick picks; Save for everyone turns a chip without a value into a quick filter within its types and limit, and says when it cannot; the toolbar's button shows or hides the bar (`nigari-filter-bar`) and, hidden, counts the filters; while locked only one's own.
+- [x] T030 [P] [US3] [i18n] **Strings of the filter bar** in `web-next/src/locales/{de,es,nl}.json`, conditions in `web/`'s wording.
+- [x] T031 [US3] [test] **Browser tests of the filter bar.** `web/tests/next-filter-bar.mjs`: two people; Reset; a chip without a value; a quick filter; a filter made in `web/` for every type and condition shown and giving the same rows (T020's file); keyboard; 390 px.
 
 **Checkpoint**: slice 5 pull request.
 

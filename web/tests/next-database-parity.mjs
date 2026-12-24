@@ -6,7 +6,9 @@ import { OPTIONS, seedDatabase } from './database-seed.mjs';
 // in the same order with the same totals, for every table view of one seeded
 // database. Which rows a view asks for (the armed-filter rule, copied in
 // database/viewQuery.ts) and their order are read from the requests and the
-// screen of each. Each later slice adds its part: filters, groups.
+// screen of each. Then every condition of every type of property, one after
+// another in one view (T031): the same rows, and a chip that says what it
+// asks. Each later slice adds its part: groups.
 
 // Each a way the two could differ: an unfinished condition that must not
 // filter, a finished one, sorts by each kind of value, an order of columns.
@@ -22,6 +24,54 @@ const VIEWS = [
   { id: 'due', name: 'By date', type: 'table', sort: { property: 'due', dir: 'asc' }, hidden: ['check'] },
   { id: 'note', name: 'By note', type: 'table', sort: { property: 'note', dir: 'desc' } },
 ];
+
+// Every condition the current frontend offers for each type
+// (CollectionView.tsx), stored as it stores it, and what the chip says.
+let goalId;
+const me = { id: '', name: '' };
+const conditions = () => {
+  const empties = (name) => [['is_empty', '', undefined, `${name} is empty`], ['is_not_empty', '', undefined, `${name} is not empty`]];
+  const ticked = (name, one, two, words) => [
+    ['is', '', { values: [one] }, `${name} is ${words[0]}`],
+    ['is_not', '', { values: [one, two] }, `${name} is none of ${words.join(', ')}`],
+    ...empties(name),
+  ];
+  const typed = (name, value, said = value) => [['is', value, undefined, `${name} is ${said}`], ['is_not', value, undefined, `${name} is not ${said}`], ...empties(name)];
+  const counted = (name) => [...typed(name, '3'), ['gt', '2.7', undefined, `${name} greater than 2.7`], ['lt', '5', undefined, `${name} less than 5`], ['between', '2', { value2: '6' }, `${name} between 2 and 6`]];
+  return Object.entries({
+    check: typed('Ready', 'true', 'Checked'),
+    note: [...typed('Note', 'Short'), ['contains', 'spr', undefined, 'Note contains spr']],
+    hours: counted('Hours'),
+    kind: ticked('Kind', 'web', 'print', ['Website', 'Print']),
+    tags: ticked('Tags', 'web', 'print', ['Website', 'Print']),
+    step: [...ticked('Step', 'doing', 'done', ['Doing', 'Shipped']), ['group_is', '', { values: ['complete'] }, 'Step is Complete (group)'], ['group_is_not', '', { values: ['complete', 'in_progress'] }, 'Step is none of Complete, In progress (group)']],
+    due: [...typed('Due', '2020-03-14', 'Mar 14, 2020'), ['gt', 'today-7d', undefined, 'Due after 7 days ago'], ['lt', 'tomorrow', undefined, 'Due before tomorrow'], ['between', '2020-01-01', { value2: 'today' }, 'Due between Jan 1, 2020 and today']],
+    link: typed('Link', 'https://example.com/a'),
+    who: [...typed('Who', me.id, me.name), ['contains', 'a', undefined, 'Who contains a']],
+    goal: [['is', '', { values: [goalId] }, 'Goal is Grow'], ['is_not', '', { values: [goalId] }, 'Goal is not Grow'], ...empties('Goal')],
+    list: empties('Steps'),
+    files: empties('Papers'),
+    twice: counted('Twice'),
+  }).flatMap(([property, all]) => all.map(([op, value, more, chip]) => ({ filter: { property, op, value, ...more }, chip })));
+};
+let small;
+const theirAnswers = [];
+/** Puts one condition on the view, and what the open page then asks for and gets. */
+async function ask(api, page, filter) {
+  // As both send it: short when it is one value, else as JSON.
+  const is = (sent) => (sent.startsWith('{') ? JSON.parse(sent).property === filter.property && JSON.parse(sent).op === filter.op : sent.startsWith(`${filter.property}:${filter.op}:`));
+  const asked = page.waitForResponse((r) => {
+    const u = new URL(r.url());
+    return u.pathname === `/api/collections/${small}/rows` && u.searchParams.getAll('filter').some(is);
+  });
+  await api('PUT', `/api/collections/${small}`, { views: [{ id: 'one', name: 'One', type: 'table', filters: [filter] }] });
+  return (await (await asked).json()).rows.map((r) => r.title);
+}
+const caller = (context, base) => async (method, path, data) => {
+  const r = await context.request.fetch(base + path, { method, data });
+  assert(r.ok(), `${method} ${path}: HTTP ${r.status()} ${await r.text()}`);
+  return r.json();
+};
 
 // The new frontend writes thousands apart ("1,559"); the number is the same.
 const words = (all) => all.map((x) => x.replace(/\s+/g, ' ').replace(/(\d),(\d{3})/g, '$1$2').trim()).filter(Boolean);
@@ -56,15 +106,23 @@ await withNextFixture(
       const heads = await grid.locator('thead th:not([aria-label])').allTextContents();
       assert.deepEqual(words(heads).map((h) => h.toLowerCase()), words(old.heads).map((h) => h.toLowerCase()).filter((h) => h !== 'ready'), `${v.name}: other columns`);
     }
+    const api = caller(context, base);
+    await api('PUT', `/api/collections/${small}`, { views: [{ id: 'one', name: 'One', type: 'table' }] });
+    await page.goto(`${base}/p/${small}`);
+    await page.locator('tr[data-row]').first().waitFor();
+    for (const [i, { filter, chip }] of conditions().entries()) {
+      const what = `${filter.property} ${filter.op}`;
+      assert.deepEqual(await ask(api, page, filter), theirAnswers[i], `${what}: other rows`);
+      await page.getByRole('group', { name: 'Filters', exact: true }).getByRole('button', { name: chip, exact: true }).waitFor({ timeout: 5000 }).catch(async () => {
+        assert.fail(`${what}: no chip “${chip}” but ${await page.getByRole('group', { name: 'Filters', exact: true }).innerText()}`);
+      });
+      await eventually(async () => (await page.locator('tr[data-row]').count()) === theirAnswers[i].length).catch(() => assert.fail(`${what}: other rows on the screen`));
+    }
   },
 
   async ({ context, base }) => {
-    const api = async (method, path, data) => {
-      const r = await context.request.fetch(base + path, { method, data });
-      assert(r.ok(), `${method} ${path}: HTTP ${r.status()} ${await r.text()}`);
-      return r.json();
-    };
-    const me = (await api('GET', '/api/me')).user;
+    const api = caller(context, base);
+    Object.assign(me, (await api('GET', '/api/me')).user);
     const ws = (await api('GET', '/api/workspaces'))[0];
     const { tasks } = await seedDatabase(api, { workspaceId: ws.id, person: me.id, views: VIEWS });
     database = tasks.id;
@@ -102,6 +160,15 @@ await withNextFixture(
     }
     assert.equal(theirs.All.rows.length, 234);
     assert.equal(theirs['Half a filter'].rows.length, 234, 'an unfinished condition filtered');
+
+    const seeded = await seedDatabase(api, { workspaceId: ws.id, person: me.id, views: [{ id: 'one', name: 'One', type: 'table' }] });
+    small = seeded.tasks.id;
+    goalId = seeded.goal.Grow.id;
+    await page.goto(`${base}/p/${small}`);
+    await page.locator('tr[data-row-id]').first().waitFor();
+    for (const { filter } of conditions()) theirAnswers.push(await ask(api, page, filter));
+    // Each has to be able to tell two answers apart.
+    assert(theirAnswers.some((a) => a.length === 0) && theirAnswers.some((a) => a.length === 4) && new Set(theirAnswers.map(String)).size > 5, 'the conditions all give the same rows');
   },
 );
-console.log(`ok — ${VIEWS.length} views: the same columns, rows, order and totals in both frontends`);
+console.log(`ok — ${VIEWS.length} views: the same columns, rows, order and totals in both frontends; ${theirAnswers.length} conditions: the same rows`);

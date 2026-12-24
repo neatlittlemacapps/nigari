@@ -185,7 +185,7 @@ function Embed({ collectionId, title, icon, local, stored, readOnly, onLocal }: 
           {title}
         </a>
         {config && open.type === 'table' && (
-          <ChipPopover icon={<FilterGlyph />} text={chipText} panelLabel={t('Filter')}>
+          <ChipPopover look={filters.length ? 'set' : 'unset'} icon={<FilterGlyph />} text={chipText} panelLabel={t('Filter')}>
             <FilterPanel schema={schema} filters={filters} onChange={setFilters} />
           </ChipPopover>
         )}
@@ -301,7 +301,7 @@ function cellText(prop: PropDef, value: unknown): string {
 function FilterPanel({ schema, filters, onChange }: { schema: PropDef[]; filters: RowFilter[]; onChange: (next: RowFilter[]) => void }) {
   const choices = schema.filter((p) => (p.type === 'select' || p.type === 'status' || p.type === 'multiselect') && p.options?.length);
   return (
-    <>
+    <div className="flex max-h-popover-list-height flex-col gap-150 overflow-y-auto p-50">
       {choices.length === 0 && <p className="text-sm text-text-muted">{t('Only choice properties can be filtered here for now.')}</p>}
       {choices.map((p) => {
         const set = filters.find((f) => f.property === p.id && (f.op ?? 'is') === 'is');
@@ -326,7 +326,7 @@ function FilterPanel({ schema, filters, onChange }: { schema: PropDef[]; filters
           {t('Clear filters')}
         </Button>
       )}
-    </>
+    </div>
   );
 }
 

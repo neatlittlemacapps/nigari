@@ -154,7 +154,8 @@ without any of this is `DataTable`.
 The parts a database's values are edited with, the same in a table's cell, on a
 phone's row and on a row's page. `EditTrigger` is the value as a button.
 `LineEditor` is text, a name, a number, a date or a link typed in its place:
-Enter or leaving saves, Escape keeps the old value. `EditorPanel` holds the
+Enter or leaving saves, Escape keeps the old value. `LiveField` is one inside a
+panel whose value counts as it is typed. `EditorPanel` holds the
 longer ones, a popover under the value or, with `sheet`, a sheet on a phone:
 `ChoiceEditor` (one or several from a list, found by typing, with `create` for
 a new one), `ChecklistEditor` and `FilesEditor`. `finger` makes every control
@@ -183,10 +184,22 @@ the file in a new tab.
 
 ## ChipPopover
 
-A quiet chip that says what is set (`icon`, `text`: "Status is Next") and
-opens a panel under it to change it (`children`). It takes focus as a
-popover does; Escape or a press outside closes it and focus returns to the
-chip. `panelLabel` names the panel.
+A chip that says what is set (`name` drawn stronger, `text`: "Status is Next",
+an `icon`) and opens a panel under it to change it (`children`). `look="unset"`
+is a filter still without a value. It takes focus as a popover does; Escape or
+a press outside closes it and focus returns to the chip. `panelLabel` names the
+panel. With `sheet`, on a phone, the chip is 44px high and the panel a sheet
+that `doneLabel` closes. `open` and `onOpenChange` hold it from outside, for a
+chip that appears with its panel open.
+
+## FilterBar
+
+One bar for what narrows and orders a view: the `sort`'s chip, a `ChipPopover`
+for each filter (`children`), + Filter with a list found by typing (`add`), and
+`own`: Reset and Save for everyone, given only while something differs from
+what everyone sees. It wraps; with `finger`, on a phone, it is one line that
+scrolls sideways. `OwnButtons` with `wide` repeats those two in a phone's sheet.
+It knows nothing of properties: `database/useFilterBar.tsx` fills it.
 
 ## Alert
 
