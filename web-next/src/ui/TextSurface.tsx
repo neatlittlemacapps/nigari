@@ -29,6 +29,8 @@ export type TextSurfaceProps = Omit<PlateContentProps, 'className' | 'style' | '
 // Like Slate's, it sets no left edge, so in an empty list item or quote it
 // starts where the caret does, and it ends in a line break on Android, which
 // Slate needs there while typing is composed.
+// Unlike Slate's it is only as wide as its text needs: as wide as the line,
+// it stuck out by the line's indent and the page scrolled sideways (#1546).
 const ANDROID = typeof navigator !== 'undefined' && /Android/.test(navigator.userAgent);
 // Slate's own test for Safari (slate-dom's IS_WEBKIT): WebKit but not Chrome.
 const WEBKIT = typeof navigator !== 'undefined' && /AppleWebKit(?!.*Chrome)/i.test(navigator.userAgent);
@@ -38,7 +40,7 @@ type PlaceholderProps = Parameters<NonNullable<PlateContentProps['renderPlacehol
 function Placeholder({ attributes, children }: PlaceholderProps) {
   const { style: _faded, ...rest } = attributes;
   return (
-    <span {...rest} data-webkit-editable={WEBKIT || undefined} className="pointer-events-none absolute top-0 block w-full max-w-full select-none text-text-muted">
+    <span {...rest} data-webkit-editable={WEBKIT || undefined} className="pointer-events-none absolute top-0 block max-w-full select-none text-text-muted">
       {children}
       {ANDROID && <br />}
     </span>
