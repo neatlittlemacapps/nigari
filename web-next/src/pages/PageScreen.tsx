@@ -1,4 +1,4 @@
-import { lazy, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { lazy, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { api, type Me, type Page } from '../api';
 import { plural, t } from '../i18n';
 import { useTouch } from '../router';
@@ -18,6 +18,14 @@ import { openCounts, useComments } from '../comments/useComments';
 // here, then the editor. Comments (slice 6, C1): the top bar's Comments
 // button opens a panel beside the page, a sheet on a phone (Comments.tsx).
 //
+// A database's row is such a page too, with its properties between title and
+// text (spec 035, T022; the caller draws them: this file is in the first load,
+// and they are the database's code). In a `peek`, beside or over its table
+// (T023, ui/Peek), the same page gets a bar of its own: Close and Open as full
+// page in place of the shell's button, and the title large above the
+// properties. One screen for each place a page is open in, so what a page
+// learns later reaches the peek too.
+//
 // The editor is its own chunk (T040): the page list never loads it.
 const Editor = lazy(() => import('../editor/Editor'));
 // The comments panel too, once it is first opened.
@@ -25,8 +33,32 @@ const CommentsPanel = lazy(() => import('./Comments'));
 
 type User = NonNullable<Me['user']>;
 
-export function PageScreen({ id, me, lead, database }: { id: string; me: User; lead?: ReactNode; database: (page: Page, canEdit: boolean) => ReactNode }) {
+export type PageScreenProps = {
+  id: string;
+  me: User;
+  lead?: ReactNode;
+  /** What to draw when the page is a database. */
+  database?: (page: Page, canEdit: boolean) => ReactNode;
+  /** A row's properties, or nothing for any other page. `onTitle`: the row
+   *  was renamed, in the table or by somebody else. */
+  properties?: (page: Page, canEdit: boolean, onTitle: (title: string) => void) => ReactNode;
+  peek?: { onClose: () => void; onOpenFull: () => void; /** Room for the comments beside the text. */ wide: boolean };
+};
+
+const CloseIcon = () => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true" className="size-button-icon-size-md">
+    <path d="M6 6l12 12M18 6L6 18" />
+  </svg>
+);
+const FullPageIcon = () => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="size-button-icon-size-md">
+    <path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7" />
+  </svg>
+);
+
+export function PageScreen({ id, me, lead, database, properties, peek }: PageScreenProps) {
   const [page, setPage] = useState<Page | null>(null);
+  const [title, setTitle] = useState('');
   const [canEdit, setCanEdit] = useState(false);
   const [error, setError] = useState('');
   // Bumped when the document was replaced from outside: load it again.
@@ -70,9 +102,6 @@ export function PageScreen({ id, me, lead, database }: { id: string; me: User; l
 
   useEffect(() => {
     let alive = true;
-    // The tab's title is the page's while it is open, and the app's again
-    // after (the list set none, so it kept the last page's title).
-    const before = document.title;
     setPage(null);
     setError('');
     Promise.all([api.page(id), api.workspaces()])
@@ -82,47 +111,74 @@ export function PageScreen({ id, me, lead, database }: { id: string; me: User; l
         // would refuse (web/'s rule). The server decides in the end.
         setCanEdit(workspaces.find((w) => w.id === p.workspaceId)?.role !== 'viewer');
         setPage(p);
-        document.title = p.title || t('Untitled');
+        setTitle(p.title);
       })
       .catch(() => alive && setError(t('This page could not be loaded.')));
     return () => {
       alive = false;
-      document.title = before;
     };
   }, [id, nonce]);
+  // The tab's title is the page's while it is open, and the app's again
+  // after (the list set none, so it kept the last page's title). A row beside
+  // its table leaves the database's.
+  const name = page && !peek ? title || t('Untitled') : null;
+  useEffect(() => {
+    if (name === null) return;
+    const before = document.title;
+    document.title = name;
+    return () => void (document.title = before);
+  }, [name]);
 
   const onReset = useCallback(() => setNonce((n) => n + 1), []);
   const shape = page ? readBody(page.content).shape : null;
   // The editor's chunk did not arrive (#1465): no "Saved" and no comments
   // for a text that is not on screen (audit).
   const [editorFailed, setEditorFailed] = useState(false);
-  const editing = !!page && shape !== 'blocknote' && !editorFailed;
+  const collection = page?.type === 'collection';
+  const editing = !!page && !collection && shape !== 'blocknote' && !editorFailed;
+  const commentsButton = useRef<HTMLButtonElement>(null);
 
   // A database opened by its address before the sidebar knew what it was.
-  if (page?.type === 'collection') return <>{database(page, canEdit)}</>;
+  if (page && collection && database) return <>{database(page, canEdit)}</>;
 
   const people = [{ key: me.id, name: me.name || me.email, picture: me.avatar }, ...peers.map((p) => ({ key: p.id, name: p.name, picture: p.avatar }))];
   const saveLabel = save === 'saving' ? t('Saving…') : save === 'failed' ? t('Not saved') : t('Saved');
+  const shownTitle = page ? title || t('Untitled') : '';
+  // One landmark `main` on the screen: beside a table that is the table's.
+  const Body = peek ? 'div' : 'main';
   return (
     <>
-      <header className="sticky top-0 z-(--layer-sticky) border-b-(length:--border-width-hairline) border-border-default bg-surface-default">
-        <div className="mx-auto flex h-comments-panel-top max-w-page-width items-center gap-200 px-300">
-          {lead}
-          <h1 className="mr-auto truncate font-mono text-lg font-button text-text-default">{page ? page.title || t('Untitled') : ''}</h1>
+      <header className="sticky top-0 z-(--layer-sticky) shrink-0 border-b-(length:--border-width-hairline) border-border-default bg-surface-default">
+        <div data-peek-bar={!!peek || undefined} className="mx-auto flex h-comments-panel-top max-w-page-width items-center gap-200 px-300 data-peek-bar:max-w-full data-peek-bar:px-200">
+          {peek ? (
+            <span className="mr-auto flex shrink-0 gap-50">
+              <Button emphasis="low" size={touch ? 'finger' : 'md'} icon={<CloseIcon />} label={t('Close')} onClick={peek.onClose} />
+              <Button emphasis="low" size={touch ? 'finger' : 'md'} icon={<FullPageIcon />} label={t('Open as full page')} onClick={peek.onOpenFull} />
+            </span>
+          ) : (
+            <>
+              {lead}
+              <h1 className="mr-auto truncate font-mono text-lg font-button text-text-default">{shownTitle}</h1>
+            </>
+          )}
           {editing && (
             <span role="status" className="text-sm whitespace-nowrap text-text-muted">
               {canEdit ? saveLabel : t('Can view')}
             </span>
           )}
-          <AvatarStack
-            // Read out with the names: the stack is one image to a screen reader.
-            label={t('On this page: {names}', { names: people.map((p) => p.name).join(', ') })}
-            people={people}
-          />
+          {/* In a peek only once somebody else is there: its bar is short. */}
+          {(!peek || peers.length > 0) && (
+            <AvatarStack
+              // Read out with the names: the stack is one image to a screen reader.
+              label={t('On this page: {names}', { names: people.map((p) => p.name).join(', ') })}
+              people={people}
+            />
+          )}
           {editing && (
             <Button
+              ref={commentsButton}
               emphasis="low"
-              size="sm"
+              size={peek && touch ? 'finger' : 'sm'}
               pressed={panel}
               // The comment function's icon (menuIcons.tsx), named directly: the
               // table would bring every menu icon into the first load.
@@ -148,8 +204,18 @@ export function PageScreen({ id, me, lead, database }: { id: string; me: User; l
       </header>
       {/* The panel takes its width from the page on a desktop (C1), and a
           block's mark stands right of the block, in the page's gutter (C3). */}
-      <div data-panel={(panel && !touch) || undefined} className="data-panel:pr-comments-panel-width">
-      <main data-touch={touch || undefined} className="mx-auto flex max-w-page-width flex-col gap-300 px-comments-panel-page-gutter py-400 data-touch:pl-400">
+      {/* In a peek this is what scrolls, under the bar. Comments that take
+          its whole width leave nothing under them to press or Tab to. */}
+      <div
+        data-panel={(panel && !touch && (!peek || peek.wide)) || undefined}
+        data-peek-body={!!peek || undefined}
+        data-covered={(!!peek && !peek.wide && panel && !touch) || undefined}
+        className="data-panel:pr-comments-panel-width data-peek-body:h-full data-peek-body:min-h-0 data-peek-body:overflow-y-auto data-peek-body:overscroll-contain data-covered:invisible"
+      >
+      <Body>
+      <div data-touch={touch || undefined} className="mx-auto flex max-w-page-width flex-col gap-300 px-comments-panel-page-gutter py-400 data-touch:pl-400">
+        {peek && page && <h2 className="m-0 font-mono text-xl font-button break-words text-text-default">{shownTitle}</h2>}
+        {page && properties?.(page, canEdit, setTitle)}
         {error && <Alert>{error}</Alert>}
         {saveError && <Alert>{saveError}</Alert>}
         {shape === 'blocknote' && (
@@ -158,7 +224,7 @@ export function PageScreen({ id, me, lead, database }: { id: string; me: User; l
           // would be refused. Say what to do instead (docs/decisions.md).
           <Alert>{t('This page is stored for the current editor. Stop nigari, run nigari convert-blocks, then start it again to open pages here.')}</Alert>
         )}
-        {page && shape !== 'blocknote' && (
+        {page && !collection && shape !== 'blocknote' && (
           // A chunk that did not arrive says so where the page would be
           // (#1465), rather than blanking the app.
           <OnDemand failed={<Alert>{t('The editor could not be loaded. Reload the page and try again.')}</Alert>} onFailed={() => setEditorFailed(true)}>
@@ -185,7 +251,8 @@ export function PageScreen({ id, me, lead, database }: { id: string; me: User; l
             />
           </OnDemand>
         )}
-      </main>
+      </div>
+      </Body>
       </div>
       {page && shape !== 'blocknote' && panelLoaded && (
         <OnDemand
@@ -205,9 +272,15 @@ export function PageScreen({ id, me, lead, database }: { id: string; me: User; l
           canWrite={canEdit}
           open={panel}
           sheet={touch}
+          within={peek && (peek.wide ? 'beside' : 'over')}
           focus={focus}
           onFocus={setFocus}
-          onClose={() => setPanel(false)}
+          onClose={() => {
+            setPanel(false);
+            // What was under them had no focus to go back to; the button that
+            // opened them has. A sheet gives it back itself.
+            if (peek && !touch) commentsButton.current?.focus();
+          }}
         />
         </OnDemand>
       )}

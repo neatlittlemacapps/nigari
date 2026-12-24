@@ -602,6 +602,36 @@ try {
     await eventually(async () => page.getByRole('button', { name: 'Meeting notes', exact: true }).evaluate((el) => el === document.activeElement)).catch(() => {
       assert.fail('DocTabs: closing a tab from the keyboard dropped focus');
     });
+    // Peek (spec 035, T023): focus in and back; the first Escape in a text
+    // leaves the text, the second closes; over the table Tab stays inside and
+    // a press on the dimmed table closes it; axe with each form open.
+    for (const [opener, role] of [['Open beside', 'complementary'], ['Open over the middle', 'dialog'], ['Fill the screen', 'dialog']]) {
+      const from = page.getByRole('button', { name: opener, exact: true });
+      await from.focus();
+      await page.keyboard.press('Enter');
+      const peek = page.getByRole(role, { name: 'Page preview' });
+      await peek.waitFor();
+      const inside = () => peek.evaluate((p) => p.contains(document.activeElement));
+      await eventually(inside);
+      await axe(`light, Peek: ${opener}`);
+      if (role === 'dialog') {
+        for (let i = 0; i < 4; i++) {
+          await page.keyboard.press('Tab');
+          assert(await inside(), `Peek, ${opener}: Tab ${i + 1} left it`);
+        }
+      }
+      await peek.getByRole('textbox').focus();
+      await page.keyboard.press('Escape');
+      assert(await peek.isVisible(), `Peek, ${opener}: Escape in its text closed it`);
+      await page.keyboard.press('Escape');
+      await peek.waitFor({ state: 'hidden' });
+      assert(await from.evaluate((el) => el === document.activeElement), `Peek, ${opener}: focus did not go back`);
+    }
+    await page.getByRole('button', { name: 'Open over the middle' }).click();
+    await page.getByRole('dialog', { name: 'Page preview' }).waitFor();
+    await page.mouse.click(5, 5);
+    await page.getByRole('dialog', { name: 'Page preview' }).waitFor({ state: 'hidden' });
+
     throw 'done';
   }
 

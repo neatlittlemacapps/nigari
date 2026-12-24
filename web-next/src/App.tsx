@@ -123,6 +123,7 @@ export function App({ initial }: { initial: Me }) {
       me={me.user}
       version={me.version || __NIGARI_VERSION__}
       language={me.prefs?.language ?? ''}
+      rowsInNewTab={me.prefs?.openRowsNewTab === 'on'}
       onLanguage={changeLanguage}
       focusAccount={refocus}
       onSignOut={signOut}

@@ -15,6 +15,9 @@ export type CheckboxProps = {
   disabled?: boolean;
   /** md: the box. finger: the same box in a 44px target, for a phone's row. */
   size?: 'md' | 'finger';
+  /** Where the box stands in the finger form's target: `start` in line with
+   *  values above and below it. */
+  align?: 'center' | 'start';
   /** The editor keeps its selection where it was: a press on the box must not
    *  move the text cursor into it. */
   onMouseDown?: (e: MouseEvent) => void;
@@ -25,7 +28,11 @@ const shape = 'inline-flex size-button-icon-size-md shrink-0 items-center justif
 const fingerBox = cva(shape, { variants: { checked: { true: 'border-primary bg-primary', false: 'border-border-strong bg-surface-raised' } } });
 const ring = 'focus-visible:outline-(length:--focus-width) focus-visible:outline-solid focus-visible:outline-focus focus-visible:outline-offset-(length:--focus-offset)';
 
-export function Checkbox({ checked, onCheckedChange, label, disabled, size = 'md', onMouseDown }: CheckboxProps) {
+const fingerTarget = cva(`inline-flex size-button-height-finger shrink-0 items-center rounded-sm cursor-pointer data-disabled:cursor-default ${ring}`, {
+  variants: { align: { center: 'justify-center', start: 'justify-start' } },
+});
+
+export function Checkbox({ checked, onCheckedChange, label, disabled, size = 'md', align = 'center', onMouseDown }: CheckboxProps) {
   const tick = (
     <BaseCheckbox.Indicator className="flex text-on-primary">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" aria-hidden="true" className="size-button-icon-size-sm">
@@ -43,7 +50,7 @@ export function Checkbox({ checked, onCheckedChange, label, disabled, size = 'md
       onMouseDown={onMouseDown}
       className={
         finger
-          ? `inline-flex size-button-height-finger shrink-0 items-center justify-center rounded-sm cursor-pointer data-disabled:cursor-default ${ring}`
+          ? fingerTarget({ align })
           : `${shape} border-border-strong bg-surface-raised cursor-pointer data-checked:border-primary data-checked:bg-primary data-disabled:cursor-default ${ring}`
       }
     >

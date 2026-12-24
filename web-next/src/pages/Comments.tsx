@@ -36,6 +36,7 @@ export default function CommentsPanel({
   canWrite,
   open,
   sheet,
+  within,
   focus,
   onFocus,
   onClose,
@@ -49,6 +50,8 @@ export default function CommentsPanel({
   canWrite: boolean;
   open: boolean;
   sheet: boolean;
+  /** Within a row's peek (ui/SidePanel). */
+  within?: 'beside' | 'over';
   /** The block the box is on (C4), '' for the page's own box, null for none. */
   focus: string | null;
   onFocus: (blockId: string | null) => void;
@@ -90,6 +93,7 @@ export default function CommentsPanel({
     <SidePanel
       open={open}
       sheet={sheet}
+      within={within}
       title={t('Comments')}
       count={openOnes.length > 0 ? String(openOnes.length) : undefined}
       closeLabel={t('Close comments')}

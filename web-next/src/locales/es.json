@@ -321,5 +321,16 @@
   "{n} empty": "{n} vacías",
   "{n} filled": "{n} completados",
   "{n} more. Type to find one.": "{n} más. Escribe para buscar.",
-  "{n}% filled": "{n} % rellenas"
+  "{n}% filled": "{n} % rellenas",
+  "Close": "Cerrar",
+  "Open as full page": "Abrir como página completa",
+  "Page preview": "Vista previa de la página",
+  "Empty": "Vacío",
+  "Properties": "Propiedades",
+  "{n} more properties": {
+    "one": "{n} propiedad más",
+    "other": "{n} propiedades más"
+  },
+  "The properties could not be loaded.": "No se pudieron cargar las propiedades.",
+  "The properties could not be loaded. Reload the page and try again.": "No se pudieron cargar las propiedades. Recarga la página e inténtalo de nuevo."
 }

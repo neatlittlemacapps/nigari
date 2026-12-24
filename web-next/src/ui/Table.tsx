@@ -110,6 +110,8 @@ export type TableProps<R> = {
   stacked?: boolean;
   /** Rows that stay drawn wherever the screen is. */
   keep?: readonly string[];
+  /** The row that is open beside the table: tinted, and marked as current. */
+  openRow?: string;
 };
 
 const WINDOW_ABOVE = 200;
@@ -523,6 +525,7 @@ function GridPart<R>({ part, shared, start, windowed, first, at, cell, keep, nam
             cell={holds ? cell : 0}
             kept={names || (!!keep && rows.some((r) => keep.includes(rowKey(r))))}
             naming={names ? naming : undefined}
+            openRow={shared.openRow !== undefined && rows.some((r) => rowKey(r) === shared.openRow) ? shared.openRow : undefined}
           />
         );
       })}
@@ -547,9 +550,11 @@ type BlockProps<R> = {
   cell: number;
   kept: boolean;
   naming?: RowNaming;
+  /** The open row, when it is one of this block's. */
+  openRow?: string;
 };
 
-function GridBlockOf<R>({ rows, group, shared, index, windowed, first, at, cell, kept, naming }: BlockProps<R>) {
+function GridBlockOf<R>({ rows, group, shared, index, windowed, first, at, cell, kept, naming, openRow }: BlockProps<R>) {
   const { ref, drawn, height } = useNear(windowed, kept || at !== null, rows.length, ROW_GUESS.wide, first);
   const { columns, rowKey, name, lead, onOpen, menu, cell: value } = shared;
   if (!drawn) {
@@ -569,7 +574,14 @@ function GridBlockOf<R>({ rows, group, shared, index, windowed, first, at, cell,
         const active = at === id ? cell : null;
         const n = name(r);
         return (
-          <tr key={rowKey(r)} aria-rowindex={index + i} data-row={rowKey(r)} className="hover:bg-hover">
+          <tr
+            key={rowKey(r)}
+            aria-rowindex={index + i}
+            data-row={rowKey(r)}
+            data-open={openRow === rowKey(r) || undefined}
+            aria-current={openRow === rowKey(r) || undefined}
+            className="hover:bg-hover data-open:bg-primary-subtle"
+          >
             {lead && (
               <Cell line={id} cell={0} active={active}>
                 <Checkbox checked={lead.checked(r)} onCheckedChange={(on) => lead.onChange?.(r, on)} label={lead.label(r)} disabled={!lead.onChange} />

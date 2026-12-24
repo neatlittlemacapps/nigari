@@ -43,6 +43,9 @@ export type EditableValueProps = {
   /** On a phone: 44px controls, and panels as sheets. */
   finger?: boolean;
   align?: 'start' | 'end';
+  /** Said where there is no value: on a row's page every property has a
+   *  line, and an empty one would not look like something to press. */
+  empty?: string;
   /** An editor opened or closed. */
   onEditing?: (open: boolean) => void;
 };
@@ -54,7 +57,7 @@ const Pencil = () => (
 );
 
 export function EditableValue(props: EditableValueProps) {
-  const { place, prop, value, names, onChange, onAmend, onError, line = false, finger = false, align, onEditing } = props;
+  const { place, prop, value, names, onChange, onAmend, onError, line = false, finger = false, align, empty, onEditing } = props;
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   const pointer = useRef(false);
@@ -70,12 +73,12 @@ export function EditableValue(props: EditableValueProps) {
     setOpen(on);
     onEditing?.(on);
   };
-  const drawn = <Value prop={prop} value={value} names={names} line={line} finger={finger} />;
+  const filled = hasValue(prop, value);
+  const drawn = filled ? <Value prop={prop} value={value} names={names} line={line} finger={finger} /> : empty ? <span className="text-sm text-text-muted">{empty}</span> : null;
   if (!onChange || !isEditable(prop)) return drawn;
-  if (prop.type === 'checkbox') return <Checkbox size={finger ? 'finger' : 'md'} checked={value === true} onCheckedChange={onChange} label={prop.name} />;
+  if (prop.type === 'checkbox') return <Checkbox size={finger ? 'finger' : 'md'} align="start" checked={value === true} onCheckedChange={onChange} label={prop.name} />;
 
   const label = t('Edit {name}', { name: prop.name });
-  const filled = hasValue(prop, value);
   const kind = prop.type === 'text' || prop.type === 'number' || prop.type === 'date' || prop.type === 'url' ? prop.type : null;
 
   if (kind && open) {
@@ -121,7 +124,7 @@ export function EditableValue(props: EditableValueProps) {
         </span>
       ) : (
         <EditTrigger buttonRef={button} label={label} expanded={kind ? undefined : open} finger={finger} align={align} onOpen={pressed}>
-          {filled ? drawn : null}
+          {drawn}
         </EditTrigger>
       )}
       {!kind && (

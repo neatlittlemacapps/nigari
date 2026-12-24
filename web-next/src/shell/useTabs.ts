@@ -14,7 +14,8 @@ import { closed, cycled, opened, openedBeside, readTabState } from './tabs';
 // - any other opening is `opened`: the page's tab, or the tab on screen
 //   becomes this page.
 // The entry is then written with the tabs, so going back to it restores
-// them. Kept on a phone too (the tabs are the person's, whichever screen),
+// them; what else it holds stays (router.ts counts the rows opened beside a
+// database in it). Kept on a phone too (the tabs are the person's, whichever screen),
 // but shown only where there is room (Shell).
 
 export type Tabs = {
@@ -47,15 +48,17 @@ export function useTabs(current: string | undefined): Tabs {
     was.current = active;
     tabsNow.current = next;
     setTabs(next);
-    history.replaceState({ tabs: next, active }, '', location.href);
+    history.replaceState({ ...history.state, tabs: next, active }, '', location.href);
   }, [active]);
 
   // Back or forward to an entry of the same page with other tabs (a jump of
   // two steps over a closed tab): the page on screen does not change, so
   // the effect above does not run (code review). The entry's tabs, then.
   useEffect(() => {
-    const onPop = (e: PopStateEvent) => {
-      const kept = readTabState(e.state);
+    const onPop = () => {
+      // The entry's state and not the event's: closing a row beside its
+      // database writes the tabs of now into the entry first (router.ts).
+      const kept = readTabState(history.state);
       if (!kept || kept.active !== was.current) return;
       tabsNow.current = kept.tabs;
       setTabs(kept.tabs);
@@ -70,7 +73,7 @@ export function useTabs(current: string | undefined): Tabs {
     tabsNow.current = next;
     setTabs(next);
     const path = id ? pagePath(id) : '/';
-    if (path === location.pathname) history.replaceState({ tabs: next, active: id }, '', location.href);
+    if (path === location.pathname) history.replaceState({ ...history.state, tabs: next, active: id }, '', location.href);
     else navigate(path, replace, { tabs: next, active: id });
   };
 
@@ -87,7 +90,7 @@ export function useTabs(current: string | undefined): Tabs {
       if (next.length === tabsNow.current.length) return;
       tabsNow.current = next;
       setTabs(next);
-      history.replaceState({ tabs: next, active }, '', location.href);
+      history.replaceState({ ...history.state, tabs: next, active }, '', location.href);
     },
     cycle: (step) => {
       const id = cycled(tabsNow.current, active, step);

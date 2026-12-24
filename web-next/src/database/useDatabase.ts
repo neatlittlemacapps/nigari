@@ -7,7 +7,7 @@ import { api, ApiError, type CollectionConfig, type Row } from '../api';
 import { todayString } from '../format';
 import { t } from '../i18n';
 import { onRows } from '../live';
-import { change, sendAgain, TITLE, unsentOf, type Edit } from './unsent';
+import { change, listen, sendAgain, stuckFor, TITLE, unsentOf, type Edit, type Unsent, type UnsentListener } from './unsent';
 import type { ViewQuery } from './viewQuery';
 
 // A database's data, live (spec 035, T011; plan R6, R7). Two hooks:
@@ -210,42 +210,13 @@ export function useRows(id: string, query: ViewQuery | null, onRefused: (why: st
   // What this person changed and the server has not yet confirmed (unsent.ts)
   // is laid over its answers: a reload in between must not bring the old
   // value back (R7).
-  const unsent = useMemo(() => unsentOf(id), [id]);
-  const [version, setVersion] = useState(0);
-  const now = useRef({ onRefused, soon });
-  now.current = { onRefused, soon };
-  useEffect(() => {
-    const listener = {
-      changed: () => setVersion((v) => v + 1),
-      saved: (e: Edit) => {
-        setAnswer((cur) => cur && { ...cur, rows: cur.rows.map((r) => (r.id === e.row ? patched(r, e.field, e.value) : r)) });
-        if (loading.current) late.current.push(e);
-        // What is computed from it, and whether the row still belongs here.
-        now.current.soon();
-      },
-      refused: (why: string) => now.current.onRefused(why),
-    };
-    unsent.listeners.add(listener);
-    if (unsent.unheard) {
-      listener.refused(unsent.unheard);
-      unsent.unheard = undefined;
-    }
-    return () => void unsent.listeners.delete(listener);
-  }, [unsent]);
+  const { unsent, version, unsaved } = useUnsent(id, undefined, onRefused, (e) => {
+    setAnswer((cur) => cur && { ...cur, rows: cur.rows.map((r) => (r.id === e.row ? patched(r, e.field, e.value) : r)) });
+    if (loading.current) late.current.push(e);
+    // What is computed from it, and whether the row still belongs here.
+    soon();
+  });
   const set = useCallback((row: string, field: string, value: unknown) => change(id, row, field, value), [id]);
-
-  // What did not get through is sent again when the connection is back.
-  const unsaved = unsent.stuck.size > 0;
-  useEffect(() => {
-    if (!unsaved) return;
-    const retry = () => sendAgain(unsent);
-    const timer = window.setInterval(retry, RETRY_MS);
-    window.addEventListener('online', retry);
-    return () => {
-      window.clearInterval(timer);
-      window.removeEventListener('online', retry);
-    };
-  }, [unsaved, unsent]);
 
   const add = useCallback(
     (row: Row, to: string | null) => setAnswer((cur) => (!cur || cur.key !== to || cur.rows.some((r) => r.id === row.id) ? cur : { ...cur, rows: [...cur.rows, row] })),
@@ -265,4 +236,79 @@ export function useRows(id: string, query: ViewQuery | null, onRefused: (why: st
   return { rows, complete: !!shown?.complete, failed: !!key && failed === key, unsaved, key, reload, set, add };
 }
 
-const patched = (r: Row, field: string, value: unknown): Row => (field === TITLE ? { ...r, title: String(value) } : { ...r, props: { ...r.props, [field]: value } });
+/** What a screen shows of the values not yet confirmed: `version` changes with
+ *  them, and `unsaved` says that something is stuck which is this screen's to
+ *  tell. */
+function useUnsent(id: string, row: string | undefined, onRefused: (why: string) => void, onSaved: (edit: Edit) => void): { unsent: Unsent; version: number; unsaved: boolean } {
+  const unsent = useMemo(() => unsentOf(id), [id]);
+  const [version, setVersion] = useState(0);
+  const now = useRef({ onRefused, onSaved });
+  now.current = { onRefused, onSaved };
+  const listener = useMemo<UnsentListener>(
+    () => ({
+      row,
+      changed: () => setVersion((v) => v + 1),
+      saved: (e) => now.current.onSaved(e),
+      refused: (why) => now.current.onRefused(why),
+    }),
+    [row],
+  );
+  useEffect(() => listen(unsent, listener), [unsent, listener]);
+
+  // What did not get through is sent again when the connection is back.
+  const stuck = unsent.stuck.size > 0;
+  useEffect(() => {
+    if (!stuck) return;
+    const retry = () => sendAgain(unsent);
+    const timer = window.setInterval(retry, RETRY_MS);
+    window.addEventListener('online', retry);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('online', retry);
+    };
+  }, [stuck, unsent]);
+  return { unsent, version, unsaved: stuckFor(unsent, listener) };
+}
+
+export type RowValues = { title: string; props: Record<string, unknown> };
+
+/** One row's name and values, live, for its page (T022): `first` is what the
+ *  page was read with. A value changed here shows in the table behind it at
+ *  once, and the other way round, as both draw the same unsent edits. */
+export function useRow(databaseId: string, rowId: string, first: RowValues, onRefused: (why: string) => void): RowValues & { unsaved: boolean } {
+  const [read, setRead] = useState(first);
+  const seq = useRef(0);
+  const { unsent, version, unsaved } = useUnsent(databaseId, rowId, onRefused, (e) => {
+    if (e.row === rowId) setRead((cur) => patched(cur, e.field, e.value));
+    // What is computed from it, here or from another row.
+    soon();
+  });
+  const load = useCallback(async () => {
+    const mine = ++seq.current;
+    try {
+      // Read again when a save was confirmed meanwhile: the answer may be
+      // from before it.
+      for (let before = -1; before !== unsent.confirmed; ) {
+        before = unsent.confirmed;
+        const page = await api.page(rowId);
+        if (mine !== seq.current) return;
+        if (before === unsent.confirmed) setRead({ title: page.title, props: page.props ?? {} });
+      }
+    } catch {
+      /* what is shown stays; the next change reads again */
+    }
+  }, [rowId, unsent]);
+  useEffect(() => () => void seq.current++, []);
+  const soon = useLive(databaseId, load);
+  // The page was read before anything here listened: a value saved in the
+  // table just before its row was opened is in no answer yet (code review).
+  useEffect(() => void load(), [load]);
+  return useMemo(
+    () => ({ ...[...unsent.edits.values()].filter((e) => e.row === rowId).reduce((row, e) => patched(row, e.field, e.value), read), unsaved }),
+    // `version` stands for the edits, which are kept outside React's state.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [read, unsent, version, unsaved, rowId],
+  );
+}
+
+const patched = <R extends RowValues>(r: R, field: string, value: unknown): R => (field === TITLE ? { ...r, title: String(value) } : { ...r, props: { ...r.props, [field]: value } });

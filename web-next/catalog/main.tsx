@@ -1,4 +1,4 @@
-import { lazy, StrictMode, useState, type ReactNode } from 'react';
+import { lazy, StrictMode, useRef, useState, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import '@fontsource-variable/inter';
 import '@fontsource-variable/jetbrains-mono';
@@ -38,6 +38,8 @@ import { TextArea } from '../src/ui/TextArea';
 import { SidePanel } from '../src/ui/SidePanel';
 import { Tree, type TreeNode } from '../src/ui/Tree';
 import { Drawer } from '../src/ui/Drawer';
+import { Peek } from '../src/ui/Peek';
+import { PropertyList } from '../src/ui/PropertyList';
 import { NavRow } from '../src/ui/NavRow';
 import { SearchBox, type SearchRow } from '../src/ui/SearchBox';
 import { ConfirmDialog } from '../src/ui/ConfirmDialog';
@@ -308,6 +310,59 @@ function TableDemo({ stacked, onLast }: { stacked?: boolean; onLast: (what: stri
         addToGroup={{ text: 'New', label: (g) => `New in ${g.label}`, add: (key) => onLast(`table new ${key}`) }}
         foot={{ [NAME]: '4 rows', estimate: 'average 4.3' }}
         empty="No rows"
+      />
+    </div>
+  );
+}
+
+function PeekDemo() {
+  const [form, setForm] = useState<'' | 'side' | 'center' | 'full'>('');
+  const [typed, setTyped] = useState('');
+  const from = useRef<HTMLElement | null>(null);
+  const open = (next: 'side' | 'center' | 'full') => (e: { currentTarget: HTMLElement }) => {
+    from.current = e.currentTarget;
+    setForm(next);
+  };
+  return (
+    <>
+      <Button onClick={open('side')}>Open beside</Button>
+      <Button onClick={open('center')}>Open over the middle</Button>
+      <Button onClick={open('full')}>Fill the screen</Button>
+      {form && (
+        <Peek form={form} label="Page preview" shows="launch" onClose={() => setForm('')} returnTo={() => from.current}>
+          <div className="flex shrink-0 gap-100 border-b-(length:--border-width-hairline) border-border-default p-100">
+            <Button emphasis="low" onClick={() => setForm('')}>
+              Close the row
+            </Button>
+          </div>
+          <div className="flex h-full min-h-0 flex-col gap-200 overflow-y-auto p-400">
+            <h2 className="m-0 font-mono text-xl font-button">Launch the website</h2>
+            <TextArea label="The row's text" value={typed} onChange={(e) => setTyped(e.target.value)} />
+          </div>
+        </Peek>
+      )}
+    </>
+  );
+}
+
+function PropertiesDemo({ finger }: { finger?: boolean }) {
+  const [open, setOpen] = useState(!!finger);
+  const at = finger ? ' on a phone' : '';
+  return (
+    <div className="w-dialog-width-sm max-w-full">
+      <PropertyList
+        label={`Properties${at}`}
+        finger={finger}
+        items={[
+          { key: 'status', label: 'Status', value: <OptionChip kind="option" hue="blue" label="Doing" /> },
+          { key: 'note', label: 'A property name that is longer than its column', value: <span className="min-w-0 text-sm break-words">{LONG}</span> },
+          { key: 'due', label: 'Due', value: <span className="text-sm text-text-muted">Empty</span> },
+        ]}
+        folded={[
+          { key: 'estimate', label: 'Estimate', value: <span className="text-sm">8</span> },
+          { key: 'owner', label: 'Owner', value: <OptionChip kind="person" id="mila" label="Mila" /> },
+        ]}
+        more={{ text: `2 more properties${at}`, open, onToggle: () => setOpen(!open) }}
       />
     </div>
   );
@@ -631,6 +686,11 @@ function Catalog() {
         <Row label="groups, a checkbox in front, totals">
           <TableDemo onLast={setLast} />
         </Row>
+        <Row label="a row open beside it, with a value that is a chip">
+          <div className="w-full">
+            <Table<Task> label="A row open" nameLabel="Name" columns={TASK_COLUMNS} rows={[...TASKS.slice(0, 2), ...NEXT]} rowKey={taskKey} name={taskName} cell={taskCell} empty="No rows" openRow="launch" />
+          </div>
+        </Row>
         <Row label="no rows">
           <div className="w-full">
             <Table<Task> label="No tasks" nameLabel="Name" columns={TASK_COLUMNS} rows={[]} rowKey={taskKey} name={taskName} cell={taskCell} empty="No rows" />
@@ -736,6 +796,22 @@ function Catalog() {
           <SidePanel open={sheet} sheet title="Comments" count="3" closeLabel="Close comments" onClose={() => setSheet(false)}>
             <p className="px-100 text-sm text-text-muted">A phone's form, over the page.</p>
           </SidePanel>
+        </Row>
+      </Section>
+
+      <Section id="peek" title="Peek">
+        <Row label="a row beside its table, over it, and filling a phone">
+          <PeekDemo />
+        </Row>
+      </Section>
+
+      <Section id="property-list" title="PropertyList">
+        <Row label="a row's properties, two folded; a long name and a long value">
+          <PropertiesDemo />
+        </Row>
+        <Row label="on a phone, unfolded, 44 px high; and nothing but folded ones">
+          <PropertiesDemo finger />
+          <PropertyList label="Only folded" items={[]} folded={[{ key: 'a', label: 'Estimate', value: '8' }]} more={{ text: '1 more property', open: false, onToggle: () => setLast('unfold') }} />
         </Row>
       </Section>
 

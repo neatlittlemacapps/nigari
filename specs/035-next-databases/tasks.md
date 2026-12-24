@@ -72,11 +72,11 @@ one open bug is closed in its own small pull request.
 
 **Independent Test**: from a Side peek view, change a property and the text, open another row, press Back twice and stand on the table alone.
 
-- [ ] T022 [US2] [ui] **`ui/PropertyList` on a row's page.** Between title and text in `PageScreen`: every property with the table's editors, each property's page visibility, "N more properties", and who may not edit (FR-007).
-- [ ] T023 [US2] [ui] **`ui/Peek` and opening a row.** Side or centre as the view says, filling a phone's screen; `PageScreen` inside with title, properties, text, comments and save state; focus in and back to the row, Escape; the open row tinted; Ctrl/⌘-click opens a tab.
-- [ ] T024 [US2] [ui] **A peek's address and Back.** The same address as `web/`: a reload and a copied link open it again, Back steps through the rows and then closes, a filter that hides the row leaves it open.
-- [ ] T025 [P] [US2] [i18n] **Strings of the row page and peek** in `web-next/src/locales/{de,es,nl}.json`.
-- [ ] T026 [US2] [test] **Browser tests of the row page and peek.** `web/tests/next-row.mjs`: the independent test, both peeks, reload, copied link, keyboard, 390 px, and a property edited in the peek shown in the table.
+- [x] T022 [US2] [ui] **`ui/PropertyList` on a row's page.** Between title and text in `PageScreen`: every property with the table's editors, each property's page visibility, "N more properties", and who may not edit (FR-007).
+- [x] T023 [US2] [ui] **`ui/Peek` and opening a row.** Side or centre as the view says, filling a phone's screen; `PageScreen` inside with title, properties, text, comments and save state; focus in and back to the row, Escape; the open row tinted; Ctrl/⌘-click opens a tab.
+- [x] T024 [US2] [ui] **A peek's address and Back.** The same address as `web/`: a reload and a copied link open it again, Back steps through the rows and then closes, a filter that hides the row leaves it open.
+- [x] T025 [P] [US2] [i18n] **Strings of the row page and peek** in `web-next/src/locales/{de,es,nl}.json`.
+- [x] T026 [US2] [test] **Browser tests of the row page and peek.** `web/tests/next-row.mjs`: the independent test, both peeks, reload, copied link, keyboard, 390 px, and a property edited in the peek shown in the table.
 
 **Checkpoint**: slice 4 pull request.
 

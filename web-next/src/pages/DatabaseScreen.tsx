@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { readViewId, setUiAccount, writeViewId } from '../../../web/src/pageUiState';
+import { rowOpenAction } from '../../../web/src/peek';
 import type { PropDef } from '../../../web/src/types';
 import { columnFigure } from '../../../web/src/viewCalcs';
 import { viewScope } from '../../../web/src/viewState';
 import { ROW_ACTIONS, rowMenu } from '../actions/row';
-import { api, type Row } from '../api';
+import { api, type Me, type Row } from '../api';
 import { EditableValue, isEditable } from '../database/EditableValue';
 import { amend, reason, TITLE } from '../database/unsent';
+import { RowProperties } from '../database/RowProperties';
 import { useConfig, useRows } from '../database/useDatabase';
 import { useNames } from '../database/useNames';
 import { hasValue, isLong } from '../database/Value';
@@ -14,14 +16,16 @@ import { inOrder, tableColumns, viewQuery } from '../database/viewQuery';
 import { MenuIcon } from '../editor/menuIcons';
 import { formatDay, formatNumber } from '../format';
 import { plural, t } from '../i18n';
-import { follow, navigate, pagePath, usePhone } from '../router';
+import { closePeek, follow, navigate, openPeek, pagePath, useNarrow, usePeek, usePhone } from '../router';
 import { TopBar } from '../shell/TopBar';
 import { Alert } from '../ui/Alert';
 import { Button } from '../ui/Button';
 import { Menu, MenuItem } from '../ui/Menu';
+import { Peek } from '../ui/Peek';
 import { SymbolGlyph } from '../ui/SymbolGlyph';
 import { LEAD, NAME, Table, type RowNaming, type TableColumn, type TableFoot } from '../ui/Table';
 import { Tabs } from '../ui/Tabs';
+import { PageScreen } from './PageScreen';
 
 // A database's own screen (spec 035, slice 3, T012, T016, T017): its views,
 // and the open one as a table whose values are edited in place. Its own
@@ -43,8 +47,10 @@ const Plus = () => (
 export type DatabaseScreenProps = {
   id: string;
   title: string;
-  /** Whose memory the last open view is. */
-  userId: string;
+  /** Whose memory the last open view is, and who writes in a row's page. */
+  me: NonNullable<Me['user']>;
+  /** This account opens rows in a new tab, in views that say nothing else. */
+  rowsInNewTab: boolean;
   canEdit: boolean;
   lead?: ReactNode;
   onOpenInNewTab: (id: string) => void;
@@ -52,13 +58,14 @@ export type DatabaseScreenProps = {
 
 type Said = { text: string; open?: string };
 
-export default function DatabaseScreen({ id, title, userId, canEdit, lead, onOpenInNewTab }: DatabaseScreenProps) {
+export default function DatabaseScreen({ id, title, me, rowsInNewTab, canEdit, lead, onOpenInNewTab }: DatabaseScreenProps) {
   const phone = usePhone();
+  const narrow = useNarrow();
   const [said, setSaid] = useState<Said | null>(null);
   const refuse = useCallback((text: string) => setSaid({ text }), []);
   const { config, personal, failed, reload: reloadConfig, addOption } = useConfig(id);
   const [chosen, setChosen] = useState(() => {
-    setUiAccount(userId);
+    setUiAccount(me.id);
     return readViewId(id);
   });
   const views = config?.views;
@@ -153,7 +160,55 @@ export default function DatabaseScreen({ id, title, userId, canEdit, lead, onOpe
       },
     [leading, canEdit, change],
   );
-  const onOpen = useCallback((_: Row, e: MouseEvent<HTMLAnchorElement>) => follow(e), []);
+  // Where a row opens is the view's choice, by web/'s rule (peek.ts).
+  const openIn = view?.openIn;
+  const onOpen = useCallback(
+    (r: Row, e: MouseEvent<HTMLAnchorElement>) => {
+      // A new tab or window by the click itself is the browser's.
+      if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      const how = rowOpenAction({}, openIn, rowsInNewTab, !narrow);
+      if (how === 'navigate') return follow(e);
+      e.preventDefault();
+      if (how === 'new_tab') onOpenInNewTab(r.id);
+      else openPeek(id, { id: r.id, mode: how });
+    },
+    [id, openIn, rowsInNewTab, narrow, onOpenInNewTab],
+  );
+
+  // ---- A row beside or over the table (T023, T024) ----
+  // The address says which: a filter that hides the row leaves it open.
+  const peek = usePeek();
+  const peeked = peek?.id;
+  const keep = useMemo(() => (peeked ? [peeked] : undefined), [peeked]);
+  const lastPeeked = useRef(peeked);
+  if (peeked) lastPeeked.current = peeked;
+  const peekBox = peek && (
+    <Peek
+      key="peek"
+      form={narrow ? 'full' : peek.mode}
+      label={t('Page preview')}
+      shows={peek.id}
+      onClose={closePeek}
+      returnTo={() => {
+        // Closed because another page opened: the focus is that page's.
+        if (location.pathname !== pagePath(id)) return null;
+        // The row, or, when a filter took it away, the table.
+        const link = document.querySelector<HTMLElement>(`[data-row="${CSS.escape(lastPeeked.current ?? '')}"] a`);
+        return link?.closest<HTMLElement>('[data-line]') ?? link ?? document.querySelector<HTMLElement>('main [role="grid"] [tabindex="0"], main button');
+      }}
+    >
+      <PageScreen
+        key={peek.id}
+        id={peek.id}
+        me={me}
+        peek={{ onClose: closePeek, onOpenFull: () => navigate(pagePath(peek.id)), wide: !narrow && peek.mode === 'center' }}
+        properties={(page, canEditRow, onTitle) =>
+          // The table's own properties and names: nothing is asked twice.
+          page.parentId === id && schema && <RowProperties page={page} canEdit={canEditRow} schema={schema} names={names} addOption={addOption} onTitle={onTitle} />
+        }
+      />
+    </Peek>
+  );
 
   // ---- The row's menu, its name as a field, and new rows ----
   const [menuFor, setMenuFor] = useState<{ row: Row; at: HTMLElement } | null>(null);
@@ -298,6 +353,8 @@ export default function DatabaseScreen({ id, title, userId, canEdit, lead, onOpe
       foot={foot}
       empty={empty}
       stacked={phone}
+      keep={keep}
+      openRow={peeked}
     />
   );
 
@@ -348,6 +405,7 @@ export default function DatabaseScreen({ id, title, userId, canEdit, lead, onOpe
           {body}
         </main>
         {rowMenuBox}
+        {peekBox}
       </>
     );
   }
@@ -366,6 +424,7 @@ export default function DatabaseScreen({ id, title, userId, canEdit, lead, onOpe
         )}
       </main>
       {rowMenuBox}
+      {peekBox}
     </>
   );
 }
