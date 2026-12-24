@@ -27,7 +27,9 @@ const ring = 'focus-visible:outline-(length:--focus-width) focus-visible:outline
 
 const trigger = cva(`flex w-full min-w-0 cursor-pointer items-center rounded-sm text-left ${ring}`, {
   variants: {
-    finger: { true: 'min-h-button-height-finger', false: 'min-h-button-height-xs' },
+    // The padding shows on a value of several lines alone: its first line
+    // stays level with its name.
+    finger: { true: 'min-h-button-height-finger py-100', false: 'min-h-button-height-xs' },
     align: { start: 'justify-start', end: 'justify-end' },
   },
 });

@@ -14,6 +14,10 @@ export type Edit = { row: string; field: string; value: unknown };
 
 /** What the screens showing a database hear. */
 export type UnsentListener = {
+  /** The one row this screen shows (a row's page). What happens to it is then
+   *  told there and not by the table behind it: said once, where it is looked
+   *  at. */
+  row?: string;
   /** Something changed: draw the edits again. */
   changed: () => void;
   /** The server has this value now. */
@@ -33,7 +37,7 @@ export type Unsent = {
    *  be older than it. */
   confirmed: number;
   /** A refusal nobody was there to hear. */
-  unheard?: string;
+  unheard?: { why: string; row: string };
 };
 
 const byDatabase = new Map<string, Unsent>();
@@ -60,12 +64,38 @@ const unreachable = (e: unknown) => !(e instanceof ApiError) || ([502, 503, 504]
 export const reason = (e: unknown) => (e instanceof ApiError && e.message ? e.message : t('Something went wrong. Try again.'));
 
 const keyOf = (row: string, field: string) => `${row} ${field}`;
+const rowOf = (key: string) => key.slice(0, key.indexOf(' '));
 const tell = (u: Unsent, what: (l: UnsentListener) => void) => u.listeners.forEach(what);
 
-const refuse = (u: Unsent, why: string) => {
-  if (u.listeners.size) tell(u, (l) => l.refused(why));
-  else u.unheard = why;
+/** Who hears of a row: the screen that shows it alone, else the tables. */
+const hearing = (u: Unsent, row: string) => {
+  const own = [...u.listeners].filter((l) => l.row === row);
+  return own.length ? own : [...u.listeners].filter((l) => l.row === undefined);
 };
+
+const refuse = (u: Unsent, row: string, why: string) => {
+  const heard = hearing(u, row);
+  heard.forEach((l) => l.refused(why));
+  if (!heard.length) u.unheard = { why, row };
+};
+
+/** Joins the screens that hear of a database; answers how to leave. */
+export function listen(u: Unsent, listener: UnsentListener): () => void {
+  u.listeners.add(listener);
+  // Who says what may have changed with it.
+  tell(u, (l) => l.changed());
+  if (u.unheard && (listener.row === undefined || listener.row === u.unheard.row)) {
+    listener.refused(u.unheard.why);
+    u.unheard = undefined;
+  }
+  return () => {
+    u.listeners.delete(listener);
+    tell(u, (l) => l.changed());
+  };
+}
+
+/** Whether something is stuck that this listener is the one to say. */
+export const stuckFor = (u: Unsent, listener: UnsentListener) => [...u.stuck].some((k) => hearing(u, rowOf(k)).includes(listener));
 
 async function push(u: Unsent, k: string) {
   // One request at a time for each value, the newest last: sent side by side,
@@ -86,7 +116,7 @@ async function push(u: Unsent, k: string) {
       // A later value of the same cell is tried on its own.
       if (u.edits.get(k) !== e) continue;
       u.edits.delete(k);
-      refuse(u, reason(err));
+      refuse(u, row, reason(err));
       continue;
     }
     u.stuck.delete(k);
@@ -122,7 +152,7 @@ export async function amend(databaseId: string, row: string, field: string, next
       ({ props } = await api.page(row));
     } while (before !== mine.confirmed);
   } catch (err) {
-    refuse(mine, reason(err));
+    refuse(mine, row, reason(err));
     return;
   }
   // Signed out meanwhile.

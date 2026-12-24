@@ -1,5 +1,7 @@
-import type { ReactNode } from 'react';
+import { useContext, useEffect, useRef, type ReactNode } from 'react';
 import { Dialog } from '@base-ui/react/dialog';
+import { cva } from 'class-variance-authority';
+import { PeekEscape } from './peekEscape';
 import { Button } from './Button';
 
 // A panel beside the page (spec 033 slice 6, mockup C1): the comments. On a
@@ -9,6 +11,10 @@ import { Button } from './Button';
 // in use beside it. On a phone (`sheet`) it is a sheet from the bottom over
 // the page, from Base UI's dialog: focus goes into it, Escape or a press on
 // the page closes it, and focus goes back.
+//
+// Inside a row opened beside or over its database (ui/Peek) it stands in that
+// panel, not at the window's edge: at its right where the panel has room
+// (`beside`), over its page where it has not (`over`; the Peek hands it the Escape).
 //
 // Head: a title and a close button; then the body, which scrolls; then a
 // foot that stays (the box for a new comment). Owns its look: no className
@@ -25,6 +31,8 @@ export type SidePanelProps = {
   onClose: () => void;
   /** On a phone: a sheet from the bottom instead of a panel at the side. */
   sheet: boolean;
+  /** Within a ui/Peek; without it, beside the page. */
+  within?: 'beside' | 'over';
   /** Under the head, before the body: a filter. */
   bar?: ReactNode;
   foot?: ReactNode;
@@ -37,7 +45,17 @@ const X = (
   </svg>
 );
 
-function Inside({ title, count, closeLabel, onClose, bar, foot, children, heading }: Omit<SidePanelProps, 'open' | 'sheet'> & { heading: ReactNode }) {
+const place = cva('right-0 bottom-0 top-comments-panel-top z-(--layer-sticky) flex flex-col border-border-default bg-surface-default text-text-default', {
+  variants: {
+    within: {
+      page: 'fixed w-comments-panel-width border-l-(length:--border-width-hairline)',
+      beside: 'absolute w-comments-panel-width border-l-(length:--border-width-hairline)',
+      over: 'absolute left-0',
+    },
+  },
+});
+
+function Inside({ title, count, closeLabel, onClose, bar, foot, children, heading }: Omit<SidePanelProps, 'open' | 'sheet' | 'within'> & { heading: ReactNode }) {
   return (
     <>
       <div className="flex shrink-0 items-center gap-100 px-300 pt-200 pb-100">
@@ -54,7 +72,16 @@ function Inside({ title, count, closeLabel, onClose, bar, foot, children, headin
 }
 
 export function SidePanel(props: SidePanelProps) {
-  const { open, sheet, title, onClose } = props;
+  const { open, sheet, within, title, onClose } = props;
+  const escape = useContext(PeekEscape);
+  const over = open && !sheet && within === 'over';
+  const close = useRef(onClose);
+  close.current = onClose;
+  useEffect(() => {
+    if (!over || !escape) return;
+    escape.current = () => close.current();
+    return () => void (escape.current = null);
+  }, [over, escape]);
   const headingClass = 'm-0 text-md font-button text-text-default';
   if (sheet) {
     return (
@@ -77,7 +104,7 @@ export function SidePanel(props: SidePanelProps) {
   return (
     <aside
       aria-label={title}
-      className="fixed top-comments-panel-top right-0 bottom-0 z-(--layer-sticky) flex w-comments-panel-width flex-col border-l-(length:--border-width-hairline) border-border-default bg-surface-default text-text-default"
+      className={place({ within: within ?? 'page' })}
     >
       <Inside {...props} heading={<h2 className={headingClass}>{title}</h2>} />
     </aside>

@@ -230,14 +230,34 @@ button. With `sheet` it is a phone's sheet from the bottom, from Base UI's
 dialog: focus goes in, Escape or a press on the page closes it. A head with
 `title`, a muted `count` and the close button; an optional `bar` (a filter);
 the body, which scrolls; an optional `foot` that stays (the box for a new
-comment).
+comment). In a row's peek, `within` puts it in that panel: `beside` its page,
+or `over` it, where Escape closes it before the row.
+
+## Peek
+
+A database's row open without leaving the database: `side` at the right, with
+the table beside it in use; `center` over the dimmed table; `full` where there
+is no room for either. Focus goes in when it opens or `shows` another row, and
+to `returnTo` when it closes. Escape closes it unless something open over it
+wants the key, or a text has the caret: that Escape leaves the text. A press on
+the dimmed table closes `center`; `center` and `full` keep Tab inside. The
+caller fills it with a bar that stays and a body that scrolls. Not for a
+question or a form: those are dialogs.
+
+## PropertyList
+
+A row's properties on its page: a name with its value beside it, one under the
+other (a description list), and those the database hides on row pages `folded`
+under a button that counts them. Long names are cut, with the whole name on
+hover. `finger` makes every line 44px high. The values are the caller's.
 
 ## Checkbox
 
 A box to tick, from Base UI's checkbox: Space toggles it, `data-checked`
 draws the tick. It has no visible label, so `label` names it for a screen
 reader. In the editor it is a to-do's box; `onMouseDown` lets the editor keep
-its selection when the box is pressed (spec 033).
+its selection when the box is pressed (spec 033). `finger` puts it in a 44px
+target, in its middle or, in line with other values, at its `align` start.
 
 ## Toolbar
 

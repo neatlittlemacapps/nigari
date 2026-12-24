@@ -321,5 +321,16 @@
   "{n} empty": "{n} leeg",
   "{n} filled": "{n} ingevuld",
   "{n} more. Type to find one.": "Nog {n}. Typ om te zoeken.",
-  "{n}% filled": "{n}% ingevuld"
+  "{n}% filled": "{n}% ingevuld",
+  "Close": "Sluiten",
+  "Open as full page": "Openen als volledige pagina",
+  "Page preview": "Paginavoorbeeld",
+  "Empty": "Leeg",
+  "Properties": "Eigenschappen",
+  "{n} more properties": {
+    "one": "{n} eigenschap meer",
+    "other": "{n} eigenschappen meer"
+  },
+  "The properties could not be loaded.": "De eigenschappen konden niet worden geladen.",
+  "The properties could not be loaded. Reload the page and try again.": "De eigenschappen konden niet worden geladen. Laad de pagina opnieuw en probeer het nog eens."
 }

@@ -321,5 +321,16 @@
   "{n} empty": "{n} leer",
   "{n} filled": "{n} gefüllt",
   "{n} more. Type to find one.": "{n} weitere. Tippe, um zu suchen.",
-  "{n}% filled": "{n} % ausgefüllt"
+  "{n}% filled": "{n} % ausgefüllt",
+  "Close": "Schließen",
+  "Open as full page": "Als ganze Seite öffnen",
+  "Page preview": "Seitenvorschau",
+  "Empty": "Leer",
+  "Properties": "Eigenschaften",
+  "{n} more properties": {
+    "one": "{n} weitere Eigenschaft",
+    "other": "{n} weitere Eigenschaften"
+  },
+  "The properties could not be loaded.": "Die Eigenschaften konnten nicht geladen werden.",
+  "The properties could not be loaded. Reload the page and try again.": "Die Eigenschaften konnten nicht geladen werden. Lade die Seite neu und versuche es noch einmal."
 }

@@ -45,6 +45,8 @@ const Drawer = lazy(() => import('../ui/Drawer').then((m) => ({ default: m.Drawe
 const Search = lazy(() => import('./Search'));
 // A database's screen: its table and editors are no part of reading a page.
 const DatabaseScreen = lazy(() => import('../pages/DatabaseScreen'));
+// The properties of a database's row on its page: a document never loads them.
+const RowPage = lazy(() => import('../database/RowPage'));
 
 /** Ctrl+K, and ⌘K: the search box. Both on a Mac, as web/ takes both (⌃K
  *  has always opened it there). Not with Shift or Alt, which other chords
@@ -67,9 +69,11 @@ const inSearchBox = (el: Element | null) => !!el && el.getAttribute('role') === 
  *  menu): Ctrl+K leaves it be rather than stacking a second modal over it
  *  (code review). Looked for on the page, not around the focus, which
  *  reaches a dialog a moment after it opens. The drawer and the search box
- *  itself are no such thing: search closes the one and toggles the other. */
+ *  itself are no such thing: search closes the one and toggles the other.
+ *  Nor is a row open over its database (ui/Peek): it is a page being read
+ *  and written, and search opens over it as over any page. */
 const otherModalOpen = () =>
-  [...document.querySelectorAll('[role="dialog"], [role="alertdialog"], [role="menu"]')].some(
+  [...document.querySelectorAll('[role="dialog"]:not([data-peek]), [role="alertdialog"], [role="menu"]')].some(
     (modal) => !(modal.getAttribute('role') === 'dialog' && (modal.querySelector('nav') || modal.querySelector('[role="combobox"]'))),
   );
 
@@ -77,6 +81,7 @@ export function Shell({
   me,
   version,
   language,
+  rowsInNewTab,
   onLanguage,
   focusAccount,
   onSignOut,
@@ -86,6 +91,8 @@ export function Shell({
   version: string;
   /** The account's chosen language; '' follows the browser. */
   language: string;
+  /** The account's "Open rows in new tab". */
+  rowsInNewTab: boolean;
   onLanguage: (language: string) => void;
   /** Drawn anew after a language change: focus goes back to where the
    *  person menu was opened from, not to the page's start (code review). */
@@ -434,7 +441,7 @@ export function Shell({
         </>
       }
     >
-      <DatabaseScreen id={id} title={title} userId={me.id} canEdit={canEdit} lead={lead} onOpenInNewTab={openInNewTab} />
+      <DatabaseScreen id={id} title={title} me={me} rowsInNewTab={rowsInNewTab} canEdit={canEdit} lead={lead} onOpenInNewTab={openInNewTab} />
     </OnDemand>
   );
   const screen =
@@ -451,6 +458,17 @@ export function Shell({
           // Once the sidebar has its pages it names the database itself, above:
           // drawn here before that, it would be loaded twice.
           database={(page, canEdit) => (pages || failed ? database(page.id, page.title, canEdit) : null)}
+          // Only a database's row has any. The page list knows what a page is
+          // in, but for a few (RowPage's `listed`).
+          properties={(page, canEdit, onTitle) => {
+            const above = byId.get(page.parentId ?? '');
+            if (!page.parentId || (above ? above.type !== 'collection' : !pages && !failed)) return null;
+            return (
+              <OnDemand failed={<Alert>{t('The properties could not be loaded. Reload the page and try again.')}</Alert>}>
+                <RowPage page={page} canEdit={canEdit} onTitle={onTitle} listed={!!above} />
+              </OnDemand>
+            );
+          }}
         />
       )
     ) : (
@@ -463,33 +481,27 @@ export function Shell({
     </OnDemand>
   );
 
-  if (drawerForm) {
-    return (
-      <>
-        {alert}
-        {searchBox}
-        {drawerUsed && (
-          <OnDemand
-            onFailed={() => {
-              setDrawerUsed(false);
-              loadFailed(t('The sidebar could not be loaded. Reload the page and try again.'));
-            }}
-          >
-            <Drawer open={drawer} onClose={() => setDrawer(false)} label={t('Sidebar')}>
-              {sidebar}
-            </Drawer>
-          </OnDemand>
-        )}
-        {screen}
-      </>
-    );
-  }
+  // One tree for the drawer's form and the sidebar's, with the screen in the
+  // same place in both: two trees drew the open page anew when a window
+  // crossed 900 px, with its editor, its connection and the caret in it.
   return (
     <>
+      {drawerForm && drawerUsed && (
+        <OnDemand
+          onFailed={() => {
+            setDrawerUsed(false);
+            loadFailed(t('The sidebar could not be loaded. Reload the page and try again.'));
+          }}
+        >
+          <Drawer open={drawer} onClose={() => setDrawer(false)} label={t('Sidebar')}>
+            {sidebar}
+          </Drawer>
+        </OnDemand>
+      )}
       {/* Fixed rather than a column beside the screen: the page's comments
           panel is fixed at the right edge in the same way, and the screen
           keeps the window's own scroll. */}
-      {!collapsed && (
+      {!drawerForm && !collapsed && (
         <aside className="fixed inset-y-0 left-0 z-(--layer-sticky) w-popover-width overflow-y-auto border-r-(length:--border-width-hairline) border-border-default bg-surface-sidebar">
           {sidebar}
         </aside>
@@ -511,12 +523,12 @@ export function Shell({
           {notesList}
         </aside>
       )}
-      <div data-sidebar={!collapsed || undefined} className="data-sidebar:pl-popover-width">
+      <div data-sidebar={(!drawerForm && !collapsed) || undefined} className="data-sidebar:pl-popover-width">
         <div data-notes={notesColumn || undefined} className="data-notes:pl-popover-width">
         {/* Not for a single page, as in web/: one tab is no choice. */}
         {/* A landmark of its own, as the sidebar's nav is: outside one, a
             screen reader's list of regions misses it (axe region). */}
-        {tabs.tabs.length > 1 && (
+        {!drawerForm && tabs.tabs.length > 1 && (
           <nav aria-label={t('Open pages')}>
           <DocTabs
             label={t('Open pages')}

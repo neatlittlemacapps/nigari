@@ -7,6 +7,31 @@ entries are not edited away.
 
 ---
 
+## 2026-12-24 — A row beside its table: every row a step back, 520 px, one tree at every width
+
+Built for spec 035, slice 4.
+
+- **Each row opened in the panel is its own step in the history.** Back goes
+  through the rows and then closes, as the spec's independent test asks;
+  closing goes back over all of them at once, so the next Back leaves the
+  database. Turned down: `web/`'s way, which replaces the row and forgets
+  the one before. The address is the same as in `web/`.
+- **The panel is 520 px wide**, the width of a dialog. `web/` takes 38% of the
+  window, which no token holds; the mockup drew 500 px. A token of its own
+  would change `tokens.css`, and every wiki screenshot is held to that.
+- **A click with Ctrl, ⌘, Shift or Alt is the browser's**, so it opens a
+  browser tab or window. Turned down: catching it for the app's own tabs.
+- **A row's messages are said once, where the change was made.** While a row is
+  open in the panel, what is refused or not yet sent there is said there and
+  not above the table as well.
+- **Neither Base UI's dialog nor `ui/SidePanel` for the panel.** The first
+  closes on a press in the text toolbar, which is drawn elsewhere on the page;
+  the second takes no focus.
+- **The shell draws one tree at every width.** It had one for the drawer and
+  one for the sidebar, and a window crossing 900 px drew the open page anew.
+- **Adding a property from a row's page is not here yet**: the mockup shows the
+  button, and it comes with the property menu.
+
 ## 2026-12-23 — The database screen of the new frontend: what is typed is kept, a date by key, one flat table
 
 Built for spec 035, slice 3.
