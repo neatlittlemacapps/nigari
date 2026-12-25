@@ -144,12 +144,18 @@ func normalizeSchema(props []map[string]any) ([]map[string]any, error) {
 	return props, nil
 }
 
+// errNotDatabase is a page without a database: told from a read that failed,
+// because PUT /api/collections turns such a page into one.
+type errNotDatabase struct{ pageID string }
+
+func (e errNotDatabase) Error() string { return fmt.Sprintf("page %q is not a database", e.pageID) }
+
 // loadCollection reads the schema and the views of a database.
 func (s *Server) loadCollection(pageID string) ([]map[string]any, []map[string]any, error) {
 	var schemaJSON, viewsJSON string
 	err := s.db.QueryRow(`SELECT schema, views FROM collections WHERE page_id = ?`, pageID).Scan(&schemaJSON, &viewsJSON)
 	if err == sql.ErrNoRows {
-		return nil, nil, fmt.Errorf("page %q is not a database", pageID)
+		return nil, nil, errNotDatabase{pageID}
 	}
 	if err != nil {
 		return nil, nil, err

@@ -693,7 +693,14 @@ func (s *Server) checkRollupGroupConditions(schema []map[string]any, was statusS
 		target := rollupTargetCollection(schema, p)
 		related, ok := loaded[target]
 		if !ok && target != "" {
-			related, _, _ = s.loadCollection(target)
+			var err error
+			related, _, err = s.loadCollection(target)
+			// A related database that is gone has no groups to name. One that
+			// could not be read is no reason to refuse the condition (#476).
+			var gone errNotDatabase
+			if err != nil && !errors.As(err, &gone) {
+				return err
+			}
 			loaded[target] = related
 		}
 		name, _ := p["name"].(string)
