@@ -284,6 +284,44 @@ export const MoveToTopIcon = () => (
     <path d="M5 4h14M12 20V9M7 13l5-5 5 5" />
   </Icon>
 );
+// A database's groups and columns (spec 035, slice 6).
+export const GroupIcon = () => (
+  <Icon>
+    <path d="M4 5h16M4 12h10M4 19h16" />
+  </Icon>
+);
+export const PeriodIcon = () => (
+  <Icon>
+    <rect x="4" y="5" width="16" height="15" rx="2" />
+    <path d="M4 10h16M8 3v4M16 3v4" />
+  </Icon>
+);
+export const HideIcon = () => (
+  <Icon>
+    <path d="M4 4l16 16M10 6.3A9 9 0 0 1 21 12a14 14 0 0 1-2.4 3M6.5 7.6A14 14 0 0 0 3 12s3.5 6 9 6a9 9 0 0 0 4-.9" />
+  </Icon>
+);
+export const HiddenGroupsIcon = () => (
+  <Icon>
+    <path d="M3 12s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-9-6z" />
+    <circle cx="12" cy="12" r="2.5" />
+  </Icon>
+);
+export const CollapseAllIcon = () => (
+  <Icon>
+    <path d="M7 4l5 5 5-5M7 20l5-5 5 5" />
+  </Icon>
+);
+export const ExpandAllIcon = () => (
+  <Icon>
+    <path d="M7 9l5-5 5 5M7 15l5 5 5-5" />
+  </Icon>
+);
+export const UngroupIcon = () => (
+  <Icon>
+    <path d="M4 5h16M4 12h6M4 19h16M14 9l6 6M20 9l-6 6" />
+  </Icon>
+);
 // The trash's two (slice 3).
 export const RestoreIcon = () => (
   <Icon>

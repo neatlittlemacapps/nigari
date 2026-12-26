@@ -98,13 +98,13 @@ one open bug is closed in its own small pull request.
 
 **Independent Test**: group by Status, add a row in a group, add a group, choose Average, and see it all in another window except the empty group.
 
-- [ ] T032 [US3] [ui] **Grouping.** Every property that can group, periods, order, a status by its groups, hidden and empty groups, folding per person, through `rowGroups.ts`; the group menu; a row in several groups; the same on a phone.
-- [ ] T033 [US3] [ui] **Choosing a column's calculation.** From the foot cell and the heading's menu, only those that fit the type; the table and each group show it; no line when all are none; a phone's totals line opens the same menu (D4).
-- [ ] T034 [US3] [ui] **+ New in a group.** The group's value and the filters', offered only where `groupDropPatch` can write it (FR-015).
-- [ ] T035 [US3] [ui] **+ New group.** Adds an option to a select, multi-select or status (which asks its group), only for who may change the database, asking first from a document; the empty group shows for that person until they leave (FR-015a, R5, D5).
-- [ ] T036 [P] [US3] [i18n] **Strings of groups and totals** in `web-next/src/locales/{de,es,nl}.json`.
-- [ ] T037 [US3] [test] **Browser tests of groups and totals.** `web/tests/next-groups.mjs`: the independent test, each calculation's figure against a known set, a locked view, a group whose value cannot be written; groups and their totals join the parity file.
-- [ ] T038 [US3] [perf] **Measure grouping 5,000 rows.** On and off within 1 s (SC-002, #994), and a key still within 100 ms.
+- [x] T032 [US3] [ui] **Grouping.** Every property that can group, periods, order, a status by its groups, hidden and empty groups, folding per person, through `rowGroups.ts`; the group menu; a row in several groups; the same on a phone.
+- [x] T033 [US3] [ui] **Choosing a column's calculation.** From the foot cell and the heading's menu, only those that fit the type; the table and each group show it; no line when all are none; a phone's totals line opens the same menu (D4).
+- [x] T034 [US3] [ui] **+ New in a group.** The group's value and the filters', offered only where `groupDropPatch` can write it (FR-015).
+- [x] T035 [US3] [ui] **+ New group.** Adds an option to a select, multi-select or status (which asks its group), only for who may change the database, asking first from a document; the empty group shows for that person until they leave (FR-015a, R5, D5).
+- [x] T036 [P] [US3] [i18n] **Strings of groups and totals** in `web-next/src/locales/{de,es,nl}.json`.
+- [x] T037 [US3] [test] **Browser tests of groups and totals.** `web/tests/next-groups.mjs`: the independent test, each calculation's figure against a known set, a locked view, a group whose value cannot be written; groups and their totals join the parity file.
+- [x] T038 [US3] [perf] **Measure grouping 5,000 rows.** On and off within 1 s (SC-002, #994), and a key still within 100 ms.
 
 **Checkpoint**: slice 6 pull request.
 

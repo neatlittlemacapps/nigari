@@ -7,6 +7,29 @@ entries are not edited away.
 
 ---
 
+## 2026-12-26 — Groups and totals: what stays put, and what is left out
+
+Built for spec 035, slice 6, on `web/`'s rules (`rowGroups.ts`, `viewCalcs.ts`).
+
+- **A row stays in its groups while its value is being picked** and moves when
+  the editor closes. Turned down: moving at once, which takes the open list
+  from under the pointer after the first of several values.
+- **+ New is not offered in a group of days, months or status groups, nor
+  under "No {status}"**: `groupDropPatch` cannot write the first ones (FR-015),
+  and the server gives a new row its first status, so a row without one would
+  appear elsewhere.
+- **+ New group stays while the views are locked**: it adds an option to the
+  property, which the lock does not cover, as in a cell's own list.
+- **A group is drawn once it comes near the screen, header and all**, and stays
+  drawn from then on. Drawing only its rows late was not enough: a formula can
+  make a thousand groups, each with a header and a line of figures. Turned
+  down: taking a passed group away again, which would need one element around
+  the several parts a group has in a table.
+- **A figure is worded as its menu names it** ("Minimum 2.5", before "Lowest").
+- **The totals of a phone are one button for every column**, which first asks
+  which. Where every column is set to none the line goes, and a Calculate
+  button stays, or there would be no way back without a computer.
+
 ## 2026-12-24 — The filter bar: what a chip is, and what Save for everyone does with an empty one
 
 Built for spec 035, slice 5, over the state spec 013 stores.

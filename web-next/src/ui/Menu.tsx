@@ -24,7 +24,7 @@ import { cva } from 'class-variance-authority';
 //
 // Owns its look: no className or style from where it is used.
 
-const Sheet = createContext<null | { open: (key: string) => void; close: () => void }>(null);
+const Sheet = createContext<null | { open: (key: string, label: string) => void; close: () => void }>(null);
 
 export type MenuProps = {
   open: boolean;
@@ -64,8 +64,9 @@ const closedBy = (reason: string): 'escape' | 'outside' | 'other' =>
   reason === 'escape-key' ? 'escape' : reason === 'outside-press' || reason === 'focus-out' ? 'outside' : 'other';
 
 export function Menu({ open, onClose, onClosed, anchor, sheet, label, title, backLabel, children }: MenuProps) {
-  // The sheet's open submenu, by its key; null shows the first rows.
-  const [sub, setSub] = useState<string | null>(null);
+  // The sheet's open submenu, by its key; null shows the first rows. Its
+  // label is the title meanwhile: what the rows are for.
+  const [sub, setSub] = useState<{ key: string; label: string } | null>(null);
   // A sheet opens on its first rows: the caller may close it itself (an
   // item that ran), which Base UI does not report through onOpenChange, so
   // the open submenu is forgotten whenever it closes.
@@ -90,16 +91,16 @@ export function Menu({ open, onClose, onClosed, anchor, sheet, label, title, bac
           <Dialog.Popup
             aria-label={label}
             finalFocus={false}
-            className="fixed inset-x-0 bottom-0 z-(--dialog-layer) flex flex-col overflow-y-auto rounded-t-lg bg-surface-raised p-100 pb-300 text-text-default shadow-overlay"
+            className="fixed inset-x-0 bottom-0 z-(--dialog-layer) flex max-h-full flex-col overflow-y-auto rounded-t-lg bg-surface-raised p-100 pb-300 text-text-default shadow-overlay"
           >
             {/* A plain line, not Dialog.Title: a title would name the sheet
                 (aria-labelledby wins over aria-label), and a screen reader
                 would hear "Text" where the pointer form says "Block menu". */}
-            {title && <div className="px-150 pt-50 pb-100 text-sm text-text-muted">{title}</div>}
-            <Sheet.Provider value={{ open: setSub, close: () => setSub(null) }}>
+            {(sub || title) && <div className="px-150 pt-50 pb-100 text-sm text-text-muted">{sub?.label ?? title}</div>}
+            <Sheet.Provider value={{ open: (key, label) => setSub({ key, label }), close: () => setSub(null) }}>
               <div role="menu" aria-label={label} className="flex flex-col">
                 {sub ? (
-                  <SubRows which={sub} backLabel={backLabel}>
+                  <SubRows which={sub.key} backLabel={backLabel}>
                     {children}
                   </SubRows>
                 ) : (
@@ -221,7 +222,7 @@ export function MenuSubmenu({ id, icon, label, children }: MenuSubmenuProps) {
     if (filter === id) return <InSub.Provider value={id}>{children}</InSub.Provider>;
     if (filter !== null) return null;
     return (
-      <button type="button" role="menuitem" aria-haspopup="menu" className={item({ danger: false, touch: true })} onClick={() => sheet.open(id)}>
+      <button type="button" role="menuitem" aria-haspopup="menu" className={item({ danger: false, touch: true })} onClick={() => sheet.open(id, label)}>
         <Icon>{icon}</Icon>
         <span className="mr-auto">{label}</span>
         <Chevron />

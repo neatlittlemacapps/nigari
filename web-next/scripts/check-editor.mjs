@@ -244,6 +244,11 @@ export const menu = Object.fromEntries(Object.entries(MENU_ICONS).map(([k, C]) =
   check('every row action has its icon', ROW_ACTIONS.filter((a) => !menu[a.fn]).map((a) => a.id), []);
   check('every row action left out names its reason', ROW_LEFT_OUT.filter((a) => !a.reason?.trim()).map((a) => a.id), []);
   check('no row action is both in the menu and left out', ROW_LEFT_OUT.filter((l) => ROW_ACTIONS.some((a) => a.id === l.id)).map((l) => l.id), []);
+  // ---- A group's actions (spec 035, T032), web/'s own list beside it.
+  const { GROUP_ACTIONS, groupMenu } = await load('src/actions/group.ts');
+  check('every group action has its icon', GROUP_ACTIONS.filter((a) => !menu[a.fn]).map((a) => a.id), []);
+  check('a group’s menu has what the current frontend’s has', GROUP_ACTIONS.map((a) => a.id).sort(), (await load('../web/src/actions/groupActions.ts')).GROUP_ACTIONS.map((a) => a.id).sort());
+  check('views locked: a group is not hidden, folding still works', groupMenu(false).flat().map((a) => a.id), ['collapseAll', 'expandAll']);
   check('a reader of a row: nothing that changes it', rowMenu(false).map((a) => a.id), ['openInNewTab']);
 
   // ---- selection.ts (T061): which blocks a selection across several takes.

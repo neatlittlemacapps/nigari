@@ -38,6 +38,12 @@ export interface GroupSettings {
   hidden?: string[];
 }
 
+/** The property types a table or list groups by: the server's rowGroupTypes
+ *  (server/viewgroup.go), which check-rowgroups.mjs compares. web/'s
+ *  ViewGroupMenu.tsx still has its own list: two wiki screenshots are held to
+ *  that file. */
+export const ROW_GROUP_TYPES: readonly string[] = ['select', 'multiselect', 'status', 'relation', 'person', 'checkbox', 'date', 'formula', 'rollup'];
+
 export interface RowGroup<R> {
   key: string;
   rows: R[];

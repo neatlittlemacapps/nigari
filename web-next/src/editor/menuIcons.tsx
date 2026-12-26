@@ -32,6 +32,14 @@ export const MENU_ICONS = {
   favourite: I.StarIcon,
   openInNewTab: I.OpenInNewTabIcon,
   moveToTop: I.MoveToTopIcon,
+  // A database's groups (spec 035, actions/group.ts).
+  groupBy: I.GroupIcon,
+  period: I.PeriodIcon,
+  hideInView: I.HideIcon,
+  hiddenGroups: I.HiddenGroupsIcon,
+  collapseAll: I.CollapseAllIcon,
+  expandAll: I.ExpandAllIcon,
+  ungroup: I.UngroupIcon,
   restore: I.RestoreIcon,
   deleteForever: I.DeleteForeverIcon,
 } as const satisfies Record<string, () => ReactElement>;
