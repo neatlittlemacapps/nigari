@@ -55,7 +55,7 @@ export default function ListView({
 }) {
   // What a click on a row does follows the view (spec 007, pageOpen.ts).
   const openRow = useOpenRow({ onNavigate, onOpenInNewTab });
-  const labelOf = useGroupLabel(grouping?.prop, grouping?.settings.period);
+  const labelOf = useGroupLabel(grouping?.prop, grouping?.settings);
   if (rows.length === 0) {
     return <div className="db-empty">{emptyLabel}</div>;
   }

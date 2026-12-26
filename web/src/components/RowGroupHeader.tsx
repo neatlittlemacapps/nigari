@@ -4,7 +4,7 @@ import { NO_VALUE } from '../rowGroups';
 import { statusGroupLabel, STATUS_GROUPS } from '../statusGroups';
 import { formatDay, formatMonth } from '../format';
 import { t, plural } from '../i18n';
-import type { PropDef, StatusGroup } from '../types';
+import type { PropDef } from '../types';
 import type { GroupSettings } from '../rowGroups';
 import { Button } from '../ui/Button';
 import { Menu } from '../ui/Menu';
@@ -35,19 +35,20 @@ export type RowGrouping = {
 
 /** How a group's key reads in its header: the option's chip, a person's or
  *  page's name, Checked / Unchecked, a status group, a period of a date, or
- *  "No {property}". */
-export function useGroupLabel(prop: PropDef | undefined, period: string | undefined): (key: string) => ReactNode {
+ *  "No {property}". `settings` says whether a status is grouped by its groups:
+ *  the key cannot, since an option may have a group's id (the default "To do"
+ *  is "todo", #1551). */
+export function useGroupLabel(prop: PropDef | undefined, settings: Pick<GroupSettings, 'period' | 'statusGroups'> | undefined): (key: string) => ReactNode {
   const named = useLaneNames(prop);
   return (key) => {
     if (!prop) return key;
     if (key === NO_VALUE) return t('No {name}', { name: prop.name });
     if (prop.type === 'checkbox') return key === 'true' ? t('Checked') : t('Unchecked');
-    if (STATUS_GROUPS.includes(key as StatusGroup) && prop.type === 'status' && !prop.options?.some((o) => o.id === key)) {
-      return statusGroupLabel(key as StatusGroup);
-    }
+    const group = settings?.statusGroups && prop.type === 'status' ? STATUS_GROUPS.find((g) => g === key) : undefined;
+    if (group) return statusGroupLabel(group);
     const option = prop.options?.find((o) => o.id === key);
     if (option) return chip(option, option.name);
-    if (prop.type === 'date') return periodLabel(key, period);
+    if (prop.type === 'date') return periodLabel(key, settings?.period);
     return named({ id: key, name: key });
   };
 }

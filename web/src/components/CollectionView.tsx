@@ -1910,7 +1910,7 @@ function FilterSortControls({
   const groupLit = view.type === 'board' ? !!view.groupBy : !!view.grouped;
   const groupLabelOf = useGroupLabel(
     rowsGroup && view.grouped ? schema.find((p) => p.id === view.groupBy) : undefined,
-    view.groupPeriod,
+    { period: view.groupPeriod, statusGroups: view.statusGroups },
   );
   // Escape closes the popover (#745), and the press is marked handled so a
   // dialog the database sits in stays open.
@@ -2874,7 +2874,7 @@ function TableView({
       ))}
     </tr>
   );
-  const labelOf = useGroupLabel(grouping?.prop, grouping?.settings.period);
+  const labelOf = useGroupLabel(grouping?.prop, grouping?.settings);
   const span = cols.length + (lead ? 1 : 0) + 2;
 
   return (
