@@ -91,6 +91,14 @@ export function formatDay(value: string, now = Date.now()): string {
   return dateFormat(style).format(day);
 }
 
+/** A month as a group's key has it ("2026-03"): "March 2026". Anything else
+ *  as it is: a stored key need not be a month. */
+export function formatMonth(key: string): string {
+  const m = /^(\d{4})-(\d{2})$/.exec(key);
+  if (!m) return key;
+  return dateFormat({ month: 'long', year: 'numeric', timeZone: 'UTC' }).format(Date.UTC(Number(m[1]), Number(m[2]) - 1, 1));
+}
+
 /** Whole days from today to a stored day; negative when it has passed, null
  *  when it is no day. */
 export function daysUntil(value: string, now = Date.now()): number | null {

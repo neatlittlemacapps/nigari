@@ -233,9 +233,9 @@ export const api = {
   /** One value of a row, the others left alone. */
   setValue: (rowId: string, prop: string, value: unknown) => send<unknown>('PATCH', `/api/pages/${encodeURIComponent(rowId)}`, { propsPatch: { [prop]: value } }),
   /** A row made in a view: the server gives it the values the view's filters
-   *  ask for, and says whether the view shows it. */
-  addRow: (collectionId: string, viewId: string) =>
-    send<Row & { matchesView?: boolean }>('POST', '/api/pages', { parentId: collectionId, title: '', type: 'doc', props: {}, viewId }),
+   *  ask for, under `props`, and says whether the view shows it. */
+  addRow: (collectionId: string, viewId: string, props: Record<string, unknown> = {}) =>
+    send<Row & { matchesView?: boolean }>('POST', '/api/pages', { parentId: collectionId, title: '', type: 'doc', props, viewId }),
   members: (workspaceId: string) => send<Member[]>('GET', `/api/workspaces/${encodeURIComponent(workspaceId)}/members`),
   upload,
   comments: (pageId: string) => send<Comment[]>('GET', `/api/pages/${encodeURIComponent(pageId)}/comments`),

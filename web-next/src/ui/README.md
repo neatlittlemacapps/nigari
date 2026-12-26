@@ -143,6 +143,12 @@ one row's name a field, for a new row and for Rename.
 ⋯, the properties under it two side by side with the label above the value. A
 value of `null` is left out; one that is `long` gets the full width.
 
+`groups` in place of `rows` gives each its header (fold, heading, count, + New
+from `addToGroup`, ⋯ from `groupMenu`) and its own foot; `newGroup` ends them
+with a button for another. With `calculate` every figure of a foot is a button
+that chooses what it counts, and a phone's line of figures is one button for all
+columns; `columnMenu` makes each heading a button that opens the column's menu.
+
 Above 200 rows, only the blocks of 50 near the screen are drawn. The block with
 the focus stays, and so do the rows named in `keep`. The browser's own find
 does not see the others. Give it stable `cell` and `name` functions there, or

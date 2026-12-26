@@ -11,7 +11,7 @@
 // again by the same key a chart uses, and a drop must never lose a row's
 // other values or write a group that is many values (a month, a status group).
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -89,6 +89,9 @@ try {
   check('drop: a formula cannot be written', rg.groupDropPatch('f', { type: 'formula' }, '1', '2', 1), null);
   check('drop targets: formula, rollup, date, status groups take none',
     [{ type: 'formula' }, { type: 'rollup' }, date, select].map((p) => rg.groupAcceptsDrops(p)), [false, false, false, true]);
+
+  const server = /rowGroupTypes = map\[string\]bool\{([^}]*)\}/.exec(readFileSync(join(web, '../server/viewgroup.go'), 'utf8'))[1];
+  check('the types that group are the server’s', [...rg.ROW_GROUP_TYPES].sort(), [...server.matchAll(/"(\w+)": true/g)].map((m) => m[1]).sort());
 
   const failed = out.filter((c) => c.got !== c.want);
   for (const c of failed) console.error(`FAIL ${c.name}\n  got  ${c.got}\n  want ${c.want}`);

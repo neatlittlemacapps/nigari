@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { OPTION_HEXES, optionSlug } from '../../../web/src/optionRules';
 import { guessStatusGroup, orderByGroup } from '../../../web/src/statusRules';
-import { normalizeCollectionConfig, type PropDef, type PropOption, type ViewDef } from '../../../web/src/types';
+import { normalizeCollectionConfig, type PropDef, type PropOption, type StatusGroup, type ViewDef } from '../../../web/src/types';
 import type { PersonalViewState } from '../../../web/src/viewState';
 import { api, ApiError, type CollectionConfig, type Row } from '../api';
 import { todayString } from '../format';
@@ -58,8 +58,9 @@ export type Config = {
   personal: Record<string, PersonalViewState>;
   failed: boolean;
   reload: () => void;
-  /** Adds an option to a property that holds options; answers its id. */
-  addOption: (propId: string, name: string) => Promise<string>;
+  /** Adds an option to a property that holds options, a status's in `group`
+   *  or the one its name suggests; answers its id. */
+  addOption: (propId: string, name: string, group?: StatusGroup) => Promise<string>;
   /** Changes a view for everyone, from the view as it is by then. */
   changeView: (viewId: string, change: (view: ViewDef, schema: PropDef[]) => Partial<ViewDef>) => Promise<void>;
 };
@@ -94,7 +95,7 @@ export function useConfig(id: string): Config {
   // time would each save without the other's option.
   const last = useRef<Promise<unknown>>(Promise.resolve());
   const addOption = useCallback(
-    (propId: string, name: string) => {
+    (propId: string, name: string, group?: StatusGroup) => {
       const add = async () => {
         // The properties as they are now: those on the screen may be older
         // than what an agent just added.
@@ -105,7 +106,7 @@ export function useConfig(id: string): Config {
         const known = options.find((o) => o.name.trim().toLowerCase() === name.toLowerCase());
         if (known) return known.id;
         const made: PropOption = { id: optionSlug(name, options), name, color: OPTION_HEXES[options.length % OPTION_HEXES.length] };
-        if (prop.type === 'status') made.group = guessStatusGroup(name);
+        if (prop.type === 'status') made.group = group ?? guessStatusGroup(name);
         const next = [...options, made];
         const saved = schema.map((p) => (p.id === propId ? { ...p, options: prop.type === 'status' ? orderByGroup(next) : next } : p));
         await api.putSchema(id, saved);

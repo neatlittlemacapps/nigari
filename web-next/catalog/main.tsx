@@ -279,11 +279,12 @@ function LiveDemo({ stacked }: { stacked?: boolean }) {
 function TableDemo({ stacked, onLast }: { stacked?: boolean; onLast: (what: string) => void }) {
   const [folded, setFolded] = useState<string[]>([]);
   const [done, setDone] = useState<string[]>([]);
-  const group = (key: string, rows: Task[], foot: Record<string, string>): TableGroup<Task> => ({
+  const group = (key: string, rows: Task[], foot?: Record<string, string>): TableGroup<Task> => ({
     key,
     label: key,
     heading: <OptionChip kind="option" hue={key === 'Doing' ? 'blue' : 'yellow'} label={key} />,
     count: String(rows.length),
+    countLabel: rows.length === 1 ? '1 row' : `${rows.length} rows`,
     rows,
     open: !folded.includes(key),
     toggleLabel: `Rows of ${key}`,
@@ -296,7 +297,7 @@ function TableDemo({ stacked, onLast }: { stacked?: boolean; onLast: (what: stri
         label={stacked ? 'Tasks on a phone' : 'Tasks'}
         nameLabel="Name"
         columns={TASK_COLUMNS}
-        groups={[group('Doing', TASKS, { [NAME]: '3 rows', due: 'earliest 22 Dec', estimate: 'average 4.3' }), group('Next', NEXT, { [NAME]: '1 row' })]}
+        groups={[group('Doing', TASKS, { [NAME]: '3 rows', due: 'earliest 22 Dec', estimate: 'average 4.3' }), group('Next', NEXT, { [NAME]: '1 row' }), group(`Waiting. ${LONG}`, [])]}
         rowKey={taskKey}
         name={taskName}
         cell={taskCell}
@@ -307,6 +308,10 @@ function TableDemo({ stacked, onLast }: { stacked?: boolean; onLast: (what: stri
           onLast(`table open ${r.id}${e.ctrlKey ? ' in a tab' : ''}`);
         }}
         menu={{ label: (r) => `Actions for ${r.title}`, open: (r) => onLast(`table menu ${r.id}`) }}
+        groupMenu={{ label: (g) => `Actions for the group ${g.label}`, open: (key) => onLast(`group menu ${key}`) }}
+        newGroup={{ text: 'New group', open: () => onLast('new group') }}
+        calculate={{ text: 'Calculate', hint: 'Choose what is calculated', label: (c) => `Calculate ${c}`, open: (c) => onLast(`calculate ${c}`) }}
+        columnMenu={stacked ? undefined : { label: (c) => `Calculate ${c}`, open: (c) => onLast(`column menu ${c}`) }}
         onToggleGroup={(key) => setFolded(folded.includes(key) ? folded.filter((x) => x !== key) : [...folded, key])}
         addToGroup={{ text: 'New', label: (g) => `New in ${g.label}`, add: (key) => onLast(`table new ${key}`) }}
         foot={{ [NAME]: '4 rows', estimate: 'average 4.3' }}

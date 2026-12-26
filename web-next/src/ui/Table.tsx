@@ -25,6 +25,10 @@ import { blocks, cellOn, pairs, step, type At, type Block, type Line } from './t
 // Widths and heights are attributes (<col width>, <td height>), not styles: a
 // column's width is stored data, and no token can hold every one.
 //
+// A foot's figure and a column's heading can be buttons (`calculate`,
+// `columnMenu`; T033), a group has its menu (`groupMenu`), and `newGroup` ends
+// the groups with a button for another (T032, T035).
+//
 // Owns its look: no className or style from where it is used. Every string is
 // the caller's, already translated.
 
@@ -50,6 +54,8 @@ export type TableGroup<R> = {
   /** What its header shows: a chip, usually. */
   heading: ReactNode;
   count: string;
+  /** The count read out: "3 rows". */
+  countLabel?: string;
   rows: readonly R[];
   open: boolean;
   /** Names the arrow: "Fold Doing". */
@@ -104,7 +110,19 @@ export type TableProps<R> = {
   onToggleGroup?: (key: string) => void;
   /** + New in a group; null where a row cannot be given the group's value. */
   addToGroup?: { text: string; label: (group: TableGroup<R>) => string | null; add: (key: string) => void };
+  /** The group's menu: the ⋯ in its header, a right click on it, or
+   *  Shift+F10. `anchor` is what it opens at. */
+  groupMenu?: { label: (group: TableGroup<R>) => string; open: (key: string, anchor: HTMLElement) => void };
+  /** After the last group: a button that starts another. */
+  newGroup?: { text: string; open: (anchor: HTMLElement) => void };
   foot?: TableFoot;
+  /** Makes each figure of a foot a button that chooses its calculation.
+   *  `label` names it ("Calculate Due"); `text` is what a column without a
+   *  figure says under the pointer. On a phone the line of figures is one
+   *  button, for every column: `open` gets null. */
+  calculate?: { text: string; hint: string; label: (column: string) => string; open: (column: string | null, anchor: HTMLElement) => void };
+  /** A column's menu, from its heading. */
+  columnMenu?: { label: (column: string) => string; open: (column: string, anchor: HTMLElement) => void };
   /** In place of the rows when there are none. */
   empty: ReactNode;
   stacked?: boolean;
@@ -125,6 +143,7 @@ const COLUMN_WIDTH = 160;
 // A control hidden from a screen reader is the mouse's: the keyboard has
 // another way to what it does.
 const CONTROLS = 'a[href], button:not([disabled]):not([aria-hidden=true]), input:not([aria-hidden=true]):not([disabled]), select, textarea, [contenteditable=true], [role=checkbox]:not([data-disabled])';
+const REACHED = `${CONTROLS}, [tabindex="0"]`;
 const controlsIn = (cell: Element) => [...cell.querySelectorAll<HTMLElement>(CONTROLS)];
 /** Where the arrow keys belong to the text or the list, not to the table. */
 const takesArrows = (el: Element) => !!el.closest('input:not([type=checkbox]), textarea, select, [contenteditable=true], [role=combobox], [role=listbox]');
@@ -141,6 +160,7 @@ const lineId = {
   group: (g: string) => `group ${g}`,
   row: (g: string, r: string) => `row ${g} ${r}`,
   groupFoot: (g: string) => `foot ${g}`,
+  newGroup: 'new group',
 };
 
 const Arrow = ({ open }: { open: boolean }) => (
@@ -182,7 +202,8 @@ export function Table<R>(props: TableProps<R>) {
   const focused = useRef<string>();
   const parts = useParts(props, focused);
   const none = props.groups ? props.groups.length === 0 : parts[0].rows.length === 0;
-  const windowed = parts.reduce((n, p) => n + p.rows.length, 0) > WINDOW_ABOVE;
+  // A group's header and foot are lines to draw as well.
+  const windowed = parts.reduce((n, p) => n + p.rows.length + (p.group ? 2 : 0), 0) > WINDOW_ABOVE;
   return (
     <div
       onFocus={(e) => (focused.current = e.target.closest<HTMLElement>('[data-row]')?.dataset.row)}
@@ -235,10 +256,33 @@ function useNear(windowed: boolean, held: boolean, count: number, guess: number,
   return { ref: setEl, drawn, height: Math.round(perRow.current * count) };
 }
 
+/** A whole group that is not near: nothing of it is drawn, not even its
+ *  header, until it comes near; from then on its rows come and go by
+ *  themselves. A formula can make a thousand groups (T038). */
+function Arriving({ windowed, held, first, height, cells, children }: { windowed: boolean; held: boolean; first: boolean; height: number; cells?: number; children: () => ReactNode }) {
+  const { ref, drawn } = useNear(windowed, held, 1, height, first);
+  if (drawn) return children();
+  return cells ? (
+    <tbody ref={ref}>
+      <tr aria-hidden="true">
+        <td colSpan={cells} height={height} />
+      </tr>
+    </tbody>
+  ) : (
+    <div ref={ref} aria-hidden="true">
+      <svg width="1" height={height} className="block" />
+    </div>
+  );
+}
+/** How high a group is before it was ever drawn: its rows, if they show, its
+ *  header and its foot. */
+const guessOf = <R,>(p: Part<R>, guess: number) => (p.rows.length + 1 + (p.group?.foot ? 1 : 0)) * guess;
+
 // ---- The grid ----
 
 function Grid<R>(props: FormProps<R>) {
-  const { label, nameLabel, nameWidth, columns, parts, windowed, rowKey, lead, foot, keep, menu } = props;
+  const { label, nameLabel, nameWidth, columns, parts, windowed, rowKey, lead, foot, keep, menu, groupMenu, columnMenu, newGroup } = props;
+  const adds = !!newGroup;
   const table = useRef<HTMLTableElement>(null);
   const before = lead ? 1 : 0; // cells before the name
   const cells = before + 1 + columns.length;
@@ -261,12 +305,13 @@ function Grid<R>(props: FormProps<R>) {
       if (p.group?.open && p.group.foot) lines.push({ id: lineId.groupFoot(p.key), cells });
     });
     if (parts.length === 0) lines.push({ id: lineId.head, cells });
+    if (adds) lines.push({ id: lineId.newGroup, cells: 1 });
     if (foot) lines.push({ id: lineId.foot, cells });
     const index = new Map(lines.map((l, i) => [l.id, i]));
     return { lines, at: (id: string) => index.get(id) ?? -1, rowOf, starts };
     // rowKey is the caller's function and new on each of its renders.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [parts, cells, foot]);
+  }, [parts, cells, foot, adds]);
 
   // The one cell in the tab order.
   const [saved, setSaved] = useState<At | null>(null);
@@ -312,17 +357,37 @@ function Grid<R>(props: FormProps<R>) {
     const el = table.current;
     if (!el) return;
     const quiet = (from: Element) => {
-      for (const c of from.querySelectorAll<HTMLElement>(`${CONTROLS}, [tabindex="0"]`)) {
-        if (c.dataset.line === undefined && c.tabIndex !== -1) c.tabIndex = -1;
-      }
+      for (const c of from.querySelectorAll<HTMLElement>(REACHED)) still(c);
+    };
+    const still = (c: HTMLElement) => {
+      if (c.dataset.line === undefined && c.tabIndex !== -1) c.tabIndex = -1;
     };
     quiet(el);
     const seen = new MutationObserver((changes) => {
-      for (const c of changes) if (c.target instanceof Element) quiet(c.type === 'attributes' ? (c.target.parentElement ?? el) : c.target);
+      // Only what arrived: ninety groups arrive in the table one by one, and
+      // looking through all of it for each took half a second (T038).
+      for (const c of changes) {
+        for (const n of c.type === 'attributes' ? [c.target] : c.addedNodes) {
+          if (!(n instanceof HTMLElement)) continue;
+          if (n.matches(REACHED)) still(n);
+          if (c.type !== 'attributes') quiet(n);
+        }
+      }
     });
     seen.observe(el, { childList: true, subtree: true, attributes: true, attributeFilter: ['tabindex', 'href', 'disabled'] });
     return () => seen.disconnect();
   }, []);
+
+  /** What a right click or Shift+F10 opens on a cell: its row's menu, its
+   *  group's or its column's. */
+  const menuOf = (cell: HTMLElement): (() => void) | undefined => {
+    const row = rowOf.get(cell.dataset.line!);
+    if (row !== undefined) return menu && (() => menu.open(row, cell));
+    const group = groupMenu && parts.find((p) => p.group && lineId.group(p.key) === cell.dataset.line);
+    if (group) return () => groupMenu.open(group.key, cell);
+    const column = columnMenu && cell.dataset.line === lineId.head ? columns[Number(cell.dataset.cell) - before - 1] : undefined;
+    return column && (() => columnMenu!.open(column.key, cell));
+  };
 
   const onKeyDown = (e: KeyboardEvent<HTMLTableElement>) => {
     const target = e.target as HTMLElement;
@@ -349,10 +414,10 @@ function Grid<R>(props: FormProps<R>) {
       if (e.key === 'Enter' || e.key === ' ' || takesArrows(target)) return;
     }
     if (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) {
-      const row = rowOf.get(cell.dataset.line!);
-      if (row === undefined || !menu) return;
+      const show = menuOf(cell);
+      if (!show) return;
       e.preventDefault();
-      menu.open(row, cell);
+      show();
       return;
     }
     if (e.key === 'Enter' || e.key === ' ') {
@@ -395,9 +460,15 @@ function Grid<R>(props: FormProps<R>) {
       </Cell>
       {columns.map((c, i) => (
         <Cell key={c.key} line={lineId.head} cell={before + 1 + i} active={active(lineId.head)} align={c.align} heading>
-          <span title={c.label} className="truncate">
-            {c.label}
-          </span>
+          {columnMenu ? (
+            <button type="button" title={c.label} aria-haspopup="menu" aria-description={columnMenu.label(c.key)} className={headButton({ align: c.align })} onClick={(e) => columnMenu.open(c.key, e.currentTarget.closest<HTMLElement>('[data-line]')!)}>
+              <span className="truncate">{c.label}</span>
+            </button>
+          ) : (
+            <span title={c.label} className="truncate">
+              {c.label}
+            </span>
+          )}
         </Cell>
       ))}
     </tr>
@@ -425,11 +496,11 @@ function Grid<R>(props: FormProps<R>) {
         }}
         onContextMenu={(e) => {
           const cell = (e.target as HTMLElement).closest<HTMLElement>('[data-line]');
-          const row = cell && table.current?.contains(cell) ? rowOf.get(cell.dataset.line!) : undefined;
+          const show = cell && table.current?.contains(cell) ? menuOf(cell) : undefined;
           // Text or a link's own menu stays the browser's where there is no other.
-          if (row === undefined || !menu) return;
+          if (!show) return;
           e.preventDefault();
-          menu.open(row, cell!);
+          show();
         }}
       >
         <colgroup>
@@ -439,8 +510,30 @@ function Grid<R>(props: FormProps<R>) {
         </colgroup>
         {(parts.length === 0 || !parts[0].group) && <thead>{head}</thead>}
         {parts.map((p, i) => (
-          <GridPart key={p.key} part={p} shared={shared} start={starts[i]} windowed={windowed} first={i === 0} at={at.line} cell={activeCell} keep={keep} naming={named === p.key ? props.naming : undefined} head={i === 0 && p.group ? head : null} headerIndex={indexOf(lineId.group(p.key)) + 1} />
+          <Arriving
+            key={p.key}
+            windowed={windowed && !!p.group}
+            held={[lineId.group(p.key), lineId.groupFoot(p.key)].includes(at.line) || p.rows.some((r) => lineId.row(p.key, rowKey(r)) === at.line || keep?.includes(rowKey(r))) || named === p.key}
+            first={starts[i] < BLOCK}
+            height={guessOf(p, ROW_GUESS.wide)}
+            cells={cells}
+          >
+            {() => (
+              <GridPart part={p} shared={shared} start={starts[i]} windowed={windowed} first={i === 0} at={at.line} cell={activeCell} keep={keep} naming={named === p.key ? props.naming : undefined} head={i === 0 && p.group ? head : null} headerIndex={indexOf(lineId.group(p.key)) + 1} />
+            )}
+          </Arriving>
         ))}
+        {newGroup && (
+          <tbody>
+            <tr aria-rowindex={indexOf(lineId.newGroup) + 1}>
+              <Cell line={lineId.newGroup} cell={0} active={active(lineId.newGroup)} span={cells}>
+                <Button emphasis="low" size="xs" icon={<Plus />} aria-haspopup="dialog" onClick={(e) => newGroup.open(e.currentTarget)}>
+                  {newGroup.text}
+                </Button>
+              </Cell>
+            </tr>
+          </tbody>
+        )}
         {foot && (
           <tfoot>
             <FootRow id={lineId.foot} index={indexOf(lineId.foot) + 1} foot={foot} shared={shared} active={active(lineId.foot)} top />
@@ -450,6 +543,8 @@ function Grid<R>(props: FormProps<R>) {
     </div>
   );
 }
+
+const headButton = cva(`flex min-h-button-height-xs w-full min-w-0 cursor-pointer items-center rounded-sm hover:text-text-default hover:underline ${ring}`, { variants: { align: { start: 'justify-start', end: 'justify-end' } }, defaultVariants: { align: 'start' } });
 
 type Shared<R> =
   TableProps<R> & { cells: number };
@@ -471,6 +566,14 @@ function Cell({ line: id, cell, active, align = 'start', heading, name, span, ch
   );
 }
 
+/** aria-label is ignored on a plain span: as an image the count is read as
+ *  "3 rows", not "3" (as web/'s RowGroupHeader). */
+const Count = ({ group }: { group: { count: string; countLabel?: string } }) => (
+  <span role={group.countLabel ? 'img' : undefined} aria-label={group.countLabel} className="shrink-0 text-sm text-text-muted">
+    {group.count}
+  </span>
+);
+
 function GridPart<R>({ part, shared, start, windowed, first, at, cell, keep, naming, head, headerIndex }: {
   part: Part<R>;
   shared: Shared<R>;
@@ -485,7 +588,7 @@ function GridPart<R>({ part, shared, start, windowed, first, at, cell, keep, nam
   headerIndex: number;
 }) {
   const g = part.group;
-  const { onToggleGroup, addToGroup, rowKey } = shared;
+  const { onToggleGroup, addToGroup, groupMenu, rowKey } = shared;
   const add = g && addToGroup?.label(g);
   const own = (id: string) => (at === id ? cell : null);
   return (
@@ -497,12 +600,13 @@ function GridPart<R>({ part, shared, start, windowed, first, at, cell, keep, nam
               <span className="flex min-w-0 items-center gap-200">
                 <Button emphasis="low" size="xs" icon={<Arrow open={g.open} />} label={g.toggleLabel} aria-expanded={g.open} onClick={() => onToggleGroup?.(g.key)} />
                 {g.heading}
-                <span className="shrink-0 text-sm text-text-muted">{g.count}</span>
+                <Count group={g} />
                 {add && (
                   <Button emphasis="low" size="xs" icon={<Plus />} aria-label={add} onClick={() => addToGroup!.add(g.key)}>
                     {addToGroup!.text}
                   </Button>
                 )}
+                {groupMenu && <Button emphasis="low" size="xs" icon={<Dots />} label={groupMenu.label(g)} aria-haspopup="menu" onClick={(e) => groupMenu.open(g.key, e.currentTarget)} />}
               </span>
             </Cell>
           </tr>
@@ -687,6 +791,18 @@ const nameLook = cva(`flex min-w-0 items-center gap-150 rounded-sm font-button t
 
 function FootRow<R>({ id, index, foot, shared, active, top }: { id: string; index: number; foot: TableFoot; shared: Shared<R>; active: number | null; top?: boolean }) {
   const before = shared.lead ? 1 : 0;
+  const { calculate } = shared;
+  const figure = (column: string, align: 'start' | 'center' | 'end' = 'start') => {
+    const shown = foot[column];
+    if (!calculate) return shown;
+    const filled = shown !== undefined && shown !== null && shown !== '';
+    return (
+      <FigureButton filled={filled} label={calculate.label(column)} align={align} onOpen={(at) => calculate.open(column, at)}>
+        {/* The narrow column of the checkbox has no room for a word. */}
+        {filled ? <span className={column === LEAD ? undefined : 'truncate'}>{shown}</span> : column === LEAD ? null : calculate.text}
+      </FigureButton>
+    );
+  };
   const box = (cell: number, content: ReactNode, align: 'start' | 'center' | 'end' = 'start') => (
     <td key={cell} data-line={id} data-cell={cell} tabIndex={active === cell ? 0 : -1} className={`px-200 py-100 text-xs text-text-muted ${top ? 'border-t-(length:--border-width-hairline) border-border-default' : ''} ${ring}`}>
       <div className={cellBox({ align })}>{content}</div>
@@ -694,20 +810,52 @@ function FootRow<R>({ id, index, foot, shared, active, top }: { id: string; inde
   );
   return (
     <tr aria-rowindex={index}>
-      {shared.lead && box(0, foot[LEAD], 'center')}
+      {shared.lead && box(0, figure(LEAD, 'center'), 'center')}
       {box(before, foot[NAME])}
-      {shared.columns.map((c, i) => box(before + 1 + i, foot[c.key], c.align))}
+      {shared.columns.map((c, i) => box(before + 1 + i, figure(c.key, c.align), c.align))}
     </tr>
+  );
+}
+
+const figureLook = cva(`flex min-h-button-height-xs w-full min-w-0 cursor-pointer items-center rounded-sm hover:bg-hover ${ring}`, { variants: { align: { start: 'justify-start', center: 'justify-center', end: 'justify-end' } } });
+
+/** A figure that is pressed to choose another. Without one it says what it is
+ *  for only while the pointer is on it: a foot is for reading. */
+function FigureButton({ label, filled, align, onOpen, children }: { label: string; filled: boolean; align: 'start' | 'center' | 'end'; onOpen: (at: HTMLElement) => void; children: ReactNode }) {
+  const [on, setOn] = useState(false);
+  return (
+    <button
+      type="button"
+      aria-haspopup="menu"
+      aria-label={filled ? undefined : label}
+      aria-description={filled ? label : undefined}
+      title={label}
+      className={figureLook({ align })}
+      onPointerEnter={() => setOn(true)}
+      onPointerLeave={() => setOn(false)}
+      onClick={(e) => onOpen(e.currentTarget.closest<HTMLElement>('[data-line]')!)}
+    >
+      {(filled || on) && children}
+    </button>
   );
 }
 
 // ---- A phone's rows ----
 
 function Stacked<R>(props: FormProps<R>) {
-  const { label, parts, windowed, columns, nameLabel, foot, keep, lead, onToggleGroup, addToGroup, rowKey, naming } = props;
+  const { label, parts, windowed, columns, nameLabel, foot, keep, lead, onToggleGroup, addToGroup, rowKey, naming, groupMenu, newGroup, calculate } = props;
   const named = namingPart(props);
-  const figures = (f: TableFoot) => (
-    <div className="flex flex-wrap gap-x-400 gap-y-100 px-400 py-300 text-sm text-text-muted">
+  const figures = (f: TableFoot) => {
+    const shown = figuresOf(f);
+    if (!calculate) return <div className={totalsLook({ pressed: false })}>{shown}</div>;
+    return (
+      <button type="button" aria-haspopup="menu" aria-description={calculate.hint} className={totalsLook({ pressed: true })} onClick={(e) => calculate.open(null, e.currentTarget)}>
+        {shown}
+      </button>
+    );
+  };
+  const figuresOf = (f: TableFoot) => (
+    <>
       {f[NAME] != null && <span>{f[NAME]}</span>}
       {lead && f[LEAD] != null && f[LEAD] !== '' && (
         <span>
@@ -719,7 +867,7 @@ function Stacked<R>(props: FormProps<R>) {
           {c.label}: {f[c.key]}
         </span>
       ))}
-    </div>
+    </>
   );
   return (
     <div role="group" aria-label={label}>
@@ -727,36 +875,65 @@ function Stacked<R>(props: FormProps<R>) {
         const g = p.group;
         const add = g && addToGroup?.label(g);
         return (
-          <section key={p.key} aria-label={g?.label ?? nameLabel}>
-            {g && (
-              <div className={`flex items-center gap-200 bg-surface-sidebar pl-400 ${line}`}>
-                {g.heading}
-                <span className="shrink-0 text-sm text-text-muted">{g.count}</span>
-                <span className="ml-auto flex shrink-0">
-                  {add && <Button emphasis="low" size="finger" icon={<Plus />} label={add} onClick={() => addToGroup!.add(g.key)} />}
-                  <Button emphasis="low" size="finger" icon={<Arrow open={g.open} />} label={g.toggleLabel} aria-expanded={g.open} onClick={() => onToggleGroup?.(g.key)} />
-                </span>
-              </div>
+          <Arriving
+            key={p.key}
+            windowed={windowed && !!g}
+            held={named === p.key || p.rows.some((r) => !!keep?.includes(rowKey(r)))}
+            first={i < 10}
+            height={guessOf(p, ROW_GUESS.stacked)}
+          >
+            {() => (
+                <section aria-label={g?.label ?? nameLabel}>
+                  {g && (
+                    <div className={`flex items-center gap-200 bg-surface-sidebar pl-400 ${line}`}>
+                      {g.heading}
+                      <Count group={g} />
+                      <span className="ml-auto flex shrink-0">
+                        {add && <Button emphasis="low" size="finger" icon={<Plus />} label={add} onClick={() => addToGroup!.add(g.key)} />}
+                        {groupMenu && <Button emphasis="low" size="finger" icon={<Dots />} label={groupMenu.label(g)} aria-haspopup="menu" onClick={(e) => groupMenu.open(g.key, e.currentTarget)} />}
+                        <Button emphasis="low" size="finger" icon={<Arrow open={g.open} />} label={g.toggleLabel} aria-expanded={g.open} onClick={() => onToggleGroup?.(g.key)} />
+                      </span>
+                    </div>
+                  )}
+                  {p.blocks.map(({ id, rows, cut }, k) => (
+                    <StackedBlock
+                      key={id}
+                      rows={rows}
+                      shared={props}
+                      windowed={windowed}
+                      first={(i === 0 && k === 0) || !!cut}
+                      kept={rows.some((r) => keep?.includes(rowKey(r)) || naming?.row === rowKey(r))}
+                      naming={named === p.key ? naming : undefined}
+                    />
+                  ))}
+                  {g?.open && g.foot && figures(g.foot)}
+                </section>
             )}
-            {p.blocks.map(({ id, rows, cut }, k) => (
-              <StackedBlock
-                key={id}
-                rows={rows}
-                shared={props}
-                windowed={windowed}
-                first={(i === 0 && k === 0) || !!cut}
-                kept={rows.some((r) => keep?.includes(rowKey(r)) || naming?.row === rowKey(r))}
-                naming={named === p.key ? naming : undefined}
-              />
-            ))}
-            {g?.open && g.foot && figures(g.foot)}
-          </section>
+          </Arriving>
         );
       })}
+      {newGroup && (
+        <div className={`flex px-200 ${line}`}>
+          <Button emphasis="low" size="finger" icon={<Plus />} aria-haspopup="dialog" onClick={(e) => newGroup.open(e.currentTarget)}>
+            {newGroup.text}
+          </Button>
+        </div>
+      )}
       {foot && figures(foot)}
+      {/* Without a line of figures there is no heading to choose one from. */}
+      {!foot && calculate && parts.some((p) => p.group ? p.group.rows.length > 0 : p.rows.length > 0) && (
+        <div className="flex px-200">
+          <Button emphasis="low" size="finger" aria-haspopup="menu" onClick={(e) => calculate.open(null, e.currentTarget)}>
+            {calculate.text}
+          </Button>
+        </div>
+      )}
     </div>
   );
 }
+const totalsLook = cva('flex w-full flex-wrap items-center gap-x-400 gap-y-100 px-400 text-left text-sm text-text-muted', {
+  variants: { pressed: { true: `min-h-button-height-finger cursor-pointer py-300 ${ring}`, false: 'py-300' } },
+});
 
 function StackedBlock<R>({ rows, shared, windowed, first, kept, naming }: { rows: readonly R[]; shared: TableProps<R>; windowed: boolean; first: boolean; kept: boolean; naming?: RowNaming }) {
   // Nothing says which row is in use here as the grid's Tab stop does: the

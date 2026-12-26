@@ -1,0 +1,366 @@
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { groupDropPatch, groupRows, NO_VALUE, ROW_GROUP_TYPES, type GroupProp, type GroupSettings } from '../../../web/src/rowGroups';
+import { STATUS_GROUPS } from '../../../web/src/statusPick';
+import { guessStatusGroup } from '../../../web/src/statusRules';
+import type { PropDef, StatusGroup, ViewDef } from '../../../web/src/types';
+import { viewScope, withFoldedGroups } from '../../../web/src/viewState';
+import { groupMenu, type GroupAction } from '../actions/group';
+import type { Row } from '../api';
+import { MenuIcon } from '../editor/menuIcons';
+import { formatNumber } from '../format';
+import { plural, t } from '../i18n';
+import { Button } from '../ui/Button';
+import { Field } from '../ui/Field';
+import { Menu, MenuItem, MenuSeparator, MenuSubmenu } from '../ui/Menu';
+import type { TableFoot, TableGroup, TableProps } from '../ui/Table';
+import { ChoiceEditor, EditorPanel } from '../ui/ValueEditor';
+import { groupName } from './EditableValue';
+import { opOf, valuesOf } from './filters';
+import { groupLabel } from './groupLabel';
+import type { Config } from './useDatabase';
+import { reason } from './unsent';
+import { useMenu } from './useMenu';
+import type { LoadedNames } from './useNames';
+import type { Personal } from './usePersonal';
+import type { ViewQuery } from './viewQuery';
+
+// A table's groups (spec 035, slice 6: T032, T034, T035), on web/'s rules
+// (rowGroups.ts) and the same stored settings: what the view is grouped by and
+// how is everyone's, which groups are folded is the person's own. The toolbar's
+// Group button, each header's menu and + New, and + New group at the end.
+
+export type GroupsOptions = {
+  view: ViewDef | undefined;
+  schema: PropDef[];
+  query: ViewQuery | null;
+  /** In the view's order; null until they are here. */
+  rows: readonly Row[] | null;
+  names: LoadedNames;
+  personal: Personal;
+  phone: boolean;
+  canEdit: boolean;
+  /** May change the view for everyone: writes here, and it is not locked. */
+  maySave: boolean;
+  /** The figures under a group's rows. */
+  foot: (rows: readonly Row[], groupedBy: PropDef) => TableFoot | undefined;
+  addRow: (props: Record<string, unknown>) => void;
+  addOption: Config['addOption'];
+  changeView: Config['changeView'];
+  onSay: (text: string) => void;
+};
+
+export type Groups = {
+  /** The toolbar's button; null when there is nothing it could do. */
+  button: ReactNode;
+  /** Its menus and panels, wherever the screen draws such. */
+  boxes: ReactNode;
+  /** What the table is given; undefined while the view is not grouped. */
+  table?: Pick<TableProps<Row>, 'groups' | 'onToggleGroup' | 'addToGroup' | 'groupMenu' | 'newGroup'>;
+  /** There are rows, and every group they are in is hidden. */
+  allHidden: boolean;
+  /** A value's editor opened or closed: until it closes, its row stays in the
+   *  groups it was in, and the editor with it. */
+  onEditing: (row: Row, prop: string, open: boolean) => void;
+};
+
+const NO_KEYS: readonly string[] = [];
+
+export function useGroups({ view, schema, query, rows, names, personal, phone, canEdit, maySave, foot, addRow, addOption, changeView, onSay }: GroupsOptions): Groups {
+  const prop = view?.grouped ? schema.find((p) => p.id === view.groupBy && ROW_GROUP_TYPES.includes(p.type)) : undefined;
+  const scope = view ? viewScope(view.id) : '';
+  const folded = personal.states[scope]?.foldedGroups ?? NO_KEYS;
+  const settings = useMemo<GroupSettings>(
+    () => ({ period: view?.groupPeriod, statusGroups: view?.statusGroups, reverse: view?.groupReverse, showEmpty: view?.showEmptyGroups, hidden: view?.hiddenGroups }),
+    [view],
+  );
+
+  // The empty groups this person added, shown until they leave the screen
+  // (R5): turning Show empty groups on would change the view for everyone.
+  const [added, setAdded] = useState<ReadonlySet<string>>(new Set());
+  const [held, setHeld] = useState<Row | null>(null);
+  const gone = !!held && !!rows && !rows.some((r) => r.id === held.id);
+  useEffect(() => {
+    if (gone) setHeld(null);
+  }, [gone]);
+
+  const found = useMemo(() => {
+    if (!prop || !rows) return null;
+    const valueOf = (r: Row) => (held?.id === r.id ? held : r).props[prop.id];
+    return groupRows([...rows], valueOf, prop as GroupProp, { ...settings, showEmpty: true }).filter((g) => g.rows.length > 0 || settings.showEmpty || added.has(`${prop.id} ${g.key}`));
+  }, [rows, prop, settings, added, held]);
+
+  const groups = useMemo<TableGroup<Row>[] | undefined>(
+    () =>
+      found?.map((g) => {
+        const { words, heading } = groupLabel(g.key, prop!, settings, names);
+        const open = !folded.includes(g.key);
+        return {
+          key: g.key,
+          label: words,
+          heading,
+          count: formatNumber(g.rows.length),
+          countLabel: plural(g.rows.length, '{n} row', '{n} rows'),
+          rows: g.rows,
+          open,
+          toggleLabel: t('Rows of {name}', { name: words }),
+          foot: open && g.rows.length ? foot(g.rows, prop!) : undefined,
+        };
+      }),
+    [found, prop, settings, names, folded, foot],
+  );
+
+  const button = useRef<HTMLButtonElement>(null);
+  const main = useMenu<true>();
+  const one = useMenu<string>();
+  const [panel, setPanel] = useState<'property' | 'hidden' | null>(null);
+  const [adding, setAdding] = useState(false);
+  const newButton = useRef<HTMLElement | null>(null);
+
+  const fold = (keys: readonly string[], on: boolean) => personal.set(scope, withFoldedGroups(personal.states[scope], keys, on));
+  const save = (change: (now: ViewDef) => Partial<ViewDef>) => {
+    if (view) return changeView(view.id, change).catch((err) => onSay(reason(err)));
+  };
+  const group = (id: string) =>
+    // Another property's groups are not this one's: what was hidden, the
+    // period and status groups mean nothing there, as in web/.
+    save((now) => ({ grouped: true, groupBy: id, ...(id === now.groupBy ? {} : { hiddenGroups: undefined, groupPeriod: undefined, statusGroups: undefined }) }));
+  const run: Record<GroupAction['id'], (key: string) => void> = {
+    hideGroup: (key) =>
+      void save((now) => ({ hiddenGroups: [...(now.hiddenGroups ?? []).filter((k) => k !== key), key] }))?.then(() =>
+        // Its header, which had the focus, is gone; a table's own keyboard
+        // finds the next line, a phone's list has none.
+        requestAnimationFrame(() => document.activeElement === document.body && button.current?.focus()),
+      ),
+    collapseAll: () => fold(found?.map((g) => g.key) ?? [], true),
+    expandAll: () => fold(folded, false),
+  };
+
+  /** What a new row is given to stand in a group; null where that cannot be
+   *  written (FR-015). */
+  const propsFor = (key: string): Record<string, unknown> | null => {
+    if (!prop) return null;
+    // The server gives a new row its first status, so one without cannot be
+    // made (server/status.go, fillStatusDefaults).
+    if (prop.type === 'status' && key === NO_VALUE) return null;
+    const patch = groupDropPatch(prop.id, prop as GroupProp, '\u0000', key, undefined, settings);
+    const value = patch?.[prop.id];
+    if (!Array.isArray(value)) return patch;
+    // Several values: also the one a filter asks for, which the server leaves
+    // alone once a value is given.
+    const asked = (query?.filters ?? []).filter((f) => f.property === prop.id && opOf(f) === 'is' && valuesOf(f).length === 1).map((f) => valuesOf(f)[0]);
+    return { [prop.id]: [...new Set([...asked, ...value])] };
+  };
+
+  const words = (key: string) => (prop ? groupLabel(key, prop, settings, names).words : key);
+  const hidden = view?.hiddenGroups ?? [];
+  const offers = canEdit && prop && (prop.type === 'select' || prop.type === 'multiselect' || (prop.type === 'status' && !settings.statusGroups));
+
+  const table: Groups['table'] = prop && {
+    groups,
+    onToggleGroup: (key) => fold([key], !folded.includes(key)),
+    addToGroup: canEdit
+      ? {
+          text: t('New'),
+          label: (g) => (propsFor(g.key) ? t('New in {name}', { name: g.label }) : null),
+          add: (key) => {
+            if (folded.includes(key)) fold([key], false);
+            addRow(propsFor(key)!);
+          },
+        }
+      : undefined,
+    groupMenu: { label: (g) => `${t('Group actions')}: ${g.label}`, open: one.show },
+    newGroup: offers
+      ? {
+          text: t('New group'),
+          open: (at) => {
+            newButton.current = at;
+            setAdding(true);
+          },
+        }
+      : undefined,
+  };
+
+  const size = phone ? 'finger' : 'sm';
+  const openMain = () => (prop ? main.show(true, button.current!) : setPanel('property'));
+  const toggle = view && (maySave || prop) && (
+    <Button
+      ref={button}
+      emphasis="low"
+      tone={prop ? 'primary' : 'neutral'}
+      size={size}
+      icon={<MenuIcon fn="groupBy" />}
+      label={prop ? t('Group: {name}', { name: prop.name }) : t('Group')}
+      aria-haspopup={prop ? 'menu' : 'dialog'}
+      aria-expanded={main.menu.open || panel !== null}
+      onClick={openMain}
+    />
+  );
+
+  const list = { finger: phone, more: (n: number) => t('{n} more. Type to find one.', { n: formatNumber(n) }), searchLabel: t('Search…') };
+  const act = (does: () => void) => () => main.close(() => {
+    button.current?.focus();
+    does();
+  });
+  const foldItems = (['expandAll', 'collapseAll'] as const).map((id) => <MenuItem key={id} icon={<MenuIcon fn={id} />} label={LABELS[id]()} onClick={act(() => run[id](''))} />);
+  const boxes = view && (
+    <>
+      <Menu {...main.menu} sheet={phone} label={t('Group')} backLabel={t('Back')}>
+        {maySave && prop && (
+          <>
+            <MenuItem icon={<MenuIcon fn="groupBy" />} label={t('Group by: {name}', { name: prop.name })} onClick={act(() => setPanel('property'))} />
+            {prop.type === 'date' && (
+              <MenuSubmenu id="period" icon={<MenuIcon fn="period" />} label={t('Period')}>
+                {PERIODS.map((p) => (
+                  <MenuItem
+                    key={p}
+                    icon={null}
+                    label={PERIOD_LABELS[p]()}
+                    checked={(settings.period ?? 'month') === p}
+                    // Another period makes other groups: what was hidden by
+                    // the old one goes, as in web/.
+                    onClick={act(() => void save(() => ({ groupPeriod: p, hiddenGroups: undefined })))}
+                  />
+                ))}
+              </MenuSubmenu>
+            )}
+            {hidden.length > 0 && <MenuItem icon={<MenuIcon fn="hiddenGroups" />} label={t('Hidden groups ({n})', { n: formatNumber(hidden.length) })} onClick={act(() => setPanel('hidden'))} />}
+            <MenuSeparator />
+            {prop.type === 'status' && (
+              <MenuItem icon={null} label={t('Use status groups')} multiple checked={!!settings.statusGroups} onClick={act(() => void save((now) => ({ statusGroups: now.statusGroups ? undefined : true, hiddenGroups: undefined })))} />
+            )}
+            <MenuItem icon={null} label={t('Reverse order')} multiple checked={!!settings.reverse} onClick={act(() => void save((now) => ({ groupReverse: now.groupReverse ? undefined : true })))} />
+            <MenuItem icon={null} label={t('Show empty groups')} multiple checked={!!settings.showEmpty} onClick={act(() => void save((now) => ({ showEmptyGroups: now.showEmptyGroups ? undefined : true })))} />
+            <MenuSeparator />
+          </>
+        )}
+        {foldItems}
+        {maySave && prop && (
+          <>
+            <MenuSeparator />
+            <MenuItem icon={<MenuIcon fn="ungroup" />} label={t('Remove grouping')} onClick={act(() => void save(() => ({ grouped: false })))} />
+          </>
+        )}
+      </Menu>
+      <Menu {...one.menu} sheet={phone} label={t('Group actions')} title={one.for === null ? undefined : words(one.for)} backLabel={t('Back')}>
+        {groupMenu(maySave).map((section, i) => [
+          i > 0 && <MenuSeparator key={`line ${i}`} />,
+          ...section.map((a) => (
+            <MenuItem
+              key={a.id}
+              icon={<MenuIcon fn={a.fn} />}
+              label={LABELS[a.id]()}
+              onClick={() => {
+                one.close();
+                run[a.id](one.for!);
+              }}
+            />
+          )),
+        ])}
+      </Menu>
+      <EditorPanel open={panel === 'property'} onClose={() => setPanel(null)} from={button} sheet={phone} label={t('Group by')} doneLabel={t('Done')}>
+        <ChoiceEditor
+          {...list}
+          label={t('Group by')}
+          multiple={false}
+          empty={t('No properties that can group')}
+          groups={[{ choices: schema.filter((p) => ROW_GROUP_TYPES.includes(p.type)).map((p) => ({ key: p.id, text: p.name, checked: p.id === prop?.id, content: <span className="truncate">{p.name}</span> })) }]}
+          onPick={(id) => {
+            setPanel(null);
+            void group(id);
+          }}
+        />
+      </EditorPanel>
+      <EditorPanel open={panel === 'hidden'} onClose={() => setPanel(null)} from={button} sheet={phone} label={t('Show a hidden group')} doneLabel={t('Done')}>
+        <ChoiceEditor
+          {...list}
+          label={t('Show a hidden group')}
+          multiple={false}
+          empty={t('No hidden groups')}
+          groups={[{ choices: hidden.map((key) => ({ key, text: words(key), checked: false, content: prop && groupLabel(key, prop, settings, names).heading })) }]}
+          onPick={(key) => {
+            setPanel(null);
+            void save((now) => {
+              const rest = (now.hiddenGroups ?? []).filter((k) => k !== key);
+              return { hiddenGroups: rest.length ? rest : undefined };
+            });
+          }}
+        />
+      </EditorPanel>
+      {offers && (
+        <EditorPanel open={adding} onClose={() => setAdding(false)} from={newButton} sheet={phone} label={t('New group')} doneLabel={t('Cancel')}>
+          <NewGroup
+            status={prop.type === 'status'}
+            phone={phone}
+            onAdd={async (name, part) => {
+              const id = await addOption(prop.id, name, part);
+              setAdded((cur) => new Set(cur).add(`${prop.id} ${id}`));
+              if (hidden.includes(id)) onSay(t('“{name}” is a hidden group of this view. Show it from the Group menu.', { name }));
+              setAdding(false);
+            }}
+          />
+        </EditorPanel>
+      )}
+    </>
+  );
+
+  return {
+    button: toggle || null,
+    boxes,
+    table,
+    allHidden: !!prop && !!rows?.length && found?.length === 0,
+    onEditing: (row, id, open) => {
+      if (id === prop?.id) setHeld(open ? row : null);
+    },
+  };
+}
+
+const PERIODS = ['day', 'week', 'month', 'year'] as const;
+const PERIOD_LABELS: Record<(typeof PERIODS)[number], () => string> = { day: () => t('Day'), week: () => t('Week'), month: () => t('Month'), year: () => t('Year') };
+const LABELS: Record<GroupAction['id'], () => string> = {
+  hideGroup: () => t('Hide group'),
+  collapseAll: () => t('Collapse all groups'),
+  expandAll: () => t('Expand all groups'),
+};
+
+/** The name of a new group, which is a new option for everyone; for a status
+ *  also which of its three groups it belongs to: the one its name suggests
+ *  until the person says otherwise. */
+function NewGroup({ status, phone, onAdd }: { status: boolean; phone: boolean; onAdd: (name: string, part?: StatusGroup) => Promise<void> }) {
+  const [name, setName] = useState('');
+  const [picked, setPicked] = useState<StatusGroup | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const part = picked ?? guessStatusGroup(name);
+  const size = phone ? 'finger' : 'sm';
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!name.trim() || busy) return;
+    setBusy(true);
+    setError('');
+    try {
+      await onAdd(name.trim(), status ? part : undefined);
+    } catch (err) {
+      setError(reason(err));
+      setBusy(false);
+    }
+  };
+  return (
+    <form className="flex flex-col gap-200 p-100" onSubmit={(e) => void submit(e)}>
+      <Field name="group" label={t('Name')} data-first="" autoComplete="off" value={name} error={error || undefined} onChange={(e) => setName(e.target.value)} />
+      {status && (
+        <div role="group" aria-label={t('Status group')} className="flex flex-wrap gap-100">
+          {STATUS_GROUPS.map((g) => (
+            <Button key={g} type="button" emphasis="low" size={size} pressed={part === g} onClick={() => setPicked(g)}>
+              {groupName(g)}
+            </Button>
+          ))}
+        </div>
+      )}
+      <span className="flex justify-end">
+        <Button type="submit" emphasis="high" tone="primary" size={size} disabled={!name.trim() || busy} focusableWhenDisabled>
+          {t('Add')}
+        </Button>
+      </span>
+    </form>
+  );
+}

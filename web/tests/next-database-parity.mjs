@@ -8,7 +8,8 @@ import { OPTIONS, seedDatabase } from './database-seed.mjs';
 // database/viewQuery.ts) and their order are read from the requests and the
 // screen of each. Then every condition of every type of property, one after
 // another in one view (T031): the same rows, and a chip that says what it
-// asks. Each later slice adds its part: groups.
+// asks. And every way a table is grouped (T037): the same groups, rows and
+// figures.
 
 // Each a way the two could differ: an unfinished condition that must not
 // filter, a finished one, sorts by each kind of value, an order of columns.
@@ -24,6 +25,29 @@ const VIEWS = [
   { id: 'due', name: 'By date', type: 'table', sort: { property: 'due', dir: 'asc' }, hidden: ['check'] },
   { id: 'note', name: 'By note', type: 'table', sort: { property: 'note', dir: 'desc' } },
 ];
+
+// Every kind of property that groups, and each setting of a group. Chosen
+// calculations are the new frontend's alone (next-groups.mjs).
+const GROUPED = [
+  { groupBy: 'step' },
+  { groupBy: 'step', statusGroups: true, groupReverse: true },
+  { groupBy: 'kind', hiddenGroups: ['app'], showEmptyGroups: true },
+  { groupBy: 'kind', groupReverse: true, sort: { property: 'hours', dir: 'desc' } },
+  { groupBy: 'tags', filters: [{ property: 'hours', op: 'gt', value: '1' }] },
+  { groupBy: 'due' },
+  { groupBy: 'due', groupPeriod: 'day' },
+  { groupBy: 'due', groupPeriod: 'week' },
+  { groupBy: 'due', groupPeriod: 'year', groupReverse: true },
+  { groupBy: 'check' },
+  { groupBy: 'who' },
+  { groupBy: 'goal' },
+  { groupBy: 'twice' },
+  // Kept, and switched off.
+  { groupBy: 'step', grouped: false },
+].map((v, i) => ({ id: `g${i}`, name: `Group ${i}`, type: 'table', grouped: true, ...v }));
+let grouped;
+const theirGroups = {};
+const days = new Set(['2020-03-14', '2031-01-02']);
 
 // Every condition the current frontend offers for each type
 // (CollectionView.tsx), stored as it stores it, and what the chip says.
@@ -106,7 +130,68 @@ await withNextFixture(
       const heads = await grid.locator('thead th:not([aria-label])').allTextContents();
       assert.deepEqual(words(heads).map((h) => h.toLowerCase()), words(old.heads).map((h) => h.toLowerCase()).filter((h) => h !== 'ready'), `${v.name}: other columns`);
     }
+    // Many groups, above the rows that are drawn at once: a group is drawn
+    // when it comes near, header and all (T038), and none is missed.
     const api = caller(context, base);
+    const view = { id: 'days', name: 'Days', type: 'table', groupBy: 'due', groupPeriod: 'day' };
+    await api('PUT', `/api/collections/${database}`, { views: [view] });
+    await page.goto(`${base}/p/${database}`);
+    // Every row is here first: the first few of a loading table are all drawn.
+    await page.locator('tfoot').waitFor();
+    await api('PUT', `/api/collections/${database}`, { views: [{ ...view, grouped: true }] });
+    const headers = page.locator('button[aria-label^="Rows of "]');
+    await headers.first().waitFor();
+    const all = days.size + 1;
+    assert(all > 30, `only ${all} groups`);
+    assert((await headers.count()) < all, 'every group is drawn at once');
+    const met = new Set();
+    for (let y = 0; ; y += 500) {
+      await page.evaluate((to) => window.scrollTo(0, to), y);
+      await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+      for (const h of await headers.evaluateAll((bs) => bs.map((b) => b.closest('[data-line]').dataset.line))) met.add(h);
+      if (await page.evaluate(() => window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 1)) break;
+    }
+    assert.deepEqual([...met].sort(), [...days, ''].map((d) => `group ${d}`).sort(), 'a group is missed while scrolling');
+    // The keyboard goes on into groups that were not drawn.
+    await api('PUT', `/api/collections/${database}`, { views: [view] });
+    await headers.first().waitFor({ state: 'detached' });
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await api('PUT', `/api/collections/${database}`, { views: [{ ...view, grouped: true }] });
+    await headers.first().waitFor();
+    await page.locator('[data-line^="group "]').first().focus();
+    const lines = new Set();
+    for (let i = 0; i < 120; i++) {
+      await page.keyboard.press('ArrowDown');
+      const line = await page.evaluate(() => document.activeElement?.closest('[data-line]')?.dataset.line);
+      assert(line, `the focus is lost after ${i + 1} arrows`);
+      if (line.startsWith('group ')) lines.add(line);
+    }
+    assert(lines.size > 10, `the arrows reach ${lines.size} groups`);
+
+    await page.goto(`${base}/p/${grouped}`);
+    for (const v of GROUPED) {
+      await page.getByRole('tab', { name: v.name, exact: true }).click();
+      const grid = page.getByRole('grid', { name: `Tasks: ${v.name}`, exact: true });
+      await grid.locator('tfoot').waitFor();
+      const read = () =>
+        grid.evaluate((table) => {
+          const out = [];
+          for (const tr of table.querySelectorAll('tbody tr')) {
+            const line = tr.querySelector('[data-line]')?.dataset.line ?? '';
+            const of = (kind) => (line.startsWith(`${kind} `) ? line.slice(kind.length + 1) : null);
+            if (of('group') !== null) out.push({ key: of('group'), name: tr.querySelector('[aria-expanded]').getAttribute('aria-label').replace(/^Rows of /, ''), count: tr.querySelector('[role=img][aria-label$=" row"], [role=img][aria-label$=" rows"]').textContent, rows: [], foot: [] });
+            // Its rows are counted there too, as the approved drawing has it.
+            else if (of('foot') !== null) out.at(-1).foot = [...tr.children].map((c) => c.textContent).filter((x) => !/^[\d,]+ rows?$/.test(x));
+            else if (tr.dataset.row !== undefined) (out.at(-1) ?? out[out.push({ key: null, rows: [] }) - 1]).rows.push(tr.querySelector('a[href^="/p/"]').textContent);
+          }
+          return out;
+        });
+      const tidy = (all) => all.map((g) => ({ ...g, foot: words(g.foot ?? []) }));
+      const want = tidy(theirGroups[v.name]);
+      // The current frontend names this group after the status of the same id (#1551).
+      if (v.statusGroups) want.find((g) => g.key === 'todo').name = 'To-do';
+      await eventually(async () => JSON.stringify(tidy(await read())) === JSON.stringify(want)).catch(async () => assert.deepEqual(tidy(await read()), want, `${v.name} (${JSON.stringify(v)})`));
+    }
     await api('PUT', `/api/collections/${small}`, { views: [{ id: 'one', name: 'One', type: 'table' }] });
     await page.goto(`${base}/p/${small}`);
     await page.locator('tr[data-row]').first().waitFor();
@@ -137,6 +222,7 @@ await withNextFixture(
       if (i % 5) props.step = steps[(i * 2) % 3];
       if (i % 2) props.due = `20${20 + (i % 15)}-0${1 + (i % 9)}-11`;
       if (i % 7 === 0) props.check = true;
+      if (props.due) days.add(props.due);
       await api('POST', '/api/pages', { parentId: tasks.id, title: `Row ${i}`, props });
     }
     const page = await context.newPage();
@@ -161,6 +247,45 @@ await withNextFixture(
     assert.equal(theirs.All.rows.length, 234);
     assert.equal(theirs['Half a filter'].rows.length, 234, 'an unfinished condition filtered');
 
+    // Fewer rows, so that all of them are drawn at once.
+    const inGroups = await seedDatabase(api, { workspaceId: ws.id, person: me.id, views: GROUPED });
+    grouped = inGroups.tasks.id;
+    for (let i = 0; i < 40; i++) {
+      const props = { hours: (i * 7) % 11, step: steps[i % 3] };
+      if (i % 4) props.kind = kinds[i % 3];
+      if (i % 5) props.tags = [kinds[i % 3], kinds[(i + 1) % 3]];
+      if (i % 2) props.due = `202${i % 3}-0${1 + (i % 9)}-1${i % 7}`;
+      if (i % 7 === 0) props.check = true;
+      if (i % 6 === 0) props.goal = [inGroups.goal.Hire.id, inGroups.goal.Rest.id];
+      await api('POST', '/api/pages', { parentId: grouped, title: `Row ${i}`, props });
+    }
+    await page.goto(`${base}/p/${grouped}`);
+    for (const v of GROUPED) {
+      await page.locator('.collection-toolbar').getByText(v.name, { exact: true }).first().click();
+      let last = '';
+      let still = 0;
+      await eventually(async () => {
+        theirGroups[v.name] = await page.locator('table.db-table').first().evaluate((table) => {
+          const rows = (box) => [...box.querySelectorAll('tr[data-row-id] .db-title-link')].map((a) => a.textContent);
+          const groups = [...table.querySelectorAll('tbody.db-group')];
+          if (!groups.length) return [{ key: null, rows: rows(table) }];
+          return groups.map((g) => ({
+            key: g.dataset.groupKey,
+            // The new frontend words a day ("Mar 14, 2020"), as in its cells.
+            name: g.querySelector('.db-group-name').textContent.trim().replace(/(\d\d)\/(\d\d)\/(\d{4})/, (_, m, d, y) => new Date(Date.UTC(y, m - 1, d)).toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })),
+            count: g.querySelector('.db-group-count').textContent,
+            rows: rows(g),
+            foot: [...g.querySelectorAll('tr.db-calc-row td')].map((d) => d.textContent.trim()),
+          }));
+        });
+        const now = JSON.stringify([v.name, theirGroups[v.name]]);
+        still = now === last ? still + 1 : 0;
+        last = now;
+        return still >= 5 && theirGroups[v.name].some((g) => g.rows.length > 0);
+      });
+    }
+    assert(theirGroups['Group 0'].length === 3 && theirGroups['Group 13'][0].key === null, 'the current frontend did not group as asked');
+
     const seeded = await seedDatabase(api, { workspaceId: ws.id, person: me.id, views: [{ id: 'one', name: 'One', type: 'table' }] });
     small = seeded.tasks.id;
     goalId = seeded.goal.Grow.id;
@@ -171,4 +296,4 @@ await withNextFixture(
     assert(theirAnswers.some((a) => a.length === 0) && theirAnswers.some((a) => a.length === 4) && new Set(theirAnswers.map(String)).size > 5, 'the conditions all give the same rows');
   },
 );
-console.log(`ok — ${VIEWS.length} views: the same columns, rows, order and totals in both frontends; ${theirAnswers.length} conditions: the same rows`);
+console.log(`ok — ${VIEWS.length} views: the same columns, rows, order and totals in both frontends; ${GROUPED.length} groupings: the same groups and figures; ${theirAnswers.length} conditions: the same rows`);

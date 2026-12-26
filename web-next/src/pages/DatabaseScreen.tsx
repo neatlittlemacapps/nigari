@@ -2,22 +2,23 @@ import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, typ
 import { readViewId, setUiAccount, writeViewId } from '../../../web/src/pageUiState';
 import { rowOpenAction } from '../../../web/src/peek';
 import type { PropDef } from '../../../web/src/types';
-import { columnFigure } from '../../../web/src/viewCalcs';
 import { viewScope } from '../../../web/src/viewState';
 import { ROW_ACTIONS, rowMenu } from '../actions/row';
 import { api, type Me, type Row } from '../api';
 import { EditableValue, isEditable } from '../database/EditableValue';
 import { amend, reason, TITLE } from '../database/unsent';
 import { RowProperties } from '../database/RowProperties';
+import { useCalculations } from '../database/useCalculations';
 import { useConfig, useRows } from '../database/useDatabase';
 import { useFilterBar } from '../database/useFilterBar';
+import { useGroups } from '../database/useGroups';
+import { useMenu } from '../database/useMenu';
 import { useNames } from '../database/useNames';
 import { usePersonal } from '../database/usePersonal';
 import { hasValue, isLong } from '../database/Value';
 import { inOrder, tableColumns, viewQuery } from '../database/viewQuery';
 import { MenuIcon } from '../editor/menuIcons';
-import { formatDay, formatNumber } from '../format';
-import { plural, t } from '../i18n';
+import { t } from '../i18n';
 import { closePeek, follow, navigate, openPeek, pagePath, useNarrow, usePeek, usePhone } from '../router';
 import { TopBar } from '../shell/TopBar';
 import { Alert } from '../ui/Alert';
@@ -25,7 +26,7 @@ import { Button } from '../ui/Button';
 import { Menu, MenuItem } from '../ui/Menu';
 import { Peek } from '../ui/Peek';
 import { SymbolGlyph } from '../ui/SymbolGlyph';
-import { LEAD, NAME, Table, type RowNaming, type TableColumn, type TableFoot } from '../ui/Table';
+import { Table, type RowNaming, type TableColumn } from '../ui/Table';
 import { Tabs } from '../ui/Tabs';
 import { PageScreen } from './PageScreen';
 
@@ -34,9 +35,9 @@ import { PageScreen } from './PageScreen';
 // chunk (Shell.tsx): reading a document never loads it (SC-006).
 //
 // The view is drawn as this person sees it: their own filters and sort laid
-// over the shared ones, changed in the filter bar (useFilterBar.tsx). Changing
-// groups and views comes in later slices; until then grouping and sub-items
-// are drawn flat. Other
+// over the shared ones, changed in the filter bar (useFilterBar.tsx), in its
+// groups (useGroups.tsx) with their figures (useCalculations.tsx). Changing
+// views comes in later slices; until then sub-items are drawn flat. Other
 // types of view say that they come later, and nothing of theirs is changed
 // (FR-014).
 
@@ -78,6 +79,7 @@ export default function DatabaseScreen({ id, title, me, rowsInNewTab, canEdit, l
   const query = useMemo(() => (view && schema && isTable ? viewQuery(view, schema, personal.states[viewScope(view.id)]) : null), [view, schema, isTable, personal.states]);
   const data = useRows(id, view?.id, query, refuse);
   const names = useNames(schema ?? NONE);
+  const maySave = canEdit && !config?.viewsLocked;
   const { buttons: filterButtons, bar: filterBar } = useFilterBar({
     id,
     view: isTable ? view : undefined,
@@ -86,7 +88,7 @@ export default function DatabaseScreen({ id, title, me, rowsInNewTab, canEdit, l
     names,
     me: me.id,
     phone,
-    maySave: canEdit && !config?.viewsLocked,
+    maySave,
     changeView,
     onSay: refuse,
   });
@@ -130,6 +132,8 @@ export default function DatabaseScreen({ id, title, me, rowsInNewTab, canEdit, l
   // editor is open in a row that stays as it was: a value emptied, or grown
   // long, would otherwise move its own open sheet away.
   const [editing, setEditing] = useState<{ row: string; key: string; shown: Set<string>; long: Set<string> } | null>(null);
+  // The groups' (below): a cell is the same function whatever they do.
+  const onGroupEditing = useRef<(row: Row, prop: string, open: boolean) => void>(() => {});
   const cell = useCallback(
     (row: Row, key: string) => {
       const prop = props.find((p) => p.id === key);
@@ -149,15 +153,13 @@ export default function DatabaseScreen({ id, title, me, rowsInNewTab, canEdit, l
           line={!phone}
           finger={phone}
           align={!phone && prop.type === 'number' ? 'end' : 'start'}
-          onEditing={
-            phone
-              ? (open) => {
-                  const ids = (test: (p: PropDef) => boolean) => new Set(props.filter(test).map((p) => p.id));
-                  if (open) setEditing({ row: row.id, key, shown: ids((p) => hasValue(p, row.props[p.id])), long: ids((p) => isLong(p, row.props[p.id])) });
-                  else setEditing((cur) => (cur?.row === row.id && cur.key === key ? null : cur));
-                }
-              : undefined
-          }
+          onEditing={(open) => {
+            onGroupEditing.current(row, key, open);
+            if (!phone) return;
+            const ids = (test: (p: PropDef) => boolean) => new Set(props.filter(test).map((p) => p.id));
+            if (open) setEditing({ row: row.id, key, shown: ids((p) => hasValue(p, row.props[p.id])), long: ids((p) => isLong(p, row.props[p.id])) });
+            else setEditing((cur) => (cur?.row === row.id && cur.key === key ? null : cur));
+          }}
         />
       );
     },
@@ -226,17 +228,14 @@ export default function DatabaseScreen({ id, title, me, rowsInNewTab, canEdit, l
   );
 
   // ---- The row's menu, its name as a field, and new rows ----
-  const [menuFor, setMenuFor] = useState<{ row: Row; at: HTMLElement } | null>(null);
-  const [menuOpen, setMenuOpen] = useState(false);
-  // What a closed menu does once it is gone: until then it holds the focus.
-  const after = useRef<(() => void) | null>(null);
+  const rowMenuFor = useMenu<Row>();
+  const showRowMenu = useRef(rowMenuFor.show);
+  showRowMenu.current = rowMenuFor.show;
+  // The same object on each draw, or every block of rows is drawn anew.
   const menu = useMemo(
     () => ({
       label: (r: Row) => `${t('Row actions')}: ${r.title || t('Untitled')}`,
-      open: (row: Row, at: HTMLElement) => {
-        setMenuFor({ row, at });
-        setMenuOpen(true);
-      },
+      open: (row: Row, at: HTMLElement) => showRowMenu.current(row, at),
     }),
     [],
   );
@@ -256,7 +255,8 @@ export default function DatabaseScreen({ id, title, me, rowsInNewTab, canEdit, l
   const [adding, setAdding] = useState(false);
   const current = useRef(data.key);
   current.current = data.key;
-  const addRow = async () => {
+  /** `props`: the values of the group it is made in. */
+  const addRow = async (props?: Record<string, unknown>) => {
     if (!view || adding) return;
     setAdding(true);
     setSaid(null);
@@ -265,7 +265,7 @@ export default function DatabaseScreen({ id, title, me, rowsInNewTab, canEdit, l
       // The server gives the row what the view's filters ask for (FR-009),
       // as this person has them: a change still on its way goes first.
       await personal.flush();
-      const row = await api.addRow(id, view.id);
+      const row = await api.addRow(id, view.id, props);
       if (row.matchesView === false) setSaid({ text: t("The new row doesn't match this view's filters, so it isn't shown here."), open: row.id });
       else {
         data.add({ id: row.id, title: row.title ?? '', icon: row.icon ?? '', props: row.props ?? {} }, to);
@@ -278,22 +278,36 @@ export default function DatabaseScreen({ id, title, me, rowsInNewTab, canEdit, l
     setAdding(false);
   };
 
-  const foot = useMemo<TableFoot | undefined>(() => {
-    if (!rows?.length || !data.complete || !schema) return undefined;
-    const out: Record<string, ReactNode> = { [NAME]: plural(rows.length, '{n} row', '{n} rows') };
-    // How many are ticked, as web/ counts it.
-    if (leading) out[LEAD] = formatNumber(rows.filter((r) => r.props[leading.id] === true).length);
-    for (const p of props) {
-      const text = figure(rows, p, view?.calcs?.[p.id]);
-      if (text) out[p.id] = text;
-    }
-    return out;
-  }, [rows, data.complete, schema, props, leading, view]);
+  // ---- Figures and groups ----
+  const calculations = useCalculations({ view, lead: leading, columns: props, phone, maySave, changeView, onSay: refuse });
+  const { complete } = data;
+  const { foot: figures } = calculations;
+  // Until every row is here a figure would be a wrong one.
+  const footOf = useCallback((of: readonly Row[], groupedBy?: PropDef) => (complete && of.length ? figures(of, groupedBy) : undefined), [complete, figures]);
+  const foot = useMemo(() => (rows ? footOf(rows) : undefined), [rows, footOf]);
+  const groups = useGroups({
+    view: isTable ? view : undefined,
+    schema: schema ?? NONE,
+    query,
+    rows,
+    names,
+    personal,
+    phone,
+    canEdit,
+    maySave,
+    foot: footOf,
+    addRow: (values) => void addRow(values),
+    addOption,
+    changeView,
+    onSay: refuse,
+  });
+  onGroupEditing.current = groups.onEditing;
 
   // ---- What is on the screen ----
   const toolbar = isTable && (
     <span className="flex shrink-0 items-center gap-50">
       {filterButtons}
+      {groups.button}
       {canEdit && (
         <Button emphasis="high" tone="primary" size={phone ? 'finger' : 'sm'} icon={<Plus />} disabled={adding} focusableWhenDisabled onClick={() => void addRow()}>
           {t('New')}
@@ -340,7 +354,9 @@ export default function DatabaseScreen({ id, title, me, rowsInNewTab, canEdit, l
   };
 
   const filtered = !!query?.filters.length;
-  const empty = filtered
+  const empty = groups.allHidden
+    ? t('Every group is hidden. Show one from the Group menu.')
+    : filtered
     ? t('No rows match the filters. Change or remove one to see more rows.')
     : !canEdit
       ? t('No rows yet.')
@@ -364,6 +380,7 @@ export default function DatabaseScreen({ id, title, me, rowsInNewTab, canEdit, l
       nameWidth={view.colWidths?.__title}
       columns={columns}
       rows={rows}
+      {...groups.table}
       rowKey={rowKey}
       name={rowName}
       cell={cell}
@@ -373,6 +390,7 @@ export default function DatabaseScreen({ id, title, me, rowsInNewTab, canEdit, l
       menu={menu}
       naming={naming}
       foot={foot}
+      {...(complete ? calculations.table : undefined)}
       empty={empty}
       stacked={phone}
       keep={keep}
@@ -382,22 +400,11 @@ export default function DatabaseScreen({ id, title, me, rowsInNewTab, canEdit, l
 
   const rowMenuBox = (
     <Menu
-      open={menuOpen}
+      {...rowMenuFor.menu}
       sheet={phone}
       label={t('Row actions')}
-      title={menuFor ? menuFor.row.title || t('Untitled') : undefined}
+      title={rowMenuFor.for ? rowMenuFor.for.title || t('Untitled') : undefined}
       backLabel={t('Back')}
-      anchor={() => menuFor?.at.getBoundingClientRect() ?? null}
-      onClose={(by) => {
-        setMenuOpen(false);
-        // Focus goes back to where it was opened from, unless a press put it
-        // somewhere else.
-        if (by !== 'outside') after.current ??= () => menuFor?.at.focus();
-      }}
-      onClosed={() => {
-        after.current?.();
-        after.current = null;
-      }}
     >
       {rowMenu(canEdit).map((a) => (
         <MenuItem
@@ -405,15 +412,22 @@ export default function DatabaseScreen({ id, title, me, rowsInNewTab, canEdit, l
           icon={<MenuIcon fn={a.fn} />}
           label={ROW_LABELS[a.id]()}
           onClick={() => {
-            const row = menuFor!.row.id;
-            after.current = a.id === 'rename' ? () => setRenaming(row) : () => onOpenInNewTab(row);
-            setMenuOpen(false);
+            const row = rowMenuFor.for!.id;
+            rowMenuFor.close(a.id === 'rename' ? () => setRenaming(row) : () => onOpenInNewTab(row));
           }}
         />
       ))}
     </Menu>
   );
 
+  const boxes = (
+    <>
+      {rowMenuBox}
+      {isTable && calculations.box}
+      {groups.boxes}
+      {peekBox}
+    </>
+  );
   if (phone) {
     return (
       <>
@@ -427,8 +441,7 @@ export default function DatabaseScreen({ id, title, me, rowsInNewTab, canEdit, l
           {filterBar}
           {body}
         </main>
-        {rowMenuBox}
-        {peekBox}
+        {boxes}
       </>
     );
   }
@@ -449,8 +462,7 @@ export default function DatabaseScreen({ id, title, me, rowsInNewTab, canEdit, l
           </Tabs>
         )}
       </main>
-      {rowMenuBox}
-      {peekBox}
+      {boxes}
     </>
   );
 }
@@ -487,35 +499,4 @@ function ViewButton({ views, view, onPick }: { views: { id: string; name: string
       </Menu>
     </>
   );
-}
-
-/** A column's foot. The two nobody has to choose read as in web/ ("Σ 12",
- *  "3 filled"); the others name themselves. */
-function figure(rows: readonly Row[], prop: PropDef, chosen?: string): string {
-  const f = columnFigure(rows.map((r) => r.props[prop.id]), prop.type, chosen);
-  if (!f) return '';
-  // A day for earliest and latest, a number for the rest.
-  const value = typeof f.value === 'string' ? formatDay(f.value) : formatNumber(f.value);
-  switch (f.calc) {
-    case 'earliest':
-      return t('Earliest {value}', { value });
-    case 'latest':
-      return t('Latest {value}', { value });
-    case 'sum':
-      return `Σ ${value}`;
-    case 'filled':
-      return t('{n} filled', { n: value });
-    case 'count':
-      return t('Count {value}', { value });
-    case 'empty':
-      return t('{n} empty', { n: value });
-    case 'percent_filled':
-      return t('{n}% filled', { n: value });
-    case 'avg':
-      return t('Average {value}', { value });
-    case 'min':
-      return t('Lowest {value}', { value });
-    case 'max':
-      return t('Highest {value}', { value });
-  }
 }
