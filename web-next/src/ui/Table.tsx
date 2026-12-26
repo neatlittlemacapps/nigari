@@ -261,7 +261,10 @@ function useNear(windowed: boolean, held: boolean, count: number, guess: number,
  *  themselves. A formula can make a thousand groups (T038). */
 function Arriving({ windowed, held, first, height, cells, children }: { windowed: boolean; held: boolean; first: boolean; height: number; cells?: number; children: () => ReactNode }) {
   const { ref, drawn } = useNear(windowed, held, 1, height, first);
-  if (drawn) return children();
+  // Also one drawn only while it was held: the focus is in it when that ends.
+  const was = useRef(false);
+  if (drawn) was.current = true;
+  if (was.current) return children();
   return cells ? (
     <tbody ref={ref}>
       <tr aria-hidden="true">
@@ -385,8 +388,10 @@ function Grid<R>(props: FormProps<R>) {
     if (row !== undefined) return menu && (() => menu.open(row, cell));
     const group = groupMenu && parts.find((p) => p.group && lineId.group(p.key) === cell.dataset.line);
     if (group) return () => groupMenu.open(group.key, cell);
-    const column = columnMenu && cell.dataset.line === lineId.head ? columns[Number(cell.dataset.cell) - before - 1] : undefined;
-    return column && (() => columnMenu!.open(column.key, cell));
+    if (!columnMenu || cell.dataset.line !== lineId.head) return undefined;
+    const at = Number(cell.dataset.cell);
+    const column = lead && at === 0 ? LEAD : columns[at - before - 1]?.key;
+    return column ? () => columnMenu.open(column, cell) : undefined;
   };
 
   const onKeyDown = (e: KeyboardEvent<HTMLTableElement>) => {
@@ -452,7 +457,9 @@ function Grid<R>(props: FormProps<R>) {
     <tr aria-rowindex={indexOf(lineId.head) + 1}>
       {lead && (
         <Cell line={lineId.head} cell={0} active={active(lineId.head)} heading name={lead.heading}>
-          {null}
+          {/* No word fits: its button is there for the keyboard, a right
+              click and whoever points at it. */}
+          {columnMenu && <button type="button" title={columnMenu.label(LEAD)} aria-label={columnMenu.label(LEAD)} aria-haspopup="menu" className={figureLook({ align: 'center' })} onClick={(e) => columnMenu.open(LEAD, e.currentTarget.closest<HTMLElement>('[data-line]')!)} />}
         </Cell>
       )}
       <Cell line={lineId.head} cell={before} active={active(lineId.head)} heading>

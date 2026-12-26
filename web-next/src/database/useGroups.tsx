@@ -61,6 +61,8 @@ export type Groups = {
   /** A value's editor opened or closed: until it closes, its row stays in the
    *  groups it was in, and the editor with it. */
   onEditing: (row: Row, prop: string, open: boolean) => void;
+  /** Unfolds the group a new row is in; false when that one is hidden. */
+  reveal: (row: Row) => boolean;
 };
 
 const NO_KEYS: readonly string[] = [];
@@ -82,6 +84,9 @@ export function useGroups({ view, schema, query, rows, names, personal, phone, c
   useEffect(() => {
     if (gone) setHeld(null);
   }, [gone]);
+  // An editor that goes with its table (another view, a window made narrow)
+  // does not say that it closed.
+  useEffect(() => setHeld(null), [view?.id, prop?.id, phone]);
 
   const found = useMemo(() => {
     if (!prop || !rows) return null;
@@ -89,10 +94,15 @@ export function useGroups({ view, schema, query, rows, names, personal, phone, c
     return groupRows([...rows], valueOf, prop as GroupProp, { ...settings, showEmpty: true }).filter((g) => g.rows.length > 0 || settings.showEmpty || added.has(`${prop.id} ${g.key}`));
   }, [rows, prop, settings, added, held]);
 
+  const numbers = useMemo(() => {
+    if (!prop || (prop.type !== 'formula' && prop.type !== 'rollup')) return undefined;
+    return new Set(rows?.map((r) => r.props[prop.id]).filter((v) => typeof v === 'number').map(String));
+  }, [rows, prop]);
+
   const groups = useMemo<TableGroup<Row>[] | undefined>(
     () =>
       found?.map((g) => {
-        const { words, heading } = groupLabel(g.key, prop!, settings, names);
+        const { words, heading } = groupLabel(g.key, prop!, settings, names, numbers);
         const open = !folded.includes(g.key);
         return {
           key: g.key,
@@ -106,7 +116,7 @@ export function useGroups({ view, schema, query, rows, names, personal, phone, c
           foot: open && g.rows.length ? foot(g.rows, prop!) : undefined,
         };
       }),
-    [found, prop, settings, names, folded, foot],
+    [found, prop, settings, names, numbers, folded, foot],
   );
 
   const button = useRef<HTMLButtonElement>(null);
@@ -151,7 +161,7 @@ export function useGroups({ view, schema, query, rows, names, personal, phone, c
     return { [prop.id]: [...new Set([...asked, ...value])] };
   };
 
-  const words = (key: string) => (prop ? groupLabel(key, prop, settings, names).words : key);
+  const words = (key: string) => (prop ? groupLabel(key, prop, settings, names, numbers).words : key);
   const hidden = view?.hiddenGroups ?? [];
   const offers = canEdit && prop && (prop.type === 'select' || prop.type === 'multiselect' || (prop.type === 'status' && !settings.statusGroups));
 
@@ -162,10 +172,7 @@ export function useGroups({ view, schema, query, rows, names, personal, phone, c
       ? {
           text: t('New'),
           label: (g) => (propsFor(g.key) ? t('New in {name}', { name: g.label }) : null),
-          add: (key) => {
-            if (folded.includes(key)) fold([key], false);
-            addRow(propsFor(key)!);
-          },
+          add: (key) => addRow(propsFor(key)!),
         }
       : undefined,
     groupMenu: { label: (g) => `${t('Group actions')}: ${g.label}`, open: one.show },
@@ -276,7 +283,7 @@ export function useGroups({ view, schema, query, rows, names, personal, phone, c
           label={t('Show a hidden group')}
           multiple={false}
           empty={t('No hidden groups')}
-          groups={[{ choices: hidden.map((key) => ({ key, text: words(key), checked: false, content: prop && groupLabel(key, prop, settings, names).heading })) }]}
+          groups={[{ choices: hidden.map((key) => ({ key, text: words(key), checked: false, content: prop && groupLabel(key, prop, settings, names, numbers).heading })) }]}
           onPick={(key) => {
             setPanel(null);
             void save((now) => {
@@ -308,6 +315,12 @@ export function useGroups({ view, schema, query, rows, names, personal, phone, c
     boxes,
     table,
     allHidden: !!prop && !!rows?.length && found?.length === 0,
+    reveal: (row) => {
+      if (!prop) return true;
+      const keys = groupRows([row], (r) => r.props[prop.id], prop as GroupProp, settings).filter((g) => g.rows.length > 0).map((g) => g.key);
+      if (keys.length > 0 && keys.every((k) => folded.includes(k))) fold(keys.slice(0, 1), false);
+      return keys.length > 0;
+    },
     onEditing: (row, id, open) => {
       if (id === prop?.id) setHeld(open ? row : null);
     },

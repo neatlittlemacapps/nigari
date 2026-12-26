@@ -430,5 +430,6 @@
   "Show a hidden group": "Ausgeblendete Gruppe anzeigen",
   "Use status groups": "Statusgruppen verwenden",
   "{n}%": "{n} %",
-  "“{name}” is a hidden group of this view. Show it from the Group menu.": "„{name}“ ist in dieser Ansicht eine ausgeblendete Gruppe. Zeige sie über das Gruppieren-Menü an."
+  "“{name}” is a hidden group of this view. Show it from the Group menu.": "„{name}“ ist in dieser Ansicht eine ausgeblendete Gruppe. Zeige sie über das Gruppieren-Menü an.",
+  "The new row is in a hidden group, so it isn't shown here.": "Die neue Zeile ist in einer ausgeblendeten Gruppe und wird hier deshalb nicht angezeigt."
 }

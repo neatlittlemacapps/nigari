@@ -430,5 +430,6 @@
   "Show a hidden group": "Een verborgen groep tonen",
   "Use status groups": "Statusgroepen gebruiken",
   "{n}%": "{n}%",
-  "“{name}” is a hidden group of this view. Show it from the Group menu.": "‘{name}’ is een verborgen groep van deze weergave. Toon die via het menu Groeperen."
+  "“{name}” is a hidden group of this view. Show it from the Group menu.": "‘{name}’ is een verborgen groep van deze weergave. Toon die via het menu Groeperen.",
+  "The new row is in a hidden group, so it isn't shown here.": "De nieuwe rij zit in een verborgen groep en wordt hier daarom niet getoond."
 }

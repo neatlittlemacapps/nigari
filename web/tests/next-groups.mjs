@@ -134,6 +134,28 @@ await withNextFixture(async ({ browser, base, owner }) => {
   await fromMain(page, 'Hidden groups (1)');
   await page.getByRole('option', { name: 'Doing' }).click();
   await eventuallyIs(names(page), ['Next', 'Doing', 'Shipped'], 'shown again');
+  // The toolbar's + New: its group unfolds, and a hidden one is said.
+  const plusNew = page.getByRole('button', { name: 'New', exact: true });
+  await fold(page, 'Next').click();
+  await plusNew.click();
+  await page.getByRole('textbox', { name: /Name/ }).waitFor();
+  await page.keyboard.type('Extra');
+  await page.keyboard.press('Enter');
+  await eventuallyIs(async () => (await drawn(page)())[0], 'Next 3: Brochure, Bare, Extra', 'a new row in a folded group');
+  await actions(page, 'Next').click();
+  await page.getByRole('menuitem', { name: 'Hide group' }).click();
+  await eventuallyIs(names(page), ['Doing', 'Shipped']);
+  await plusNew.click();
+  await page.getByText('The new row is in a hidden group').waitFor();
+  assert.equal(await page.getByRole('textbox', { name: /Name/ }).count(), 0);
+  await fromMain(page, 'Hidden groups (1)');
+  await page.getByRole('option', { name: 'Next' }).click();
+  await eventuallyIs(async () => (await drawn(page)())[0], 'Next 4: Brochure, Bare, Extra, Untitled');
+  for (const t of ['Extra', 'Untitled']) {
+    const at = await page.locator('tr[data-row]', { hasText: t }).getAttribute('data-row');
+    await api('DELETE', `/api/pages/${at}`);
+  }
+  await eventuallyIs(async () => (await drawn(page)())[0], 'Next 2: Brochure, Bare');
   // A right click on a header is its menu too.
   await page.locator('[data-line="group next"], [data-line="group todo"]').first().click({ button: 'right' });
   await page.getByRole('menu', { name: 'Group actions' }).waitFor();
@@ -282,6 +304,11 @@ await withNextFixture(async ({ browser, base, owner }) => {
   for (const column of ['Hours', 'Due', 'Ready', 'Step']) await choose(page, column, 'None');
   await eventuallyIs(() => page.locator('tfoot').count(), 0, 'a line that says nothing');
   assert.equal(await page.locator('[data-line^="foot"]').count(), 0);
+  // The checkbox's column has no word in its heading, and still a menu.
+  await page.getByRole('columnheader', { name: 'Ready' }).getByRole('button', { name: 'Calculate Ready' }).click();
+  await page.getByRole('menuitemradio', { name: 'Filled', exact: true }).click();
+  await eventuallyIs(() => foot(page, 'Ready').textContent(), '1', 'the checkbox’s total back');
+  await choose(page, 'Ready', 'None');
   await page.getByRole('columnheader', { name: /Hours/ }).getByRole('button').click();
   await page.getByRole('menuitemradio', { name: 'Average' }).click();
   await eventuallyIs(() => foot(page, 'Hours').textContent(), 'Average 4.5', 'back from its heading');

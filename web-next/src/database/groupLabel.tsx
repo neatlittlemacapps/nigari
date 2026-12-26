@@ -10,9 +10,9 @@ import { Value, type Names } from './Value';
 
 // How a group's key (web/src/rowGroups.ts) reads in its header (spec 035,
 // T032): the value as a cell shows it, or words where a group is no single
-// value. As web/'s RowGroupHeader names them.
+// value. `numbers`: the keys that are numbers, which a key does not say. As web/'s RowGroupHeader names them.
 
-export function groupLabel(key: string, prop: PropDef, settings: GroupSettings, names: Names): { words: string; heading: ReactNode } {
+export function groupLabel(key: string, prop: PropDef, settings: GroupSettings, names: Names, numbers?: ReadonlySet<string>): { words: string; heading: ReactNode } {
   const plain = (words: string) => ({
     words,
     heading: (
@@ -46,9 +46,9 @@ export function groupLabel(key: string, prop: PropDef, settings: GroupSettings, 
       return { words, heading: <Value prop={prop} value={prop.type === 'multiselect' ? [key] : key} names={names} line /> };
     }
   }
-  // What a formula or rollup came to: a number is worded as in its cells.
-  const n = Number(key);
-  return plain(Number.isFinite(n) && String(n) === key ? formatNumber(n) : key);
+  // What a formula or rollup came to: a number is worded as in its cells, and
+  // text of digits, a year or a code, stays as it is.
+  return plain(numbers?.has(key) ? formatNumber(Number(key)) : key);
 }
 
 function periodWords(key: string, period: string | undefined): string {

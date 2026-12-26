@@ -430,5 +430,6 @@
   "Show a hidden group": "Mostrar un grupo oculto",
   "Use status groups": "Usar grupos de estado",
   "{n}%": "{n} %",
-  "“{name}” is a hidden group of this view. Show it from the Group menu.": "«{name}» es un grupo oculto de esta vista. Muéstralo desde el menú Agrupar."
+  "“{name}” is a hidden group of this view. Show it from the Group menu.": "«{name}» es un grupo oculto de esta vista. Muéstralo desde el menú Agrupar.",
+  "The new row is in a hidden group, so it isn't shown here.": "La nueva fila está en un grupo oculto, por eso no se muestra aquí."
 }

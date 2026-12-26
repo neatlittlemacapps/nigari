@@ -11,7 +11,7 @@ import { RowProperties } from '../database/RowProperties';
 import { useCalculations } from '../database/useCalculations';
 import { useConfig, useRows } from '../database/useDatabase';
 import { useFilterBar } from '../database/useFilterBar';
-import { useGroups } from '../database/useGroups';
+import { useGroups, type Groups } from '../database/useGroups';
 import { useMenu } from '../database/useMenu';
 import { useNames } from '../database/useNames';
 import { usePersonal } from '../database/usePersonal';
@@ -133,7 +133,7 @@ export default function DatabaseScreen({ id, title, me, rowsInNewTab, canEdit, l
   // long, would otherwise move its own open sheet away.
   const [editing, setEditing] = useState<{ row: string; key: string; shown: Set<string>; long: Set<string> } | null>(null);
   // The groups' (below): a cell is the same function whatever they do.
-  const onGroupEditing = useRef<(row: Row, prop: string, open: boolean) => void>(() => {});
+  const groupsNow = useRef<Groups | null>(null);
   const cell = useCallback(
     (row: Row, key: string) => {
       const prop = props.find((p) => p.id === key);
@@ -154,7 +154,7 @@ export default function DatabaseScreen({ id, title, me, rowsInNewTab, canEdit, l
           finger={phone}
           align={!phone && prop.type === 'number' ? 'end' : 'start'}
           onEditing={(open) => {
-            onGroupEditing.current(row, key, open);
+            groupsNow.current?.onEditing(row, key, open);
             if (!phone) return;
             const ids = (test: (p: PropDef) => boolean) => new Set(props.filter(test).map((p) => p.id));
             if (open) setEditing({ row: row.id, key, shown: ids((p) => hasValue(p, row.props[p.id])), long: ids((p) => isLong(p, row.props[p.id])) });
@@ -268,9 +268,12 @@ export default function DatabaseScreen({ id, title, me, rowsInNewTab, canEdit, l
       const row = await api.addRow(id, view.id, props);
       if (row.matchesView === false) setSaid({ text: t("The new row doesn't match this view's filters, so it isn't shown here."), open: row.id });
       else {
-        data.add({ id: row.id, title: row.title ?? '', icon: row.icon ?? '', props: row.props ?? {} }, to);
+        const made = { id: row.id, title: row.title ?? '', icon: row.icon ?? '', props: row.props ?? {} };
+        data.add(made, to);
         // Another view may be open by now, where the row need not belong.
-        if (current.current === to) setRenaming(row.id);
+        if (current.current !== to) return setAdding(false);
+        if (groupsNow.current?.reveal(made) === false) setSaid({ text: t("The new row is in a hidden group, so it isn't shown here."), open: row.id });
+        else setRenaming(row.id);
       }
     } catch (err) {
       refuse(reason(err));
@@ -301,7 +304,7 @@ export default function DatabaseScreen({ id, title, me, rowsInNewTab, canEdit, l
     changeView,
     onSay: refuse,
   });
-  onGroupEditing.current = groups.onEditing;
+  groupsNow.current = groups;
 
   // ---- What is on the screen ----
   const toolbar = isTable && (
