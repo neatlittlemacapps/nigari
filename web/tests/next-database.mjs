@@ -286,7 +286,8 @@ await withNextFixture(async ({ browser, base, owner }) => {
   // ⋯ shows under the pointer; the menu can open the row in a tab.
   await row('Launch').hover();
   await row('Launch').locator('button[title^="Row actions"]').click();
-  await page.getByRole('menuitem', { name: 'Open in new tab' }).click();
+  await page.getByRole('menuitem', { name: 'Open in', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'New tab' }).click();
   await page.waitForURL(`${base}/p/${rows.Launch.id}`);
   await page.goBack();
   await grid.waitFor();
