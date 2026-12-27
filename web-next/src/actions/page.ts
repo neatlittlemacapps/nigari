@@ -5,17 +5,17 @@ import type { MenuFunction } from '../editor/menuIcons';
 // as actions/block.ts does for a block). The row's ⋯ and a right-click on the
 // row open the same menu, drawn from this list, so the two cannot drift.
 //
-// The order is the spec's: put it somewhere or keep it at hand, change it,
-// then set apart at the end the one that takes it away. Three groups of at
+// The order is the spec's: put something in it, keep it at hand, change it,
+// then set apart at the end the one that takes it away. Four groups of at
 // most three, so none needs a submenu (Content actions).
 //
 // Left out for now, each with its reason (PAGE_LEFT_OUT, held by
 // check-editor.mjs), rather than shown and dead.
 
 export type PageAction = {
-  id: 'addInside' | 'favourite' | 'openInNewTab' | 'rename' | 'duplicate' | 'moveToTop' | 'trash';
+  id: 'addInside' | 'newDatabaseInside' | 'favourite' | 'openInNewTab' | 'rename' | 'duplicate' | 'moveToTop' | 'trash';
   fn: MenuFunction;
-  group: 'keep' | 'change' | 'danger';
+  group: 'add' | 'keep' | 'change' | 'danger';
   /** Changes the page or its place: not for a page the person may only read
    *  (FR-006). A favourite is the person's own, and so is a tab. */
   changes?: true;
@@ -23,7 +23,8 @@ export type PageAction = {
 
 export const PAGE_ACTIONS: readonly PageAction[] = [
   // The keyboard's way to what the row's + does (ui/Tree.tsx).
-  { id: 'addInside', fn: 'addInside', group: 'keep', changes: true },
+  { id: 'addInside', fn: 'addInside', group: 'add', changes: true },
+  { id: 'newDatabaseInside', fn: 'newDatabase', group: 'add', changes: true },
   { id: 'favourite', fn: 'favourite', group: 'keep' },
   { id: 'openInNewTab', fn: 'openInNewTab', group: 'keep' },
   { id: 'rename', fn: 'edit', group: 'change', changes: true },
@@ -38,7 +39,6 @@ export const PAGE_LEFT_OUT: readonly { id: string; reason: string }[] = [
   { id: 'exportMarkdown', reason: 'Page extras (group 4), with the page’s own ⋯ menu that offers it too.' },
   { id: 'moveToWorkspace', reason: 'Settings and admin (group 5), with the workspace screens that name where a page may go.' },
   { id: 'saveAsTemplate', reason: 'Page extras (group 4), with the database screens (group 2) its templates open in.' },
-  { id: 'newCollectionInside', reason: 'Databases core (group 2): a database opens on a screen not built yet.' },
   { id: 'filesInSubtree', reason: 'Page extras (group 4), with the files view.' },
 ];
 
@@ -58,8 +58,8 @@ export function pageMenuSections(page: PageMenuFor): PageAction[][] {
     (a) =>
       (page.canWrite || !a.changes) &&
       !(a.id === 'moveToTop' && page.topLevel) &&
-      !(a.id === 'addInside' && page.collection),
+      !(a.group === 'add' && page.collection),
   );
-  const groups: PageAction['group'][] = ['keep', 'change', 'danger'];
+  const groups: PageAction['group'][] = ['add', 'keep', 'change', 'danger'];
   return groups.map((g) => fits.filter((a) => a.group === g)).filter((s) => s.length > 0);
 }

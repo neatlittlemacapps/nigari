@@ -8,6 +8,7 @@ import { Button } from '../ui/Button';
 import { OnDemand } from '../ui/OnDemand';
 import { DocTabs } from '../ui/DocTabs';
 import { PageScreen } from '../pages/PageScreen';
+import { setUiAccount, writeViewId } from '../../../web/src/pageUiState';
 import { Home } from '../pages/Home';
 import { TopBar } from './TopBar';
 import { Sidebar } from './Sidebar';
@@ -224,6 +225,9 @@ export function Shell({
   // (T024: the caret in its title). In the drawer the page opens and the
   // drawer closes, so there is no row to type in; the page's text has it.
   const [renaming, setRenaming] = useState<string | null>(null);
+  // The same for a database just made where the tree has no row to type in:
+  // unlike a page it has no text, so its heading is the field (FR-017).
+  const [naming, setNaming] = useState<string | null>(null);
   // A document tab where the tabs are drawn; in the drawer, where they are
   // not, a tab of the browser, as before (code review: it opened in place,
   // its tab added to a row nobody sees).
@@ -239,14 +243,23 @@ export function Shell({
     current: currentId,
     reload,
     setError,
-    onMade: (id) => {
+    onMade: (id, parentId, type) => {
       setDrawer(false);
+      if (type === 'collection') {
+        // Its first view is a board, which is not drawn here yet: it opens on
+        // the table beside it (owner, 2026-12-27; server's defaultViews).
+        setUiAccount(me.id);
+        writeViewId(id, 'table');
+      }
       navigate(pagePath(id));
       // The title as a field in the tree's row; not where that row is not
       // drawn: in the drawer, or with the Documents tree stepped aside for
       // the notes (code review: the field was turned on in no row, and
       // came up later when Notes mode went off).
-      if (!drawerForm && !(notesMode && workspace?.treeMode !== 'mixed')) setRenaming(id);
+      // Beside the notes the databases at the top still have their section.
+      const asideForNotes = notesMode && workspace?.treeMode !== 'mixed' && !(type === 'collection' && !parentId);
+      if (!drawerForm && !asideForNotes) setRenaming(id);
+      else if (type === 'collection') setNaming(id);
     },
     onRenaming: setRenaming,
     onOpenInNewTab: openInNewTab,
@@ -254,6 +267,10 @@ export function Shell({
   const newPage = () => {
     setDrawer(false);
     commands.add(null);
+  };
+  const newDatabase = () => {
+    setDrawer(false);
+    commands.add(null, 'collection');
   };
   // The search box (T031). Its shortcut is the shell's, on the window, so it
   // works wherever focus is, mid-sentence in the page included: looking
@@ -364,6 +381,7 @@ export function Shell({
       current={currentId}
       onOpen={open}
       onNewPage={newPage}
+      onNewDatabase={newDatabase}
       onSearch={() => showSearch(true)}
       commands={commands}
       renaming={renaming}
@@ -441,7 +459,15 @@ export function Shell({
         </>
       }
     >
-      <DatabaseScreen id={id} title={title} me={me} rowsInNewTab={rowsInNewTab} canEdit={canEdit} lead={lead} onOpenInNewTab={openInNewTab} />
+      <DatabaseScreen id={id} title={title} me={me} rowsInNewTab={rowsInNewTab} canEdit={canEdit} lead={lead} onOpenInNewTab={openInNewTab}
+        // Once the page list holds it: the screen is drawn anew then, and a
+        // field open before that would close on half a name.
+        naming={naming === id && (byId.has(id) || failed)}
+        onNamed={(to) => {
+          setNaming(null);
+          if (to !== null) commands.rename(id, to.trim());
+        }}
+      />
     </OnDemand>
   );
   const screen =
@@ -465,7 +491,7 @@ export function Shell({
             if (!page.parentId || (above ? above.type !== 'collection' : !pages && !failed)) return null;
             return (
               <OnDemand failed={<Alert>{t('The properties could not be loaded. Reload the page and try again.')}</Alert>}>
-                <RowPage page={page} canEdit={canEdit} onTitle={onTitle} listed={!!above} />
+                <RowPage page={page} canEdit={canEdit} onTitle={onTitle} listed={!!above} databaseTitle={above?.title} />
               </OnDemand>
             );
           }}

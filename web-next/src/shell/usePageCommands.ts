@@ -12,8 +12,9 @@ import { ancestors } from './pageTree';
 
 export type PageCommands = {
   run: (action: PageAction['id'], id: string) => void;
-  /** A page made inside another (the row's +), or at the top (New page). */
-  add: (parentId: string | null) => void;
+  /** A page made inside another (the row's +), or at the top (New page);
+   *  or a database (New database). */
+  add: (parentId: string | null, type?: PageMeta['type']) => void;
   rename: (id: string, title: string) => void;
   drop: (id: string, target: string, place: TreePlace) => void;
   /** Whether it was done: a refusal is said over the screen, so the trash
@@ -31,7 +32,7 @@ type Deps = {
   reload: () => void;
   setError: (message: string) => void;
   /** A page was made: open it, its title ready to type on a desktop. */
-  onMade: (id: string, parentId: string | null) => void;
+  onMade: (id: string, parentId: string | null, type: PageMeta['type']) => void;
   /** Rename was chosen: the row's title becomes a field. */
   onRenaming: (id: string) => void;
   /** Open in new tab: a document tab beside the one on screen (US8). */
@@ -85,13 +86,13 @@ export function usePageCommands(d: Deps): PageCommands {
 
   const move = (id: string, parentId: string | null, position: number) => attempt(api.updatePage(id, { parentId, position }));
 
-  const add = (parentId: string | null) => {
+  const add = (parentId: string | null, type: PageMeta['type'] = 'doc') => {
     d.setError('');
     if (!ws) return;
-    api.createPage(ws, '', parentId).then(
+    api.createPage(ws, '', parentId, type).then(
       (p) => {
         d.reload();
-        d.onMade(p.id, parentId);
+        d.onMade(p.id, parentId, type);
       },
       (e: unknown) => d.setError(message(e)),
     );
@@ -103,6 +104,8 @@ export function usePageCommands(d: Deps): PageCommands {
     switch (action) {
       case 'addInside':
         return add(id);
+      case 'newDatabaseInside':
+        return add(id, 'collection');
       case 'favourite':
         return void attempt(api.favourite(id, !d.favorites.includes(id)));
       case 'openInNewTab':

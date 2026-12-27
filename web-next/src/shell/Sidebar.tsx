@@ -10,7 +10,7 @@ import { OnDemand } from '../ui/OnDemand';
 import { Avatar, toneFor } from '../ui/Avatar';
 import { ancestors, pageTree, type TreePage } from './pageTree';
 import { WorkspaceSwitcher } from './WorkspaceSwitcher';
-import { CollapseIcon, NewPageIcon, SearchIcon, TagIcon, TrashIcon } from './icons';
+import { CollapseIcon, NewDatabaseIcon, NewPageIcon, SearchIcon, TagIcon, TrashIcon } from './icons';
 import { tagsOf } from './notes';
 import { formatNumber } from '../format';
 import { pageGlyph } from './pageGlyph';
@@ -53,6 +53,7 @@ export type SidebarProps = {
   current?: string;
   onOpen: (id: string) => void;
   onNewPage: () => void;
+  onNewDatabase: () => void;
   /** Opens the search box (Ctrl+K / ⌘K). */
   onSearch: () => void;
   /** What the page commands do (usePageCommands). */
@@ -156,12 +157,12 @@ export function Sidebar(props: SidebarProps) {
   const menuPage = menu ? byId.get(menu.id) : undefined;
   const { commands } = props;
   // A page made inside another opens its branch, so its row is seen.
-  const add = (id: string) => {
+  const add = (id: string, type?: PageMeta['type']) => {
     setRenameInFavourites(false);
     if (!expanded.includes(id)) change([...expanded, id]);
-    commands.add(id);
+    commands.add(id, type);
   };
-  const run = (action: Parameters<PageCommands['run']>[0], id: string) => (action === 'addInside' ? add(id) : commands.run(action, id));
+  const run = (action: Parameters<PageCommands['run']>[0], id: string) => (action === 'addInside' ? add(id) : action === 'newDatabaseInside' ? add(id, 'collection') : commands.run(action, id));
   const rowTools = {
     expanded,
     onExpandedChange: change,
@@ -173,7 +174,7 @@ export function Sidebar(props: SidebarProps) {
       setMenu({ id, at, open: true, favourites: false });
     },
     menuLabel: (title: string) => t('Actions for “{title}”', { title }),
-    onAdd: canWrite ? add : undefined,
+    onAdd: canWrite ? (id: string) => add(id) : undefined,
     addLabel: (title: string) => t('Add a page inside “{title}”', { title }),
     acceptsInside: (id: string) => !isDb(id),
     onDrop: canWrite ? commands.drop : undefined,
@@ -209,6 +210,18 @@ export function Sidebar(props: SidebarProps) {
             props.onNewPage();
           }}
         />
+        {canWrite && (
+          <NavRow
+            inTree
+            icon={<NewDatabaseIcon />}
+            label={t('New database')}
+            touch={touch}
+            onClick={() => {
+              setRenameInFavourites(false);
+              props.onNewDatabase();
+            }}
+          />
+        )}
       </div>
 
       {failed && pages === null && <p className="m-0 px-100 text-sm text-danger">{t('The pages could not be loaded. Try again.')}</p>}

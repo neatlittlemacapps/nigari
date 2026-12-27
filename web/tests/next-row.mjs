@@ -316,7 +316,8 @@ await withNextFixture(async ({ browser, base, owner }) => {
   await valueIn(late, 'Hours').waitFor();
   await late.close();
 
-  // A database of names alone: a refused name is said in the row's panel.
+  // A database of names alone: nothing but the way to add a property, and a
+  // refused name is said in the row's panel.
   const names = await api('POST', '/api/pages', { title: 'Names', workspaceId: ws.id, type: 'collection' });
   await api('PUT', `/api/collections/${names.id}`, { schema: [], views: [{ id: 'v', name: 'All', type: 'table', openIn: 'side_peek' }] });
   const only = await api('POST', '/api/pages', { title: 'Only a name', parentId: names.id });
@@ -325,7 +326,7 @@ await withNextFixture(async ({ browser, base, owner }) => {
   await bare.getByRole('link', { name: 'Only a name' }).click();
   const barePeek = bare.getByRole('complementary', { name: 'Page preview' });
   await heading(barePeek).waitFor();
-  assert.equal(await propertiesIn(barePeek).count(), 0);
+  assert.deepEqual(await propertiesIn(barePeek).getByRole('button').allTextContents(), ['Add a property']);
   await bare.route(`**/api/pages/${only.id}`, (route) => (route.request().method() === 'GET' ? route.fallback() : route.fulfill({ status: 403, contentType: 'application/json', body: '{"error":"Not allowed here"}' })));
   await bare.getByRole('gridcell', { name: /Only a name/ }).first().focus();
   await bare.keyboard.press('Shift+F10');

@@ -150,6 +150,7 @@ export function PersonMenu({
 
 const PAGE_LABELS: Record<Exclude<PageAction['id'], 'favourite'>, () => string> = {
   addInside: () => t('Add a page inside'),
+  newDatabaseInside: () => t('New database inside'),
   openInNewTab: () => t('Open in new tab'),
   rename: () => t('Rename'),
   duplicate: () => t('Duplicate'),

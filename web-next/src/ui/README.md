@@ -147,7 +147,8 @@ value of `null` is left out; one that is `long` gets the full width.
 from `addToGroup`, ⋯ from `groupMenu`) and its own foot; `newGroup` ends them
 with a button for another. With `calculate` every figure of a foot is a button
 that chooses what it counts, and a phone's line of figures is one button for all
-columns; `columnMenu` makes each heading a button that opens the column's menu.
+columns; `columnMenu` makes each heading a button that opens the column's menu,
+and `addColumn` ends the headings with a + for another column.
 
 Above 200 rows, only the blocks of 50 near the screen are drawn. The block with
 the focus stays, and so do the rows named in `keep`. The browser's own find
@@ -161,10 +162,13 @@ The parts a database's values are edited with, the same in a table's cell, on a
 phone's row and on a row's page. `EditTrigger` is the value as a button.
 `LineEditor` is text, a name, a number, a date or a link typed in its place:
 Enter or leaving saves, Escape keeps the old value. `LiveField` is one inside a
-panel whose value counts as it is typed. `EditorPanel` holds the
+panel whose value counts as it is typed; `SavedField` is one saved when it is
+done (Enter, leaving it), which can `refuse` a text and say why. `EditorPanel` holds the
 longer ones, a popover under the value or, with `sheet`, a sheet on a phone:
 `ChoiceEditor` (one or several from a list, found by typing, with `create` for
-a new one), `ChecklistEditor` and `FilesEditor`. `finger` makes every control
+a new one), `ChecklistEditor` and `FilesEditor`. A panel in several steps gives
+it a `head` with a way back, a `step`, which the focus follows, and a `foot` that
+stays while the rest scrolls. `finger` makes every control
 44px high.
 
 They know nothing of properties: `database/EditableValue.tsx` turns a property
@@ -268,7 +272,27 @@ question or a form: those are dialogs.
 A row's properties on its page: a name with its value beside it, one under the
 other (a description list), and those the database hides on row pages `folded`
 under a button that counts them. Long names are cut, with the whole name on
-hover. `finger` makes every line 44px high. The values are the caller's.
+hover. `finger` makes every line 44px high. The values are the caller's. `menu`
+makes each name a button that opens the property's menu, and `add` ends the list
+with a button for another.
+
+## SortList
+
+A list whose entries open and change places: a database's properties, the
+options of a select, a status's options under its three groups. An entry is its
+grip and one button with an arrow. The grip is dragged by mouse or finger, also
+into another group; pressed, it has a menu with Move up and Move down, and the
+arrow keys do the same. `returnTo` names the entry the focus goes back to when
+its step of an `EditorPanel` is left.
+
+## PanelParts
+
+What a panel of settings is made of, inside an `EditorPanel`: `PanelSection`
+around them, `Setting` (a name with its control beside it), `SelectSetting` (one
+of a few from a menu; found by typing where there are many or `multiple`),
+`ColourList` (one of the hues, by name), `PanelAction` (a line that does
+something, `tone="danger"` for Delete) and `AddLine` ("+ Option", a button that
+becomes the field for the name). `finger` makes every line 44px high.
 
 ## Checkbox
 

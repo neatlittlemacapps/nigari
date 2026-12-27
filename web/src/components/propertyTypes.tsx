@@ -1,6 +1,6 @@
 import type { PropDef, PropType } from '../types';
-import { fillEmptyGroups, orderByGroup } from '../statusGroups';
-import { optionId } from '../rowProperties';
+import { retypeProperty } from '../propertyRules';
+import { statusNames } from '../statusGroups';
 import { t } from '../i18n';
 
 // A property's types, the picker and the type change: small enough to load
@@ -40,26 +40,9 @@ export function propertyTypes(): { value: PropType; label: string }[] {
   ];
 }
 
-/** A property with a new type. Non-destructive (Q23): existing row values stay
- *  in pages.props and are coerced at render, so a text→number switch keeps the
- *  raw string; only the schema side is adjusted. */
-export function changePropertyType(p: PropDef, type: PropType): PropDef {
-  const next: PropDef = { ...p, type };
-  // Stays a literal test: this is the conversion to select/multiselect only. A
-  // status keeps its option ids and loses only the group (FR-011): a row's
-  // value is an option id either way, so nothing in the rows is rewritten.
-  if (type === 'select' || type === 'multiselect') next.options = (p.options ?? []).map(({ group: _group, ...o }) => o);
-  // To a status: each option is placed by its name, an empty group gets a
-  // default option, a type with no options gets one per group (R6), and the options are kept in group order (R2). The
-  // server does the same for an agent; statusGroups.ts is the shared guess.
-  if (type === 'status') {
-    next.options = orderByGroup(
-      p.type === 'status' ? p.options ?? [] : fillEmptyGroups(p.options ?? [], optionId),
-    );
-  }
-  if (type === 'rollup' && !next.rollupAgg) next.rollupAgg = 'sum';
-  return next;
-}
+/** A property with a new type (propertyRules.ts), a new status's options in
+ *  the reader's language. */
+export const changePropertyType = (p: PropDef, type: PropType): PropDef => retypeProperty(p, type, statusNames);
 
 /** The property-type picker the dialog and the panel share. */
 export function PropertyTypeSelect({ value, onChange, className = 'prop-select schema-type-select', label }: {

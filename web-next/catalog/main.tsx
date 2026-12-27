@@ -24,7 +24,7 @@ import { SymbolGlyph } from '../src/ui/SymbolGlyph';
 import type { Hue } from '../src/ui/hues';
 import { Tabs } from '../src/ui/Tabs';
 import { DataTable } from '../src/ui/DataTable';
-import { ChecklistEditor, ChoiceEditor, FilesEditor, LiveField, type ChecklistEntry } from '../src/ui/ValueEditor';
+import { ChecklistEditor, ChoiceEditor, EditorPanel, FilesEditor, LiveField, SavedField, type ChecklistEntry } from '../src/ui/ValueEditor';
 import { EditableValue } from '../src/database/EditableValue';
 import { NAME, Table, type TableColumn, type TableGroup } from '../src/ui/Table';
 import { ChipRow, OptionChip } from '../src/ui/OptionChip';
@@ -41,6 +41,8 @@ import { Tree, type TreeNode } from '../src/ui/Tree';
 import { Drawer } from '../src/ui/Drawer';
 import { Peek } from '../src/ui/Peek';
 import { PropertyList } from '../src/ui/PropertyList';
+import { AddLine, ColourList, PanelAction, PanelSection, PLUS, SelectSetting, Setting } from '../src/ui/PanelParts';
+import { SortList } from '../src/ui/SortList';
 import { NavRow } from '../src/ui/NavRow';
 import { SearchBox, type SearchRow } from '../src/ui/SearchBox';
 import { ConfirmDialog } from '../src/ui/ConfirmDialog';
@@ -312,6 +314,7 @@ function TableDemo({ stacked, onLast }: { stacked?: boolean; onLast: (what: stri
         newGroup={{ text: 'New group', open: () => onLast('new group') }}
         calculate={{ text: 'Calculate', hint: 'Choose what is calculated', label: (c) => `Calculate ${c}`, open: (c) => onLast(`calculate ${c}`) }}
         columnMenu={stacked ? undefined : { label: (c) => `Calculate ${c}`, open: (c) => onLast(`column menu ${c}`) }}
+        addColumn={stacked ? undefined : { label: 'New property', open: () => onLast('add column') }}
         onToggleGroup={(key) => setFolded(folded.includes(key) ? folded.filter((x) => x !== key) : [...folded, key])}
         addToGroup={{ text: 'New', label: (g) => `New in ${g.label}`, add: (key) => onLast(`table new ${key}`) }}
         foot={{ [NAME]: '4 rows', estimate: 'average 4.3' }}
@@ -351,7 +354,102 @@ function PeekDemo() {
   );
 }
 
-function PropertiesDemo({ finger }: { finger?: boolean }) {
+const SELECT_LABELS = { search: 'Search…', empty: 'Nothing to choose from.', more: (n: number) => `${n} more`, done: 'Done', back: 'Back' };
+const SORT_LABELS = { move: (n: string) => `Move ${n}`, up: 'Move up', down: 'Move down', back: 'Back' };
+
+/** One list, and one in two groups with a way to add to each. */
+function SortDemo({ finger = false, onLast }: { finger?: boolean; onLast: (what: string) => void }) {
+  const at = finger ? ' on a phone' : '';
+  const [plain, setPlain] = useState(['Status', 'Due', LONG]);
+  const [groups, setGroups] = useState({ todo: ['Next', LONG], done: ['Done'] });
+  const chip = (name: string) => ({ key: name, name, content: <OptionChip kind="option" hue={name === 'Done' ? 'green' : 'blue'} label={name} /> });
+  const move = (key: string, group: string, index: number) => {
+    const rest = { todo: groups.todo.filter((x) => x !== key), done: groups.done.filter((x) => x !== key) };
+    setGroups({ ...rest, [group]: [...rest[group as 'todo'].slice(0, index), key, ...rest[group as 'todo'].slice(index)] });
+  };
+  return (
+    <div className="flex w-full flex-wrap items-start gap-300">
+      <div className="w-popover-width max-w-full">
+        <SortList
+          label={`Properties to sort${at}`}
+          finger={finger}
+          groups={[{ key: 'all', entries: plain.map((name) => ({ key: name, name, detail: 'Multi-select', content: <><span className="flex text-text-muted">{DOT}</span><span className="truncate">{name}</span></> })) }]}
+          labels={SORT_LABELS}
+          onOpen={(k) => onLast(`sort open ${k}`)}
+          onMove={(key, _, index) => {
+            const rest = plain.filter((x) => x !== key);
+            setPlain([...rest.slice(0, index), key, ...rest.slice(index)]);
+          }}
+        />
+      </div>
+      <div className="w-popover-width max-w-full">
+        <SortList
+          label={`Options to sort${at}`}
+          finger={finger}
+          groups={(['todo', 'done'] as const).map((g) => ({ key: g, label: g === 'todo' ? `To-do${at}` : `Complete${at}`, entries: groups[g].map(chip), end: <AddLine label="Option" name={`Option in ${g}`} finger={finger} onAdd={(name) => setGroups({ ...groups, [g]: [...groups[g], name] })} /> }))}
+          labels={SORT_LABELS}
+          onOpen={(k) => onLast(`sort open ${k}`)}
+          onMove={move}
+        />
+      </div>
+    </div>
+  );
+}
+
+function PartsDemo({ finger = false, onLast }: { finger?: boolean; onLast: (what: string) => void }) {
+  const at = finger ? ' on a phone' : '';
+  const [type, setType] = useState('b');
+  const [several, setSeveral] = useState(['o1']);
+  const [hue, setHue] = useState<'gray' | 'orange' | 'blue'>('blue');
+  const [step, setStep] = useState<'list' | 'one'>('list');
+  const [open, setOpen] = useState(false);
+  const button = useRef<HTMLButtonElement>(null);
+  const common = { finger, labels: SELECT_LABELS };
+  return (
+    <div className="flex w-full flex-wrap items-start gap-300">
+      <div className="w-popover-width max-w-full">
+        <PanelSection>
+          <SavedField label={`A name${at}`} value="Estimate" finger={finger} refuse={(x) => (x ? undefined : 'Enter a name.')} onSave={(x) => onLast(`saved ${x}`)} />
+          <Setting label="Type" finger={finger}>
+            <SelectSetting {...common} label={`Type${at}`} choices={[{ key: 'a', text: 'Text' }, { key: 'b', text: LONG }]} value={[type]} placeholder="Choose" onPick={setType} />
+          </Setting>
+          <Setting label="Only rows where the name is long" finger={finger}>
+            <SelectSetting {...common} label={`Several${at}`} multiple choices={MANY} value={several} placeholder="Choose" onPick={(k) => setSeveral(several.includes(k) ? several.filter((x) => x !== k) : [...several, k])} />
+            <SelectSetting {...common} label={`Empty${at}`} choices={[]} value={[]} placeholder="Choose a relation" onPick={() => {}} />
+            <SelectSetting {...common} label={`Off${at}`} disabled choices={[]} value={[]} placeholder="Choose a property" onPick={() => {}} />
+          </Setting>
+          <ColourList label={`Colour${at}`} hues={[{ hue: 'gray', name: 'Gray' }, { hue: 'orange', name: 'Orange' }, { hue: 'blue', name: 'Blue' }]} value={hue} finger={finger} onPick={(h) => setHue(h as 'gray')} />
+          <PanelAction icon={DOT} label="Duplicate property" finger={finger} onClick={() => onLast('duplicate')} />
+          <PanelAction icon={DOT} label="Delete property" tone="danger" finger={finger} onClick={() => onLast('delete')} />
+        </PanelSection>
+      </div>
+      <Button ref={button} size={finger ? 'finger' : 'sm'} onClick={() => setOpen(true)}>
+        {`A panel in steps${at}`}
+      </Button>
+      <EditorPanel
+        open={open}
+        onClose={() => setOpen(false)}
+        from={button}
+        sheet={finger}
+        label={step === 'list' ? 'Properties' : 'Edit property'}
+        doneLabel="Done"
+        step={step}
+        head={{ detail: step === 'list' ? LONG : undefined, back: step === 'one' ? { label: 'Back', onBack: () => setStep('list') } : undefined }}
+        foot={<PanelAction icon={PLUS} label="New property" finger={finger} onClick={() => onLast('new property')} />}
+      >
+        {step === 'list' ? (
+          <SortList label="Steps" finger={finger} returnTo="due" groups={[{ key: 'all', entries: [{ key: 'due', name: 'Due', content: 'Due', detail: 'Date' }] }]} labels={SORT_LABELS} onOpen={() => setStep('one')} onMove={() => {}} />
+        ) : (
+          <PanelSection>
+            <SavedField first label="Property name" value="Due" finger={finger} onSave={() => {}} />
+          </PanelSection>
+        )}
+      </EditorPanel>
+    </div>
+  );
+}
+
+function PropertiesDemo({ finger, menu }: { finger?: boolean; menu?: (what: string) => void }) {
   const [open, setOpen] = useState(!!finger);
   const at = finger ? ' on a phone' : '';
   return (
@@ -369,6 +467,8 @@ function PropertiesDemo({ finger }: { finger?: boolean }) {
           { key: 'owner', label: 'Owner', value: <OptionChip kind="person" id="mila" label="Mila" /> },
         ]}
         more={{ text: `2 more properties${at}`, open, onToggle: () => setOpen(!open) }}
+        menu={menu && { hint: 'Property actions', open: (key) => menu(`property menu ${key}`) }}
+        add={menu && { text: `Add a property${at}`, open: () => menu('add a property') }}
       />
     </div>
   );
@@ -881,9 +981,27 @@ function Catalog() {
         <Row label="a row's properties, two folded; a long name and a long value">
           <PropertiesDemo />
         </Row>
-        <Row label="on a phone, unfolded, 44 px high; and nothing but folded ones">
-          <PropertiesDemo finger />
+        <Row label="on a phone, unfolded, 44 px high, its names opening a menu; and nothing but folded ones">
+          <PropertiesDemo finger menu={setLast} />
           <PropertyList label="Only folded" items={[]} folded={[{ key: 'a', label: 'Estimate', value: '8' }]} more={{ text: '1 more property', open: false, onToggle: () => setLast('unfold') }} />
+        </Row>
+      </Section>
+
+      <Section id="sort-list" title="SortList">
+        <Row label="one list, and one in groups; a grip is dragged, or pressed for its menu">
+          <SortDemo onLast={setLast} />
+        </Row>
+        <Row label="on a phone, 44 px high">
+          <SortDemo finger onLast={setLast} />
+        </Row>
+      </Section>
+
+      <Section id="panel-parts" title="PanelParts">
+        <Row label="a name, selects, a colour, actions; and an EditorPanel with steps">
+          <PartsDemo onLast={setLast} />
+        </Row>
+        <Row label="on a phone, 44 px high">
+          <PartsDemo finger onLast={setLast} />
         </Row>
       </Section>
 

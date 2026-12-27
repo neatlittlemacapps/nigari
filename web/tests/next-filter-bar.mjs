@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { AxeBuilder } from '@axe-core/playwright';
-import { eventually, signIn, withNextFixture } from './fixture.mjs';
+import { eventually, focusIn, signIn, withNextFixture } from './fixture.mjs';
 import { seedDatabase } from './database-seed.mjs';
 
 // The filter bar of a database (spec 035, slice 5, T027 to T031): a filter and
@@ -229,6 +229,7 @@ await withNextFixture(async ({ browser, base, owner }) => {
     await items.first().waitFor();
     const offered = await items.allTextContents();
     assert.equal(offered.length, COUNT[p.id], `${p.name}: ${offered}`);
+    await focusIn(page, '[role=menu]');
     await page.keyboard.press('Escape');
     for (const op of offered) {
       await panel.getByRole('button', { name: /^Condition:/ }).click();

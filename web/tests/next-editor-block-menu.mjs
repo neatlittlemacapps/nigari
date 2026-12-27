@@ -83,6 +83,7 @@ await withNextFixture(async ({ browser, base, owner }) => {
   await menu().getByRole('menuitem', { name: 'Turn into' }).click();
   await page.getByRole('menuitemradio', { name: 'Heading 2' }).click();
   await editorOf(page).locator('h2', { hasText: 'Second line' }).waitFor();
+  await backInText();
   await undo();
   await editorOf(page).locator('p', { hasText: 'Second line' }).waitFor();
 

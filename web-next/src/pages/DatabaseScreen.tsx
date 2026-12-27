@@ -14,19 +14,21 @@ import { useFilterBar } from '../database/useFilterBar';
 import { useGroups, type Groups } from '../database/useGroups';
 import { useMenu } from '../database/useMenu';
 import { useNames } from '../database/useNames';
+import { useProperties } from '../database/useProperties';
 import { usePersonal } from '../database/usePersonal';
 import { hasValue, isLong } from '../database/Value';
 import { inOrder, tableColumns, viewQuery } from '../database/viewQuery';
 import { MenuIcon } from '../editor/menuIcons';
 import { t } from '../i18n';
 import { closePeek, follow, navigate, openPeek, pagePath, useNarrow, usePeek, usePhone } from '../router';
+import { LineEditor } from '../ui/ValueEditor';
 import { TopBar } from '../shell/TopBar';
 import { Alert } from '../ui/Alert';
 import { Button } from '../ui/Button';
 import { Menu, MenuItem } from '../ui/Menu';
 import { Peek } from '../ui/Peek';
 import { SymbolGlyph } from '../ui/SymbolGlyph';
-import { Table, type RowNaming, type TableColumn } from '../ui/Table';
+import { LEAD, Table, type RowNaming, type TableColumn } from '../ui/Table';
 import { Tabs } from '../ui/Tabs';
 import { PageScreen } from './PageScreen';
 
@@ -57,16 +59,20 @@ export type DatabaseScreenProps = {
   canEdit: boolean;
   lead?: ReactNode;
   onOpenInNewTab: (id: string) => void;
+  /** Just made, with no row in the tree to type its name in: the heading is
+   *  the field. `onNamed`: what was typed, or null when it was left. */
+  naming?: boolean;
+  onNamed?: (title: string | null) => void;
 };
 
 type Said = { text: string; open?: string };
 
-export default function DatabaseScreen({ id, title, me, rowsInNewTab, canEdit, lead, onOpenInNewTab }: DatabaseScreenProps) {
+export default function DatabaseScreen({ id, title, me, rowsInNewTab, canEdit, lead, onOpenInNewTab, naming: titling, onNamed }: DatabaseScreenProps) {
   const phone = usePhone();
   const narrow = useNarrow();
   const [said, setSaid] = useState<Said | null>(null);
   const refuse = useCallback((text: string) => setSaid({ text }), []);
-  const { config, personal: loaded, failed, reload: reloadConfig, addOption, changeView } = useConfig(id);
+  const { config, personal: loaded, failed, reload: reloadConfig, addOption, changeSchema, changeView } = useConfig(id);
   const personal = usePersonal(id, loaded, () => refuse(t('Your change to this view was not saved')));
   const [chosen, setChosen] = useState(() => {
     setUiAccount(me.id);
@@ -221,7 +227,7 @@ export default function DatabaseScreen({ id, title, me, rowsInNewTab, canEdit, l
         peek={{ onClose: closePeek, onOpenFull: () => navigate(pagePath(peek.id)), wide: !narrow && peek.mode === 'center' }}
         properties={(page, canEditRow, onTitle) =>
           // The table's own properties and names: nothing is asked twice.
-          page.parentId === id && schema && <RowProperties page={page} canEdit={canEditRow} schema={schema} names={names} addOption={addOption} onTitle={onTitle} />
+          page.parentId === id && schema && <RowProperties page={page} canEdit={canEditRow} schema={schema} names={names} addOption={addOption} database={{ title: name, canEdit, changeSchema }} onTitle={onTitle} />
         }
       />
     </Peek>
@@ -283,6 +289,7 @@ export default function DatabaseScreen({ id, title, me, rowsInNewTab, canEdit, l
 
   // ---- Figures and groups ----
   const calculations = useCalculations({ view, lead: leading, columns: props, phone, maySave, changeView, onSay: refuse });
+  const properties = useProperties({ id, name, schema: schema ?? NONE, names, changeSchema, place: 'heading', maySave, calculations: calculations.choices, finger: phone, onSay: refuse });
   const { complete } = data;
   const { foot: figures } = calculations;
   // Until every row is here a figure would be a wrong one.
@@ -311,6 +318,7 @@ export default function DatabaseScreen({ id, title, me, rowsInNewTab, canEdit, l
     <span className="flex shrink-0 items-center gap-50">
       {filterButtons}
       {groups.button}
+      {canEdit && properties.button}
       {canEdit && (
         <Button emphasis="high" tone="primary" size={phone ? 'finger' : 'sm'} icon={<Plus />} disabled={adding} focusableWhenDisabled onClick={() => void addRow()}>
           {t('New')}
@@ -366,6 +374,11 @@ export default function DatabaseScreen({ id, title, me, rowsInNewTab, canEdit, l
       : schema?.length
         ? t('No rows yet. Press New to add the first one.')
         : t('No rows and no properties yet. Press New to add a row; its text is written on its own page.');
+  const headingMenu = {
+    label: (column: string) => t('{name}: property actions', { name: (column === LEAD ? leading : props.find((p) => p.id === column))?.name ?? '' }),
+    // The checkbox before the names has a heading too, by its place.
+    open: (column: string, at: HTMLElement) => properties.menu.open(column === LEAD ? leading!.id : column, at),
+  };
   const body = !view ? null : !isTable ? (
     <p className="m-0 px-400 py-300 text-md text-text-muted">{t('This view opens in a later version of the new frontend. Its settings are kept.')}</p>
   ) : !rows ? (
@@ -394,6 +407,8 @@ export default function DatabaseScreen({ id, title, me, rowsInNewTab, canEdit, l
       naming={naming}
       foot={foot}
       {...(complete ? calculations.table : undefined)}
+      columnMenu={canEdit && !phone ? headingMenu : undefined}
+      addColumn={canEdit && !phone ? { label: t('New property'), open: properties.add } : undefined}
       empty={empty}
       stacked={phone}
       keep={keep}
@@ -423,10 +438,12 @@ export default function DatabaseScreen({ id, title, me, rowsInNewTab, canEdit, l
     </Menu>
   );
 
+  const heading = titling && onNamed && <LineEditor kind="name" label={t('Title')} value={title} finger={phone} onSave={onNamed} onClose={() => onNamed(null)} />;
   const boxes = (
     <>
       {rowMenuBox}
       {isTable && calculations.box}
+      {canEdit && properties.boxes}
       {groups.boxes}
       {peekBox}
     </>
@@ -434,7 +451,7 @@ export default function DatabaseScreen({ id, title, me, rowsInNewTab, canEdit, l
   if (phone) {
     return (
       <>
-        <TopBar lead={lead} title={name} />
+        <TopBar lead={lead} title={name} field={heading || undefined} />
         {messages && <div className="sticky top-comments-panel-top z-(--layer-sticky) px-400">{messages}</div>}
         <main className="flex flex-col gap-200 py-200">
           <div className="flex items-center justify-between gap-200 px-400">
@@ -453,7 +470,7 @@ export default function DatabaseScreen({ id, title, me, rowsInNewTab, canEdit, l
       <main className="flex flex-col gap-300 px-400 py-400">
         <div className="flex items-center gap-200">
           {lead}
-          <h1 className="m-0 min-w-0 truncate font-mono text-xl font-button text-text-default">{name}</h1>
+          {heading || <h1 className="m-0 min-w-0 truncate font-mono text-xl font-button text-text-default">{name}</h1>}
         </div>
         {messages && <div className="sticky top-0 z-(--layer-sticky)">{messages}</div>}
         {views && view && (

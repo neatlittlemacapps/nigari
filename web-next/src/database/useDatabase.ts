@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { tidyViewsAfterSchema } from '../../../web/src/propertyDelete';
 import { OPTION_HEXES, optionSlug } from '../../../web/src/optionRules';
 import { guessStatusGroup, orderByGroup } from '../../../web/src/statusRules';
 import { normalizeCollectionConfig, type PropDef, type PropOption, type StatusGroup, type ViewDef } from '../../../web/src/types';
@@ -51,6 +52,9 @@ function useLive(id: string, reload: () => void, afterGap = reload) {
   return soon;
 }
 
+/** Asked more than once: the same properties give the same answer. */
+export type SchemaChange = (schema: PropDef[]) => PropDef[];
+
 export type Config = {
   /** null until the first answer. */
   config: CollectionConfig | null;
@@ -61,6 +65,10 @@ export type Config = {
   /** Adds an option to a property that holds options, a status's in `group`
    *  or the one its name suggests; answers its id. */
   addOption: (propId: string, name: string, group?: StatusGroup) => Promise<string>;
+  /** Changes the properties, from the properties as they are by then. The
+   *  views let go of a property it takes out. `now`: shown at once, and taken
+   *  back when it is refused. */
+  changeSchema: (change: SchemaChange, now?: boolean) => Promise<void>;
   /** Changes a view for everyone, from the view as it is by then. */
   changeView: (viewId: string, change: (view: ViewDef, schema: PropDef[]) => Partial<ViewDef>) => Promise<void>;
 };
@@ -123,6 +131,37 @@ export function useConfig(id: string): Config {
     [id, reload],
   );
 
+  // Shown before they are saved. Laid over every answer until then, so a read
+  // that began earlier does not bring the old name or order back.
+  const [pending, setPending] = useState<readonly SchemaChange[]>([]);
+  const changeSchema = useCallback(
+    (change: SchemaChange, now = false) => {
+      if (now) setPending((cur) => [...cur, change]);
+      const settled = () => now && setPending((cur) => cur.filter((c) => c !== change));
+      const save = async () => {
+        // The properties are saved whole: what others did to them meanwhile stays.
+        const fresh = readable(normalizeCollectionConfig(await api.collection(id)));
+        const schema = change(fresh.schema);
+        const gone = fresh.schema.some((p) => !schema.some((q) => q.id === p.id));
+        // Locked views are the server's to keep: it refuses the change, and
+        // says which view, when one of them uses the property.
+        const views = gone && !fresh.viewsLocked ? tidyViewsAfterSchema(schema, fresh.views) : undefined;
+        await api.putSchema(id, schema, views);
+        seq.current++;
+        setState((cur) => cur && { ...cur, config: readable({ ...cur.config, schema, views: views ?? cur.config.views }) });
+        settled();
+        reload();
+      };
+      const mine = last.current.then(save, save).catch((err) => {
+        settled();
+        throw err;
+      });
+      last.current = mine;
+      return mine;
+    },
+    [id, reload],
+  );
+
   const changeView = useCallback(
     (viewId: string, change: (view: ViewDef, schema: PropDef[]) => Partial<ViewDef>) => {
       const save = async () => {
@@ -142,7 +181,11 @@ export function useConfig(id: string): Config {
     [id, reload],
   );
 
-  return { config: state?.config ?? null, personal: state?.personal ?? NOTHING, failed, reload, addOption, changeView };
+  const config = useMemo(() => {
+    if (!state) return null;
+    return pending.length ? { ...state.config, schema: pending.reduce((schema, change) => change(schema), state.config.schema) } : state.config;
+  }, [state, pending]);
+  return { config, personal: state?.personal ?? NOTHING, failed, reload, addOption, changeSchema, changeView };
 }
 
 const NOTHING: Record<string, PersonalViewState> = {};

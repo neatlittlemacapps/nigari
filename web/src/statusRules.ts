@@ -47,3 +47,40 @@ export function orderByGroup(options: PropOption[]): PropOption[] {
     .sort((a, b) => rank(a.o) - rank(b.o) || a.i - b.i)
     .map((x) => x.o);
 }
+
+/** Makes an option id from a name; `taken` holds the ids already used. */
+export type NewOptionId = (name: string, taken: string[]) => string;
+
+/** The words these rules need, from whichever frontend asks: a group's name,
+ *  and its first option's. */
+export type StatusNames = { group: (g: StatusGroup) => string; option: (g: StatusGroup) => string };
+
+function addDefault(options: PropOption[], g: StatusGroup, names: StatusNames, newId: NewOptionId): PropOption[] {
+  let name = names.option(g);
+  // "In progress" may already exist in another group: names stay unique.
+  if (options.some((o) => o.name.trim().toLowerCase() === name.toLowerCase())) name = names.group(g);
+  const id = newId(name, options.map((o) => o.id));
+  return [...options, { id, name, color: '', group: g }];
+}
+
+/** The options of a brand-new status: one per group. */
+export function statusStart(names: StatusNames, newId: NewOptionId): PropOption[] {
+  let out: PropOption[] = [];
+  for (const g of STATUS_GROUPS) out = addDefault(out, g, names, newId);
+  return out;
+}
+
+/** What a select becomes when its type is changed to status. With no group on
+ *  any option each is placed by its name and every empty group gets its
+ *  default option; with some groups already set only the missing ones are
+ *  guessed, nothing is added (the server's rule, prepareStatusProp). */
+export function fillGroups(options: PropOption[], names: StatusNames, newId: NewOptionId): PropOption[] {
+  const grouped = options.some((o) => o.group);
+  let out = options.map((o) => (o.group ? o : { ...o, group: guessStatusGroup(o.name) }));
+  if (!grouped) {
+    for (const g of STATUS_GROUPS) {
+      if (!out.some((o) => o.group === g)) out = addDefault(out, g, names, newId);
+    }
+  }
+  return out;
+}

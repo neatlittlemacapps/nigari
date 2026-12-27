@@ -1,6 +1,6 @@
 import type { ReactElement } from 'react';
 import * as I from './icons';
-import { NewPageIcon } from '../shell/icons';
+import { NewDatabaseIcon, NewPageIcon } from '../shell/icons';
 
 // One icon per function in the new editor's menus (web/'s rule, spec 010):
 // a menu item names its function, and the icon comes from this table, so one
@@ -29,6 +29,7 @@ export const MENU_ICONS = {
   // A page's, in the sidebar (spec 034, actions/page.ts): Rename is `edit`,
   // Move to trash is `delete`.
   addInside: NewPageIcon,
+  newDatabase: NewDatabaseIcon,
   favourite: I.StarIcon,
   openInNewTab: I.OpenInNewTabIcon,
   moveToTop: I.MoveToTopIcon,
@@ -40,6 +41,10 @@ export const MENU_ICONS = {
   collapseAll: I.CollapseAllIcon,
   expandAll: I.ExpandAllIcon,
   ungroup: I.UngroupIcon,
+  // A database's properties (actions/property.ts): Rename is `edit`.
+  editProperty: I.PropertiesIcon,
+  calculate: I.CalculateIcon,
+  rowPageVisibility: I.ShowIcon,
   restore: I.RestoreIcon,
   deleteForever: I.DeleteForeverIcon,
 } as const satisfies Record<string, () => ReactElement>;

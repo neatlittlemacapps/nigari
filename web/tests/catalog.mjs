@@ -362,7 +362,11 @@ try {
     assert.equal(await grid.locator('[tabindex="0"]').count(), 1, 'Table: not exactly one Tab stop');
     await grid.locator('[tabindex="0"]').focus();
     await press('ArrowDown', 'End');
-    await on('End goes to the last heading', 'Estimate');
+    await on('End goes to the last heading, which adds a column', 'New property');
+    await press('Enter');
+    await said('Enter adds a column', 'add column');
+    await press('Escape', 'ArrowLeft');
+    await on('left goes to the last column', 'Estimate');
     await press('ArrowDown');
     await on('down goes to the cell under it', '8');
     await press('Home', 'ArrowRight');

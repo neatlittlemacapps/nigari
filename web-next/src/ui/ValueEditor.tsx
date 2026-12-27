@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 import { Popover } from '@base-ui/react/popover';
 import { Dialog } from '@base-ui/react/dialog';
 import { cva } from 'class-variance-authority';
@@ -18,6 +18,7 @@ import { Meter } from './Meter';
 //   screen, a sheet along the bottom of a phone;
 // - ChoiceEditor: one or several from a list, found by typing: an option, a
 //   person, a row of another database;
+// - SavedField: one line in a panel, saved when it is done, not as it is typed;
 // - ChecklistEditor and FilesEditor: lists changed in place.
 //
 // They know nothing of properties or of what is stored: the caller
@@ -77,12 +78,15 @@ const lineLook = cva(box, {
   variants: {
     // text-lg on a phone: under 16px, iOS zooms the page to the field.
     finger: { true: 'text-lg', false: 'text-sm' },
-    kind: { line: '', text: 'resize-none' },
+    // `setting`: beside selects in a panel, as tall as they are.
+    kind: { line: '', setting: '', text: 'resize-none' },
     align: { start: 'text-left', end: 'text-right' },
   },
   compoundVariants: [
     { finger: true, kind: 'line', class: 'h-button-height-finger' },
     { finger: false, kind: 'line', class: 'h-button-height-xs' },
+    { finger: true, kind: 'setting', class: 'h-button-height-finger' },
+    { finger: false, kind: 'setting', class: 'h-button-height-md' },
     // As tall as its text on a phone; in a cell one line, which scrolls.
     { finger: true, kind: 'text', class: 'field-sizing-content min-h-button-height-finger max-h-popover-list-height py-100' },
     { finger: false, kind: 'text', class: 'h-button-height-xs' },
@@ -253,6 +257,14 @@ export type EditorPanelProps = {
   label: string;
   /** Closes a sheet: "Done". */
   doneLabel: string;
+  /** For a panel of several steps (a database's properties): its first line
+   *  is the label, with what it belongs to, or the way back a step. A sheet
+   *  always has that line. */
+  head?: { detail?: string; back?: { label: string; onBack: () => void } };
+  /** Which step it shows: the focus follows from one to the next. */
+  step?: string;
+  /** Under a line at the end, where it stays while the rest scrolls. */
+  foot?: ReactNode;
   children: ReactNode;
 };
 
@@ -260,6 +272,16 @@ export type EditorPanelProps = {
  *  is typed right after opening would lose its first letters. Without
  *  scrolling, as the panel has not been placed yet. */
 const focusSearch = (popup: HTMLElement | null) => popup?.querySelector<HTMLElement>('[data-first], [role=combobox]')?.focus({ preventScroll: true });
+
+/** A step's focus: back on what the step before was opened from, else where
+ *  the panel would open. A sheet takes it itself, or the keyboard would rise. */
+function focusStep(popup: HTMLElement, sheet: boolean) {
+  const back = popup.querySelector<HTMLElement>('[data-return]');
+  if (back) return back.focus();
+  if (sheet) return popup.focus();
+  focusSearch(popup);
+  if (!popup.contains(document.activeElement)) popup.querySelector<HTMLElement>('button')?.focus();
+}
 
 /** Tells when the panel has left the page. Base UI's own word for it comes
  *  before it gives the focus back, which then takes it from whatever opened
@@ -272,8 +294,21 @@ function Leaving({ onGone }: { onGone?: () => void }) {
   return null;
 }
 
-export function EditorPanel({ open, onClose, onClosed, from, sheet, label, doneLabel, children }: EditorPanelProps) {
+export function EditorPanel({ open, onClose, onClosed, from, sheet, label, doneLabel, head, step, foot, children }: EditorPanelProps) {
   const popup = useRef<HTMLDivElement>(null);
+  // One function for as long as the panel is there: a new one on each draw
+  // would take the focus back each time.
+  const opened = useCallback((el: HTMLDivElement | null) => {
+    (popup as { current: HTMLDivElement | null }).current = el;
+    focusSearch(el);
+  }, []);
+  const was = useRef(step);
+  useLayoutEffect(() => {
+    if (was.current !== step && open && popup.current) focusStep(popup.current, sheet);
+    was.current = step;
+  }, [step, open, sheet]);
+  const back = head?.back && <Button emphasis="low" size={sheet ? 'finger' : 'sm'} icon={BACK} label={head.back.label} onClick={head.back.onBack} />;
+  const end = foot && <div className="mt-100 flex shrink-0 flex-col border-t-(length:--border-width-hairline) border-border-default pt-100">{foot}</div>;
   if (sheet) {
     return (
       <Dialog.Root open={open} onOpenChange={(next) => !next && onClose()}>
@@ -287,13 +322,15 @@ export function EditorPanel({ open, onClose, onClosed, from, sheet, label, doneL
             finalFocus={from}
             className="fixed inset-x-0 bottom-0 z-(--dialog-layer) flex max-h-full flex-col rounded-t-lg bg-surface-raised px-200 pt-100 pb-300 text-text-default shadow-overlay outline-none"
           >
-            <div className="flex shrink-0 items-center gap-200 pl-150">
+            <div className={sheetHead({ back: !!back })}>
+              {back}
               <Dialog.Title className="m-0 mr-auto min-w-0 truncate text-md font-button">{label}</Dialog.Title>
               <Button emphasis="low" size="finger" onClick={onClose}>
                 {doneLabel}
               </Button>
             </div>
             <div className="flex min-h-0 flex-col overflow-y-auto">{children}</div>
+            {end}
             <Leaving onGone={onClosed} />
           </Dialog.Popup>
         </Dialog.Portal>
@@ -303,9 +340,30 @@ export function EditorPanel({ open, onClose, onClosed, from, sheet, label, doneL
   return (
     <Popover.Root open={open} onOpenChange={(next) => !next && onClose()}>
       <Popover.Portal>
-        <Popover.Positioner anchor={from} side="bottom" align="start" sideOffset={4} collisionPadding={8} className="z-(--popover-layer)">
-          <Popover.Popup ref={focusSearch} aria-label={label} finalFocus={from} className="flex w-popover-width flex-col rounded-lg bg-surface-raised p-100 text-text-default shadow-overlay outline-none">
-            {children}
+        <Popover.Positioner anchor={from} side="bottom" align="start" sideOffset={4} collisionPadding={8} className={place({ tall: !!head })}>
+          <Popover.Popup
+            ref={opened}
+            aria-label={label}
+            finalFocus={from}
+            className="flex min-h-0 w-popover-width flex-col rounded-lg bg-surface-raised p-100 text-text-default shadow-overlay outline-none"
+          >
+            {head ? (
+              <>
+                <div className={popoverHead({ back: !!back })}>
+                  {back}
+                  <h2 className="m-0 mr-auto min-w-0 shrink-0 text-sm font-button">{label}</h2>
+                  {head.detail && (
+                    <span title={head.detail} className="min-w-0 truncate text-xs text-text-muted">
+                      {head.detail}
+                    </span>
+                  )}
+                </div>
+                <div className="flex min-h-0 flex-col overflow-y-auto">{children}</div>
+              </>
+            ) : (
+              children
+            )}
+            {end}
             <Leaving onGone={onClosed} />
           </Popover.Popup>
         </Popover.Positioner>
@@ -313,6 +371,12 @@ export function EditorPanel({ open, onClose, onClosed, from, sheet, label, doneL
     </Popover.Root>
   );
 }
+
+// A panel in steps can be taller than the window. It is kept 8px from the
+// window's top, so it ends that much and as much again before its full height.
+const place = cva('z-(--popover-layer) flex max-h-full flex-col', { variants: { tall: { true: 'pb-400', false: '' } } });
+const sheetHead = cva('flex shrink-0 items-center gap-200', { variants: { back: { true: '', false: 'pl-150' } } });
+const popoverHead = cva('flex min-h-button-height-md shrink-0 items-center gap-100 pr-150', { variants: { back: { true: '', false: 'pl-150' } } });
 
 // ---- Choosing ----
 
@@ -481,6 +545,7 @@ const Glyph = ({ d }: { d: string }) => (
 );
 const UP = <Glyph d="M12 19V5M6 11l6-6 6 6" />;
 const DOWN = <Glyph d="M12 5v14M6 13l6 6 6-6" />;
+const BACK = <Glyph d="M15 6l-6 6 6 6" />;
 const REMOVE = <Glyph d="M6 6l12 12M18 6L6 18" />;
 
 /** Up, down and away, for one entry of a list. Focus follows the entry: a
@@ -525,7 +590,7 @@ export function ChecklistEditor({ items, labels, finger = false, onTick, onRenam
           {items.map((item, i) => (
             <li key={item.id} className="flex items-center gap-100">
               <Checkbox size={finger ? 'finger' : 'md'} checked={item.done} label={item.text} onCheckedChange={(on) => onTick(item.id, on)} />
-              <ListField label={labels.item} value={item.text} finger={finger} onSave={(text) => (text ? onRename(item.id, text) : onRemove(item.id))} onEnter={() => add.current?.querySelector('input')?.focus()} />
+              <SavedField label={labels.item} value={item.text} finger={finger} onSave={(text) => (text ? onRename(item.id, text) : onRemove(item.id))} onEnter={() => add.current?.querySelector('input')?.focus()} />
               <EntryButtons
                 index={i}
                 count={items.length}
@@ -544,15 +609,32 @@ export function ChecklistEditor({ items, labels, finger = false, onTick, onRenam
         </ul>
       )}
       <div ref={add}>
-        <ListField label={labels.add} hint={labels.add} value="" finger={finger} onSave={(text) => text && onAdd(text)} />
+        <SavedField adds label={labels.add} hint={labels.add} value="" finger={finger} onSave={(text) => text && onAdd(text)} />
       </div>
     </div>
   );
 }
 
-/** One line of a list. Saved on Enter, on leaving it and when the panel
+export type SavedFieldProps = {
+  label: string;
+  hint?: string;
+  value: string;
+  finger?: boolean;
+  /** Empties after a save, for the next one: a list's add field. */
+  adds?: boolean;
+  /** Takes the focus when its panel opens, its text selected. */
+  first?: boolean;
+  onSave: (text: string) => void;
+  onEnter?: () => void;
+  /** Why this text cannot be saved, already translated: said under the field,
+   *  which keeps it. Escape gives the old text back. */
+  refuse?: (text: string) => string | undefined;
+};
+
+/** One line in a panel. Saved on Enter, on leaving it and when the panel
  *  closes; Escape gives the old text back first, and closes the panel next. */
-function ListField({ label, hint, value, finger, onSave, onEnter }: { label: string; hint?: string; value: string; finger: boolean; onSave: (text: string) => void; onEnter?: () => void }) {
+export function SavedField({ label, hint, value, finger = false, adds, first, onSave, onEnter, refuse }: SavedFieldProps) {
+  const id = useId();
   const [text, setText] = useState(value);
   const now = useRef({ text, value, onSave });
   now.current = { ...now.current, value, onSave };
@@ -562,13 +644,18 @@ function ListField({ label, hint, value, finger, onSave, onEnter }: { label: str
     now.current.text = next;
     setText(next);
   };
-  const save = () => {
+  const [refused, setRefused] = useState<string>();
+  const save = (): boolean => {
     const { text, value, onSave } = now.current;
-    if (text.trim() === value) return;
+    if (text.trim() === value) return true;
+    const why = refuse?.(text.trim());
+    setRefused(why);
+    if (why) return false;
     // The add field empties for the next one; a renamed line keeps its text.
-    if (hint) type('');
+    if (adds) type('');
     else now.current.value = text.trim();
     onSave(text.trim());
+    return true;
   };
   // Renamed elsewhere while nobody was typing here.
   const last = useRef(value);
@@ -578,28 +665,46 @@ function ListField({ label, hint, value, finger, onSave, onEnter }: { label: str
   }, [value]);
   const leave = useRef(save);
   leave.current = save;
-  useEffect(() => () => leave.current(), []);
-  return (
+  useEffect(() => () => void leave.current(), []);
+  const field = (
     <input
       aria-label={label}
+      aria-invalid={refused ? true : undefined}
+      aria-describedby={refused ? id : undefined}
       placeholder={hint}
+      autoComplete="off"
+      data-first={first ? '' : undefined}
       value={text}
-      className={lineLook({ finger, kind: 'line', align: 'start' })}
-      onChange={(e) => type(e.target.value)}
-      onBlur={save}
+      className={lineLook({ finger, kind: adds ? 'line' : 'setting', align: 'start' })}
+      onFocus={(e) => first && e.target.select()}
+      onChange={(e) => {
+        setRefused(undefined);
+        type(e.target.value);
+      }}
+      onBlur={() => save()}
       onKeyDown={(e) => {
         if (e.nativeEvent.isComposing) return;
         if (e.key === 'Enter') {
           e.preventDefault();
-          save();
-          onEnter?.();
+          if (save()) onEnter?.();
         } else if (e.key === 'Escape' && text !== value) {
           e.preventDefault();
           e.stopPropagation();
+          setRefused(undefined);
           type(value);
         }
       }}
     />
+  );
+  return (
+    <div className="flex w-full min-w-0 flex-col gap-50">
+      {field}
+      {refused && (
+        <p id={id} role="alert" className="m-0 text-xs text-danger">
+          {refused}
+        </p>
+      )}
+    </div>
   );
 }
 
