@@ -15,7 +15,6 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 // that goes up or a new file fails, and so does a count that went down, until
 // the list is lowered to match.
 const SELECT_TESTS = {
-  'src/components/propertyTypes.tsx': 1, // changePropertyType: the conversion to select/multiselect only (T010)
 };
 
 const webDir = fileURLToPath(new URL('..', import.meta.url));

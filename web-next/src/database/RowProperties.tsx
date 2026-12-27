@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { emptyAtOpen, visibleOnRowPage } from '../../../web/src/rowProperties';
+import { emptyAtOpen, visibleOnRowPage } from '../../../web/src/propertyRules';
 import type { PropDef } from '../../../web/src/types';
 import type { Page } from '../api';
 import { plural, t } from '../i18n';
