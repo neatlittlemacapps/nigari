@@ -188,8 +188,6 @@ await withNextFixture(
         });
       const tidy = (all) => all.map((g) => ({ ...g, foot: words(g.foot ?? []) }));
       const want = tidy(theirGroups[v.name]);
-      // The current frontend names this group after the status of the same id (#1551).
-      if (v.statusGroups) want.find((g) => g.key === 'todo').name = 'To-do';
       await eventually(async () => JSON.stringify(tidy(await read())) === JSON.stringify(want)).catch(async () => assert.deepEqual(tidy(await read()), want, `${v.name} (${JSON.stringify(v)})`));
     }
     await api('PUT', `/api/collections/${small}`, { views: [{ id: 'one', name: 'One', type: 'table' }] });

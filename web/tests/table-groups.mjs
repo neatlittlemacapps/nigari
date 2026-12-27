@@ -398,7 +398,37 @@ await withFixture(async ({ page, context, api, base, workspace }) => {
   await page.emulateMedia({ colorScheme: 'light' });
   await page.setViewportSize({ width: 1200, height: 900 });
 
-  console.log('table-groups: headers, totals, folding, hide and show, order, empty groups, drag within and between groups, into an empty group, several values, a reader, a formula grouping, a grouped list, dates by month and week, old and converted tables, phone, light and dark');
+  // By status groups, a group has its own name even where an option has the
+  // group's id, as the default "To do" (todo) does (#1551): in a table, in a
+  // list, and among the menu's hidden groups. Without them the option names it.
+  const steps = await api('POST', '/api/pages', { title: 'Steps', type: 'collection', workspaceId: workspace.id });
+  await api('PUT', `/api/collections/${steps.id}`, {
+    schema: [{ id: 'step', name: 'Step', type: 'status', options: [
+      { id: 'todo', name: 'Next', color: '#337ea9', group: 'todo' },
+      { id: 'later', name: 'Later', color: '#cb912f', group: 'todo' },
+      { id: 'doing', name: 'Doing', color: '#cb912f', group: 'in_progress' },
+      { id: 'shipped', name: 'Shipped', color: '#448361', group: 'complete' },
+    ] }],
+    views: [
+      { id: 'table', name: 'Table', type: 'table', grouped: true, groupBy: 'step', statusGroups: true },
+      { id: 'list', name: 'List', type: 'list', grouped: true, groupBy: 'step', statusGroups: true },
+      { id: 'hides', name: 'Hides', type: 'table', grouped: true, groupBy: 'step', statusGroups: true, hiddenGroups: ['todo'] },
+      { id: 'options', name: 'Options', type: 'table', grouped: true, groupBy: 'step' },
+    ],
+  });
+  for (const step of ['todo', 'later', 'shipped']) await api('POST', '/api/pages', { parentId: steps.id, title: `Row ${step}`, props: { step } });
+  await page.goto(`${base}/p/${steps.id}`);
+  for (const [name, want] of [['Table', 'To-do 2|Complete 1'], ['List', 'To-do 2|Complete 1'], ['Hides', 'Complete 1'], ['Options', 'Next 1|Later 1|Shipped 1']]) {
+    await tab(name).click();
+    const read = async () => (await heads()).map((h) => `${h.name} ${h.count}`).join('|');
+    await eventually(async () => (await read()) === want).catch(async () => assert.equal(await read(), want, `${name}: the groups' names`));
+    if (name !== 'Hides') continue;
+    await groupMenu();
+    assert.equal(await page.locator('.view-group-hidden-name').textContent(), 'To-do', 'the menu names a hidden status group after an option');
+    await closePopover();
+  }
+
+  console.log('table-groups: headers, totals, folding, hide and show, order, empty groups, drag within and between groups, into an empty group, several values, a reader, a formula grouping, a grouped list, dates by month and week, status groups, old and converted tables, phone, light and dark');
 
   // SC-002 (T026): grouping, folding and unfolding 5,000 rows, timed against
   // the flat table's draw. Only with MEASURE set: 5,000 rows take a while to
