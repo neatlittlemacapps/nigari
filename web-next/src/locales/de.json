@@ -431,5 +431,11 @@
   "Use status groups": "Statusgruppen verwenden",
   "{n}%": "{n} %",
   "“{name}” is a hidden group of this view. Show it from the Group menu.": "„{name}“ ist in dieser Ansicht eine ausgeblendete Gruppe. Zeige sie über das Gruppieren-Menü an.",
-  "The new row is in a hidden group, so it isn't shown here.": "Die neue Zeile ist in einer ausgeblendeten Gruppe und wird hier deshalb nicht angezeigt."
+  "The new row is in a hidden group, so it isn't shown here.": "Die neue Zeile ist in einer ausgeblendeten Gruppe und wird hier deshalb nicht angezeigt.",
+  "The view “{view}” uses “{property}”, and the views are locked. Unlock them to remove the property.": "Die Ansicht „{view}“ verwendet „{property}“, und die Ansichten sind gesperrt. Entsperre sie, um die Eigenschaft zu entfernen.",
+  "This property could not be saved: it can be shown, hidden while empty, or always hidden on a row’s page.": "Diese Eigenschaft konnte nicht gespeichert werden: Auf der Seite einer Zeile kann sie angezeigt, ausgeblendet, solange sie leer ist, oder immer ausgeblendet werden.",
+  "{rows} hold more than one value. A status holds one: leave one value in each, then change the type.": "{rows} enthalten mehr als einen Wert. Ein Status hat nur einen: Lass in jeder nur einen Wert stehen und ändere dann den Typ.",
+  "A group condition works only on a status property.": "Eine Gruppenbedingung funktioniert nur bei einer Status-Eigenschaft.",
+  "New database": "Neue Datenbank",
+  "New database inside": "Neue Datenbank darin"
 }

@@ -20,6 +20,7 @@ import { inOrder, tableColumns, viewQuery } from '../database/viewQuery';
 import { MenuIcon } from '../editor/menuIcons';
 import { t } from '../i18n';
 import { closePeek, follow, navigate, openPeek, pagePath, useNarrow, usePeek, usePhone } from '../router';
+import { LineEditor } from '../ui/ValueEditor';
 import { TopBar } from '../shell/TopBar';
 import { Alert } from '../ui/Alert';
 import { Button } from '../ui/Button';
@@ -57,11 +58,15 @@ export type DatabaseScreenProps = {
   canEdit: boolean;
   lead?: ReactNode;
   onOpenInNewTab: (id: string) => void;
+  /** Just made, with no row in the tree to type its name in: the heading is
+   *  the field. `onNamed`: what was typed, or null when it was left. */
+  naming?: boolean;
+  onNamed?: (title: string | null) => void;
 };
 
 type Said = { text: string; open?: string };
 
-export default function DatabaseScreen({ id, title, me, rowsInNewTab, canEdit, lead, onOpenInNewTab }: DatabaseScreenProps) {
+export default function DatabaseScreen({ id, title, me, rowsInNewTab, canEdit, lead, onOpenInNewTab, naming: titling, onNamed }: DatabaseScreenProps) {
   const phone = usePhone();
   const narrow = useNarrow();
   const [said, setSaid] = useState<Said | null>(null);
@@ -423,6 +428,7 @@ export default function DatabaseScreen({ id, title, me, rowsInNewTab, canEdit, l
     </Menu>
   );
 
+  const heading = titling && onNamed && <LineEditor kind="name" label={t('Title')} value={title} finger={phone} onSave={onNamed} onClose={() => onNamed(null)} />;
   const boxes = (
     <>
       {rowMenuBox}
@@ -434,7 +440,7 @@ export default function DatabaseScreen({ id, title, me, rowsInNewTab, canEdit, l
   if (phone) {
     return (
       <>
-        <TopBar lead={lead} title={name} />
+        <TopBar lead={lead} title={name} field={heading || undefined} />
         {messages && <div className="sticky top-comments-panel-top z-(--layer-sticky) px-400">{messages}</div>}
         <main className="flex flex-col gap-200 py-200">
           <div className="flex items-center justify-between gap-200 px-400">
@@ -453,7 +459,7 @@ export default function DatabaseScreen({ id, title, me, rowsInNewTab, canEdit, l
       <main className="flex flex-col gap-300 px-400 py-400">
         <div className="flex items-center gap-200">
           {lead}
-          <h1 className="m-0 min-w-0 truncate font-mono text-xl font-button text-text-default">{name}</h1>
+          {heading || <h1 className="m-0 min-w-0 truncate font-mono text-xl font-button text-text-default">{name}</h1>}
         </div>
         {messages && <div className="sticky top-0 z-(--layer-sticky)">{messages}</div>}
         {views && view && (

@@ -333,3 +333,22 @@ export const DeleteForeverIcon = () => (
     <path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11l4 5M14 11l-4 5" />
   </Icon>
 );
+/** A property's settings, and the list of them all. */
+export const PropertiesIcon = () => (
+  <Icon>
+    <path d="M4 7h9M19 7h1M4 17h1M11 17h9" />
+    <circle cx="16" cy="7" r="3" />
+    <circle cx="8" cy="17" r="3" />
+  </Icon>
+);
+export const CalculateIcon = () => (
+  <Icon>
+    <path d="M17 5H7l6 7-6 7h10" />
+  </Icon>
+);
+export const ShowIcon = () => (
+  <Icon>
+    <path d="M3 12c3-5 6-7 9-7s6 2 9 7c-3 5-6 7-9 7s-6-2-9-7z" />
+    <circle cx="12" cy="12" r="3" />
+  </Icon>
+);

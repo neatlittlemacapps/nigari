@@ -229,9 +229,9 @@ export const menu = Object.fromEntries(Object.entries(MENU_ICONS).map(([k, C]) =
   check('every page action left out names its reason', PAGE_LEFT_OUT.filter((a) => !a.reason?.trim()).map((a) => a.id), []);
   check('nothing is both in the menu and left out', PAGE_LEFT_OUT.filter((l) => PAGE_ACTIONS.some((a) => a.id === l.id)).map((l) => l.id), []);
   const writer = { canWrite: true, topLevel: false, collection: false };
-  check('a page inside another: every action, trash last', ids(pageMenuSections(writer)), [['addInside', 'favourite', 'openInNewTab'], ['rename', 'duplicate', 'moveToTop'], ['trash']]);
-  check('a page at the top: no move to the top', ids(pageMenuSections({ ...writer, topLevel: true })), [['addInside', 'favourite', 'openInNewTab'], ['rename', 'duplicate'], ['trash']]);
-  check('a database: no page added inside', ids(pageMenuSections({ ...writer, collection: true }))[0], ['favourite', 'openInNewTab']);
+  check('a page inside another: every action, trash last', ids(pageMenuSections(writer)), [['addInside', 'newDatabaseInside'], ['favourite', 'openInNewTab'], ['rename', 'duplicate', 'moveToTop'], ['trash']]);
+  check('a page at the top: no move to the top', ids(pageMenuSections({ ...writer, topLevel: true })), [['addInside', 'newDatabaseInside'], ['favourite', 'openInNewTab'], ['rename', 'duplicate'], ['trash']]);
+  check('a database: no page or database added inside', ids(pageMenuSections({ ...writer, collection: true }))[0], ['favourite', 'openInNewTab']);
   check('a reader: nothing that changes the page (FR-006)', ids(pageMenuSections({ ...writer, canWrite: false })), [['favourite', 'openInNewTab']]);
   check(
     'no page group of more than 3 without a submenu (Content actions)',
@@ -250,6 +250,21 @@ export const menu = Object.fromEntries(Object.entries(MENU_ICONS).map(([k, C]) =
   check('a group’s menu has what the current frontend’s has', GROUP_ACTIONS.map((a) => a.id).sort(), (await load('../web/src/actions/groupActions.ts')).GROUP_ACTIONS.map((a) => a.id).sort());
   check('views locked: a group is not hidden, folding still works', groupMenu(false).flat().map((a) => a.id), ['collapseAll', 'expandAll']);
   check('a reader of a row: nothing that changes it', rowMenu(false).map((a) => a.id), ['openInNewTab']);
+
+  // ---- A property's actions (spec 035, T039): web/'s own list beside it, so
+  // one added there is offered here or says why not.
+  const { PROPERTY_ACTIONS, PROPERTY_LEFT_OUT, propertyMenu } = await load('src/actions/property.ts');
+  const theirs = (await load('../web/src/actions/propertyActions.ts')).PROPERTY_ACTIONS.map((a) => a.id);
+  const ours = PROPERTY_ACTIONS.map((a) => a.id);
+  check('every property action has its icon', PROPERTY_ACTIONS.filter((a) => !menu[a.fn]).map((a) => a.id), []);
+  check('every property action left out names its reason', PROPERTY_LEFT_OUT.filter((a) => !a.reason?.trim()).map((a) => a.id), []);
+  check('no property action is both in a menu and left out', PROPERTY_LEFT_OUT.filter((l) => ours.includes(l.id)).map((l) => l.id), []);
+  check('every property action of the current frontend is here or left out', theirs.filter((id) => !ours.includes(id) && !PROPERTY_LEFT_OUT.some((l) => l.id === id)), []);
+  check('no property action left out that the current frontend does not have', PROPERTY_LEFT_OUT.filter((l) => !theirs.includes(l.id)).map((l) => l.id), []);
+  const places = ['heading', 'rowPage', 'panel'];
+  check('a reader: no property action anywhere', places.map((p) => propertyMenu(p, false, false).length), [0, 0, 0]);
+  check('views locked: the property can still be changed, the calculation not', ids(propertyMenu('heading', true, false)), [['rename', 'editProperty'], ['duplicate'], ['delete']]);
+  check('no property group of more than 3 without a submenu (Content actions)', places.flatMap((p) => propertyMenu(p, true, true)).filter((s) => s.length > 3).length, 0);
 
   // ---- selection.ts (T061): which blocks a selection across several takes.
   // Wrong, the menu acts on a block nobody chose (a triple-click reaches the

@@ -224,6 +224,9 @@ export function Shell({
   // (T024: the caret in its title). In the drawer the page opens and the
   // drawer closes, so there is no row to type in; the page's text has it.
   const [renaming, setRenaming] = useState<string | null>(null);
+  // The same for a database just made where the tree has no row to type in:
+  // unlike a page it has no text, so its heading is the field (FR-017).
+  const [naming, setNaming] = useState<string | null>(null);
   // A document tab where the tabs are drawn; in the drawer, where they are
   // not, a tab of the browser, as before (code review: it opened in place,
   // its tab added to a row nobody sees).
@@ -239,14 +242,17 @@ export function Shell({
     current: currentId,
     reload,
     setError,
-    onMade: (id) => {
+    onMade: (id, parentId, type) => {
       setDrawer(false);
       navigate(pagePath(id));
       // The title as a field in the tree's row; not where that row is not
       // drawn: in the drawer, or with the Documents tree stepped aside for
       // the notes (code review: the field was turned on in no row, and
       // came up later when Notes mode went off).
-      if (!drawerForm && !(notesMode && workspace?.treeMode !== 'mixed')) setRenaming(id);
+      // Beside the notes the databases at the top still have their section.
+      const asideForNotes = notesMode && workspace?.treeMode !== 'mixed' && !(type === 'collection' && !parentId);
+      if (!drawerForm && !asideForNotes) setRenaming(id);
+      else if (type === 'collection') setNaming(id);
     },
     onRenaming: setRenaming,
     onOpenInNewTab: openInNewTab,
@@ -254,6 +260,10 @@ export function Shell({
   const newPage = () => {
     setDrawer(false);
     commands.add(null);
+  };
+  const newDatabase = () => {
+    setDrawer(false);
+    commands.add(null, 'collection');
   };
   // The search box (T031). Its shortcut is the shell's, on the window, so it
   // works wherever focus is, mid-sentence in the page included: looking
@@ -364,6 +374,7 @@ export function Shell({
       current={currentId}
       onOpen={open}
       onNewPage={newPage}
+      onNewDatabase={newDatabase}
       onSearch={() => showSearch(true)}
       commands={commands}
       renaming={renaming}
@@ -441,7 +452,13 @@ export function Shell({
         </>
       }
     >
-      <DatabaseScreen id={id} title={title} me={me} rowsInNewTab={rowsInNewTab} canEdit={canEdit} lead={lead} onOpenInNewTab={openInNewTab} />
+      <DatabaseScreen id={id} title={title} me={me} rowsInNewTab={rowsInNewTab} canEdit={canEdit} lead={lead} onOpenInNewTab={openInNewTab}
+        naming={naming === id}
+        onNamed={(to) => {
+          setNaming(null);
+          if (to !== null) commands.rename(id, to.trim());
+        }}
+      />
     </OnDemand>
   );
   const screen =

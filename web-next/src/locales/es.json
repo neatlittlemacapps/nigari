@@ -431,5 +431,11 @@
   "Use status groups": "Usar grupos de estado",
   "{n}%": "{n} %",
   "“{name}” is a hidden group of this view. Show it from the Group menu.": "«{name}» es un grupo oculto de esta vista. Muéstralo desde el menú Agrupar.",
-  "The new row is in a hidden group, so it isn't shown here.": "La nueva fila está en un grupo oculto, por eso no se muestra aquí."
+  "The new row is in a hidden group, so it isn't shown here.": "La nueva fila está en un grupo oculto, por eso no se muestra aquí.",
+  "The view “{view}” uses “{property}”, and the views are locked. Unlock them to remove the property.": "La vista «{view}» usa «{property}» y las vistas están bloqueadas. Desbloquéalas para eliminar la propiedad.",
+  "This property could not be saved: it can be shown, hidden while empty, or always hidden on a row’s page.": "No se pudo guardar esta propiedad: puede mostrarse, ocultarse mientras está vacía o ocultarse siempre en la página de una fila.",
+  "{rows} hold more than one value. A status holds one: leave one value in each, then change the type.": "{rows} tienen más de un valor. Un estado tiene uno solo: deja un valor en cada una y luego cambia el tipo.",
+  "A group condition works only on a status property.": "Una condición de grupo solo funciona en una propiedad de estado.",
+  "New database": "Nueva base de datos",
+  "New database inside": "Nueva base de datos dentro"
 }

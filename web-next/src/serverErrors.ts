@@ -1,4 +1,4 @@
-import { t } from './i18n';
+import { plural, t } from './i18n';
 
 // The answers the server marks with a code, in the reader's language,
 // worded as web/src/serverErrors.ts words them. Any other code keeps the
@@ -31,6 +31,21 @@ export function serverMessage(code: string, status: number, fallback: string, da
       return t("This database's views are locked. Unlock them to change a view.");
     case 'invalid_status_options':
       return t('These status options cannot be saved: every option needs a group, every group at least one option, and each name can be used once.');
+    // A database's properties (spec 035, T041), each refusal saying which view
+    // or how many rows stand in the way.
+    case 'property_in_locked_view':
+      return t('The view “{view}” uses “{property}”, and the views are locked. Unlock them to remove the property.', {
+        view: String(data.view ?? ''),
+        property: String(data.property ?? ''),
+      });
+    case 'status_rows_hold_several':
+      return t('{rows} hold more than one value. A status holds one: leave one value in each, then change the type.', {
+        rows: plural(typeof data.rows === 'number' ? data.rows : 0, '{n} row', '{n} rows'),
+      });
+    case 'invalid_property_visibility':
+      return t('This property could not be saved: it can be shown, hidden while empty, or always hidden on a row’s page.');
+    case 'invalid_group_filter':
+      return t('A group condition works only on a status property.');
     case 'invalid_files_value':
       return t('These files could not be saved: a file is no longer there, or it belongs to another workspace.');
     case 'view_not_in_database':

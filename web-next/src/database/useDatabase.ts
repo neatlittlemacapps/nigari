@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { tidyViewsAfterSchema } from '../../../web/src/propertyDelete';
 import { OPTION_HEXES, optionSlug } from '../../../web/src/optionRules';
 import { guessStatusGroup, orderByGroup } from '../../../web/src/statusRules';
 import { normalizeCollectionConfig, type PropDef, type PropOption, type StatusGroup, type ViewDef } from '../../../web/src/types';
@@ -61,6 +62,9 @@ export type Config = {
   /** Adds an option to a property that holds options, a status's in `group`
    *  or the one its name suggests; answers its id. */
   addOption: (propId: string, name: string, group?: StatusGroup) => Promise<string>;
+  /** Changes the properties, from the properties as they are by then. The
+   *  views let go of a property it takes out. */
+  changeSchema: (change: (schema: PropDef[]) => PropDef[]) => Promise<void>;
   /** Changes a view for everyone, from the view as it is by then. */
   changeView: (viewId: string, change: (view: ViewDef, schema: PropDef[]) => Partial<ViewDef>) => Promise<void>;
 };
@@ -123,6 +127,28 @@ export function useConfig(id: string): Config {
     [id, reload],
   );
 
+  const changeSchema = useCallback(
+    (change: (schema: PropDef[]) => PropDef[]) => {
+      const save = async () => {
+        // The properties are saved whole: what others did to them meanwhile stays.
+        const fresh = normalizeCollectionConfig(await api.collection(id));
+        const schema = change(fresh.schema);
+        const gone = fresh.schema.some((p) => !schema.some((q) => q.id === p.id));
+        // Locked views are the server's to keep: it refuses the change, and
+        // says which view, when one of them uses the property.
+        const views = gone && !fresh.viewsLocked ? tidyViewsAfterSchema(schema, fresh.views) : undefined;
+        await api.putSchema(id, schema, views);
+        seq.current++;
+        setState((cur) => cur && { ...cur, config: readable({ ...cur.config, schema, views: views ?? cur.config.views }) });
+        reload();
+      };
+      const mine = last.current.then(save, save);
+      last.current = mine;
+      return mine;
+    },
+    [id, reload],
+  );
+
   const changeView = useCallback(
     (viewId: string, change: (view: ViewDef, schema: PropDef[]) => Partial<ViewDef>) => {
       const save = async () => {
@@ -142,7 +168,7 @@ export function useConfig(id: string): Config {
     [id, reload],
   );
 
-  return { config: state?.config ?? null, personal: state?.personal ?? NOTHING, failed, reload, addOption, changeView };
+  return { config: state?.config ?? null, personal: state?.personal ?? NOTHING, failed, reload, addOption, changeSchema, changeView };
 }
 
 const NOTHING: Record<string, PersonalViewState> = {};

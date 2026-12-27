@@ -431,5 +431,11 @@
   "Use status groups": "Statusgroepen gebruiken",
   "{n}%": "{n}%",
   "“{name}” is a hidden group of this view. Show it from the Group menu.": "‘{name}’ is een verborgen groep van deze weergave. Toon die via het menu Groeperen.",
-  "The new row is in a hidden group, so it isn't shown here.": "De nieuwe rij zit in een verborgen groep en wordt hier daarom niet getoond."
+  "The new row is in a hidden group, so it isn't shown here.": "De nieuwe rij zit in een verborgen groep en wordt hier daarom niet getoond.",
+  "The view “{view}” uses “{property}”, and the views are locked. Unlock them to remove the property.": "De weergave “{view}” gebruikt “{property}” en de weergaven zijn vergrendeld. Ontgrendel ze om de eigenschap te verwijderen.",
+  "This property could not be saved: it can be shown, hidden while empty, or always hidden on a row’s page.": "Deze eigenschap kon niet worden opgeslagen: ze kan worden getoond, verborgen zolang ze leeg is, of altijd verborgen op de pagina van een rij.",
+  "{rows} hold more than one value. A status holds one: leave one value in each, then change the type.": "{rows} bevatten meer dan één waarde. Een status heeft er één: laat in elke rij één waarde staan en wijzig dan het type.",
+  "A group condition works only on a status property.": "Een groepsvoorwaarde werkt alleen bij een statuseigenschap.",
+  "New database": "Nieuwe database",
+  "New database inside": "Nieuwe database hierin"
 }

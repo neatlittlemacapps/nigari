@@ -21,6 +21,12 @@ export const NewPageIcon = () => (
     <path d="M14 3v5h5M12 11v6M9 14h6" />
   </Icon>
 );
+export const NewDatabaseIcon = () => (
+  <Icon>
+    <path d="M12 20H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v6" />
+    <path d="M3 10h18M9 4v16M18 15v6M15 18h6" />
+  </Icon>
+);
 export const PageIcon = () => (
   <Icon>
     <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" />

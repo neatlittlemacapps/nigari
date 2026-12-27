@@ -191,8 +191,8 @@ export const api = {
   /** The person's favourite pages, in their order (ids). */
   favorites: () => send<string[]>('GET', '/api/favorites'),
   /** A new page at the top of a workspace: the page-link menu's "Create". */
-  createPage: (workspaceId: string, title: string, parentId: string | null = null) =>
-    send<PageMeta>('POST', '/api/pages', { workspaceId, title, parentId }),
+  createPage: (workspaceId: string, title: string, parentId: string | null = null, type: 'doc' | 'collection' = 'doc') =>
+    send<PageMeta>('POST', '/api/pages', { workspaceId, title, parentId, type }),
   /** Rename, or move: a new parent (null for the top level) and a place
    *  among its pages. */
   updatePage: (id: string, patch: { title?: string; parentId?: string | null; position?: number }) =>
@@ -221,8 +221,9 @@ export const api = {
     if (sort) p.set('sort', `${sort.property}:${sort.dir}`);
     return send<{ rows: Row[]; total: number }>('GET', `/api/collections/${encodeURIComponent(id)}/rows?${p}`);
   },
-  /** Replaces a database's properties; its views stay as they are. */
-  putSchema: (id: string, schema: PropDef[]) => send<unknown>('PUT', `/api/collections/${encodeURIComponent(id)}`, { schema }),
+  /** Replaces a database's properties; its views stay as they are, unless
+   *  they change with them (a property they use is deleted). */
+  putSchema: (id: string, schema: PropDef[], views?: ViewDef[]) => send<unknown>('PUT', `/api/collections/${encodeURIComponent(id)}`, { schema, views }),
   /** What this person changed in a database's views for themselves. */
   personal: (id: string) => send<{ states: Record<string, PersonalViewState> }>('GET', `/api/collections/${encodeURIComponent(id)}/personal`),
   /** null: nothing of their own is left there. keepalive as for saveBody. */
