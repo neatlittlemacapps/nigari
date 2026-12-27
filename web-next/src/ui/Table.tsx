@@ -123,6 +123,8 @@ export type TableProps<R> = {
   calculate?: { text: string; hint: string; label: (column: string) => string; open: (column: string | null, anchor: HTMLElement) => void };
   /** A column's menu, from its heading. */
   columnMenu?: { label: (column: string) => string; open: (column: string, anchor: HTMLElement) => void };
+  /** A + after the last heading: another column. Not where rows are stacked. */
+  addColumn?: { label: string; open: (anchor: HTMLElement) => void };
   /** In place of the rows when there are none. */
   empty: ReactNode;
   stacked?: boolean;
@@ -137,6 +139,7 @@ const BLOCK = 50;
 // Used only until a block has been drawn and measured.
 const ROW_GUESS = { wide: 37, stacked: 150 };
 const LEAD_WIDTH = 32;
+const ADD_WIDTH = 40;
 const NAME_WIDTH = 280;
 const COLUMN_WIDTH = 160;
 
@@ -284,11 +287,12 @@ const guessOf = <R,>(p: Part<R>, guess: number) => (p.rows.length + 1 + (p.group
 // ---- The grid ----
 
 function Grid<R>(props: FormProps<R>) {
-  const { label, nameLabel, nameWidth, columns, parts, windowed, rowKey, lead, foot, keep, menu, groupMenu, columnMenu, newGroup } = props;
+  const { label, nameLabel, nameWidth, columns, parts, windowed, rowKey, lead, foot, keep, menu, groupMenu, columnMenu, addColumn, newGroup } = props;
   const adds = !!newGroup;
   const table = useRef<HTMLTableElement>(null);
   const before = lead ? 1 : 0; // cells before the name
   const cells = before + 1 + columns.length;
+  const more = addColumn ? 1 : 0; // the + after the headings: a cell of theirs alone
 
   // Every line in order, and which rows are behind the row lines.
   const { lines, at: indexOf, rowOf, starts } = useMemo(() => {
@@ -298,7 +302,7 @@ function Grid<R>(props: FormProps<R>) {
     parts.forEach((p, i) => {
       if (p.group) lines.push({ id: lineId.group(p.key), cells: 1 });
       // Under the first group's header, as the mockup has it.
-      if (i === 0) lines.push({ id: lineId.head, cells });
+      if (i === 0) lines.push({ id: lineId.head, cells: cells + more });
       starts.push(lines.length);
       for (const r of p.rows) {
         const id = lineId.row(p.key, rowKey(r));
@@ -307,14 +311,14 @@ function Grid<R>(props: FormProps<R>) {
       }
       if (p.group?.open && p.group.foot) lines.push({ id: lineId.groupFoot(p.key), cells });
     });
-    if (parts.length === 0) lines.push({ id: lineId.head, cells });
+    if (parts.length === 0) lines.push({ id: lineId.head, cells: cells + more });
     if (adds) lines.push({ id: lineId.newGroup, cells: 1 });
     if (foot) lines.push({ id: lineId.foot, cells });
     const index = new Map(lines.map((l, i) => [l.id, i]));
     return { lines, at: (id: string) => index.get(id) ?? -1, rowOf, starts };
     // rowKey is the caller's function and new on each of its renders.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [parts, cells, foot, adds]);
+  }, [parts, cells, more, foot, adds]);
 
   // The one cell in the tab order.
   const [saved, setSaved] = useState<At | null>(null);
@@ -449,8 +453,9 @@ function Grid<R>(props: FormProps<R>) {
   // The name column takes what is left; when its width was set, the last does.
   const widths = [...(lead ? [LEAD_WIDTH] : []), nameWidth ?? NAME_WIDTH, ...columns.map((c) => c.width ?? COLUMN_WIDTH)];
   const loose = nameWidth && columns.length ? widths.length - 1 : before;
+  if (more) widths.push(ADD_WIDTH);
 
-  const shared: Shared<R> = { ...props, cells };
+  const shared: Shared<R> = { ...props, cells: cells + more };
   const active = (id: string) => (at.line === id ? activeCell : null);
   const named = namingPart(props);
   const head = (
@@ -478,6 +483,11 @@ function Grid<R>(props: FormProps<R>) {
           )}
         </Cell>
       ))}
+      {addColumn && (
+        <Cell line={lineId.head} cell={cells} active={active(lineId.head)} heading name={addColumn.label}>
+          <Button emphasis="low" size="xs" icon={<Plus />} label={addColumn.label} aria-haspopup="dialog" onClick={(e) => addColumn.open(e.currentTarget)} />
+        </Cell>
+      )}
     </tr>
   );
 
@@ -523,7 +533,7 @@ function Grid<R>(props: FormProps<R>) {
             held={[lineId.group(p.key), lineId.groupFoot(p.key)].includes(at.line) || p.rows.some((r) => lineId.row(p.key, rowKey(r)) === at.line || keep?.includes(rowKey(r))) || named === p.key}
             first={starts[i] < BLOCK}
             height={guessOf(p, ROW_GUESS.wide)}
-            cells={cells}
+            cells={cells + more}
           >
             {() => (
               <GridPart part={p} shared={shared} start={starts[i]} windowed={windowed} first={i === 0} at={at.line} cell={activeCell} keep={keep} naming={named === p.key ? props.naming : undefined} head={i === 0 && p.group ? head : null} headerIndex={indexOf(lineId.group(p.key)) + 1} />
@@ -533,7 +543,7 @@ function Grid<R>(props: FormProps<R>) {
         {newGroup && (
           <tbody>
             <tr aria-rowindex={indexOf(lineId.newGroup) + 1}>
-              <Cell line={lineId.newGroup} cell={0} active={active(lineId.newGroup)} span={cells}>
+              <Cell line={lineId.newGroup} cell={0} active={active(lineId.newGroup)} span={cells + more}>
                 <Button emphasis="low" size="xs" icon={<Plus />} aria-haspopup="dialog" onClick={(e) => newGroup.open(e.currentTarget)}>
                   {newGroup.text}
                 </Button>
@@ -710,6 +720,7 @@ function GridBlockOf<R>({ rows, group, shared, index, windowed, first, at, cell,
                 {value(r, c.key)}
               </Cell>
             ))}
+            {shared.addColumn && <td aria-hidden="true" className={line} />}
           </tr>
         );
       })}
@@ -723,7 +734,7 @@ const GridBlock = memo(GridBlockOf, (a, b) => {
   const { shared: y, ...restB } = b;
   const same = (p: object, q: object) => Object.entries(p).every(([k, v]) => Object.is(v, (q as Record<string, unknown>)[k]));
   // `parts`, `foot` and the group callbacks are not a block's.
-  return same(restA, restB) && x.columns === y.columns && x.cell === y.cell && x.name === y.name && x.lead === y.lead && x.onOpen === y.onOpen && x.menu === y.menu && x.rowKey === y.rowKey;
+  return same(restA, restB) && x.columns === y.columns && x.cell === y.cell && x.name === y.name && x.lead === y.lead && x.onOpen === y.onOpen && x.menu === y.menu && x.rowKey === y.rowKey && !x.addColumn === !y.addColumn;
 }) as typeof GridBlockOf;
 
 /** ⋯ in a wide table's name cell, while the pointer is on the row (always
@@ -820,6 +831,7 @@ function FootRow<R>({ id, index, foot, shared, active, top }: { id: string; inde
       {shared.lead && box(0, figure(LEAD, 'center'), 'center')}
       {box(before, foot[NAME])}
       {shared.columns.map((c, i) => box(before + 1 + i, figure(c.key, c.align), c.align))}
+      {shared.addColumn && <td aria-hidden="true" className={top ? 'border-t-(length:--border-width-hairline) border-border-default' : undefined} />}
     </tr>
   );
 }

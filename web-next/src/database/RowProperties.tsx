@@ -11,6 +11,7 @@ import { EditableValue, isEditable } from './EditableValue';
 import { amend, change } from './unsent';
 import { useRow, type Config } from './useDatabase';
 import type { LoadedNames } from './useNames';
+import { useProperties } from './useProperties';
 
 // A row's properties on its page (spec 035, T022, FR-007): the table's editors
 // between the title and the text, whichever way the page was opened. The
@@ -28,12 +29,14 @@ export type RowPropertiesProps = {
   schema: readonly PropDef[];
   names: LoadedNames;
   addOption: Config['addOption'];
+  /** The database it is a row of, and whether this person may change it. */
+  database: { title: string; canEdit: boolean; changeSchema: Config['changeSchema'] };
   /** The row's name, whenever it changes: renamed in the table, or by
    *  somebody else. */
   onTitle: (title: string) => void;
 };
 
-export function RowProperties({ page, canEdit, schema, names, addOption, onTitle }: RowPropertiesProps) {
+export function RowProperties({ page, canEdit, schema, names, addOption, database: above, onTitle }: RowPropertiesProps) {
   const database = page.parentId!;
   const touch = useTouch();
   const phone = usePhone();
@@ -54,6 +57,21 @@ export function RowProperties({ page, canEdit, schema, names, addOption, onTitle
     if (!found) setSaid(t('This property is no longer there.'));
     return found;
   }, []);
+
+  const box = useRef<HTMLDivElement>(null);
+  const properties = useProperties({
+    id: database,
+    name: above.title || t('Untitled'),
+    schema,
+    names,
+    changeSchema: above.changeSchema,
+    place: 'rowPage',
+    maySave: false,
+    finger,
+    onSay: setSaid,
+    // The name that was pressed is gone: the focus stays in the list.
+    onDeleted: () => requestAnimationFrame(() => document.activeElement === document.body && box.current?.querySelector('button')?.focus()),
+  });
 
   const item = (p: PropDef) => ({
     key: p.id,
@@ -76,9 +94,9 @@ export function RowProperties({ page, canEdit, schema, names, addOption, onTitle
 
   // A database of names alone still has its messages: a refused name is said
   // here and nowhere else while the row is open.
-  if (!schema.length && !said && !row.unsaved) return null;
+  if (!schema.length && !said && !row.unsaved && !above.canEdit) return null;
   return (
-    <div className="flex flex-col gap-100">
+    <div ref={box} className="flex flex-col gap-100">
       {said && (
         <div className="flex items-center gap-200">
           <Alert>{said}</Alert>
@@ -88,13 +106,16 @@ export function RowProperties({ page, canEdit, schema, names, addOption, onTitle
         </div>
       )}
       {row.unsaved && <Alert>{t('Not saved. It is sent again as soon as the server can be reached.')}</Alert>}
-      {schema.length > 0 && <PropertyList
+      {(schema.length > 0 || above.canEdit) && <PropertyList
         label={t('Properties')}
         items={shown.map(item)}
         folded={folded.map(item)}
         more={{ text: plural(folded.length, '{n} more property', '{n} more properties'), open: unfolded, onToggle: () => setUnfolded((on) => !on) }}
         finger={finger}
+        menu={above.canEdit ? properties.menu : undefined}
+        add={above.canEdit ? { text: t('Add a property'), open: properties.add } : undefined}
       />}
+      {above.canEdit && properties.boxes}
     </div>
   );
 }

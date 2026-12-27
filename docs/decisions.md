@@ -7,6 +7,30 @@ entries are not edited away.
 
 ---
 
+## 2026-12-27 — Changing a database's properties: one panel, saved as you go
+
+Built for spec 035, slice 7, on `web/`'s rules (`propertyRules.ts`,
+`statusRules.ts`). The owner approved the mockup and the second point below.
+
+- **One panel in steps** (all properties, one property, one option) opens from
+  the toolbar, a heading, a row's page and the + after the headings. Turned
+  down: a dialog per property, as `web/` has, which hides the table it changes.
+- **A database made in the new frontend opens on its Table view** until boards
+  are built (slice 8). Its first view is still the board, so nothing changes in
+  the current frontend. Turned down: making new databases without a board.
+- **No Save button.** Each change is saved as it is made. A name, an option, a
+  setting and the order show at once and go back when they are refused; adding,
+  deleting and changing a type wait for the server.
+- **+ New property asks for the type first**, then opens the property with its
+  name selected. Its id comes from the type's name, as in `web/`.
+- **Changing a type asks only when values would stop showing** and some row has
+  one. The values stay stored, and the question says so. Turned down: always
+  asking, which teaches people to press through it.
+- **Eight colours, without brown**: a stored brown is drawn as orange, so the
+  list would offer one colour twice.
+- **Calculate moved into the heading's menu** beside the property's actions;
+  the figures at the foot open it directly, as before.
+
 ## 2026-12-26 — Groups and totals: what stays put, and what is left out
 
 Built for spec 035, slice 6, on `web/`'s rules (`rowGroups.ts`, `viewCalcs.ts`).

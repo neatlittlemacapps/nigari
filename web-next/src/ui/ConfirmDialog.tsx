@@ -10,6 +10,8 @@ import { Button } from './Button';
 // Cancel has the focus when it opens: Enter alone must not destroy anything.
 // The confirming button says what it does ("Delete forever"), never "OK".
 //
+// Above every panel and menu: it can be asked from within one.
+//
 // Owns its look: no className or style from where it is used.
 
 export type ConfirmDialogProps = {
@@ -34,10 +36,10 @@ export function ConfirmDialog({ open, title, body, confirmLabel, cancelLabel, de
   return (
     <AlertDialog.Root open={open} onOpenChange={(next) => !next && onCancel()}>
       <AlertDialog.Portal>
-        <AlertDialog.Backdrop className="fixed inset-0 z-(--dialog-layer) bg-dialog-backdrop" />
+        <AlertDialog.Backdrop className="fixed inset-0 z-(--layer-modal) bg-dialog-backdrop" />
         <AlertDialog.Popup
           initialFocus={cancel}
-          className="fixed inset-x-0 top-600 z-(--dialog-layer) mx-auto flex w-dialog-width-md max-w-full flex-col gap-300 rounded-lg bg-surface-raised p-300 text-text-default shadow-overlay outline-none"
+          className="fixed inset-x-0 top-600 z-(--layer-modal) mx-auto flex w-dialog-width-md max-w-full flex-col gap-300 rounded-lg bg-surface-raised p-300 text-text-default shadow-overlay outline-none"
         >
           <AlertDialog.Title className="m-0 text-md font-button text-text-default">{title}</AlertDialog.Title>
           {body && <AlertDialog.Description className="m-0 text-sm text-text-muted">{body}</AlertDialog.Description>}

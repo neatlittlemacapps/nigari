@@ -112,12 +112,12 @@ one open bug is closed in its own small pull request.
 
 **Independent Test**: make a database from the sidebar, add one property of each type with its settings, reorder and delete one, use them in a row.
 
-- [ ] T039 [US4] [ui] **One list of property actions.** `web-next/src/actions/property.ts` for the heading's menu, a row page's menu and the list of all properties; icons in `editor/menuIcons.tsx`; `check-editor.mjs` covers the list.
-- [ ] T040 [US4] [ui] **Every type's settings.** Options with colours, a status's groups, number display, relation, rollup with its condition, formula, who may be picked, the checklist; in one panel, a sheet on a phone.
-- [ ] T041 [US4] [ui] **All properties in one place.** Add, rename, change type, duplicate, reorder, delete; asks first when values are lost, naming property and database; a locked view's refusal says which view and loses nothing typed; from a document it always asks.
-- [ ] T042 [US4] [ui] **New database.** In the sidebar, at the top level and inside a page; opens with its name ready to type (FR-017).
-- [ ] T043 [P] [US4] [i18n] **Strings of the schema** in `web-next/src/locales/{de,es,nl}.json`.
-- [ ] T044 [US4] [test] **Browser tests of the schema.** `web/tests/next-schema.mjs`: the independent test, each question and refusal, keyboard, 390 px.
+- [x] T039 [US4] [ui] **One list of property actions.** `web-next/src/actions/property.ts` for the heading's menu, a row page's menu and the list of all properties; icons in `editor/menuIcons.tsx`; `check-editor.mjs` covers the list.
+- [x] T040 [US4] [ui] **Every type's settings.** Options with colours, a status's groups, number display, relation, rollup with its condition, formula, who may be picked, the checklist; in one panel, a sheet on a phone.
+- [x] T041 [US4] [ui] **All properties in one place.** Add, rename, change type, duplicate, reorder, delete; asks first when values are lost, naming property and database; a locked view's refusal says which view and loses nothing typed; from a document it always asks.
+- [x] T042 [US4] [ui] **New database.** In the sidebar, at the top level and inside a page; opens with its name ready to type (FR-017).
+- [x] T043 [P] [US4] [i18n] **Strings of the schema** in `web-next/src/locales/{de,es,nl}.json`.
+- [x] T044 [US4] [test] **Browser tests of the schema.** `web/tests/next-schema.mjs`: the independent test, each question and refusal, keyboard, 390 px.
 
 **Checkpoint**: slice 7 pull request.
 
@@ -138,7 +138,7 @@ one open bug is closed in its own small pull request.
 
 **Independent Test**: in a document, edit a cell and add a row past the first 25; find both on the database's page, its views unchanged.
 
-- [ ] T051 [US7] [ui] **The embed takes the same table.** `web-next/src/editor/blocks/Database.tsx` uses the shared table with the document's own views (R6), 25 rows and Show more, an added row shown past them; its own `TableView` and filter panel go; the editor's chunk does not grow by the database's (`nextEditorGzip`).
+- [ ] T051 [US7] [ui] **The embed takes the same table.** `web-next/src/editor/blocks/Database.tsx` uses the shared table with the document's own views (R6), 25 rows and Show more, an added row shown past them; its own `TableView` and filter panel go; the editor's chunk does not grow by the database's (`nextEditorGzip`). Changing the database's properties from a document always asks first (FR-016, T041: until here no document changes them).
 - [ ] T052 [US7] [ui] **Keys, focus and the toolbar in a document.** Keys in the table never reach the text and the other way round; undo stays the text's; the toolbar shows on hover, focus and touch.
 - [ ] T053 [US7] [test] **Browser tests of the embed.** `web/tests/next-embed.mjs`: the independent test, keys both ways, a reader's own view, 390 px.
 

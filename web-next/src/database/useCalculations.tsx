@@ -11,7 +11,7 @@ import { reason } from './unsent';
 import { useMenu } from './useMenu';
 
 // The figures under a table's columns and the menu that chooses them (spec
-// 035, T033; plan R3, D4): one choice for each column of a view, for everyone,
+// 035, T033; plan R3, D4), also from a heading's own (useProperties.tsx): one choice for each column of a view, for everyone,
 // which the whole table and each of its groups show.
 
 export type CalculationsOptions = {
@@ -31,8 +31,11 @@ export type Calculations = {
    *  none (FR-004). In a group, the property it is grouped by says nothing
    *  unasked: the header has it already. */
   foot: (rows: readonly Row[], groupedBy?: PropDef) => TableFoot | undefined;
+  /** The choices a column has, for its heading's menu; null for a property
+   *  the table does not show. */
+  choices: (p: PropDef, close: () => void) => ReactNode;
   box: ReactNode;
-  table: Pick<TableProps<Row>, 'calculate' | 'columnMenu'>;
+  table: Pick<TableProps<Row>, 'calculate'>;
 };
 
 /** The choice a column has, when it is one its type can show. */
@@ -58,7 +61,7 @@ export function useCalculations({ view, lead, columns, phone, maySave, changeVie
   const menu = useMenu<string | null>();
   const byKey = (key: string) => (key === LEAD ? lead : columns.find((p) => p.id === key));
   const label = (key: string) => t('Calculate {name}', { name: byKey(key)?.name ?? '' });
-  const items = (p: PropDef) => {
+  const items = (p: PropDef, close: () => void) => {
     const now = chosenOf(view, p) ?? defaultCalc(p.type);
     const all = calcsFor(p.type);
     const own = all.findIndex((c) => VIEW_CALC_TYPES[c]);
@@ -70,7 +73,7 @@ export function useCalculations({ view, lead, columns, phone, maySave, changeVie
         label={CALC_LABELS[c]()}
         checked={c === now}
         onClick={() => {
-          menu.close();
+          close();
           if (view) changeView(view.id, (stored) => ({ calcs: { ...stored.calcs, [p.id]: c } })).catch((err) => onSay(reason(err)));
         }}
       />,
@@ -80,11 +83,11 @@ export function useCalculations({ view, lead, columns, phone, maySave, changeVie
   const box = (
     <Menu {...menu.menu} sheet={phone} label={menu.for ? label(menu.for) : t('Calculate')} title={menu.for ? label(menu.for) : t('Calculate')} backLabel={t('Back')}>
       {column
-        ? items(column)
+        ? items(column, () => menu.close())
         : // A phone's line of figures is every column's: which one comes first.
           (lead ? [lead, ...columns] : columns).map((p) => (
             <MenuSubmenu key={p.id} id={p.id} icon={null} label={`${p.name}: ${CALC_LABELS[chosenOf(view, p) ?? defaultCalc(p.type)]()}`}>
-              {items(p)}
+              {items(p, () => menu.close())}
             </MenuSubmenu>
           ))}
     </Menu>
@@ -92,8 +95,9 @@ export function useCalculations({ view, lead, columns, phone, maySave, changeVie
   const any = maySave && (columns.length > 0 || !!lead);
   return {
     foot,
+    choices: (p, close) => (p.id === lead?.id || columns.some((c) => c.id === p.id) ? items(p, close) : null),
     box,
-    table: any ? { calculate: { text: t('Calculate'), hint: t('Choose what is calculated'), label, open: menu.show }, columnMenu: phone ? undefined : { label, open: menu.show } } : {},
+    table: any ? { calculate: { text: t('Calculate'), hint: t('Choose what is calculated'), label, open: menu.show } } : {},
   };
 }
 

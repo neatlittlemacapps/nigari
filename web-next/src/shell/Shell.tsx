@@ -8,6 +8,7 @@ import { Button } from '../ui/Button';
 import { OnDemand } from '../ui/OnDemand';
 import { DocTabs } from '../ui/DocTabs';
 import { PageScreen } from '../pages/PageScreen';
+import { setUiAccount, writeViewId } from '../../../web/src/pageUiState';
 import { Home } from '../pages/Home';
 import { TopBar } from './TopBar';
 import { Sidebar } from './Sidebar';
@@ -244,6 +245,12 @@ export function Shell({
     setError,
     onMade: (id, parentId, type) => {
       setDrawer(false);
+      if (type === 'collection') {
+        // Its first view is a board, which is not drawn here yet: it opens on
+        // the table beside it (owner, 2026-12-27; server's defaultViews).
+        setUiAccount(me.id);
+        writeViewId(id, 'table');
+      }
       navigate(pagePath(id));
       // The title as a field in the tree's row; not where that row is not
       // drawn: in the drawer, or with the Documents tree stepped aside for
@@ -482,7 +489,7 @@ export function Shell({
             if (!page.parentId || (above ? above.type !== 'collection' : !pages && !failed)) return null;
             return (
               <OnDemand failed={<Alert>{t('The properties could not be loaded. Reload the page and try again.')}</Alert>}>
-                <RowPage page={page} canEdit={canEdit} onTitle={onTitle} listed={!!above} />
+                <RowPage page={page} canEdit={canEdit} onTitle={onTitle} listed={!!above} databaseTitle={above?.title} />
               </OnDemand>
             );
           }}

@@ -289,7 +289,8 @@ await withNextFixture(async ({ browser, base, owner }) => {
   // From the heading, with the keyboard alone.
   await page.getByRole('columnheader', { name: /Step/ }).focus();
   await page.keyboard.press('Shift+F10');
-  await page.getByRole('menu', { name: 'Calculate Step' }).getByRole('menuitemradio', { name: 'Count' }).click();
+  await page.getByRole('menu', { name: 'Step: property actions' }).getByRole('menuitem', { name: 'Calculate' }).press('ArrowRight');
+  await page.getByRole('menuitemradio', { name: 'Count' }).press('Enter');
   await eventuallyIs(() => footOf('doing'), ['100%', '1 row', 'Average 8', 'Count 1', 'Earliest Mar 14, 2020'], 'chosen, so it shows');
   await eventuallyIs(() => page.evaluate(() => document.activeElement?.getAttribute('data-line')), 'head', 'the focus after the heading’s menu');
   await shot(page, 'totals');
@@ -305,11 +306,13 @@ await withNextFixture(async ({ browser, base, owner }) => {
   await eventuallyIs(() => page.locator('tfoot').count(), 0, 'a line that says nothing');
   assert.equal(await page.locator('[data-line^="foot"]').count(), 0);
   // The checkbox's column has no word in its heading, and still a menu.
-  await page.getByRole('columnheader', { name: 'Ready' }).getByRole('button', { name: 'Calculate Ready' }).click();
+  await page.getByRole('columnheader', { name: 'Ready' }).getByRole('button', { name: 'Ready: property actions' }).click();
+  await page.getByRole('menuitem', { name: 'Calculate' }).click();
   await page.getByRole('menuitemradio', { name: 'Filled', exact: true }).click();
   await eventuallyIs(() => foot(page, 'Ready').textContent(), '1', 'the checkbox’s total back');
   await choose(page, 'Ready', 'None');
   await page.getByRole('columnheader', { name: /Hours/ }).getByRole('button').click();
+  await page.getByRole('menuitem', { name: 'Calculate' }).click();
   await page.getByRole('menuitemradio', { name: 'Average' }).click();
   await eventuallyIs(() => foot(page, 'Hours').textContent(), 'Average 4.5', 'back from its heading');
 

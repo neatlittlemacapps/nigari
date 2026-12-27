@@ -17,6 +17,10 @@ export async function eventually(check) {
   throw new Error('Expected state did not arrive within 10 seconds');
 }
 
+// A menu or list takes the focus a frame after it is on screen. A key pressed
+// before that goes to what opened it: no person is that fast, a test is.
+export const focusIn = (page, selector) => eventually(() => page.evaluate((s) => !!document.activeElement?.closest(s), selector));
+
 // Opens a table row as its view says, through its Open button (spec 026): a
 // click on a row's name renames it now. The button shows on hover; the
 // pointer goes to the cell's start, which a side peek never covers. `scope`

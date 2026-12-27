@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { AxeBuilder } from '@axe-core/playwright';
-import { eventually, signIn, withNextFixture } from './fixture.mjs';
+import { eventually, focusIn, signIn, withNextFixture } from './fixture.mjs';
 import { seedDatabase, TABLE_VIEWS } from './database-seed.mjs';
 
 // A database's table in the new frontend (spec 035, slice 3, T019): every type
@@ -255,11 +255,12 @@ await withNextFixture(async ({ browser, base, owner }) => {
   await page.keyboard.type('By keyboard');
   await page.keyboard.press('Enter');
   await stored('Brochure', 'note', 'By keyboard');
-  // Back on the value, and on from there.
-  await eventually(() => page.evaluate(() => !!document.activeElement?.closest('[role=grid]')));
+  // Back on the value, no longer in its field, and on from there.
+  await eventually(() => page.evaluate(() => !!document.activeElement?.closest('[role=grid]') && !document.activeElement.matches('input, textarea')));
   await page.keyboard.press('ArrowRight');
   await page.keyboard.press('ArrowRight');
   await page.keyboard.press('Enter');
+  await focusIn(page, '[role=combobox]');
   // Down to the option itself: Enter on a part of its name would make a new
   // one, as in web/.
   await page.keyboard.type('web');
@@ -270,6 +271,7 @@ await withNextFixture(async ({ browser, base, owner }) => {
   await cell('Brochure', '__name').focus();
   await page.keyboard.press('Shift+F10');
   await page.getByRole('menuitem', { name: 'Rename' }).waitFor();
+  await focusIn(page, '[role=menu]');
   await page.keyboard.press('End');
   await page.keyboard.press('Enter');
   await grid.getByRole('textbox', { name: 'Name' }).waitFor();
