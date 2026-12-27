@@ -723,12 +723,32 @@ func (s *Server) checkRollupGroupConditions(schema []map[string]any, was statusS
 	return nil
 }
 
-// resolveRollupGroups rewrites the group conditions of a query's rollups to
-// is / is_not with option ids, once per computeDerived call, against each
-// related database's schema read from the read pool (a rows read must not
-// wait for the writer). A rollup whose group condition cannot be resolved
-// counts every related row: the condition narrows nothing, as on a view.
-func (s *Server) resolveRollupGroups(ctx context.Context, schema []propDef) []propDef {
+// asksUnchecked reports whether a condition compares with "false": on a
+// checkbox that is Unchecked. On a text it is the word, so the caller looks at
+// the property's type before acting on it.
+func asksUnchecked(d propDef) bool {
+	if d.RollupWhereOp != "is" && d.RollupWhereOp != "is_not" && d.RollupWhereOp != "" {
+		return false
+	}
+	if len(d.RollupWhereValues) > 0 {
+		return len(d.RollupWhereValues) == 1 && d.RollupWhereValues[0] == "false"
+	}
+	return d.RollupWhereValue == "false"
+}
+
+// resolveRollupConditions rewrites the conditions of a query's rollups that
+// only the related database's schema explains, once per computeDerived call.
+// The schema is read from the read pool (a rows read must not wait for the
+// writer).
+//
+// A group condition becomes is / is_not with option ids. One that cannot be
+// resolved counts every related row: the condition narrows nothing, as on a
+// view.
+//
+// "Is unchecked" becomes "is not checked": a box nobody ever ticked stores
+// nothing, and compared with "false" it was left out of the count (#1555). A
+// view's own filter counts it as unchecked.
+func (s *Server) resolveRollupConditions(ctx context.Context, schema []propDef) []propDef {
 	relTarget := map[string]string{}
 	for _, d := range schema {
 		if d.RelationCollection != "" {
@@ -741,7 +761,8 @@ func (s *Server) resolveRollupGroups(ctx context.Context, schema []propDef) []pr
 	out := schema
 	copied := false
 	for i, d := range schema {
-		if d.Type != "rollup" || !statusGroupOps[d.RollupWhereOp] {
+		grouped := statusGroupOps[d.RollupWhereOp]
+		if d.Type != "rollup" || (!grouped && !asksUnchecked(d)) {
 			continue
 		}
 		if !copied {
@@ -756,6 +777,17 @@ func (s *Server) resolveRollupGroups(ctx context.Context, schema []propDef) []pr
 				json.Unmarshal([]byte(raw), &related)
 			}
 			loaded[target] = related
+		}
+		if !grouped {
+			if propType(schemaProp(related, d.RollupWhereProp)) == "checkbox" {
+				out[i].RollupWhereOp = "is_not"
+				if d.RollupWhereOp == "is_not" {
+					out[i].RollupWhereOp = "is"
+				}
+				out[i].RollupWhereValue = "true"
+				out[i].RollupWhereValues = nil
+			}
+			continue
 		}
 		values := d.RollupWhereValues
 		if len(values) == 0 && d.RollupWhereValue != "" {

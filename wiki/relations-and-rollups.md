@@ -203,6 +203,7 @@ of them are done.
    relation is chosen this reads **(pick relation first)**.
 4. **Calculate**: the function (below).
 5. **Only rows where**: an optional condition. Defaults to **All rows**.
+   A box nobody ever touched counts as **Unchecked**, as in a view's filter.
 6. **Display**: **Number**, **Progress bar** or **Ring**, plus
    **Max (= 100%)** for the last two.
 
