@@ -211,8 +211,9 @@ await withNextFixture(async ({ browser, base, owner }) => {
   const phone = await phoneContext.newPage();
   await phone.goto(`${base}/p/${tasks.id}`);
   await phone.getByRole('button', { name: 'Row actions: Launch' }).tap();
+  await phone.getByRole('menuitem', { name: 'Open in', exact: true }).tap();
   const opened = phoneContext.waitForEvent('page');
-  await phone.getByRole('menuitem', { name: 'Open in new tab' }).tap();
+  await phone.getByRole('menuitem', { name: 'New tab' }).tap();
   await (await opened).waitForURL(`**/p/${rows.Launch.id}`);
   assert(phone.url().endsWith(tasks.id), 'the database left the screen');
 

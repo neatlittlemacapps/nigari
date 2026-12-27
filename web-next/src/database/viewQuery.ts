@@ -6,6 +6,7 @@ import { sortComparator } from '../../../web/src/viewSort';
 import { mergeViewState, type PersonalViewState } from '../../../web/src/viewState';
 import type { Row } from '../api';
 import { withLiveQuickFilters } from './filters';
+import { byPlace } from './rowOrder';
 
 // What a view asks the server for and how its answer is laid out (spec 035,
 // T012), on web/'s own rules, so both frontends show the same rows in the same
@@ -42,7 +43,7 @@ export function viewQuery(view: ViewDef, schema: PropDef[], personal: PersonalVi
  *  lays over its answer (letters in the reader's language, a status in its
  *  workflow's order), and where a changed value moves its row at once. */
 export function inOrder(rows: readonly Row[], sort: Sort | null, schema: PropDef[]): readonly Row[] {
-  if (!sort) return rows;
+  if (!sort) return byPlace(rows);
   // web/'s comparison has a language of its own, which its i18n sets there.
   const lang = document.documentElement.lang || 'en';
   if (formatLocale() !== lang) setFormatLocale(lang);

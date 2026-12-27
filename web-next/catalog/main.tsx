@@ -324,6 +324,57 @@ function TableDemo({ stacked, onLast }: { stacked?: boolean; onLast: (what: stri
   );
 }
 
+/** Columns and rows that are moved, sized and folded. */
+function ArrangedDemo({ onLast }: { onLast: (what: string) => void }) {
+  const [order, setOrder] = useState(TASK_COLUMNS);
+  const [folded, setFolded] = useState(false);
+  const [rows, setRows] = useState([...TASKS, ...NEXT]);
+  const top = rows.filter((r) => !r.partOf);
+  const moved = (id: string, to: number) => {
+    const rest = top.filter((r) => r.id !== id);
+    rest.splice(Math.max(0, to), 0, top.find((r) => r.id === id)!);
+    setRows(rest.flatMap((r) => [r, ...rows.filter((x) => x.partOf === r.title)]));
+    onLast(`table moved ${id}`);
+  };
+  const shown = rows.filter((r) => !r.partOf || !folded);
+  const place = (id: string) => top.findIndex((r) => r.id === id);
+  return (
+    <div className="w-full min-w-0">
+      <Table<Task>
+        label="Tasks to arrange"
+        nameLabel="Name"
+        columns={order}
+        rows={shown}
+        rowKey={taskKey}
+        name={(r) => ({ ...taskName(r), fold: rows.some((x) => x.partOf === r.title) ? { open: !folded, label: `Sub-items of ${r.title}`, toggle: () => setFolded(!folded) } : undefined })}
+        cell={taskCell}
+        tree
+        columnMenu={{ label: (c) => `Column ${c}`, open: (c) => onLast(`column menu ${c}`) }}
+        arrange={{
+          hint: 'Drag to resize',
+          move: (key, gap) => {
+            const from = order.findIndex((c) => c.key === key);
+            const rest = order.filter((c) => c.key !== key);
+            rest.splice(gap > from ? gap - 1 : gap, 0, order[from]);
+            setOrder(rest);
+          },
+          resize: (widths) => setOrder(order.map((c) => ({ ...c, width: widths[c.key] ?? (widths[c.key] === null ? 120 : c.width) }))),
+        }}
+        moveRow={{
+          start: () => {},
+          can: (id) => place(id) >= 0,
+          move: (id, _from, _to, gap) => {
+            const before = shown.slice(0, gap).filter((r) => !r.partOf && r.id !== id).length;
+            moved(id, before);
+          },
+          step: (id, _group, by) => place(id) >= 0 && moved(id, place(id) + by),
+        }}
+        empty="No rows"
+      />
+    </div>
+  );
+}
+
 function PeekDemo() {
   const [form, setForm] = useState<'' | 'side' | 'center' | 'full'>('');
   const [typed, setTyped] = useState('');
@@ -670,6 +721,12 @@ function Catalog() {
       </p>
 
       <Section id="button" title="Button">
+        <Row label="a label of any length, cut off">
+          <div className="flex w-popover-width gap-200">
+            <Button cut>{LONG}</Button>
+            <Button emphasis="high">New</Button>
+          </div>
+        </Row>
         {SIZES.map((size) =>
           EMPHASES.map((emphasis) => (
             <Row key={`${size}-${emphasis}`} label={`${emphasis}, ${size}`}>
@@ -756,6 +813,19 @@ function Catalog() {
             <p className="text-sm text-text-muted">The panel of {tabValue}</p>
           </Tabs>
         </Row>
+        <Row label="each with a menu, another at the end">
+          <Tabs
+            label="Views with menus"
+            items={TAB_ITEMS}
+            value={tabValue}
+            onValueChange={setTabValue}
+            menu={{ hint: 'Press again for its settings', open: (value) => setLast(`tab menu ${value}`) }}
+            add={{ label: 'New view', onAdd: () => setLast('new view') }}
+            after={<Button size="sm">Locked</Button>}
+          >
+            <p className="text-sm text-text-muted">The settings of {tabValue} are on its tab</p>
+          </Tabs>
+        </Row>
       </Section>
 
       <Section id="data-table" title="DataTable">
@@ -824,6 +894,9 @@ function Catalog() {
       <Section id="table" title="Table">
         <Row label="groups, a checkbox in front, totals">
           <TableDemo onLast={setLast} />
+        </Row>
+        <Row label="columns and rows that can be dragged, sub-items that fold">
+          <ArrangedDemo onLast={setLast} />
         </Row>
         <Row label="a row open beside it, with a value that is a chip">
           <div className="w-full">
@@ -1328,7 +1401,13 @@ function Catalog() {
               <MenuItem icon="T" label="Text" checked onClick={() => setLast('menu text')} />
               <MenuItem icon="H" label="Heading 1" onClick={() => setLast('menu heading')} />
             </MenuSubmenu>
+            <MenuSubmenu id="shown" icon="◉" label="Properties" value="2 of 3" long>
+              <MenuItem icon="·" label="Status" checked multiple keepOpen onClick={() => setLast('menu status')} />
+              <MenuItem icon="·" label="Owner" checked multiple keepOpen onClick={() => setLast('menu owner')} />
+              <MenuItem icon="·" label="Due" checked={false} multiple keepOpen onClick={() => setLast('menu due')} />
+            </MenuSubmenu>
             <MenuItem icon="+" label="Duplicate" hint="Ctrl+D" onClick={() => setLast('menu duplicate')} />
+            <MenuItem icon="↑" label="Move up" disabled onClick={() => setLast('menu up')} />
             <MenuSeparator />
             <MenuItem icon="×" label="Delete" danger onClick={() => setLast('menu delete')} />
           </Menu>
@@ -1423,6 +1502,7 @@ function Catalog() {
 
       <Section id="alert" title="Alert">
         <Alert>Too many attempts. Wait a minute, then try again.</Alert>
+        <Alert tone="note">“Launch” is in the trash.</Alert>
       </Section>
 
       <Section id="on-demand" title="OnDemand">

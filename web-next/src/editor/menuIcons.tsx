@@ -44,7 +44,28 @@ export const MENU_ICONS = {
   // A database's properties (actions/property.ts): Rename is `edit`.
   editProperty: I.PropertiesIcon,
   calculate: I.CalculateIcon,
-  rowPageVisibility: I.ShowIcon,
+  rowPageVisibility: I.RowPageIcon,
+  moveLeft: I.MoveLeftIcon,
+  moveRight: I.MoveRightIcon,
+  // A database's rows (actions/row.ts): Rename is `edit`, Add to favourites
+  // `favourite`, Move to trash `delete`.
+  open: I.OpenIcon,
+  openIn: I.OpenInIcon,
+  openInFullPage: I.FullPageIcon,
+  openInSidePeek: I.SidePeekIcon,
+  openInCenterPeek: I.CenterPeekIcon,
+  addRowBelow: I.RowBelowIcon,
+  addSubItem: I.SubItemIcon,
+  moveRow: I.MoveRowIcon,
+  // Its views (actions/view.ts): Rename is `edit`, Remove is `delete`.
+  propertyVisibility: I.ShowIcon,
+  openRowsIn: I.OpenRowsInIcon,
+  quickFilters: I.QuickFiltersIcon,
+  subItems: I.SubItemsIcon,
+  lockViews: I.LockIcon,
+  unlockViews: I.UnlockIcon,
+  addView: I.NewViewIcon,
+  viewSettings: I.ViewSettingsIcon,
   restore: I.RestoreIcon,
   deleteForever: I.DeleteForeverIcon,
 } as const satisfies Record<string, () => ReactElement>;

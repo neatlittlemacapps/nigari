@@ -68,7 +68,9 @@ out, and its tooltip) is then required. `pressed` makes an on/off command
 (bold): read out as pressed, drawn with the active background when on.
 `aria-expanded` makes a disclosure. `inToolbar` makes it one of a `Toolbar`'s
 buttons (the arrow keys move between them). `keepFocus` keeps focus where it
-was on a press: the editor's buttons act on its selection.
+was on a press: the editor's buttons act on its selection. `cut` is for a
+label somebody typed (a view's name): the button gives way to what stands
+beside it, and the label ends in ….
 
 ## Field
 
@@ -115,8 +117,12 @@ A row of tabs over one panel: the views of a database embed. `items` are the
 tabs, `value` the open one, `children` what the panel shows for it. Base UI
 gives the roles and the arrow keys along the row; `label` names the row. The
 open tab has a background, the others are muted. A row wider than its place
-scrolls sideways. `end` stands beside the tabs at the end of the row: a
-screen's main button.
+scrolls sideways, the open tab in sight. `end` stands beside the tabs at the
+end of the row: a screen's main button.
+
+`menu` gives each tab a menu: the open tab shows ▾ and a second press opens it,
+and so do a right click and Shift+F10 on any tab. `add` is a + after the last
+tab. `after` follows it, for what holds for all of them ("Locked").
 
 ## DataTable
 
@@ -149,6 +155,15 @@ with a button for another. With `calculate` every figure of a foot is a button
 that chooses what it counts, and a phone's line of figures is one button for all
 columns; `columnMenu` makes each heading a button that opens the column's menu,
 and `addColumn` ends the headings with a + for another column.
+
+`arrange` lets the columns be moved by dragging a heading and sized by its edge
+(a double click gives the usual width back; Shift+← and → on the heading do the
+same by keyboard). `moveRow` lets a row be dragged by its name, to another
+group too, or moved with Ctrl/⌘+Shift+↑ and ↓; the caller says where it `can`
+land. A drag starts after a few pixels, never by touch, and Escape calls it
+off; a line shows where it lands (`tableDrag.ts`). `tree` says that rows stand
+under rows: `name` gives each its `depth` and, with rows under it, a `fold`,
+which Space on the name presses as well.
 
 Above 200 rows, only the blocks of 50 near the screen are drawn. The block with
 the focus stays, and so do the rows named in `keep`. The browser's own find
@@ -215,7 +230,9 @@ It knows nothing of properties: `database/useFilterBar.tsx` fills it.
 
 A message about a whole form or screen, read out as it appears
 (`role="alert"`): a disabled account, too many attempts, the server out of
-reach. A message about one field is that `Field`'s `error` instead.
+reach. A message about one field is that `Field`'s `error` instead. With
+`tone="note"` it says that something was done and can be undone, in a neutral
+look and read out when it suits (`role="status"`).
 
 ## OnDemand
 
@@ -331,7 +348,10 @@ choice and says so to a screen reader: a `menuitemradio` among values, or a
 the tick is for the eye. `MenuSubmenu` opens beside it;
 `MenuSeparator` parts groups. With `sheet` it is a phone's sheet along the
 bottom of the screen, from Base UI's dialog, with rows a finger can hit, and a
-submenu replaces the rows under a Back row. Not `OptionList`, which leaves
+submenu replaces the rows under a Back row; `onBack` puts one above the menu
+itself, for a sheet that another sheet opened. An item with `keepOpen` leaves
+the menu open (several ticks), a `disabled` one stays in place, faded. A
+submenu shows its `value` muted, and scrolls when it is `long`. Not `OptionList`, which leaves
 focus in the editor while the person types.
 
 ## DropLine

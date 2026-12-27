@@ -272,7 +272,9 @@ await withNextFixture(async ({ browser, base, owner }) => {
   await page.keyboard.press('Shift+F10');
   await page.getByRole('menuitem', { name: 'Rename' }).waitFor();
   await focusIn(page, '[role=menu]');
-  await page.keyboard.press('End');
+  await page.keyboard.press('Home'); // Open, Open in, Rename
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowDown');
   await page.keyboard.press('Enter');
   await grid.getByRole('textbox', { name: 'Name' }).waitFor();
   await page.keyboard.type('Leaflet');
@@ -284,7 +286,8 @@ await withNextFixture(async ({ browser, base, owner }) => {
   // ⋯ shows under the pointer; the menu can open the row in a tab.
   await row('Launch').hover();
   await row('Launch').locator('button[title^="Row actions"]').click();
-  await page.getByRole('menuitem', { name: 'Open in new tab' }).click();
+  await page.getByRole('menuitem', { name: 'Open in', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'New tab' }).click();
   await page.waitForURL(`${base}/p/${rows.Launch.id}`);
   await page.goBack();
   await grid.waitFor();
