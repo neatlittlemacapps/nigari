@@ -2558,23 +2558,26 @@ function TableView({
     subItemProp && Array.isArray(r.props[subItemProp])
       ? (r.props[subItemProp] as string[]).filter((cid) => rowById.has(cid))
       : [];
-  const ordered: { row: Row; depth: number; hasKids: boolean; parent: string | null }[] = [];
+  // `path`: the rows above it, then itself. A row under two rows is drawn
+  // twice, and with its id alone as the key React lost track of the copies: a
+  // re-ordered table kept an old one where it does not belong (#1558).
+  const ordered: { row: Row; path: string; depth: number; hasKids: boolean; parent: string | null }[] = [];
   if (subItemProp) {
     const childSet = new Set<string>();
     for (const r of rows) for (const cid of childIdsOf(r)) childSet.add(cid);
     const roots = rows.filter((r) => !childSet.has(r.id));
-    const visit = (r: Row, depth: number, seen: Set<string>, parent: string | null) => {
+    const visit = (r: Row, path: string, depth: number, seen: Set<string>, parent: string | null) => {
       const kids = childIdsOf(r);
-      ordered.push({ row: r, depth, hasKids: kids.length > 0, parent });
+      ordered.push({ row: r, path, depth, hasKids: kids.length > 0, parent });
       if (kids.length && !collapsed.has(r.id)) {
         for (const cid of kids) {
-          if (!seen.has(cid)) visit(rowById.get(cid)!, depth + 1, new Set([...seen, r.id]), r.id);
+          if (!seen.has(cid)) visit(rowById.get(cid)!, `${path}/${cid}`, depth + 1, new Set([...seen, r.id]), r.id);
         }
       }
     };
-    for (const r of roots) visit(r, 0, new Set([r.id]), null);
+    for (const r of roots) visit(r, r.id, 0, new Set([r.id]), null);
   } else {
-    for (const r of rows) ordered.push({ row: r, depth: 0, hasKids: false, parent: null });
+    for (const r of rows) ordered.push({ row: r, path: r.id, depth: 0, hasKids: false, parent: null });
   }
   // In a document, the first rows as drawn (sub-items count: they take the
   // room), and a row just added or being titled even past them (spec 023).
@@ -2728,11 +2731,11 @@ function TableView({
   };
 
   // Which copy of a row edits its name: the copy clicked (its group and its
-  // parent in a tree), or for the +'s new row (no copy named) the first copy
+  // path in a tree), or for the +'s new row (no copy named) the first copy
   // drawn (spec 026, D3). Reset on every render, which draws the copies in
   // order.
   let firstCopyEditing = false;
-  const copyOf = (group: string | undefined, parent: string | null) => `${group ?? ''}\u0000${parent ?? ''}`;
+  const copyOf = (group: string | undefined, path: string) => `${group ?? ''}\u0000${path}`;
   const editsHere = (id: string, copy: string) => {
     if (!editTitle || editTitle.id !== id || !onTitleDone) return false;
     if (editTitle.copy !== undefined) return editTitle.copy === copy;
@@ -2743,12 +2746,12 @@ function TableView({
 
   // One row of the table, wherever it is drawn: in the one body, or under
   // its group's header (`group`, its key).
-  const renderRow = ({ row: r, depth, hasKids, parent }: (typeof ordered)[number], i: number, group?: string) => {
-    const copy = copyOf(group, parent);
+  const renderRow = ({ row: r, path, depth, hasKids }: (typeof ordered)[number], i: number, group?: string) => {
+    const copy = copyOf(group, path);
     const editing = editsHere(r.id, copy);
     return (
       <tr
-        key={r.id}
+        key={path}
         data-row-id={r.id}
         className={rowClass(i, r.id)}
         data-cell-action-host=""
