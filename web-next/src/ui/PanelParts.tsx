@@ -106,7 +106,8 @@ export function SelectSetting({ label, choices, value, multiple = false, placeho
             groups={[{ choices: choices.map((c) => ({ key: c.key, text: c.text, checked: value.includes(c.key), content: c.content ?? <span className="truncate">{c.text}</span> })) }]}
             onPick={(key) => {
               if (!multiple) setOpen(false);
-              onPick(key);
+              // Picked again: nothing changes, and nothing that depends on it.
+              if (multiple || !value.includes(key)) onPick(key);
             }}
           />
         </EditorPanel>

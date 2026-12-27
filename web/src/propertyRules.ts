@@ -53,20 +53,24 @@ export function applyPropertyChange(schema: readonly PropDef[], id: string, patc
 
 /** A copy of a property right after it: same type and settings, its own id,
  *  no values (rows keep values by property id, and the new id has none). The
- *  copy keeps the original's row-page visibility. */
-export function duplicateProperty(schema: readonly PropDef[], id: string, copyName: string): PropDef[] {
+ *  copy keeps the original's row-page visibility. `idName`: see
+ *  addPropertyNamed. */
+export function duplicateProperty(schema: readonly PropDef[], id: string, copyName: string, idName = copyName): PropDef[] {
   const i = schema.findIndex((p) => p.id === id);
   if (i < 0) return [...schema];
-  const copy: PropDef = { ...schema[i], id: freeId(schema, copyName), name: copyName };
+  const copy: PropDef = { ...schema[i], id: freeId(schema, idName), name: copyName };
   if (copy.options) copy.options = copy.options.map((o) => ({ ...o }));
   return [...schema.slice(0, i + 1), copy, ...schema.slice(i + 1)];
 }
 
 /** A new property at the end, as the dialog's Add makes it. The name is kept
- *  as typed (an empty one becomes "Property"); only the id is made unique. */
-export function addPropertyNamed(schema: readonly PropDef[], type: PropType, name: string, names: StatusNames): PropDef[] {
+ *  as typed (an empty one becomes "Property"); only the id is made unique.
+ *  `idName`: what the id is made from, where the name is not typed by a person.
+ *  Rows keep the values of a deleted property, so a second "Number" with the
+ *  id of a first, deleted one would show that one's figures. */
+export function addPropertyNamed(schema: readonly PropDef[], type: PropType, name: string, names: StatusNames, idName = ''): PropDef[] {
   const n = name.trim() || 'Property';
-  const def: PropDef = { id: freeId(schema, n), name: n, type };
+  const def: PropDef = { id: freeId(schema, idName || n), name: n, type };
   if (isOptionType(type)) def.options = [];
   // A new status starts with one option per group (spec 016, FR-003), as in
   // the Edit properties dialog: its groups may never be empty.

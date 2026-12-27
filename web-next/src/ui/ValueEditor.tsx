@@ -340,7 +340,7 @@ export function EditorPanel({ open, onClose, onClosed, from, sheet, label, doneL
   return (
     <Popover.Root open={open} onOpenChange={(next) => !next && onClose()}>
       <Popover.Portal>
-        <Popover.Positioner anchor={from} side="bottom" align="start" sideOffset={4} collisionPadding={8} className="z-(--popover-layer) flex max-h-full flex-col">
+        <Popover.Positioner anchor={from} side="bottom" align="start" sideOffset={4} collisionPadding={8} className={place({ tall: !!head })}>
           <Popover.Popup
             ref={opened}
             aria-label={label}
@@ -372,6 +372,9 @@ export function EditorPanel({ open, onClose, onClosed, from, sheet, label, doneL
   );
 }
 
+// A panel in steps can be taller than the window. It is kept 8px from the
+// window's top, so it ends that much and as much again before its full height.
+const place = cva('z-(--popover-layer) flex max-h-full flex-col', { variants: { tall: { true: 'pb-400', false: '' } } });
 const sheetHead = cva('flex shrink-0 items-center gap-200', { variants: { back: { true: '', false: 'pl-150' } } });
 const popoverHead = cva('flex min-h-button-height-md shrink-0 items-center gap-100 pr-150', { variants: { back: { true: '', false: 'pl-150' } } });
 

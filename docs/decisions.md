@@ -22,7 +22,9 @@ Built for spec 035, slice 7, on `web/`'s rules (`propertyRules.ts`,
   setting and the order show at once and go back when they are refused; adding,
   deleting and changing a type wait for the server.
 - **+ New property asks for the type first**, then opens the property with its
-  name selected. Its id comes from the type's name, as in `web/`.
+  name selected. Its id is one never used before: rows keep a deleted
+  property's values, and ids made from "Number" would have shown the old
+  figures in the next Number. Turned down: clearing the rows on deletion.
 - **Changing a type asks only when values would stop showing** and some row has
   one. The values stay stored, and the question says so. Turned down: always
   asking, which teaches people to press through it.

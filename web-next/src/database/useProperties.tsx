@@ -53,6 +53,10 @@ export type PropertiesOptions = {
 type Step = { at: 'all' } | { at: 'new' } | { at: 'property'; id: string } | { at: 'rename'; id: string } | { at: 'option'; id: string; option: string };
 type Question = { title: string; body: string; confirm: string; destructive: boolean; run: () => void };
 
+/** What a property's id is made from: rows keep a deleted one's values, so an
+ *  id must not come back. */
+const neverUsed = (type: PropType) => `${type}-${Math.random().toString(36).slice(2, 8)}`;
+
 const stepKey = (s: Step) => Object.values(s).join(' ');
 
 export type Properties = {
@@ -118,30 +122,39 @@ export function useProperties({ id, name, schema, names, changeSchema, place, ma
 
   // ---- What can be done to a property ----
 
-  const add = async (type: PropType) => {
+  // One at a time: the list of types stays until the server has answered, and
+  // a second press on it would add a second property.
+  const making = useRef(false);
+  const once = async (make: () => Promise<void>) => {
+    if (making.current) return;
+    making.current = true;
+    await make();
+    making.current = false;
+  };
+  const add = (type: PropType) => once(async () => {
     let made = '';
     const ok = await save((all) => {
       // Two of one name are hard to tell apart: "Text", then "Text 2".
       const first = typeName(type);
       let called = first;
       for (let n = 2; all.some((p) => p.name === called); n++) called = `${first} ${n}`;
-      const next = addPropertyNamed(all, type, called, statusNames);
+      const next = addPropertyNamed(all, type, called, statusNames, neverUsed(type));
       made = next[next.length - 1].id;
       return next;
     });
     // In place of the list of types: back goes to where that was opened.
     if (ok) setPath((cur) => (cur[cur.length - 1]?.at === 'new' ? [...cur.slice(0, -1), { at: 'property', id: made }] : cur));
-  };
-  const duplicate = async (p: PropDef) => {
+  });
+  const duplicate = (p: PropDef) => once(async () => {
     const known = new Set(schema.map((x) => x.id));
     let made: string | undefined;
     const ok = await save((all) => {
-      const next = duplicateProperty(all, p.id, t('Copy of {name}', { name: p.name }));
+      const next = duplicateProperty(all, p.id, t('Copy of {name}', { name: p.name }), neverUsed(p.type));
       made = next.find((x) => !known.has(x.id))?.id;
       return next;
     });
     if (ok && made && now.current.open) setPath((cur) => [...cur.slice(0, -1), { at: 'property', id: made! }]);
-  };
+  });
   const remove = async (p: PropDef) => {
     let body = t('It will be removed from all views.');
     if (p.type === 'relation' && p.relationCollection) {

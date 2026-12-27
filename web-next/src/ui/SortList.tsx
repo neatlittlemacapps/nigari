@@ -48,6 +48,7 @@ type Place = { group: string; index: number };
 export function SortList({ label, groups, finger = false, onOpen, onMove, returnTo, labels }: SortListProps) {
   const box = useRef<HTMLDivElement>(null);
   const press = useRef<{ x: number; y: number; moved: boolean } | null>(null);
+  const swallow = useRef(false);
   const [drag, setDrag] = useState<{ key: string; to: Place | null } | null>(null);
   const [menu, setMenu] = useState<{ key: string; at: HTMLElement } | null>(null);
   const [open, setOpen] = useState(false);
@@ -96,7 +97,13 @@ export function SortList({ label, groups, finger = false, onOpen, onMove, return
       setDrag({ key, to: placeAt(key, e.clientY) });
     },
     onPointerUp: (e: PointerEvent<HTMLButtonElement>) => {
-      if (!press.current?.moved) return;
+      const dragged = press.current?.moved;
+      press.current = null;
+      if (!dragged) return;
+      // The click of this release, where one follows: never after a finger's
+      // drag, and not always once the entry has moved.
+      swallow.current = true;
+      window.setTimeout(() => (swallow.current = false));
       const to = placeAt(key, e.clientY);
       const from = find(key);
       setDrag(null);
@@ -107,9 +114,7 @@ export function SortList({ label, groups, finger = false, onOpen, onMove, return
       setDrag(null);
     },
     onClick: (e: { currentTarget: HTMLButtonElement }) => {
-      const dragged = press.current?.moved;
-      press.current = null;
-      if (dragged) return;
+      if (swallow.current) return;
       setMenu({ key, at: e.currentTarget });
       setOpen(true);
     },

@@ -175,22 +175,40 @@ await withNextFixture(async ({ browser, base, owner }) => {
   // Options and groups are different lists: the value goes with the condition.
   await choose('Condition', 'is');
   await eventually(async () => !(await prop('Progress')).rollupWhereValues && (await prop('Progress')).rollupWhereOp === 'is');
+  // Several values, and then "contains", which takes one: none is left that
+  // only looks chosen.
+  await tick('Value', 'Done', 'To do');
+  await eventually(async () => (await prop('Progress')).rollupWhereValues?.join() === 'done,todo');
+  await choose('Condition', 'contains');
+  await eventually(async () => (await prop('Progress')).rollupWhereOp === 'contains' && !(await prop('Progress')).rollupWhereValues);
+  await panel.getByRole('button', { name: 'Value: Choose a value' }).waitFor();
   await choose('Condition', 'Group is');
   await tick('Value', 'Complete');
   await back();
   await make('Formula', 'Double');
-  // Written as its id, which comes from the name it was made with.
+  // Written as its id.
+  const cost = (await prop('Cost')).id;
   await select('Add a property to the formula').click();
   await page.getByRole('menuitemradio', { name: /^Cost/ }).or(page.getByRole('option', { name: /^Cost/ })).click();
-  await eventually(async () => (await prop('Double')).formula === '{number}');
-  await field('Formula').fill('{number} * 2');
+  await eventually(async () => (await prop('Double')).formula === `{${cost}}`);
+  await field('Formula').fill(`{${cost}} * 2`);
   await page.keyboard.press('Enter');
-  await eventually(async () => (await prop('Double')).formula === '{number} * 2');
+  await eventually(async () => (await prop('Double')).formula === `{${cost}} * 2`);
   await back();
   await make('Backrelation', 'From');
   await choose('Rows from', 'Errands');
   await choose('That point here via', 'Step');
   await eventually(async () => (await prop('From')).backrelationProp === stepRel.id);
+  await back();
+  // Another relation has other properties: the condition goes with the old one.
+  await inList('Progress').click();
+  await choose('Via relation', 'From');
+  await eventually(async () => (await prop('Progress')).rollupRelation !== stepRel.id && !('rollupWhereProp' in (await prop('Progress'))));
+  // A box nobody ticked holds nothing, so unchecked is "is not true".
+  await choose('Only rows where', 'Paid');
+  await choose('Value', 'Unchecked');
+  await eventually(async () => (await prop('Progress')).rollupWhereOp === 'is_not' && (await prop('Progress')).rollupWhereValue === 'true');
+  await panel.getByRole('button', { name: 'Value: Unchecked' }).waitFor();
   await back();
 
   // A status keeps an option in each group; an option goes to another group by
@@ -259,7 +277,8 @@ await withNextFixture(async ({ browser, base, owner }) => {
   const row = page.getByRole('row').filter({ hasText: 'Buy bread' });
   await row.waitFor();
   const { rows: [bread] } = await api('GET', `/api/collections/${errands.id}/rows`);
-  await api('PATCH', `/api/pages/${bread.id}`, { props: { number: 20, text: 'the long one' } });
+  const note = (await prop('Note')).id;
+  await api('PATCH', `/api/pages/${bread.id}`, { props: { [cost]: 20, [note]: 'the long one' } });
   await row.getByText('the long one').waitFor();
   const head = (name) => page.getByRole('columnheader', { name, exact: true }).getByRole('button');
   await head('Kind').click();
@@ -292,6 +311,17 @@ await withNextFixture(async ({ browser, base, owner }) => {
   assert.equal(await field('Property name').inputValue(), 'Text');
   await page.keyboard.press('Escape');
 
+  // A property made after one of the same type went does not show its values.
+  await panel.waitFor({ state: 'detached' });
+  await page.getByRole('columnheader', { name: 'New property' }).getByRole('button').click();
+  await page.getByRole('option', { name: 'URL' }).dblclick();
+  await field('Property name').waitFor();
+  assert.equal((await schema()).filter((p) => p.type === 'url').length, 2, 'pressed twice, made once');
+  assert.notEqual((await prop('URL')).id, 'url');
+  await panel.getByRole('button', { name: 'Delete property' }).click();
+  await ask.getByRole('button', { name: 'Delete property' }).click();
+  await panel.waitFor({ state: 'detached' });
+
   // ---- A type that hides values asks, and one that does not, not ----
   await head('Note').click();
   await page.getByRole('menuitem', { name: 'Edit property' }).click();
@@ -306,13 +336,14 @@ await withNextFixture(async ({ browser, base, owner }) => {
   await choose('Type', 'Number');
   await ask.getByRole('button', { name: 'Change type' }).click();
   await eventually(async () => (await prop('Note')).type === 'number');
-  assert.equal((await api('GET', `/api/pages/${bread.id}`)).props.text, 'the long one', 'the value is kept');
+  assert.equal((await api('GET', `/api/pages/${bread.id}`)).props[note], 'the long one', 'the value is kept');
   await page.keyboard.press('Escape');
   await panel.waitFor({ state: 'detached' });
 
   // ---- A locked view keeps its property, and says which view ----
+  const due = (await prop('Due')).id;
   const { views } = await api('GET', `/api/collections/${errands.id}`);
-  await api('PUT', `/api/collections/${errands.id}`, { views: views.map((v) => (v.id === 'table' ? { ...v, sort: { property: 'date', dir: 'asc' } } : v)) });
+  await api('PUT', `/api/collections/${errands.id}`, { views: views.map((v) => (v.id === 'table' ? { ...v, sort: { property: due, dir: 'asc' } } : v)) });
   await api('PUT', `/api/collections/${errands.id}/lock`);
   await page.reload();
   await properties.click();
@@ -323,7 +354,7 @@ await withNextFixture(async ({ browser, base, owner }) => {
   await panel.getByRole('alert').filter({ hasText: 'The view “Table” uses “Due by”' }).waitFor();
   await shot(page, 'locked');
   assert.equal(await field('Property name').inputValue(), 'Due by', 'what was typed stays');
-  assert.equal((await prop('Due by'))?.id, 'date');
+  assert.equal((await prop('Due by'))?.id, due);
   await page.keyboard.press('Escape');
   await head('Due by').click();
   await page.getByRole('menuitem', { name: 'Edit property' }).waitFor();
@@ -359,6 +390,30 @@ await withNextFixture(async ({ browser, base, owner }) => {
   await list.getByRole('button', { name: 'Bought', exact: true }).waitFor();
   await page.keyboard.press('Escape');
 
+  // More properties than a short window holds: the list scrolls, and what is
+  // under it stays on the screen.
+  await page.setViewportSize({ width: 1280, height: 500 });
+  await page.goto(`${base}/p/${errands.id}`);
+  await properties.click();
+  const last = await panel.getByRole('button', { name: 'New property' }).boundingBox();
+  const whole = await panel.boundingBox();
+  assert(last.y + last.height <= 500 && whole.y >= 0 && whole.y + whole.height <= 500, `the panel in a short window: ${JSON.stringify(whole)}`);
+  await page.setViewportSize({ width: 1280, height: 860 });
+  await page.keyboard.press('Escape');
+
+  // Options kept as plain words, as an import or an agent may leave them, are
+  // changed like any other.
+  const loose = await api('POST', '/api/pages', { title: 'Loose', workspaceId: ws.id, type: 'collection' });
+  await api('PUT', `/api/collections/${loose.id}`, { schema: [{ id: 'kind', name: 'Kind', type: 'select', options: ['A', 'B'] }], views: [{ id: 'v', name: 'All', type: 'table' }] });
+  await page.goto(`${base}/p/${loose.id}`);
+  await properties.click();
+  await inList('Kind').click();
+  await inList('A').click();
+  await field('Option name').fill('Apple');
+  await page.keyboard.press('Enter');
+  await eventually(async () => (await api('GET', `/api/collections/${loose.id}`)).schema[0].options.map((o) => o.name ?? o).join() === 'Apple,B');
+  await page.keyboard.press('Escape');
+
   // ---- Who may only read is offered none of it ----
   const guest = { name: 'Rita Reader', email: 'rita@example.test', password: 'next-reader-test-1' };
   await api('POST', '/api/users', { ...guest, workspaces: [{ id: ws.id, role: 'viewer' }] });
@@ -381,11 +436,17 @@ await withNextFixture(async ({ browser, base, owner }) => {
   phone.setDefaultTimeout(10000);
   phone.on('pageerror', (e) => errors.push(e.message));
   await phone.getByRole('button', { name: 'Open sidebar' }).tap();
+  // A slow page list: the screen is drawn anew when it comes, and the name
+  // being typed must not be cut off by that.
+  await phone.route(/\/api\/pages(\?.*)?$/, async (route) => {
+    if (route.request().method() === 'GET') await new Promise((go) => setTimeout(go, 700));
+    await route.fallback();
+  });
   await phone.getByRole('button', { name: 'New database' }).tap();
   const naming = phone.getByRole('banner').getByRole('textbox', { name: 'Title' });
   await naming.waitFor();
   await eventually(() => naming.evaluate((el) => el === document.activeElement));
-  await phone.keyboard.type('Pocket list');
+  await phone.keyboard.type('Pocket list', { delay: 100 });
   await shot(phone, 'phone-new-database');
   await phone.keyboard.press('Enter');
   await phone.getByRole('heading', { level: 1, name: 'Pocket list' }).waitFor();

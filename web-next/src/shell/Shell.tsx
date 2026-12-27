@@ -460,7 +460,9 @@ export function Shell({
       }
     >
       <DatabaseScreen id={id} title={title} me={me} rowsInNewTab={rowsInNewTab} canEdit={canEdit} lead={lead} onOpenInNewTab={openInNewTab}
-        naming={naming === id}
+        // Once the page list holds it: the screen is drawn anew then, and a
+        // field open before that would close on half a name.
+        naming={naming === id && (byId.has(id) || failed)}
         onNamed={(to) => {
           setNaming(null);
           if (to !== null) commands.rename(id, to.trim());

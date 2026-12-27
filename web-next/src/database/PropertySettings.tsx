@@ -281,7 +281,7 @@ const AGGREGATES = (): SelectChoice[] => [
 const ALL_ROWS = 'all rows'; // no property's id: those have no spaces
 
 function Rollup(props: PropertySettingsProps) {
-  const { p, schema, finger, change } = props;
+  const { p, schema, names, finger, change } = props;
   const relations = schema.filter((x) => x.type === 'relation' || x.type === 'backrelation');
   const via = relations.find((x) => x.id === p.rollupRelation);
   const theirs = useSchemaOf(via && relatedOf(via));
@@ -291,7 +291,7 @@ function Rollup(props: PropertySettingsProps) {
   return (
     <PanelSection>
       <Setting label={t('Via relation')} finger={finger}>
-        <SelectSetting {...common} label={t('Via relation')} choices={asChoices(relations)} value={[p.rollupRelation ?? '']} placeholder={t('Choose a relation')} onPick={(rollupRelation) => change((now) => ({ ...now, rollupRelation, rollupTarget: '' }))} />
+        <SelectSetting {...common} label={t('Via relation')} choices={asChoices(relations)} value={[p.rollupRelation ?? '']} placeholder={t('Choose a relation')} onPick={(rollupRelation) => change((now) => ({ ...allRows(now), rollupRelation, rollupTarget: '' }))} />
       </Setting>
       <Setting label={t('Of property')} finger={finger}>
         <SelectSetting
@@ -311,16 +311,20 @@ function Rollup(props: PropertySettingsProps) {
         <SelectSetting
           {...common}
           label={t('Only rows where')}
-          choices={[{ key: ALL_ROWS, text: t('All rows') }, ...asChoices(theirs.filter((x) => x.type !== 'rollup' && x.type !== 'formula'))]}
+          choices={[{ key: ALL_ROWS, text: t('All rows') }, ...asChoices(theirs.filter((x) => !COMPUTED.includes(x.type)))]}
           value={[p.rollupWhereProp || ALL_ROWS]}
           placeholder={t('All rows')}
           disabled={!via}
           onPick={(key) =>
             // Another property has other values: the condition starts over.
-            change(({ rollupWhereProp: _p, rollupWhereOp: _o, rollupWhereValue: _v, rollupWhereValues: _vs, ...now }) => (key === ALL_ROWS ? now : { ...now, rollupWhereProp: key, rollupWhereOp: 'is', rollupWhereValue: '' }))
+            change((now) => {
+              const next = theirs.find((x) => x.id === key);
+              if (!next) return allRows(now);
+              return { ...allRows(now), rollupWhereProp: key, rollupWhereOp: conditions(next)[0], rollupWhereValue: next.type === 'checkbox' ? 'true' : '' };
+            })
           }
         />
-        {where && (
+        {where && where.type !== 'checkbox' && (
           <SelectSetting
             {...common}
             label={t('Condition')}
@@ -330,26 +334,38 @@ function Rollup(props: PropertySettingsProps) {
             onPick={(key) =>
               change((now) => {
                 const next = { ...now, rollupWhereOp: key as PropDef['rollupWhereOp'] };
-                // Options and groups are different lists.
-                if (isGroupOp(key as FilterOp) === isGroupOp(now.rollupWhereOp ?? 'is')) return next;
+                // Options and groups are different lists, and "contains" takes
+                // one value: the server reads none of a list there.
+                if (isGroupOp(key as FilterOp) === isGroupOp(now.rollupWhereOp ?? 'is') && (key !== 'contains' || !now.rollupWhereValues?.length)) return next;
                 const { rollupWhereValues: _, ...rest } = next;
                 return { ...rest, rollupWhereValue: '' };
               })
             }
           />
         )}
-        {where && takesValue(op) && <WhereValue p={p} where={where} op={op} finger={finger} change={change} />}
+        {where && takesValue(op) && <WhereValue p={p} where={where} op={op} names={names} finger={finger} change={change} />}
       </Setting>
       <Display {...props} />
     </PanelSection>
   );
 }
 
-const conditions = (where: PropDef): FilterOp[] => ['is', 'is_not', 'contains', ...(where.type === 'status' ? (['group_is', 'group_is_not'] as const) : []), 'is_empty', 'is_not_empty'];
+/** Worked out when a row is read: the condition looks at what is stored. */
+const COMPUTED: PropDef['type'][] = ['rollup', 'formula', 'backrelation', 'lastActivity'];
+
+const allRows = ({ rollupWhereProp: _p, rollupWhereOp: _o, rollupWhereValue: _v, rollupWhereValues: _vs, ...p }: PropDef): PropDef => p;
+
+/** What can be asked of a property. Several links, files or people are stored
+ *  as a list, which equals no one value. */
+const conditions = (where: PropDef): NonNullable<PropDef['rollupWhereOp']>[] => {
+  if (['relation', 'files', 'checklist'].includes(where.type)) return ['is_not_empty', 'is_empty'];
+  if (where.type === 'person' && where.personMultiple) return ['contains', 'is_empty', 'is_not_empty'];
+  return ['is', 'is_not', 'contains', ...(where.type === 'status' ? (['group_is', 'group_is_not'] as const) : []), 'is_empty', 'is_not_empty'];
+};
 
 /** What the condition compares with. An option is offered by its name: what is
  *  stored is its id, and a typed name would match nothing. */
-function WhereValue({ p, where, op, finger, change }: { p: PropDef; where: PropDef; op: FilterOp; finger: boolean; change: ChangeProp }) {
+function WhereValue({ p, where, op, names, finger, change }: { p: PropDef; where: PropDef; op: FilterOp; names: LoadedNames; finger: boolean; change: ChangeProp }) {
   const held = p.rollupWhereValues?.length ? p.rollupWhereValues : p.rollupWhereValue ? [p.rollupWhereValue] : [];
   const set = (values: string[]) =>
     change(({ rollupWhereValues: _, ...now }) => (values.length > 1 || (isGroupOp(op) && values.length) ? { ...now, rollupWhereValue: '', rollupWhereValues: values } : { ...now, rollupWhereValue: values[0] ?? '' }));
@@ -360,15 +376,23 @@ function WhereValue({ p, where, op, finger, change }: { p: PropDef; where: PropD
     const choices = (where.options ?? []).map((o) => ({ key: o.id, text: o.name, content: <OptionChip kind="option" label={o.name} hue={optionHue(o.color)} /> }));
     return op === 'contains' ? <SelectSetting {...common} choices={choices} onPick={(key) => set([key])} /> : <SelectSetting {...common} multiple choices={choices} onPick={toggle} />;
   }
+  if (where.type === 'person') {
+    const people = [...names.people].sort((a, b) => compareText(a.name, b.name));
+    return <SelectSetting {...common} choices={people.map((m) => ({ key: m.userId, text: m.name }))} onPick={(key) => set([key])} />;
+  }
   if (where.type === 'checkbox') {
+    // A box nobody ever ticked holds nothing, which is not "false": unchecked
+    // is stored as "is not true".
+    const checked = (op === 'is_not') === (held[0] === 'false');
     return (
       <SelectSetting
         {...common}
+        value={[String(checked)]}
         choices={[
           { key: 'true', text: t('Checked') },
           { key: 'false', text: t('Unchecked') },
         ]}
-        onPick={(key) => set([key])}
+        onPick={(key) => change(({ rollupWhereValues: _, ...now }) => ({ ...now, rollupWhereOp: key === 'true' ? 'is' : 'is_not', rollupWhereValue: 'true' }))}
       />
     );
   }

@@ -140,7 +140,7 @@ export function useConfig(id: string): Config {
       const settled = () => now && setPending((cur) => cur.filter((c) => c !== change));
       const save = async () => {
         // The properties are saved whole: what others did to them meanwhile stays.
-        const fresh = normalizeCollectionConfig(await api.collection(id));
+        const fresh = readable(normalizeCollectionConfig(await api.collection(id)));
         const schema = change(fresh.schema);
         const gone = fresh.schema.some((p) => !schema.some((q) => q.id === p.id));
         // Locked views are the server's to keep: it refuses the change, and
