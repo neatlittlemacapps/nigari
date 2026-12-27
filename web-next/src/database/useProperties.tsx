@@ -42,6 +42,8 @@ export type PropertiesOptions = {
   /** The view's calculations of a property, for its heading's menu; null for
    *  one that has none. */
   calculations?: (p: PropDef, close: () => void) => ReactNode;
+  /** Its column's place in the view, for its heading's menu. */
+  arrange?: { can: (prop: string, by: -1 | 1) => boolean; move: (prop: string, by: -1 | 1) => void; hide: (prop: string) => void };
   /** On a phone: a sheet, every line 44px high. */
   finger: boolean;
   /** What went wrong while the panel is closed. */
@@ -69,7 +71,7 @@ export type Properties = {
   boxes: ReactNode;
 };
 
-export function useProperties({ id, name, schema, names, changeSchema, place, maySave, calculations, finger, onSay, onDeleted }: PropertiesOptions): Properties {
+export function useProperties({ id, name, schema, names, changeSchema, place, maySave, calculations, arrange, finger, onSay, onDeleted }: PropertiesOptions): Properties {
   const from = useRef<HTMLElement | null>(null);
   const button = useRef<HTMLButtonElement>(null);
   const [path, setPath] = useState<Step[]>([]);
@@ -389,11 +391,21 @@ export function useProperties({ id, name, schema, names, changeSchema, place, ma
       at.current?.focus();
       void remove(p);
     });
-    else {
+    else if (a.id === 'hideInView') {
+      // The focus goes to a neighbour: its own heading leaves.
+      const own = at.current;
+      const heads = [...(own?.parentElement?.querySelectorAll<HTMLElement>('[data-column]') ?? [])];
+      const index = own ? heads.indexOf(own) : -1;
+      const next = heads[index + 1] ?? heads[index - 1];
+      menu.close(() => next?.focus());
+      arrange?.hide(p.id);
+    } else {
       menu.close();
-      void duplicate(p);
+      if (a.id === 'duplicate') void duplicate(p);
+      else arrange?.move(p.id, by(a));
     }
   };
+  const by = (a: PropertyAction) => (a.id === 'moveLeft' ? -1 : 1);
   const item = (a: PropertyAction, p: PropDef) => {
     if (a.id === 'calculate') {
       const choices = calculations?.(p, () => menu.close());
@@ -421,7 +433,7 @@ export function useProperties({ id, name, schema, names, changeSchema, place, ma
         </MenuSubmenu>
       );
     }
-    return <MenuItem key={a.id} icon={<MenuIcon fn={a.fn} />} label={LABELS[a.id]()} danger={a.id === 'delete'} onClick={() => run(a, p)} />;
+    return <MenuItem key={a.id} icon={<MenuIcon fn={a.fn} />} label={LABELS[a.id]()} danger={a.id === 'delete'} disabled={(a.id === 'moveLeft' || a.id === 'moveRight') && !arrange?.can(p.id, by(a))} onClick={() => run(a, p)} />;
   };
   const menuBox = (
     <Menu {...menu.menu} sheet={finger} label={picked ? t('{name}: property actions', { name: picked.name }) : t('Properties')} title={picked?.name} backLabel={t('Back')}>
@@ -467,6 +479,9 @@ const LABELS: Record<PropertyAction['id'], () => string> = {
   rename: () => t('Rename'),
   editProperty: () => t('Edit property'),
   calculate: () => t('Calculate'),
+  moveLeft: () => t('Move left'),
+  moveRight: () => t('Move right'),
+  hideInView: () => t('Hide in this view'),
   rowPageVisibility: () => t('On row pages'),
   duplicate: () => t('Duplicate property'),
   delete: () => t('Delete property'),

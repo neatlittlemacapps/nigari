@@ -459,7 +459,7 @@ export function Shell({
         </>
       }
     >
-      <DatabaseScreen id={id} title={title} me={me} rowsInNewTab={rowsInNewTab} canEdit={canEdit} lead={lead} onOpenInNewTab={openInNewTab}
+      <DatabaseScreen id={id} title={title} me={me} rowsInNewTab={rowsInNewTab} canEdit={canEdit} lead={lead} onOpenInNewTab={openInNewTab} favorites={favorites} onFavorite={(id) => commands.run('favourite', id)}
         // Once the page list holds it: the screen is drawn anew then, and a
         // field open before that would close on half a name.
         naming={naming === id && (byId.has(id) || failed)}

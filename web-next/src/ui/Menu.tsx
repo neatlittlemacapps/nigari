@@ -47,23 +47,28 @@ export type MenuProps = {
   title?: string;
   /** In a sheet: the label of the row that leaves a submenu, translated. */
   backLabel: string;
+  /** In a sheet opened from another one: a Back row above its first rows. */
+  onBack?: () => void;
   children: ReactNode;
 };
 
 // The keyboard's item also gets the focus ring (T065's audit): the hover
 // tint alone is 1.09:1 against the menu (1.4.11 asks 3:1). Offset and width
 // together (4 px) fit the menu's padding (p-100), so its edge cuts nothing.
-const item = cva('flex w-full cursor-pointer items-center gap-200 rounded-sm px-150 text-left outline-none data-highlighted:bg-hover focus-visible:outline-(length:--focus-width) focus-visible:outline-solid focus-visible:outline-focus focus-visible:outline-offset-(length:--focus-offset)', {
+const item = cva('flex w-full items-center gap-200 rounded-sm px-150 text-left outline-none data-highlighted:bg-hover focus-visible:outline-(length:--focus-width) focus-visible:outline-solid focus-visible:outline-focus focus-visible:outline-offset-(length:--focus-offset)', {
   variants: {
     danger: { true: 'text-danger', false: 'text-text-default' },
-    touch: { true: 'h-button-height-finger text-md', false: 'h-button-height-md text-md' },
+    // Not shrunk where a long menu scrolls instead.
+    touch: { true: 'h-button-height-finger shrink-0 text-md', false: 'h-button-height-md shrink-0 text-md' },
+    disabled: { true: 'cursor-default opacity-(--button-disabled-opacity)', false: 'cursor-pointer' },
   },
+  defaultVariants: { disabled: false },
 });
 
 const closedBy = (reason: string): 'escape' | 'outside' | 'other' =>
   reason === 'escape-key' ? 'escape' : reason === 'outside-press' || reason === 'focus-out' ? 'outside' : 'other';
 
-export function Menu({ open, onClose, onClosed, anchor, sheet, label, title, backLabel, children }: MenuProps) {
+export function Menu({ open, onClose, onClosed, anchor, sheet, label, title, backLabel, onBack, children }: MenuProps) {
   // The sheet's open submenu, by its key; null shows the first rows. Its
   // label is the title meanwhile: what the rows are for.
   const [sub, setSub] = useState<{ key: string; label: string } | null>(null);
@@ -104,7 +109,10 @@ export function Menu({ open, onClose, onClosed, anchor, sheet, label, title, bac
                     {children}
                   </SubRows>
                 ) : (
-                  children
+                  <>
+                    {onBack && <BackRow label={backLabel} onBack={onBack} />}
+                    {children}
+                  </>
                 )}
               </div>
             </Sheet.Provider>
@@ -143,17 +151,23 @@ function SubRows({ which, backLabel, children }: { which: string; backLabel: str
   const sheet = useContext(Sheet);
   return (
     <SubFilter.Provider value={which}>
-      <button type="button" role="menuitem" className={item({ danger: false, touch: true })} onClick={() => sheet?.close()}>
-        <span aria-hidden="true" className="flex size-menu-icon-size items-center justify-center text-text-muted">
-          ‹
-        </span>
-        <span className="mr-auto">{backLabel}</span>
-      </button>
-      <MenuSeparator />
+      <BackRow label={backLabel} onBack={() => sheet?.close()} />
       {children}
     </SubFilter.Provider>
   );
 }
+
+const BackRow = ({ label, onBack }: { label: string; onBack: () => void }) => (
+  <>
+    <button type="button" role="menuitem" className={item({ danger: false, touch: true })} onClick={onBack}>
+      <span aria-hidden="true" className="flex size-menu-icon-size items-center justify-center text-text-muted">
+        ‹
+      </span>
+      <span className="mr-auto min-w-0 truncate">{label}</span>
+    </button>
+    <div role="separator" className={separator} />
+  </>
+);
 
 // Set while a sheet shows one submenu's rows: every other item hides.
 const SubFilter = createContext<string | null>(null);
@@ -172,10 +186,15 @@ export type MenuItemProps = {
   /** Several can be ticked at once (reactions): a checkbox, not a radio. */
   multiple?: boolean;
   danger?: boolean;
+  /** The menu stays: one of several ticks set one after the other. In a sheet
+   *  the caller closes it, or does not. */
+  keepOpen?: boolean;
+  /** Shown, but it cannot be done now (Move left on the first of a row). */
+  disabled?: boolean;
   onClick: () => void;
 };
 
-export function MenuItem({ icon, label, hint, checked, multiple, danger, onClick }: MenuItemProps) {
+export function MenuItem({ icon, label, hint, checked, multiple, danger, keepOpen, disabled, onClick }: MenuItemProps) {
   // The tick alone is drawn for the eye (aria-hidden); the role and
   // aria-checked say it to a screen reader (#1469).
   const choice = checked === undefined ? {} : { role: multiple ? 'menuitemcheckbox' : 'menuitemradio', 'aria-checked': checked };
@@ -187,18 +206,18 @@ export function MenuItem({ icon, label, hint, checked, multiple, danger, onClick
     // until it does.
     if ((filter === null) !== (inSub === null) || (filter !== null && inSub !== filter)) return null;
     return (
-      <button type="button" role="menuitem" {...choice} className={item({ danger: !!danger, touch: true })} onClick={onClick}>
+      <button type="button" role="menuitem" {...choice} aria-disabled={disabled || undefined} className={item({ danger: !!danger, touch: true, disabled: !!disabled })} onClick={disabled ? undefined : onClick}>
         <Icon>{icon}</Icon>
-        <span className="mr-auto">{label}</span>
+        <span className="mr-auto min-w-0 truncate">{label}</span>
         {checked && <Tick />}
       </button>
     );
   }
   return (
-    <BaseMenu.Item {...choice} className={item({ danger: !!danger, touch: false })} onClick={onClick}>
+    <BaseMenu.Item {...choice} closeOnClick={!keepOpen} disabled={disabled} className={item({ danger: !!danger, touch: false, disabled: !!disabled })} onClick={onClick}>
       <Icon>{icon}</Icon>
-      <span className="mr-auto">{label}</span>
-      {hint && <kbd className="font-mono text-xs text-text-muted">{hint}</kbd>}
+      <span className="mr-auto min-w-0 truncate">{label}</span>
+      {hint && <kbd className="shrink-0 font-mono text-xs text-text-muted">{hint}</kbd>}
       {checked && <Tick />}
     </BaseMenu.Item>
   );
@@ -212,10 +231,19 @@ export type MenuSubmenuProps = {
   id: string;
   icon: ReactNode;
   label: string;
+  /** What is set in it now ("4 of 6", "Side peek"), muted at the end. */
+  value?: string;
+  /** As many items as somebody made (a database's properties): it scrolls
+   *  beyond a list's height. */
+  long?: boolean;
   children: ReactNode;
 };
 
-export function MenuSubmenu({ id, icon, label, children }: MenuSubmenuProps) {
+const subPopup = cva('flex w-popover-width flex-col rounded-lg bg-surface-raised p-100 text-text-default shadow-overlay outline-none', {
+  variants: { long: { true: 'max-h-popover-list-height overflow-y-auto', false: '' } },
+});
+
+export function MenuSubmenu({ id, icon, label, value, long, children }: MenuSubmenuProps) {
   const sheet = useContext(Sheet);
   const filter = useContext(SubFilter);
   if (sheet) {
@@ -224,7 +252,8 @@ export function MenuSubmenu({ id, icon, label, children }: MenuSubmenuProps) {
     return (
       <button type="button" role="menuitem" aria-haspopup="menu" className={item({ danger: false, touch: true })} onClick={() => sheet.open(id, label)}>
         <Icon>{icon}</Icon>
-        <span className="mr-auto">{label}</span>
+        <span className="mr-auto min-w-0 truncate">{label}</span>
+        {value && <Value>{value}</Value>}
         <Chevron />
       </button>
     );
@@ -233,12 +262,13 @@ export function MenuSubmenu({ id, icon, label, children }: MenuSubmenuProps) {
     <BaseMenu.SubmenuRoot>
       <BaseMenu.SubmenuTrigger className={item({ danger: false, touch: false })}>
         <Icon>{icon}</Icon>
-        <span className="mr-auto">{label}</span>
+        <span className="mr-auto min-w-0 truncate">{label}</span>
+        {value && <Value>{value}</Value>}
         <Chevron />
       </BaseMenu.SubmenuTrigger>
       <BaseMenu.Portal>
         <BaseMenu.Positioner side="right" align="start" sideOffset={4} collisionPadding={8} className="z-(--popover-layer)">
-          <BaseMenu.Popup className="flex w-popover-width flex-col rounded-lg bg-surface-raised p-100 text-text-default shadow-overlay outline-none">
+          <BaseMenu.Popup className={subPopup({ long: !!long })}>
             {children}
           </BaseMenu.Popup>
         </BaseMenu.Positioner>
@@ -253,8 +283,11 @@ export function MenuSeparator() {
   const filter = useContext(SubFilter);
   const inSub = useContext(InSub);
   if (sheet && filter !== null && inSub !== filter) return null;
-  return <div role="separator" className="mx-100 my-50 h-(--border-width-hairline) bg-border-default" />;
+  return <div role="separator" className={separator} />;
 }
+const separator = 'mx-100 my-50 h-(--border-width-hairline) shrink-0 bg-border-default';
+
+const Value = ({ children }: { children: string }) => <span className="min-w-0 truncate text-sm text-text-muted">{children}</span>;
 
 function Icon({ children }: { children: ReactNode }) {
   return (

@@ -141,8 +141,8 @@ export function change(databaseId: string, row: string, field: string, value: un
 /** A change to whatever the value is by now, for what took a while (an
  *  upload, a new option): the cell it began in may be gone, or its value
  *  changed. An edit not yet confirmed is newer than the server's value.
- *  A failure is told as a refusal is. */
-export async function amend(databaseId: string, row: string, field: string, next: (current: unknown) => unknown) {
+ *  A failure is told as a refusal is, and answers false. */
+export async function amend(databaseId: string, row: string, field: string, next: (current: unknown) => unknown): Promise<boolean> {
   const mine = unsentOf(databaseId);
   let props: Record<string, unknown> | undefined;
   let before: number;
@@ -153,12 +153,13 @@ export async function amend(databaseId: string, row: string, field: string, next
     } while (before !== mine.confirmed);
   } catch (err) {
     refuse(mine, row, reason(err));
-    return;
+    return false;
   }
   // Signed out meanwhile.
-  if (byDatabase.get(databaseId) !== mine) return;
+  if (byDatabase.get(databaseId) !== mine) return false;
   const edit = mine.edits.get(keyOf(row, field));
   change(databaseId, row, field, next(edit ? edit.value : props?.[field]));
+  return true;
 }
 
 export function sendAgain(u: Unsent) {

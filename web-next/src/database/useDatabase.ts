@@ -4,11 +4,12 @@ import { OPTION_HEXES, optionSlug } from '../../../web/src/optionRules';
 import { guessStatusGroup, orderByGroup } from '../../../web/src/statusRules';
 import { normalizeCollectionConfig, type PropDef, type PropOption, type StatusGroup, type ViewDef } from '../../../web/src/types';
 import type { PersonalViewState } from '../../../web/src/viewState';
-import { api, ApiError, type CollectionConfig, type Row } from '../api';
+import { api, ApiError, type CollectionConfig, type Row, type RowSpot } from '../api';
 import { todayString } from '../format';
 import { t } from '../i18n';
 import { onRows } from '../live';
-import { change, listen, sendAgain, stuckFor, TITLE, unsentOf, type Edit, type Unsent, type UnsentListener } from './unsent';
+import { change, listen, reason, sendAgain, stuckFor, TITLE, unsentOf, type Edit, type Unsent, type UnsentListener } from './unsent';
+import { withPlace } from './rowOrder';
 import type { ViewQuery } from './viewQuery';
 
 // A database's data, live (spec 035, T011; plan R6, R7). Two hooks:
@@ -54,6 +55,7 @@ function useLive(id: string, reload: () => void, afterGap = reload) {
 
 /** Asked more than once: the same properties give the same answer. */
 export type SchemaChange = (schema: PropDef[]) => PropDef[];
+export type ViewsChange = (views: ViewDef[], schema: PropDef[]) => ViewDef[];
 
 export type Config = {
   /** null until the first answer. */
@@ -69,8 +71,13 @@ export type Config = {
    *  views let go of a property it takes out. `now`: shown at once, and taken
    *  back when it is refused. */
   changeSchema: (change: SchemaChange, now?: boolean) => Promise<void>;
-  /** Changes a view for everyone, from the view as it is by then. */
-  changeView: (viewId: string, change: (view: ViewDef, schema: PropDef[]) => Partial<ViewDef>) => Promise<void>;
+  /** Changes a view for everyone, from the view as it is by then. `now` as
+   *  for the properties. */
+  changeView: (viewId: string, change: (view: ViewDef, schema: PropDef[]) => Partial<ViewDef>, now?: boolean) => Promise<void>;
+  /** Adds, moves or removes views. */
+  changeViews: (change: ViewsChange, now?: boolean) => Promise<void>;
+  /** Keeps the views as they are, for everyone, or lets them be changed. */
+  lockViews: (on: boolean) => Promise<void>;
 };
 
 export function useConfig(id: string): Config {
@@ -162,19 +169,49 @@ export function useConfig(id: string): Config {
     [id, reload],
   );
 
-  const changeView = useCallback(
-    (viewId: string, change: (view: ViewDef, schema: PropDef[]) => Partial<ViewDef>) => {
+  const [pendingViews, setPendingViews] = useState<readonly ViewsChange[]>([]);
+  const saveViews = useCallback(
+    (change: ViewsChange, now: boolean, viewId?: string) => {
+      if (now) setPendingViews((cur) => [...cur, change]);
+      const settled = () => now && setPendingViews((cur) => cur.filter((c) => c !== change));
       const save = async () => {
         // Views are saved whole: what others did to them meanwhile stays.
         const { schema, views } = normalizeCollectionConfig(await api.collection(id));
-        if (!views.some((v) => v.id === viewId)) throw new ApiError(t('This view is no longer there.'), '');
-        const saved = views.map((v) => (v.id === viewId ? { ...v, ...change(v, schema) } : v));
+        if (viewId !== undefined && !views.some((v) => v.id === viewId)) throw new ApiError(t('This view is no longer there.'), '');
+        const saved = change(views, schema);
         await api.putViews(id, saved);
         seq.current++;
         setState((cur) => cur && { ...cur, config: { ...cur.config, views: saved } });
+        settled();
         reload();
       };
-      const mine = last.current.then(save, save);
+      const mine = last.current.then(save, save).catch((err) => {
+        settled();
+        // Locked meanwhile, say: the screen shows what there is by now.
+        reload();
+        throw err;
+      });
+      last.current = mine;
+      return mine;
+    },
+    [id, reload],
+  );
+  const changeViews = useCallback<Config['changeViews']>((change, now = false) => saveViews(change, now), [saveViews]);
+  const changeView = useCallback<Config['changeView']>(
+    (viewId, change, now = false) => saveViews((views, schema) => views.map((v) => (v.id === viewId ? { ...v, ...change(v, schema) } : v)), now, viewId),
+    [saveViews],
+  );
+  const lockViews = useCallback(
+    (on: boolean) => {
+      // After what is still being saved: a lock would refuse it.
+      const mine = last.current.then(
+        () => api.lockViews(id, on),
+        () => api.lockViews(id, on),
+      ).then(({ viewsLocked }) => {
+        seq.current++;
+        setState((cur) => cur && { ...cur, config: { ...cur.config, viewsLocked } });
+        reload();
+      });
       last.current = mine;
       return mine;
     },
@@ -183,9 +220,11 @@ export function useConfig(id: string): Config {
 
   const config = useMemo(() => {
     if (!state) return null;
-    return pending.length ? { ...state.config, schema: pending.reduce((schema, change) => change(schema), state.config.schema) } : state.config;
-  }, [state, pending]);
-  return { config, personal: state?.personal ?? NOTHING, failed, reload, addOption, changeSchema, changeView };
+    if (!pending.length && !pendingViews.length) return state.config;
+    const schema = pending.reduce((schema, change) => change(schema), state.config.schema);
+    return { ...state.config, schema, views: pendingViews.reduce((views, change) => change(views, schema), state.config.views) };
+  }, [state, pending, pendingViews]);
+  return { config, personal: state?.personal ?? NOTHING, failed, reload, addOption, changeSchema, changeView, changeViews, lockViews };
 }
 
 const NOTHING: Record<string, PersonalViewState> = {};
@@ -201,6 +240,7 @@ export type Rows = {
   unsaved: boolean;
   /** Which query these are the rows of. */
   key: string | null;
+  /** Of what is shown by then: it may be called long after (an Undo). */
   reload: () => void;
   /** Shows a value at once and saves it; refused, it goes back and
    *  `onRefused` says why. */
@@ -208,6 +248,9 @@ export type Rows = {
   /** A row just made for the query `key`, shown before the next answer holds
    *  it. Nothing happens once another query is shown. */
   add: (row: Row, key: string | null) => void;
+  /** Puts a row beside another, shown at once; refused, it goes back.
+   *  `values` go with it, in the same request. */
+  place: (row: string, spot: RowSpot, values?: Readonly<Record<string, unknown>>) => void;
 };
 
 /** The rows of one query of the view `scope`; null asks nothing (the views are
@@ -261,18 +304,20 @@ export function useRows(id: string, scope: string | undefined, query: ViewQuery 
   }, [id, scope, key, today]);
   // From the start, also when a load runs: one asked for before the
   // connection went away may never be answered.
-  const reload = useCallback(() => void load(), [load]);
+  const newest = useRef(load);
+  newest.current = load;
+  const reload = useCallback(() => void newest.current(), []);
   const follow = useCallback(() => {
     if (loading.current) again.current = true;
     else void load();
   }, [load]);
   useEffect(() => {
-    reload();
+    void load();
     return () => {
       epoch.current++;
       loading.current = false;
     };
-  }, [reload]);
+  }, [load]);
   const soon = useLive(id, follow, reload);
 
   // What this person changed and the server has not yet confirmed (unsent.ts)
@@ -291,17 +336,41 @@ export function useRows(id: string, scope: string | undefined, query: ViewQuery 
     [],
   );
 
+  // Rows on their way to another place, laid over every answer as values are.
+  const [moves, setMoves] = useState<readonly { row: string; spot: RowSpot; values: Readonly<Record<string, unknown>> }[]>([]);
+  const lastMove = useRef<Promise<unknown>>(Promise.resolve());
+  const place = useCallback((row: string, spot: RowSpot, values: Readonly<Record<string, unknown>> = {}) => {
+    const move = { row, spot, values };
+    setMoves((cur) => [...cur, move]);
+    // One after another: a place is said by a neighbour, which may be moving.
+    lastMove.current = lastMove.current
+      .then(() => api.placeRow(row, spot, values))
+      .then(
+        ({ position }) => {
+          const edits = Object.entries({ ...values, [POSITION]: position }).map(([field, value]) => ({ row, field, value }));
+          setAnswer((cur) => cur && { ...cur, rows: cur.rows.map((r) => (r.id === row ? edits.reduce((x, e) => patched(x, e.field, e.value), r) : r)) });
+          if (loading.current) late.current.push(...edits);
+          soon();
+        },
+        (err) => now.current(reason(err)),
+      )
+      .then(() => setMoves((cur) => cur.filter((m) => m !== move)));
+  }, [soon]);
+  const now = useRef(onRefused);
+  now.current = onRefused;
+
   const shown = answer && key && answer.scope === scope ? answer : null;
+  const placed = useMemo(() => shown && moves.reduce<readonly Row[]>((rows, m) => withPlace(rows, m.row, m.spot).map((r) => (r.id === m.row ? { ...r, props: { ...r.props, ...m.values } } : r)), shown.rows), [shown, moves]);
   const rows = useMemo(() => {
-    if (!shown || unsent.edits.size === 0) return shown?.rows ?? null;
+    if (!placed || unsent.edits.size === 0) return placed;
     const by = new Map<string, Edit[]>();
     for (const e of unsent.edits.values()) by.set(e.row, [...(by.get(e.row) ?? []), e]);
-    return shown.rows.map((r) => (by.get(r.id) ?? []).reduce((row, e) => patched(row, e.field, e.value), r));
+    return placed.map((r) => (by.get(r.id) ?? []).reduce((row, e) => patched(row, e.field, e.value), r));
     // `version` stands for the edits, which are kept outside React's state.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [shown, unsent, version]);
+  }, [placed, unsent, version]);
 
-  return { rows, complete: !!shown?.complete, failed: !!key && failed === key, unsaved, key, reload, set, add };
+  return { rows, complete: !!shown?.complete, failed: !!key && failed === key, unsaved, key, reload, set, add, place };
 }
 
 /** What a screen shows of the values not yet confirmed: `version` changes with
@@ -379,4 +448,7 @@ export function useRow(databaseId: string, rowId: string, first: RowValues, onRe
   );
 }
 
-const patched = <R extends RowValues>(r: R, field: string, value: unknown): R => (field === TITLE ? { ...r, title: String(value) } : { ...r, props: { ...r.props, [field]: value } });
+/** Not a value but a row's place, among the edits a running load is patched
+ *  with. */
+const POSITION = '__position';
+const patched = <R extends RowValues>(r: R, field: string, value: unknown): R => (field === POSITION ? { ...r, position: value } : field === TITLE ? { ...r, title: String(value) } : { ...r, props: { ...r.props, [field]: value } });

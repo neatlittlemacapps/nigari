@@ -1,5 +1,5 @@
 import { serverMessage } from './serverErrors';
-import type { CollectionConfig, PropDef, ViewDef } from '../../web/src/types';
+import type { CollectionConfig, PropDef, ViewDef, ViewsLock } from '../../web/src/types';
 import type { PersonalViewState } from '../../web/src/viewState';
 import { formatNumber } from './format';
 import { t } from './i18n';
@@ -75,7 +75,9 @@ export type Page = PageMeta & {
 /** A database's properties and views (GET /api/collections/{id}), in the
  *  stored shape both frontends read. */
 export type { CollectionConfig, PropDef };
-export type Row = { id: string; title: string; icon: string; props: Record<string, unknown> };
+export type Row = { id: string; title: string; icon: string; props: Record<string, unknown>; /** Its place in the database's own order. */ position?: number };
+/** Beside which row, and on which side of it. */
+export type RowSpot = { anchor: string; side: 'after' | 'before' };
 export type RowFilter = { property: string; op?: string; value: string; values?: string[]; value2?: string };
 
 /** A comment as GET /api/pages/{id}/comments gives it (server/comments.go,
@@ -235,8 +237,15 @@ export const api = {
   setValue: (rowId: string, prop: string, value: unknown) => send<unknown>('PATCH', `/api/pages/${encodeURIComponent(rowId)}`, { propsPatch: { [prop]: value } }),
   /** A row made in a view: the server gives it the values the view's filters
    *  ask for, under `props`, and says whether the view shows it. */
-  addRow: (collectionId: string, viewId: string, props: Record<string, unknown> = {}) =>
-    send<Row & { matchesView?: boolean }>('POST', '/api/pages', { parentId: collectionId, title: '', type: 'doc', props, viewId }),
+  addRow: (collectionId: string, viewId: string, props: Record<string, unknown> = {}, after?: string) =>
+    send<Row & { matchesView?: boolean }>('POST', '/api/pages', { parentId: collectionId, title: '', type: 'doc', props, viewId, after }),
+  /** A row put beside another in the database's own order. */
+  /** With `propsPatch`, values that go with the move (another group's), or not
+   *  at all when it is refused. */
+  placeRow: (rowId: string, { anchor, side }: RowSpot, propsPatch?: Record<string, unknown>) => send<{ position: number }>('POST', `/api/pages/${encodeURIComponent(rowId)}/place`, { [side]: anchor, propsPatch }),
+  /** Keeps a database's views as they are, for everyone, until somebody
+   *  unlocks them. */
+  lockViews: (id: string, on: boolean) => send<{ viewsLocked: ViewsLock | null }>(on ? 'PUT' : 'DELETE', `/api/collections/${encodeURIComponent(id)}/lock`),
   members: (workspaceId: string) => send<Member[]>('GET', `/api/workspaces/${encodeURIComponent(workspaceId)}/members`),
   upload,
   comments: (pageId: string) => send<Comment[]>('GET', `/api/pages/${encodeURIComponent(pageId)}/comments`),

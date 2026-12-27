@@ -125,12 +125,12 @@ one open bug is closed in its own small pull request.
 
 **Independent Test**: add a view, hide, move and resize columns, lock, and find it fixed as another person; drag a row in a sorted view and Reset.
 
-- [ ] T045 [US5] [ui] **Views and their settings.** `web-next/src/actions/view.ts`: add, rename, move, remove; property visibility, how rows open, quick filters, sub-items; only layouts that can be drawn are offered (FR-013); the lock with who and when.
-- [ ] T046 [US5] [ui] **Moving and resizing columns.** By dragging and from the heading's menu, by keyboard too, kept on this view alone, through `columnMoves.ts`.
-- [ ] T047 [US6] [ui] **One row menu.** `web-next/src/actions/row.ts`: open, open in, add below, edit property, comment, favourite, copy link, duplicate, move to trash; from ⋯, a right-click and the keyboard; group 4's actions named with their reason.
-- [ ] T048 [US6] [ui] **Dragging rows, and sub-items.** A drop between rows or into a group, by keyboard too; a sort steps aside for that person only; sub-items nest and fold, a loop does not loop; not on touch, where the menu moves a row.
-- [ ] T049 [P] [US5] [i18n] **Strings of views and rows** in `web-next/src/locales/{de,es,nl}.json`.
-- [ ] T050 [US6] [test] **Browser tests of views and rows.** `web/tests/next-views.mjs` and `web/tests/next-rows.mjs`: both independent tests, the lock as another person, keyboard, sub-items in the parity file.
+- [x] T045 [US5] [ui] **Views and their settings.** `web-next/src/actions/view.ts`: add, rename, move, remove; property visibility, how rows open, quick filters, sub-items; only layouts that can be drawn are offered (FR-013); the lock with who and when.
+- [x] T046 [US5] [ui] **Moving and resizing columns.** By dragging and from the heading's menu, by keyboard too, kept on this view alone, through `columnMoves.ts`.
+- [x] T047 [US6] [ui] **One row menu.** `web-next/src/actions/row.ts`: open, open in, add below, edit property, comment, favourite, copy link, duplicate, move to trash; from ⋯, a right-click and the keyboard; group 4's actions named with their reason.
+- [x] T048 [US6] [ui] **Dragging rows, and sub-items.** A drop between rows or into a group, by keyboard too; a sort steps aside for that person only; sub-items nest and fold, a loop does not loop; not on touch, where the menu moves a row.
+- [x] T049 [P] [US5] [i18n] **Strings of views and rows** in `web-next/src/locales/{de,es,nl}.json`.
+- [x] T050 [US6] [test] **Browser tests of views and rows.** `web/tests/next-views.mjs` and `web/tests/next-rows.mjs`: both independent tests, the lock as another person, keyboard, sub-items in the parity file.
 
 **Checkpoint**: slice 8 pull request.
 

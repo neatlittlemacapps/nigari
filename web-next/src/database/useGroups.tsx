@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { groupDropPatch, groupRows, NO_VALUE, ROW_GROUP_TYPES, type GroupProp, type GroupSettings } from '../../../web/src/rowGroups';
+import { groupAcceptsDrops, groupDropPatch, groupRows, NO_VALUE, ROW_GROUP_TYPES, type GroupProp, type GroupSettings } from '../../../web/src/rowGroups';
 import { STATUS_GROUPS } from '../../../web/src/statusPick';
 import { guessStatusGroup } from '../../../web/src/statusRules';
 import type { PropDef, StatusGroup, ViewDef } from '../../../web/src/types';
@@ -19,6 +19,7 @@ import { opOf, valuesOf } from './filters';
 import { groupLabel } from './groupLabel';
 import type { Config } from './useDatabase';
 import { reason } from './unsent';
+import type { DrawnRow } from './rowOrder';
 import { useMenu } from './useMenu';
 import type { LoadedNames } from './useNames';
 import type { Personal } from './usePersonal';
@@ -35,6 +36,9 @@ export type GroupsOptions = {
   query: ViewQuery | null;
   /** In the view's order; null until they are here. */
   rows: readonly Row[] | null;
+  /** Each row with the rows under it, when the view draws sub-items: a group
+   *  holds whole trees, by the value of the row at the top (as web/). */
+  trees: readonly Tree[] | null;
   names: LoadedNames;
   personal: Personal;
   phone: boolean;
@@ -42,12 +46,16 @@ export type GroupsOptions = {
   /** May change the view for everyone: writes here, and it is not locked. */
   maySave: boolean;
   /** The figures under a group's rows. */
-  foot: (rows: readonly Row[], groupedBy: PropDef) => TableFoot | undefined;
+  foot: (rows: readonly DrawnRow[], groupedBy: PropDef) => TableFoot | undefined;
   addRow: (props: Record<string, unknown>) => void;
   addOption: Config['addOption'];
   changeView: Config['changeView'];
   onSay: (text: string) => void;
 };
+
+/** A row at the top with those under it: as drawn, and with nothing folded,
+ *  which is what a figure is about. */
+export type Tree = { drawn: readonly DrawnRow[]; whole: readonly DrawnRow[] };
 
 export type Groups = {
   /** The toolbar's button; null when there is nothing it could do. */
@@ -55,7 +63,7 @@ export type Groups = {
   /** Its menus and panels, wherever the screen draws such. */
   boxes: ReactNode;
   /** What the table is given; undefined while the view is not grouped. */
-  table?: Pick<TableProps<Row>, 'groups' | 'onToggleGroup' | 'addToGroup' | 'groupMenu' | 'newGroup'>;
+  table?: Pick<TableProps<DrawnRow>, 'groups' | 'onToggleGroup' | 'addToGroup' | 'groupMenu' | 'newGroup'>;
   /** There are rows, and every group they are in is hidden. */
   allHidden: boolean;
   /** A value's editor opened or closed: until it closes, its row stays in the
@@ -63,11 +71,17 @@ export type Groups = {
   onEditing: (row: Row, prop: string, open: boolean) => void;
   /** Unfolds the group a new row is in; false when that one is hidden. */
   reveal: (row: Row) => boolean;
+  /** What a new row is given to stand in the group; none where that cannot be
+   *  written. */
+  valuesIn: (key: string) => Record<string, unknown> | undefined;
+  /** The values that put a row of the group `from` into `to`; null where that
+   *  cannot be written. */
+  patch: (row: Row, from: string, to: string) => Record<string, unknown> | null;
 };
 
 const NO_KEYS: readonly string[] = [];
 
-export function useGroups({ view, schema, query, rows, names, personal, phone, canEdit, maySave, foot, addRow, addOption, changeView, onSay }: GroupsOptions): Groups {
+export function useGroups({ view, schema, query, rows, trees, names, personal, phone, canEdit, maySave, foot, addRow, addOption, changeView, onSay }: GroupsOptions): Groups {
   const prop = view?.grouped ? schema.find((p) => p.id === view.groupBy && ROW_GROUP_TYPES.includes(p.type)) : undefined;
   const scope = view ? viewScope(view.id) : '';
   const folded = personal.states[scope]?.foldedGroups ?? NO_KEYS;
@@ -90,16 +104,29 @@ export function useGroups({ view, schema, query, rows, names, personal, phone, c
 
   const found = useMemo(() => {
     if (!prop || !rows) return null;
-    const valueOf = (r: Row) => (held?.id === r.id ? held : r).props[prop.id];
-    return groupRows([...rows], valueOf, prop as GroupProp, { ...settings, showEmpty: true }).filter((g) => g.rows.length > 0 || settings.showEmpty || added.has(`${prop.id} ${g.key}`));
-  }, [rows, prop, settings, added, held]);
+    const valueOf = ({ drawn: [r] }: Tree) => (held?.id === r.id ? held : r).props[prop.id];
+    const alone = (r: Row): Tree => {
+      const own = [r];
+      return { drawn: own, whole: own };
+    };
+    return groupRows<Tree>(trees ? [...trees] : rows.map(alone), valueOf, prop as GroupProp, { ...settings, showEmpty: true })
+      .map((g) => ({
+        key: g.key,
+        rows: g.rows.flatMap((x) => x.drawn),
+        // As web/ counts: the rows at the top.
+        count: g.rows.length,
+        // A sub-item under two of them is one row in a total.
+        whole: trees ? [...new Map(g.rows.flatMap((x) => x.whole).map((r) => [r.id, r])).values()] : g.rows.map((x) => x.drawn[0]),
+      }))
+      .filter((g) => g.rows.length > 0 || settings.showEmpty || added.has(`${prop.id} ${g.key}`));
+  }, [rows, trees, prop, settings, added, held]);
 
   const numbers = useMemo(() => {
     if (!prop || (prop.type !== 'formula' && prop.type !== 'rollup')) return undefined;
     return new Set(rows?.map((r) => r.props[prop.id]).filter((v) => typeof v === 'number').map(String));
   }, [rows, prop]);
 
-  const groups = useMemo<TableGroup<Row>[] | undefined>(
+  const groups = useMemo<TableGroup<DrawnRow>[] | undefined>(
     () =>
       found?.map((g) => {
         const { words, heading } = groupLabel(g.key, prop!, settings, names, numbers);
@@ -108,12 +135,12 @@ export function useGroups({ view, schema, query, rows, names, personal, phone, c
           key: g.key,
           label: words,
           heading,
-          count: formatNumber(g.rows.length),
-          countLabel: plural(g.rows.length, '{n} row', '{n} rows'),
+          count: formatNumber(g.count),
+          countLabel: plural(g.count, '{n} row', '{n} rows'),
           rows: g.rows,
           open,
           toggleLabel: t('Rows of {name}', { name: words }),
-          foot: open && g.rows.length ? foot(g.rows, prop!) : undefined,
+          foot: open && g.rows.length ? foot(g.whole, prop!) : undefined,
         };
       }),
     [found, prop, settings, names, numbers, folded, foot],
@@ -321,6 +348,8 @@ export function useGroups({ view, schema, query, rows, names, personal, phone, c
       if (keys.length > 0 && keys.every((k) => folded.includes(k))) fold(keys.slice(0, 1), false);
       return keys.length > 0;
     },
+    valuesIn: (key) => propsFor(key) ?? undefined,
+    patch: (row, from, to) => (prop && groupAcceptsDrops(prop as GroupProp, settings) ? groupDropPatch(prop.id, prop as GroupProp, from, to, row.props[prop.id], settings) : null),
     onEditing: (row, id, open) => {
       if (id === prop?.id) setHeld(open ? row : null);
     },

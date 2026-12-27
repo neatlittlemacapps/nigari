@@ -9,7 +9,8 @@ import { OPTIONS, seedDatabase } from './database-seed.mjs';
 // screen of each. Then every condition of every type of property, one after
 // another in one view (T031): the same rows, and a chip that says what it
 // asks. And every way a table is grouped (T037): the same groups, rows and
-// figures.
+// figures. Rows under rows are drawn in the same order (T048), and views that
+// were locked there are locked here, for a colleague too (T045).
 
 // Each a way the two could differ: an unfinished condition that must not
 // filter, a finished one, sorts by each kind of value, an order of columns.
@@ -79,6 +80,15 @@ const conditions = () => {
   }).flatMap(([property, all]) => all.map(([op, value, more, chip]) => ({ filter: { property, op, value, ...more }, chip })));
 };
 let small;
+// Rows under rows, one of them under two, as each view orders the rows.
+const TREES = [
+  { id: 'hand', name: 'Tree', type: 'table', subItemProp: 'parts' },
+  { id: 'hours', name: 'Tree by hours', type: 'table', subItemProp: 'parts', sort: { property: 'hours', dir: 'desc' } },
+  { id: 'web', name: 'Tree on the web', type: 'table', subItemProp: 'parts', filters: [{ property: 'kind', op: 'is', value: 'web' }] },
+];
+const theirTrees = {};
+let tree;
+const colleague = { name: 'Bob Builder', email: 'bob@example.test', password: 'next-parity-test-2' };
 const theirAnswers = [];
 /** Puts one condition on the view, and what the open page then asks for and gets. */
 async function ask(api, page, filter) {
@@ -190,6 +200,32 @@ await withNextFixture(
       const want = tidy(theirGroups[v.name]);
       await eventually(async () => JSON.stringify(tidy(await read())) === JSON.stringify(want)).catch(async () => assert.deepEqual(tidy(await read()), want, `${v.name} (${JSON.stringify(v)})`));
     }
+    // As somebody who did not lock the views: a member, who may edit the rows.
+    const colleagues = await browser.newContext({ viewport: { width: 1600, height: 1000 }, locale: 'en-US' });
+    const bob = await signIn(colleagues, base, colleague);
+    await bob.goto(`${base}/p/${tree}`);
+    for (const v of TREES) {
+      await bob.getByRole('tab', { name: v.name, exact: true }).click();
+      const rows = () => bob.getByRole('treegrid', { name: `Tasks: ${v.name}`, exact: true }).locator('tr[data-row]').evaluateAll((all) => all.map((r) => ({ name: r.querySelector('a').textContent, under: r.hasAttribute('aria-expanded') })));
+      await eventually(async () => JSON.stringify(await rows()) === JSON.stringify(theirTrees[v.name])).catch(async () => assert.deepEqual(await rows(), theirTrees[v.name], v.name));
+    }
+    await bob.getByRole('button', { name: 'Locked', exact: true }).click();
+    await bob.getByText(/^Locked by Ann Writer on /).waitFor();
+    await bob.keyboard.press('Escape');
+    const open = bob.getByRole('tab', { selected: true });
+    await open.focus();
+    for (const key of ['Enter', 'Shift+F10']) await bob.keyboard.press(key);
+    assert.equal(await bob.getByRole('menuitem').count(), 0, 'a locked view offers its settings');
+    assert.equal(await bob.getByRole('button', { name: 'New view' }).count(), 0, 'a locked database offers another view');
+    // Rows can still be moved, by keyboard, and a sort is still one's own.
+    await bob.getByRole('tab', { name: 'Tree by hours', exact: true }).click();
+    const first = bob.locator('tr[data-row][aria-level="1"] td[data-line][data-cell="1"]').first();
+    await first.focus();
+    await bob.keyboard.press('Control+Shift+ArrowDown');
+    await bob.getByRole('button', { name: 'Reset', exact: true }).click();
+    assert.equal((await caller(colleagues, base)('GET', `/api/collections/${tree}`)).views.find((v) => v.id === 'hours').sort.dir, 'desc');
+    await colleagues.close();
+
     await api('PUT', `/api/collections/${small}`, { views: [{ id: 'one', name: 'One', type: 'table' }] });
     await page.goto(`${base}/p/${small}`);
     await page.locator('tr[data-row]').first().waitFor();
@@ -284,6 +320,35 @@ await withNextFixture(
     }
     assert(theirGroups['Group 0'].length === 3 && theirGroups['Group 13'][0].key === null, 'the current frontend did not group as asked');
 
+    const treed = await seedDatabase(api, { workspaceId: ws.id, person: me.id, views: [] });
+    tree = treed.tasks.id;
+    await api('PUT', `/api/collections/${tree}`, { schema: [...treed.schema, { id: 'parts', name: 'Parts', type: 'relation', relationCollection: tree }], views: TREES });
+    const { Launch, Brochure, Bare } = treed.rows;
+    await api('PATCH', `/api/pages/${Launch.id}`, { propsPatch: { parts: [treed.rows['Contact page'].id, Brochure.id] } });
+    await api('PATCH', `/api/pages/${Brochure.id}`, { propsPatch: { parts: [Bare.id] } });
+    const other = await api('POST', '/api/pages', { parentId: tree, title: 'Other', props: { hours: 20, kind: 'web', parts: [Bare.id] } });
+    assert(other.id);
+    await page.goto(`${base}/p/${tree}`);
+    for (const v of TREES) {
+      await page.locator('.collection-toolbar').getByText(v.name, { exact: true }).first().click();
+      // Drawn anew: it leaves a ghost of the row under two rows when the
+      // order changes on the screen (#1558).
+      await page.reload();
+      await page.locator('tr[data-row-id]').first().waitFor();
+      let last = '';
+      let still = 0;
+      await eventually(async () => {
+        theirTrees[v.name] = await page.locator('table.db-table').first().evaluate((table) => [...table.querySelectorAll('tr[data-row-id]')].map((tr) => ({ name: tr.querySelector('.db-title-link').textContent, under: !!tr.querySelector('.db-tree-toggle') })));
+        const now = JSON.stringify([v.name, theirTrees[v.name]]);
+        still = now === last ? still + 1 : 0;
+        last = now;
+        return still >= 5 && theirTrees[v.name].length > 0;
+      });
+    }
+    assert.equal(theirTrees.Tree.length, 6, 'the row under two others is drawn under both');
+    await api('POST', '/api/users', { ...colleague, workspaces: [{ id: ws.id, role: 'member' }] });
+    await api('PUT', `/api/collections/${tree}/lock`);
+
     const seeded = await seedDatabase(api, { workspaceId: ws.id, person: me.id, views: [{ id: 'one', name: 'One', type: 'table' }] });
     small = seeded.tasks.id;
     goalId = seeded.goal.Grow.id;
@@ -294,4 +359,4 @@ await withNextFixture(
     assert(theirAnswers.some((a) => a.length === 0) && theirAnswers.some((a) => a.length === 4) && new Set(theirAnswers.map(String)).size > 5, 'the conditions all give the same rows');
   },
 );
-console.log(`ok — ${VIEWS.length} views: the same columns, rows, order and totals in both frontends; ${GROUPED.length} groupings: the same groups and figures; ${theirAnswers.length} conditions: the same rows`);
+console.log(`ok — ${VIEWS.length} views: the same columns, rows, order and totals in both frontends; ${GROUPED.length} groupings: the same groups and figures; ${TREES.length} trees: the same rows, and the lock; ${theirAnswers.length} conditions: the same rows`);

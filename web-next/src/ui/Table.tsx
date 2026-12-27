@@ -1,8 +1,11 @@
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from 'react';
 import { cva } from 'class-variance-authority';
+import { gapIndex } from '../../../web/src/columnOrder';
 import { scrollParent } from '../../../web/src/dragScroll';
 import { Button } from './Button';
 import { Checkbox } from './Checkbox';
+import { DropLine } from './DropLine';
+import { dragFrom } from './tableDrag';
 import { LineEditor } from './ValueEditor';
 import { blocks, cellOn, pairs, step, type At, type Block, type Line } from './tableGrid';
 
@@ -28,6 +31,11 @@ import { blocks, cellOn, pairs, step, type At, type Block, type Line } from './t
 // A foot's figure and a column's heading can be buttons (`calculate`,
 // `columnMenu`; T033), a group has its menu (`groupMenu`), and `newGroup` ends
 // the groups with a button for another (T032, T035).
+//
+// Columns are arranged and rows moved with the mouse, each with a way for the
+// keyboard beside it (`arrange`, `moveRow`; T046, T048): a heading is dragged
+// between the others or by its edge for another width, a row by its name. A
+// line in the focus colour shows where it lands.
 //
 // Owns its look: no className or style from where it is used. Every string is
 // the caller's, already translated.
@@ -71,6 +79,9 @@ export type RowName = {
   depth?: number;
   /** "Part of Launch", above a sub-item's name on a phone. */
   partOf?: string;
+  /** A row with rows under it folds them away on a wide screen: an arrow
+   *  before the name, Space on its cell. */
+  fold?: { open: boolean; label: string; toggle: () => void };
 };
 
 export type RowNaming = {
@@ -123,6 +134,29 @@ export type TableProps<R> = {
   calculate?: { text: string; hint: string; label: (column: string) => string; open: (column: string | null, anchor: HTMLElement) => void };
   /** A column's menu, from its heading. */
   columnMenu?: { label: (column: string) => string; open: (column: string, anchor: HTMLElement) => void };
+  /** Moving and sizing the columns. */
+  arrange?: {
+    /** Into the gap before the column at `gap`; `columns.length`: the end. */
+    move: (key: string, gap: number) => void;
+    /** Widths to keep, by column key (the name's under NAME); null: the usual
+     *  one again. */
+    resize: (widths: Readonly<Record<string, number | null>>) => void;
+    /** What a heading's edge does, under the pointer. */
+    hint: string;
+  };
+  /** Moving a row, by its name with the mouse or with Ctrl/⌘+Shift+↑/↓. Group
+   *  keys as in `groups`, '' without them; a gap counts among the rows drawn
+   *  in that group. */
+  moveRow?: {
+    /** Before the first gap is asked for. */
+    start: (row: string) => void;
+    /** Whether the row can land there; where it cannot, no line shows. */
+    can: (row: string, from: string, to: string, gap: number) => boolean;
+    move: (row: string, from: string, to: string, gap: number) => void;
+    step: (row: string, from: string, by: -1 | 1) => void;
+  };
+  /** Rows can have rows under them (`depth` and `fold` of a name). */
+  tree?: boolean;
   /** A + after the last heading: another column. Not where rows are stacked. */
   addColumn?: { label: string; open: (anchor: HTMLElement) => void };
   /** In place of the rows when there are none. */
@@ -130,8 +164,9 @@ export type TableProps<R> = {
   stacked?: boolean;
   /** Rows that stay drawn wherever the screen is. */
   keep?: readonly string[];
-  /** The row that is open beside the table: tinted, and marked as current. */
-  openRow?: string;
+  /** The row that is open beside the table: tinted, and marked as current.
+   *  Several keys when a tree shows it in several places. */
+  openRow?: string | readonly string[];
 };
 
 const WINDOW_ABOVE = 200;
@@ -142,6 +177,8 @@ const LEAD_WIDTH = 32;
 const ADD_WIDTH = 40;
 const NAME_WIDTH = 280;
 const COLUMN_WIDTH = 160;
+const NARROWEST = 64; // web/'s
+const WIDTH_STEP = 16;
 
 // A control hidden from a screen reader is the mouse's: the keyboard has
 // another way to what it does.
@@ -154,6 +191,11 @@ const takesArrows = (el: Element) => !!el.closest('input:not([type=checkbox]), t
 const ring = 'focus-visible:outline-(length:--focus-width) focus-visible:outline-solid focus-visible:outline-focus';
 const line = 'border-b-(length:--border-width-hairline) border-border-default';
 const cellBox = cva('flex h-button-height-xs min-w-0 items-center', { variants: { align: { start: 'justify-start', center: 'justify-center', end: 'justify-end' } } });
+
+// Where a row that is moved lands: a line over the whole row, above or below it
+// (ui/DropLine's look, which an element inside a table row cannot be).
+const landing =
+  'relative data-drop-above:*:before:pointer-events-none data-drop-above:*:before:absolute data-drop-above:*:before:inset-x-0 data-drop-above:*:before:top-0 data-drop-above:*:before:h-editor-drop-line-width data-drop-above:*:before:rounded-full data-drop-above:*:before:bg-focus data-drop-below:*:after:pointer-events-none data-drop-below:*:after:absolute data-drop-below:*:after:inset-x-0 data-drop-below:*:after:bottom-0 data-drop-below:*:after:h-editor-drop-line-width data-drop-below:*:after:rounded-full data-drop-below:*:after:bg-focus';
 
 const emptyLook = cva('py-300 text-sm text-text-muted', { variants: { stacked: { true: 'px-400', false: 'px-200' } } });
 
@@ -288,6 +330,7 @@ const guessOf = <R,>(p: Part<R>, guess: number) => (p.rows.length + 1 + (p.group
 
 function Grid<R>(props: FormProps<R>) {
   const { label, nameLabel, nameWidth, columns, parts, windowed, rowKey, lead, foot, keep, menu, groupMenu, columnMenu, addColumn, newGroup } = props;
+  const { arrange, moveRow } = props;
   const adds = !!newGroup;
   const table = useRef<HTMLTableElement>(null);
   const before = lead ? 1 : 0; // cells before the name
@@ -429,6 +472,15 @@ function Grid<R>(props: FormProps<R>) {
       show();
       return;
     }
+    const rowAt = cell.closest<HTMLElement>('[data-row]');
+    if (e.key === ' ' && rowAt && Number(cell.dataset.cell) === before) {
+      const fold = props.name(rowOf.get(cell.dataset.line!)!).fold;
+      if (fold) {
+        e.preventDefault();
+        fold.toggle();
+        return;
+      }
+    }
     if (e.key === 'Enter' || e.key === ' ') {
       const all = controlsIn(cell);
       if (all.length === 0) return;
@@ -441,6 +493,18 @@ function Grid<R>(props: FormProps<R>) {
       } else all[0].focus();
       return;
     }
+    if (moveRow && rowAt && e.shiftKey && !e.altKey && (e.ctrlKey || e.metaKey) && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+      e.preventDefault();
+      moveRow.step(rowAt.dataset.row!, rowAt.dataset.in!, e.key === 'ArrowUp' ? -1 : 1);
+      return;
+    }
+    const heading = cell.dataset.column;
+    if (arrange && heading && e.shiftKey && !e.altKey && !e.ctrlKey && !e.metaKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+      e.preventDefault();
+      // Kept while the key is held; stored when it is let go (onKeyUp).
+      setSizing(sized(sizing, heading, (now) => now + (e.key === 'ArrowLeft' ? -WIDTH_STEP : WIDTH_STEP)));
+      return;
+    }
     if (e.altKey || e.shiftKey) return;
     const from = cell.dataset.line === at.line ? at : { line: cell.dataset.line!, cell: Number(cell.dataset.cell) };
     const to = step(lines, from, e.key, e.ctrlKey || e.metaKey, indexOf);
@@ -450,14 +514,131 @@ function Grid<R>(props: FormProps<R>) {
     }
   };
 
-  // The name column takes what is left; when its width was set, the last does.
-  const widths = [...(lead ? [LEAD_WIDTH] : []), nameWidth ?? NAME_WIDTH, ...columns.map((c) => c.width ?? COLUMN_WIDTH)];
-  const loose = nameWidth && columns.length ? widths.length - 1 : before;
+  // The widths while an edge is dragged or a key is held.
+  const [sizing, setSizing] = useState<Readonly<Record<string, number>> | null>(null);
+  const drawnWidth = (key: string) => [...(table.current?.querySelectorAll<HTMLElement>('th[data-column]') ?? [])].find((h) => h.dataset.column === key)?.getBoundingClientRect().width ?? 0;
+  /** The name's column gives way to a wider neighbour as long as it has no
+   *  width of its own: the edge would not follow the pointer. So it gets the
+   *  one it is drawn with. */
+  const sized = (from: Readonly<Record<string, number>> | null, key: string, width: (now: number) => number) => {
+    const base = from ?? (nameWidth ? {} : { [NAME]: Math.round(drawnWidth(NAME)) });
+    return { ...base, [key]: Math.max(NARROWEST, Math.round(width(base[key] ?? drawnWidth(key)))) };
+  };
+  const keepSizes = () => {
+    if (!sizing) return;
+    setSizing(null);
+    arrange?.resize(sizing);
+  };
+  const resizeFrom = (e: PointerEvent, key: string) => {
+    e.stopPropagation();
+    const [from, x0] = [drawnWidth(key), e.clientX];
+    let now: Readonly<Record<string, number>> | null = null;
+    dragFrom(e.nativeEvent, table.current!, {
+      axis: 'x',
+      start: () => (now = sized(null, key, () => from)),
+      move: (x) => setSizing((now = { ...now, [key]: Math.max(NARROWEST, Math.round(from + x - x0)) })),
+      end: (dropped) => {
+        setSizing(null);
+        if (dropped && now) arrange?.resize(now);
+      },
+    });
+  };
+
+  // The name column takes what is left; when its width was set, the cell under
+  // the + does, or the last column where there is none.
+  const ownName = sizing?.[NAME] ?? nameWidth;
+  const widths = [...(lead ? [LEAD_WIDTH] : []), ownName ?? NAME_WIDTH, ...columns.map((c) => sizing?.[c.key] ?? c.width ?? COLUMN_WIDTH)];
   if (more) widths.push(ADD_WIDTH);
+  const loose = ownName && widths.length > before + 1 ? widths.length - 1 : before;
+
+  // A heading on its way: the gap it would go into, null where it is.
+  const [carried, setCarried] = useState<{ key: string; gap: number | null } | null>(null);
+  const carryColumn = (e: PointerEvent, key: string) => {
+    let gap: number | null = null;
+    dragFrom(e.nativeEvent, table.current!, {
+      axis: 'x',
+      start: () => setCarried({ key, gap }),
+      move: (x) => {
+        const heads = [...table.current!.querySelectorAll<HTMLElement>('th[data-column]')].filter((h) => h.dataset.column !== NAME);
+        const now = gapIndex(heads.map((h) => h.getBoundingClientRect()), x);
+        const from = heads.findIndex((h) => h.dataset.column === key);
+        gap = now === from || now === from + 1 ? null : now;
+        setCarried({ key, gap });
+      },
+      end: (dropped) => {
+        setCarried(null);
+        if (dropped && gap !== null) arrange?.move(key, gap);
+      },
+    });
+  };
+
+  // A row on its way. What it is drawn over is marked on the lines themselves:
+  // through the props every move of the pointer would draw the table again.
+  // Drawn again under a pointer that holds still (its sort stepped aside): the
+  // place it is over is another one.
+  const redrawn = useRef<(() => void) | null>(null);
+  useLayoutEffect(() => redrawn.current?.(), [parts]);
+  const latest = useRef({ parts, moveRow, rowKey });
+  latest.current = { parts, moveRow, rowKey };
+  const carryRow = (e: PointerEvent, row: string, from: string) => {
+    const root = table.current!;
+    let to: { group: string; gap: number } | null = null;
+    const clear = () => {
+      for (const tr of root.querySelectorAll<HTMLElement>('[data-lifted], [data-drop-above], [data-drop-below]')) for (const mark of ['lifted', 'dropAbove', 'dropBelow']) delete tr.dataset[mark];
+    };
+    dragFrom(e.nativeEvent, root, {
+      axis: 'y',
+      start: () => latest.current.moveRow?.start(row),
+      move: function at(x, y) {
+        redrawn.current = () => at(x, y);
+        clear();
+        to = null;
+        const { parts, moveRow, rowKey } = latest.current;
+        const all = [...root.querySelectorAll<HTMLElement>('tr[data-in]')];
+        for (const tr of all) if (tr.dataset.row === row && tr.dataset.in === from) tr.dataset.lifted = '';
+        const over = all.filter((tr) => tr.getBoundingClientRect().top <= y).pop() ?? all[0];
+        const part = parts.find((p) => p.key === over?.dataset.in);
+        if (!over || !part || !moveRow) return;
+        const box = over.getBoundingClientRect();
+        const index = over.dataset.row === undefined ? -1 : part.rows.findIndex((r) => rowKey(r) === over.dataset.row);
+        const below = y >= (box.top + box.bottom) / 2;
+        // A group's header is above its first row, its foot below its last.
+        const gap = index >= 0 ? index + (below ? 1 : 0) : over.dataset.foot === undefined ? 0 : part.rows.length;
+        if (!moveRow.can(row, from, part.key, gap)) return;
+        to = { group: part.key, gap };
+        if (index >= 0 && !below) over.dataset.dropAbove = '';
+        else if (index >= 0 || over.dataset.foot === undefined) over.dataset.dropBelow = '';
+        else over.dataset.dropAbove = '';
+      },
+      end: (dropped) => {
+        redrawn.current = null;
+        clear();
+        if (dropped && to) latest.current.moveRow?.move(row, from, to.group, to.gap);
+      },
+    });
+  };
+
+  const onPointerDown = (e: PointerEvent<HTMLTableElement>) => {
+    const target = e.target as HTMLElement;
+    const cell = target.closest<HTMLElement>('[data-line]');
+    if (!cell || !table.current?.contains(cell)) return;
+    const column = cell.dataset.column;
+    if (column) {
+      if (target.closest('[data-edge]')) resizeFrom(e, column);
+      else if (arrange && column !== NAME) carryColumn(e, column);
+      return;
+    }
+    const tr = cell.closest<HTMLElement>('[data-row]');
+    // By its name; not from the field that renames it, where a drag selects.
+    if (moveRow && tr && Number(cell.dataset.cell) === before && !takesArrows(target)) carryRow(e, tr.dataset.row!, tr.dataset.in!);
+  };
 
   const shared: Shared<R> = { ...props, cells: cells + more };
   const active = (id: string) => (at.line === id ? activeCell : null);
   const named = namingPart(props);
+  // Twice sets the usual width again.
+  const edge = (key: string) => arrange && <span data-edge="" aria-hidden="true" title={arrange.hint} className="absolute inset-y-0 right-0 w-200 cursor-col-resize border-r-(length:--focus-width) border-transparent hover:border-focus pointer-coarse:hidden" onDoubleClick={() => arrange.resize({ [key]: null })} />;
+  const dropAt = (i: number) => carried && (carried.gap === i ? <DropLine edge="left" /> : carried.gap === columns.length && i === columns.length - 1 ? <DropLine edge="right" /> : null);
   const head = (
     <tr aria-rowindex={indexOf(lineId.head) + 1}>
       {lead && (
@@ -467,11 +648,11 @@ function Grid<R>(props: FormProps<R>) {
           {columnMenu && <button type="button" title={columnMenu.label(LEAD)} aria-label={columnMenu.label(LEAD)} aria-haspopup="menu" className={figureLook({ align: 'center' })} onClick={(e) => columnMenu.open(LEAD, e.currentTarget.closest<HTMLElement>('[data-line]')!)} />}
         </Cell>
       )}
-      <Cell line={lineId.head} cell={before} active={active(lineId.head)} heading>
+      <Cell line={lineId.head} cell={before} active={active(lineId.head)} heading column={NAME} extra={edge(NAME)}>
         <span className="truncate">{nameLabel}</span>
       </Cell>
       {columns.map((c, i) => (
-        <Cell key={c.key} line={lineId.head} cell={before + 1 + i} active={active(lineId.head)} align={c.align} heading>
+        <Cell key={c.key} line={lineId.head} cell={before + 1 + i} active={active(lineId.head)} align={c.align} heading column={c.key} carried={carried?.key === c.key} extra={<>{dropAt(i)}{edge(c.key)}</>}>
           {columnMenu ? (
             <button type="button" title={c.label} aria-haspopup="menu" aria-description={columnMenu.label(c.key)} className={headButton({ align: c.align })} onClick={(e) => columnMenu.open(c.key, e.currentTarget.closest<HTMLElement>('[data-line]')!)}>
               <span className="truncate">{c.label}</span>
@@ -495,12 +676,15 @@ function Grid<R>(props: FormProps<R>) {
     <div className="overflow-x-auto p-50">
       <table
         ref={table}
-        role="grid"
+        role={props.tree ? 'treegrid' : 'grid'}
         aria-label={label}
         aria-rowcount={lines.length}
         width={widths.reduce((a, b) => a + b, 0)}
         className="min-w-full table-fixed border-separate border-spacing-0"
         onKeyDown={onKeyDown}
+        onKeyUp={keepSizes}
+        onPointerDown={onPointerDown}
+        onDragStart={(e) => moveRow && e.preventDefault()}
         onFocus={(e) => {
           const cell = (e.target as HTMLElement).closest<HTMLElement>('[data-line]');
           if (!cell || !table.current?.contains(cell)) return;
@@ -509,6 +693,7 @@ function Grid<R>(props: FormProps<R>) {
           if (next.line !== at.line || next.cell !== activeCell) setSaved(next);
         }}
         onBlur={(e) => {
+          keepSizes();
           if (e.target.isConnected) held.current = null;
         }}
         onContextMenu={(e) => {
@@ -566,13 +751,14 @@ const headButton = cva(`flex min-h-button-height-xs w-full min-w-0 cursor-pointe
 type Shared<R> =
   TableProps<R> & { cells: number };
 
-function Cell({ line: id, cell, active, align = 'start', heading, name, span, children }: { line: string; cell: number; active: number | null; align?: 'start' | 'end'; heading?: boolean; name?: string; span?: number; children: ReactNode }) {
+function Cell({ line: id, cell, active, align = 'start', heading, name, span, column, carried, extra, children }: { line: string; cell: number; active: number | null; align?: 'start' | 'end'; heading?: boolean; name?: string; span?: number; column?: string; carried?: boolean; extra?: ReactNode; children: ReactNode }) {
   const place = { 'data-line': id, 'data-cell': cell, tabIndex: active === cell ? 0 : -1, colSpan: span };
   const box = <div className={cellBox({ align })}>{children}</div>;
   if (heading) {
     return (
-      <th {...place} scope="col" aria-label={name} className={`px-200 py-100 text-left text-xs font-sans text-text-muted ${line} ${ring}`}>
+      <th {...place} scope="col" aria-label={name} data-column={column} data-carried={carried || undefined} className={`relative px-200 py-100 text-left text-xs font-sans text-text-muted data-carried:bg-primary-subtle ${line} ${ring}`}>
         {box}
+        {extra}
       </th>
     );
   }
@@ -608,11 +794,12 @@ function GridPart<R>({ part, shared, start, windowed, first, at, cell, keep, nam
   const { onToggleGroup, addToGroup, groupMenu, rowKey } = shared;
   const add = g && addToGroup?.label(g);
   const own = (id: string) => (at === id ? cell : null);
+  const open = typeof shared.openRow === 'string' ? [shared.openRow] : shared.openRow ?? [];
   return (
     <>
       {g && (
         <tbody>
-          <tr aria-rowindex={headerIndex}>
+          <tr aria-rowindex={headerIndex} data-in={g.key} className={landing}>
             <Cell line={lineId.group(g.key)} cell={0} active={own(lineId.group(g.key))} span={shared.cells}>
               <span className="flex min-w-0 items-center gap-200">
                 <Button emphasis="low" size="xs" icon={<Arrow open={g.open} />} label={g.toggleLabel} aria-expanded={g.open} onClick={() => onToggleGroup?.(g.key)} />
@@ -646,13 +833,13 @@ function GridPart<R>({ part, shared, start, windowed, first, at, cell, keep, nam
             cell={holds ? cell : 0}
             kept={names || (!!keep && rows.some((r) => keep.includes(rowKey(r))))}
             naming={names ? naming : undefined}
-            openRow={shared.openRow !== undefined && rows.some((r) => rowKey(r) === shared.openRow) ? shared.openRow : undefined}
+            openRow={rows.map(rowKey).filter((r) => open.includes(r)).join('\n') || undefined}
           />
         );
       })}
       {g?.open && g.foot && (
         <tbody>
-          <FootRow id={lineId.groupFoot(g.key)} index={start + part.rows.length + 1} foot={g.foot} shared={shared} active={own(lineId.groupFoot(g.key))} />
+          <FootRow id={lineId.groupFoot(g.key)} group={g.key} index={start + part.rows.length + 1} foot={g.foot} shared={shared} active={own(lineId.groupFoot(g.key))} />
         </tbody>
       )}
     </>
@@ -671,7 +858,8 @@ type BlockProps<R> = {
   cell: number;
   kept: boolean;
   naming?: RowNaming;
-  /** The open row, when it is one of this block's. */
+  /** The open row's keys that are this block's, a line each: a string, so a
+   *  block compares it as it is. */
   openRow?: string;
 };
 
@@ -688,6 +876,7 @@ function GridBlockOf<R>({ rows, group, shared, index, windowed, first, at, cell,
     );
   }
   const before = lead ? 1 : 0;
+  const opened = openRow?.split('\n');
   return (
     <tbody ref={ref}>
       {rows.map((r, i) => {
@@ -698,10 +887,13 @@ function GridBlockOf<R>({ rows, group, shared, index, windowed, first, at, cell,
           <tr
             key={rowKey(r)}
             aria-rowindex={index + i}
+            aria-level={shared.tree ? (n.depth ?? 0) + 1 : undefined}
+            aria-expanded={n.fold?.open}
             data-row={rowKey(r)}
-            data-open={openRow === rowKey(r) || undefined}
-            aria-current={openRow === rowKey(r) || undefined}
-            className="hover:bg-hover data-open:bg-primary-subtle"
+            data-in={group}
+            data-open={opened?.includes(rowKey(r)) || undefined}
+            aria-current={opened?.includes(rowKey(r)) || undefined}
+            className={`hover:bg-hover data-open:bg-primary-subtle data-lifted:bg-primary-subtle ${landing}`}
           >
             {lead && (
               <Cell line={id} cell={0} active={active}>
@@ -712,6 +904,11 @@ function GridBlockOf<R>({ rows, group, shared, index, windowed, first, at, cell,
               {Array.from({ length: n.depth ?? 0 }, (_, d) => (
                 <span key={d} className="w-400 shrink-0" />
               ))}
+              {shared.tree && (
+                <span className="flex w-button-height-xs shrink-0">
+                  {n.fold && <Button aria-hidden="true" tabIndex={-1} emphasis="low" size="xs" icon={<Arrow open={n.fold.open} />} label={n.fold.label} onClick={n.fold.toggle} />}
+                </span>
+              )}
               <NameOrField name={n} naming={naming?.row === rowKey(r) ? naming : undefined} onOpen={onOpen && ((e) => onOpen(r, e))} />
               {menu && naming?.row !== rowKey(r) && <RowTools label={menu.label(r)} onOpen={(at) => menu.open(r, at)} />}
             </Cell>
@@ -734,7 +931,7 @@ const GridBlock = memo(GridBlockOf, (a, b) => {
   const { shared: y, ...restB } = b;
   const same = (p: object, q: object) => Object.entries(p).every(([k, v]) => Object.is(v, (q as Record<string, unknown>)[k]));
   // `parts`, `foot` and the group callbacks are not a block's.
-  return same(restA, restB) && x.columns === y.columns && x.cell === y.cell && x.name === y.name && x.lead === y.lead && x.onOpen === y.onOpen && x.menu === y.menu && x.rowKey === y.rowKey && !x.addColumn === !y.addColumn;
+  return same(restA, restB) && x.columns === y.columns && x.cell === y.cell && x.name === y.name && x.lead === y.lead && x.onOpen === y.onOpen && x.menu === y.menu && x.rowKey === y.rowKey && x.tree === y.tree && !x.addColumn === !y.addColumn;
 }) as typeof GridBlockOf;
 
 /** ⋯ in a wide table's name cell, while the pointer is on the row (always
@@ -807,7 +1004,7 @@ const nameLook = cva(`flex min-w-0 items-center gap-150 rounded-sm font-button t
   variants: { stacked: { true: 'min-h-button-height-finger w-full text-lg', false: 'text-md' } },
 });
 
-function FootRow<R>({ id, index, foot, shared, active, top }: { id: string; index: number; foot: TableFoot; shared: Shared<R>; active: number | null; top?: boolean }) {
+function FootRow<R>({ id, group, index, foot, shared, active, top }: { id: string; group?: string; index: number; foot: TableFoot; shared: Shared<R>; active: number | null; top?: boolean }) {
   const before = shared.lead ? 1 : 0;
   const { calculate } = shared;
   const figure = (column: string, align: 'start' | 'center' | 'end' = 'start') => {
@@ -827,7 +1024,7 @@ function FootRow<R>({ id, index, foot, shared, active, top }: { id: string; inde
     </td>
   );
   return (
-    <tr aria-rowindex={index}>
+    <tr aria-rowindex={index} data-in={group} data-foot={group === undefined ? undefined : ''} className={landing}>
       {shared.lead && box(0, figure(LEAD, 'center'), 'center')}
       {box(before, foot[NAME])}
       {shared.columns.map((c, i) => box(before + 1 + i, figure(c.key, c.align), c.align))}
@@ -919,6 +1116,7 @@ function Stacked<R>(props: FormProps<R>) {
                       key={id}
                       rows={rows}
                       shared={props}
+                      group={p.key}
                       windowed={windowed}
                       first={(i === 0 && k === 0) || !!cut}
                       kept={rows.some((r) => keep?.includes(rowKey(r)) || naming?.row === rowKey(r))}
@@ -954,7 +1152,7 @@ const totalsLook = cva('flex w-full flex-wrap items-center gap-x-400 gap-y-100 p
   variants: { pressed: { true: `min-h-button-height-finger cursor-pointer py-300 ${ring}`, false: 'py-300' } },
 });
 
-function StackedBlock<R>({ rows, shared, windowed, first, kept, naming }: { rows: readonly R[]; shared: TableProps<R>; windowed: boolean; first: boolean; kept: boolean; naming?: RowNaming }) {
+function StackedBlock<R>({ rows, group, shared, windowed, first, kept, naming }: { rows: readonly R[]; group: string; shared: TableProps<R>; windowed: boolean; first: boolean; kept: boolean; naming?: RowNaming }) {
   // Nothing says which row is in use here as the grid's Tab stop does: the
   // block that focus is in stays drawn.
   const [focused, setFocused] = useState(false);
@@ -976,7 +1174,7 @@ function StackedBlock<R>({ rows, shared, windowed, first, kept, naming }: { rows
         const n = name(r);
         const values = columns.map((c) => ({ c, value: cell(r, c.key) })).filter((x) => x.value !== null && x.value !== undefined && x.value !== '');
         return (
-          <div key={rowKey(r)} role="listitem" data-row={rowKey(r)} className={`flex flex-col gap-100 py-150 ${line}`}>
+          <div key={rowKey(r)} role="listitem" data-row={rowKey(r)} data-in={group} className={`flex flex-col gap-100 py-150 ${line}`}>
             <div className="flex items-center">
               {lead ? <Checkbox size="finger" checked={lead.checked(r)} onCheckedChange={(on) => lead.onChange?.(r, on)} label={lead.label(r)} disabled={!lead.onChange} /> : <span className="w-400 shrink-0" />}
               <div className="w-full min-w-0">

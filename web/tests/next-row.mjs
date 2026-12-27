@@ -112,7 +112,12 @@ await withNextFixture(async ({ browser, base, owner }) => {
   const side = page.getByRole('complementary', { name: 'Page preview' });
   const heading = (scope) => scope.getByRole('heading', { level: 2 }).first();
   const query = () => new URL(page.url()).search;
-  const pick = (name) => page.getByRole('tab', { name, exact: true }).click();
+  // A press on the open tab opens its settings.
+  const pick = async (name) => {
+    const tab = page.getByRole('tab', { name, exact: true });
+    await tab.waitFor();
+    if ((await tab.getAttribute('aria-selected')) !== 'true') await tab.click();
+  };
 
   await pick('Beside');
   await link('Launch').click();

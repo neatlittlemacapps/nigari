@@ -272,7 +272,9 @@ await withNextFixture(async ({ browser, base, owner }) => {
   await page.keyboard.press('Shift+F10');
   await page.getByRole('menuitem', { name: 'Rename' }).waitFor();
   await focusIn(page, '[role=menu]');
-  await page.keyboard.press('End');
+  await page.keyboard.press('Home'); // Open, Open in, Rename
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowDown');
   await page.keyboard.press('Enter');
   await grid.getByRole('textbox', { name: 'Name' }).waitFor();
   await page.keyboard.type('Leaflet');

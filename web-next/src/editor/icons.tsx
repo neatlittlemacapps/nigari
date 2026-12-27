@@ -352,3 +352,95 @@ export const ShowIcon = () => (
     <circle cx="12" cy="12" r="3" />
   </Icon>
 );
+// A database's rows and views (spec 035, slice 8).
+export const OpenIcon = () => (
+  <Icon>
+    <path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7" />
+  </Icon>
+);
+export const OpenInIcon = () => (
+  <Icon>
+    <path d="M20 13v6H5V4h6M14 4h6v6M20 4l-8 8" />
+  </Icon>
+);
+export const SidePeekIcon = () => (
+  <Icon>
+    <path d="M4 5h16v14H4zM14 5v14M10 10l-2 2 2 2" />
+  </Icon>
+);
+export const CenterPeekIcon = () => (
+  <Icon>
+    <path d="M4 5h16v14H4zM8 9h8v6H8z" />
+  </Icon>
+);
+export const FullPageIcon = () => (
+  <Icon>
+    <path d="M6 3h12v18H6zM9 8h6M9 12h6" />
+  </Icon>
+);
+export const RowBelowIcon = () => (
+  <Icon>
+    <path d="M4 5h16v5H4zM12 14v6M9 17h6" />
+  </Icon>
+);
+export const SubItemIcon = () => (
+  <Icon>
+    <path d="M5 4v9h5M15 9.5v7M11.5 13h7" />
+  </Icon>
+);
+export const SubItemsIcon = () => (
+  <Icon>
+    <path d="M9 3h6v5H9zM3 16h6v5H3zM15 16h6v5h-6zM12 8v4M6 16v-4h12v4" />
+  </Icon>
+);
+export const MoveRowIcon = () => (
+  <Icon>
+    <path d="M12 3v18M9 6l3-3 3 3M9 18l3 3 3-3M5 12h14" />
+  </Icon>
+);
+export const MoveLeftIcon = () => (
+  <Icon>
+    <path d="M19 12H5M11 6l-6 6 6 6" />
+  </Icon>
+);
+export const MoveRightIcon = () => (
+  <Icon>
+    <path d="M5 12h14M13 6l6 6-6 6" />
+  </Icon>
+);
+export const OpenRowsInIcon = () => (
+  <Icon>
+    <path d="M4 5h16v14H4zM14 5v14" />
+  </Icon>
+);
+export const QuickFiltersIcon = () => (
+  <Icon>
+    <path d="M13 3L5 14h6l-1 7 8-11h-6z" />
+  </Icon>
+);
+export const LockIcon = () => (
+  <Icon>
+    <path d="M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4" />
+  </Icon>
+);
+export const UnlockIcon = () => (
+  <Icon>
+    <path d="M5 11h14v10H5zM8 11V7a4 4 0 0 1 7.5-2" />
+  </Icon>
+);
+export const NewViewIcon = () => (
+  <Icon>
+    <path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM17 14v6M14 17h6" />
+  </Icon>
+);
+export const ViewSettingsIcon = () => (
+  <Icon>
+    <path d="M4 5h16v14H4zM4 10h16M8 14h3M14 14h2" />
+  </Icon>
+);
+/** Which of a row's properties its own page shows; the eye is a view's. */
+export const RowPageIcon = () => (
+  <Icon>
+    <path d="M5 3h14v18H5zM8 8h3M8 12h3M8 16h3M14 8h2M14 12h2M14 16h2" />
+  </Icon>
+);

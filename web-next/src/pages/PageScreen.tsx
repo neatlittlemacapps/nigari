@@ -42,6 +42,10 @@ export type PageScreenProps = {
   /** A row's properties, or nothing for any other page. `onTitle`: the row
    *  was renamed, in the table or by somebody else. */
   properties?: (page: Page, canEdit: boolean, onTitle: (title: string) => void) => ReactNode;
+  /** Opened to comment on it: the comments open with the page, and
+   *  `onCommenting` says that they did. */
+  commenting?: boolean;
+  onCommenting?: () => void;
   peek?: { onClose: () => void; onOpenFull: () => void; /** Room for the comments beside the text. */ wide: boolean };
 };
 
@@ -56,7 +60,7 @@ const FullPageIcon = () => (
   </svg>
 );
 
-export function PageScreen({ id, me, lead, database, properties, peek }: PageScreenProps) {
+export function PageScreen({ id, me, lead, database, properties, peek, commenting, onCommenting }: PageScreenProps) {
   const [page, setPage] = useState<Page | null>(null);
   const [title, setTitle] = useState('');
   const [canEdit, setCanEdit] = useState(false);
@@ -98,6 +102,16 @@ export function PageScreen({ id, me, lead, database, properties, peek }: PageScr
     }),
     [counts, panel, focus],
   );
+  // As its button opens them, once the page says who may write in it.
+  const ready = !!page;
+  useEffect(() => {
+    if (!commenting || !ready) return;
+    setFocus(canEdit && !touch ? '' : null);
+    setPanel(true);
+    onCommenting?.();
+    // Once for each time it is asked.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [commenting, ready]);
   const openCount = comments.list.filter((c) => !c.resolvedAt).length;
 
   useEffect(() => {

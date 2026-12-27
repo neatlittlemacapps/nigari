@@ -7,6 +7,30 @@ entries are not edited away.
 
 ---
 
+## 2026-12-27 — Views, columns and rows are changed where they stand
+
+Built for spec 035, slice 8, from a mockup the owner approved.
+
+- **A view's settings are on its tab.** A second press on the open tab, a right
+  click or Shift+F10 opens them; a phone has them under its one view button.
+  Turned down: a separate View button in the toolbar, as `web/` has, a fifth
+  button beside filter, sort, group and Properties.
+- **+ makes a table at once**, with its name open to type, until a second type
+  of view can be drawn. Turned down: a menu of layouts with one entry.
+- **A row is dragged by its name**, without a handle before it. The handle took
+  room beside the checkbox on every row. By keyboard Ctrl/⌘+Shift+↑ and ↓, as
+  a block moves in the editor; never by touch, where the row's menu moves it.
+- **A sub-item moves among the sub-items of its row only**: its place is the
+  order of the relation's values. Turned down: dropping it under another row,
+  which would change two rows' values with one drag.
+- **Rows that only hang under each other are drawn once**, from the first of
+  them. `web/` draws none of a loop's rows, so they seem lost.
+- **Move to trash asks nothing and offers Undo.** Turned down: a question
+  before something that can be undone. Removing a view does ask: it goes for
+  everyone and cannot be brought back.
+- **Corrected:** the entry below says boards come in slice 8. They come later,
+  with the other layouts; new databases open on their Table view until then.
+
 ## 2026-12-27 — Changing a database's properties: one panel, saved as you go
 
 Built for spec 035, slice 7, on `web/`'s rules (`propertyRules.ts`,

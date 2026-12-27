@@ -12,9 +12,9 @@ import type { MenuFunction } from '../editor/menuIcons';
 export type PropertyPlace = 'heading' | 'rowPage' | 'panel';
 
 export type PropertyAction = {
-  id: 'rename' | 'editProperty' | 'calculate' | 'rowPageVisibility' | 'duplicate' | 'delete';
+  id: 'rename' | 'editProperty' | 'calculate' | 'rowPageVisibility' | 'moveLeft' | 'moveRight' | 'hideInView' | 'duplicate' | 'delete';
   fn: MenuFunction;
-  group: 'name' | 'rowPage' | 'copy' | 'danger';
+  group: 'name' | 'view' | 'rowPage' | 'copy' | 'danger';
   places: readonly PropertyPlace[];
   /** Changes the view, not the property: refused while the views are locked. */
   view?: true;
@@ -24,6 +24,9 @@ export const PROPERTY_ACTIONS: readonly PropertyAction[] = [
   { id: 'rename', fn: 'edit', group: 'name', places: ['heading', 'rowPage'] },
   { id: 'editProperty', fn: 'editProperty', group: 'name', places: ['heading', 'rowPage'] },
   { id: 'calculate', fn: 'calculate', group: 'name', places: ['heading'], view: true },
+  { id: 'moveLeft', fn: 'moveLeft', group: 'view', places: ['heading'], view: true },
+  { id: 'moveRight', fn: 'moveRight', group: 'view', places: ['heading'], view: true },
+  { id: 'hideInView', fn: 'hideInView', group: 'view', places: ['heading'], view: true },
   { id: 'rowPageVisibility', fn: 'rowPageVisibility', group: 'rowPage', places: ['rowPage'] },
   { id: 'duplicate', fn: 'duplicate', group: 'copy', places: ['heading', 'rowPage', 'panel'] },
   { id: 'delete', fn: 'delete', group: 'danger', places: ['heading', 'rowPage', 'panel'] },
@@ -31,15 +34,11 @@ export const PROPERTY_ACTIONS: readonly PropertyAction[] = [
 
 /** What web/'s list has that this one leaves for later, and why. An entry
  *  without a reason fails check-editor.mjs. */
-export const PROPERTY_LEFT_OUT: readonly { id: string; reason: string }[] = [
-  { id: 'moveLeft', reason: 'The view’s column order comes with the view’s settings (spec 035, T046).' },
-  { id: 'moveRight', reason: 'The view’s column order comes with the view’s settings (spec 035, T046).' },
-  { id: 'hideInView', reason: 'Which properties a view shows comes with the view’s settings (spec 035, T045).' },
-];
+export const PROPERTY_LEFT_OUT: readonly { id: string; reason: string }[] = [];
 
 /** A place's menu in its sections. `mayEdit`: may change the database;
  *  `maySave`: may change the view for everyone. */
 export const propertyMenu = (place: PropertyPlace, mayEdit: boolean, maySave: boolean): PropertyAction[][] =>
-  (['name', 'rowPage', 'copy', 'danger'] as const)
+  (['name', 'view', 'rowPage', 'copy', 'danger'] as const)
     .map((g) => PROPERTY_ACTIONS.filter((a) => a.group === g && a.places.includes(place) && (a.view ? maySave : mayEdit)))
     .filter((s) => s.length > 0);

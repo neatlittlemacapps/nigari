@@ -8,7 +8,7 @@ import { MenuIcon } from './menuIcons';
 import { blockName, textEntry } from './blocks';
 import { blockLink, blocksById, canMove, deleteBlocks, duplicateBlocks, moveBlocks, turnBlocks, turnChoices } from './blockOps';
 import { isKind, TEXT_KINDS } from './turnInto';
-import { IS_MAC } from '../platform';
+import { chordLabel } from './chord';
 import { CommentsContext } from './commentsContext';
 
 // The block menu (spec 033, T060; mockup C2, C3): drawn from the list in
@@ -22,28 +22,6 @@ export type BlockMenuTarget = {
   /** The handle it was opened from, or the block itself for ⌘/. */
   anchor: () => DOMRect | null;
 };
-
-/** A chord as the person's keyboard writes it: ⌘⇧↑ on a Mac, Ctrl+Shift+↑
- *  elsewhere. */
-export function chordLabel(keys: string, mac = IS_MAC): string {
-  const parts = keys.split('+').map((k) => {
-    switch (k) {
-      case 'mod':
-        return mac ? '⌘' : 'Ctrl';
-      case 'shift':
-        return mac ? '⇧' : 'Shift';
-      case 'ArrowUp':
-        return '↑';
-      case 'ArrowDown':
-        return '↓';
-      case 'Delete':
-        return mac ? '⌦' : 'Del';
-      default:
-        return k.length === 1 ? k.toUpperCase() : k;
-    }
-  });
-  return mac ? parts.join('') : parts.join('+');
-}
 
 export function BlockMenu({ target, sheet, onClose, onClosed }: { target: BlockMenuTarget | null; sheet: boolean; onClose: (by: 'escape' | 'outside' | 'other') => void; onClosed: () => void }) {
   const editor = useEditorRef();

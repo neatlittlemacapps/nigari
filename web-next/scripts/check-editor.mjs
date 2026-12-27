@@ -249,7 +249,19 @@ export const menu = Object.fromEntries(Object.entries(MENU_ICONS).map(([k, C]) =
   check('every group action has its icon', GROUP_ACTIONS.filter((a) => !menu[a.fn]).map((a) => a.id), []);
   check('a group’s menu has what the current frontend’s has', GROUP_ACTIONS.map((a) => a.id).sort(), (await load('../web/src/actions/groupActions.ts')).GROUP_ACTIONS.map((a) => a.id).sort());
   check('views locked: a group is not hidden, folding still works', groupMenu(false).flat().map((a) => a.id), ['collapseAll', 'expandAll']);
-  check('a reader of a row: nothing that changes it', rowMenu(false).map((a) => a.id), ['openInNewTab']);
+  const theirRow = (await load('../web/src/actions/rowActions.ts')).ROW_ACTIONS.map((a) => a.id);
+  check('every row action of the current frontend is here or left out', theirRow.filter((id) => ![...ROW_ACTIONS, ...ROW_LEFT_OUT].some((a) => a.id === id)), []);
+  check('a reader of a row: nothing that changes it', ids(rowMenu(false, true)), [['open', 'openIn'], ['favorite', 'copyLink']]);
+  check('no sub-item offered where none are drawn', rowMenu(true, false).flat().filter((a) => a.tree).length, 0);
+  check('no row group of more than 3 without a submenu (Content actions)', rowMenu(true, true).filter((s) => s.length > 3).length, 0);
+
+  // ---- A view's actions (spec 035, T045).
+  const { VIEW_ACTIONS, VIEW_LEFT_OUT, viewMenu } = await load('src/actions/view.ts');
+  check('every view action has its icon', VIEW_ACTIONS.filter((a) => !menu[a.fn]).map((a) => a.id), []);
+  check('every view action left out names its reason', VIEW_LEFT_OUT.filter((a) => !a.reason?.trim()).map((a) => a.id), []);
+  check('no view action is both in the menu and left out', VIEW_LEFT_OUT.filter((l) => VIEW_ACTIONS.some((a) => a.id === l.id)).map((l) => l.id), []);
+  check('a view not drawn yet: its settings are not touched (FR-014)', ids(viewMenu(false)), [['rename'], ['moveLeft', 'moveRight', 'lockViews'], ['remove']]);
+  check('no view group of more than 3 but the settings, each a submenu', viewMenu(true).filter((s) => s.length > 3 && !s.every((a) => a.choice)).length, 0);
 
   // ---- A property's actions (spec 035, T039): web/'s own list beside it, so
   // one added there is offered here or says why not.
@@ -264,6 +276,7 @@ export const menu = Object.fromEntries(Object.entries(MENU_ICONS).map(([k, C]) =
   const places = ['heading', 'rowPage', 'panel'];
   check('a reader: no property action anywhere', places.map((p) => propertyMenu(p, false, false).length), [0, 0, 0]);
   check('views locked: the property can still be changed, the calculation not', ids(propertyMenu('heading', true, false)), [['rename', 'editProperty'], ['duplicate'], ['delete']]);
+  check('a heading, views not locked: its place too', ids(propertyMenu('heading', true, true)), [['rename', 'editProperty', 'calculate'], ['moveLeft', 'moveRight', 'hideInView'], ['duplicate'], ['delete']]);
   check('no property group of more than 3 without a submenu (Content actions)', places.flatMap((p) => propertyMenu(p, true, true)).filter((s) => s.length > 3).length, 0);
 
   // ---- selection.ts (T061): which blocks a selection across several takes.

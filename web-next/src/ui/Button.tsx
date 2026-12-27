@@ -62,6 +62,7 @@ const look = cva(
         finger: 'h-button-height-finger text-button-finger',
       },
       iconOnly: { true: '', false: '' },
+      cut: { true: 'min-w-0', false: '' },
     },
     compoundVariants: [
       // With a label: the size's padding. An icon alone: a square, as wide as
@@ -149,6 +150,9 @@ type Common = Omit<ComponentPropsWithoutRef<typeof BaseButton>, 'className' | 's
   /** A press keeps focus where it was: the editor's toolbars and blocks act
    *  on the selection, which a button taking focus would lose. */
   keepFocus?: boolean;
+  /** Its label is somebody's own text, of any length: it gives way to what
+   *  stands beside it, and its label is cut off. */
+  cut?: boolean;
 };
 
 /** With children, the label is what it shows. Without, it is an icon button:
@@ -157,7 +161,7 @@ type Common = Omit<ComponentPropsWithoutRef<typeof BaseButton>, 'className' | 's
 export type ButtonProps = Common & ({ children: ReactNode; label?: never } | { children?: undefined; icon: ReactNode; label: string });
 
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
-  { emphasis = 'medium', tone = 'neutral', size = 'md', icon, label, pressed, inToolbar, keepFocus, children, type = 'button', onMouseDown, ...rest },
+  { emphasis = 'medium', tone = 'neutral', size = 'md', icon, label, pressed, inToolbar, keepFocus, cut = false, children, type = 'button', onMouseDown, ...rest },
   ref,
 ) {
   const iconOnly = label !== undefined && (children === undefined || children === null || children === false);
@@ -178,14 +182,15 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
         if (keepFocus) e.preventDefault();
         onMouseDown?.(e);
       }}
-      className={look({ emphasis, tone, size, iconOnly })}
+      className={look({ emphasis, tone, size, iconOnly, cut })}
     >
       {icon && (
         <span aria-hidden="true" className="flex">
           {icon}
         </span>
       )}
-      {children}
+      {/* Room above and below: a line this tight would cut off a p. */}
+      {cut ? <span className="min-w-0 truncate py-50">{children}</span> : children}
     </Root>
   );
 });
