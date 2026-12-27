@@ -200,6 +200,46 @@ func TestRollupByGroup(t *testing.T) {
 	}
 }
 
+// A box nobody ever ticked stores nothing, and a rollup over the unchecked ones
+// left it out (#1555). On a text, "false" stays the word it is.
+func TestRollupCountsUntouchedBoxesAsUnchecked(t *testing.T) {
+	g := newGroupFixture(t)
+	todos := g.s.makeCollection(t, g.ws, g.uid, "Todos", `[
+		{"id":"paid","name":"Paid","type":"checkbox"},{"id":"note","name":"Note","type":"text"}]`)
+	var ids []string
+	for _, props := range []string{`{}`, `{}`, `{"paid":true,"note":"false"}`, `{"paid":false}`} {
+		ids = append(ids, g.s.makeRow(t, g.ws, g.uid, todos, "Todo", props))
+	}
+	projects := g.s.makeCollection(t, g.ws, g.uid, "Plans", `[
+		{"id":"todos","name":"Todos","type":"relation","relationCollection":"`+todos+`"}]`)
+	b, _ := json.Marshal(map[string]any{"todos": ids})
+	g.s.makeRow(t, g.ws, g.uid, projects, "Launch", string(b))
+
+	for _, c := range []struct{ where, want string }{
+		{`"rollupWhereProp":"paid","rollupWhereOp":"is","rollupWhereValue":"false"`, "3"},
+		{`"rollupWhereProp":"paid","rollupWhereValue":"false"`, "3"},
+		{`"rollupWhereProp":"paid","rollupWhereOp":"is","rollupWhereValues":["false"]`, "3"},
+		{`"rollupWhereProp":"paid","rollupWhereOp":"is_not","rollupWhereValue":"false"`, "1"},
+		{`"rollupWhereProp":"paid","rollupWhereOp":"is","rollupWhereValue":"true"`, "1"},
+		{`"rollupWhereProp":"paid","rollupWhereOp":"is_not","rollupWhereValue":"true"`, "3"},
+		{`"rollupWhereProp":"note","rollupWhereOp":"is","rollupWhereValue":"false"`, "1"},
+		{`"rollupWhereProp":"note","rollupWhereOp":"is_not","rollupWhereValue":"false"`, "3"},
+	} {
+		schema := `[{"id":"todos","name":"Todos","type":"relation","relationCollection":"` + todos + `"},
+			{"id":"n","name":"N","type":"rollup","rollupRelation":"todos","rollupTarget":"note","rollupAgg":"count",` + c.where + `}]`
+		if _, err := g.s.db.Exec(`UPDATE collections SET schema = ? WHERE page_id = ?`, schema, projects); err != nil {
+			t.Fatal(err)
+		}
+		list, _, err := g.s.collectionRowsQuery(context.Background(), g.u, projects, nil, nil, "", 10, 0, time.Time{})
+		if err != nil || len(list) != 1 {
+			t.Fatalf("rows: %v %v", list, err)
+		}
+		if got := jsonScalarText(list[0]["props"].(map[string]any)["n"]); got != c.want {
+			t.Errorf("%s counted %s, want %s", c.where, got, c.want)
+		}
+	}
+}
+
 // A view filtered by a single group pins that group's first option on a new
 // row (FR-008); several groups pin nothing.
 func TestGroupConditionPinsTheFirstOption(t *testing.T) {

@@ -142,8 +142,9 @@ func toNumber(v any) (float64, bool) {
 // returned and the half-filled rows must be thrown away.
 func (s *Server) computeDerived(ctx context.Context, u *user, schema []propDef, rows []map[string]any) error {
 	// A rollup's "group is" condition becomes is / is_not with the related
-	// status's options now (spec 016, R3), once for the whole call.
-	schema = s.resolveRollupGroups(ctx, schema)
+	// status's options now (spec 016, R3), and "is unchecked" what it means,
+	// once for the whole call.
+	schema = s.resolveRollupConditions(ctx, schema)
 	// Index derived props.
 	var rollups, formulas, relations, backrelations, activities []propDef
 	for _, d := range schema {
