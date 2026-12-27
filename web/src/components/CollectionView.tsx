@@ -2558,9 +2558,8 @@ function TableView({
     subItemProp && Array.isArray(r.props[subItemProp])
       ? (r.props[subItemProp] as string[]).filter((cid) => rowById.has(cid))
       : [];
-  // `path`: the rows above it, then itself. A row under two rows is drawn
-  // twice, and with its id alone as the key React lost track of the copies: a
-  // re-ordered table kept an old one where it does not belong (#1558).
+  // `path`: the rows above it, then itself: which copy it is, of a row drawn
+  // under more than one.
   const ordered: { row: Row; path: string; depth: number; hasKids: boolean; parent: string | null }[] = [];
   if (subItemProp) {
     const childSet = new Set<string>();
@@ -2732,26 +2731,44 @@ function TableView({
 
   // Which copy of a row edits its name: the copy clicked (its group and its
   // path in a tree), or for the +'s new row (no copy named) the first copy
-  // drawn (spec 026, D3). Reset on every render, which draws the copies in
-  // order.
-  let firstCopyEditing = false;
+  // drawn (spec 026, D3). When the rows above it change meanwhile, the copy
+  // clicked is no longer drawn: the field stays with the one under the same
+  // row, or the group's first, or a half-typed name would be saved (#1558).
   const copyOf = (group: string | undefined, path: string) => `${group ?? ''}\u0000${path}`;
-  const editsHere = (id: string, copy: string) => {
-    if (!editTitle || editTitle.id !== id || !onTitleDone) return false;
-    if (editTitle.copy !== undefined) return editTitle.copy === copy;
-    if (firstCopyEditing) return false;
-    firstCopyEditing = true;
-    return true;
+  const editingCopy = (() => {
+    if (!editTitle || !onTitleDone) return undefined;
+    const mine = (list: typeof ordered, group?: string) => list.filter((o) => o.row.id === editTitle.id).map((o) => copyOf(group, o.path));
+    const copies = grouping ? groups.flatMap((g) => (grouping.folded.has(g.key) ? [] : mine(g.rows.flat(), g.key))) : mine(ordered);
+    const { copy } = editTitle;
+    if (copy === undefined || copies.includes(copy)) return copy ?? copies[0];
+    const [group, path] = copy.split('\u0000');
+    const near = copies.filter((c) => c.startsWith(group + '\u0000'));
+    const end = path.split('/').slice(-2).join('/');
+    return near.find((c) => c.split('\u0000')[1].split('/').slice(-2).join('/') === end) ?? near[0];
+  })();
+
+  // A row's key is its id, and a further copy's its id and a number. With the
+  // id alone for every copy React lost track of them, and a re-ordered table
+  // kept an old one where it does not belong (#1558). Not the path: a row
+  // drawn once would be drawn anew whenever a row above it moves, and what is
+  // being typed in it lost (code review). Counted on every render, which
+  // draws the copies in order.
+  const copiesDrawn = new Map<string, number>();
+  const keyOf = (group: string | undefined, id: string) => {
+    const at = copyOf(group, id);
+    const n = (copiesDrawn.get(at) ?? 0) + 1;
+    copiesDrawn.set(at, n);
+    return n === 1 ? id : `${id} ${n}`;
   };
 
   // One row of the table, wherever it is drawn: in the one body, or under
   // its group's header (`group`, its key).
   const renderRow = ({ row: r, path, depth, hasKids }: (typeof ordered)[number], i: number, group?: string) => {
     const copy = copyOf(group, path);
-    const editing = editsHere(r.id, copy);
+    const editing = copy === editingCopy;
     return (
       <tr
-        key={path}
+        key={keyOf(group, r.id)}
         data-row-id={r.id}
         className={rowClass(i, r.id)}
         data-cell-action-host=""
