@@ -1,10 +1,10 @@
 # Feature Specification: The other database views in the new frontend
 
-**Feature Branch**: `claude/wizardly-gauss-v6pein`
+**Feature Branch**: `claude/upbeat-franklin-wudqdp`
 
 **Created**: 2026-12-28
 
-**Status**: Draft
+**Status**: Clarified, planned
 
 **Input**: "The other database views in the new frontend (web-next), starting with the board: step 5, third group of the block-model epic #1215" (#1211)
 
@@ -62,6 +62,9 @@ column, move it by dragging and by keyboard, and find its new value in the table
 6. **Given** a sub-group, **Then** the board has lanes that fold for this person
    only, and a drop in another lane sets both values in one change.
 7. **Given** a person who may only read, **Then** nothing can be dragged or added.
+8. **Given** a column's heading, **When** it is dragged, or moved in the Group
+   panel's list, **Then** everyone sees the columns in that order. With the views
+   locked, neither is offered.
 
 ---
 
@@ -117,8 +120,18 @@ the date each one uses, and open a row from both by keyboard.
    can be opened.
 3. **Given** a timeline, **Then** each dated row is a bar from its start to its
    end date, today is marked, and names stay in sight when it scrolls.
-4. **Given** rows without a date, **Then** the view says how many are left out.
-   (Today they are missing without a word.)
+4. **Given** rows without a date, **Then** the view says how many are left out,
+   and lists them. (Today they are missing without a word.)
+5. **Given** a row on a calendar, **When** it is dragged to another day, or moved
+   there by keyboard or from its menu, **Then** its date is that day, and a
+   refused change goes back with the reason.
+6. **Given** a day, **When** + is pressed, **Then** a row is made on it, with the
+   values the filters pin down and its name ready to type.
+7. **Given** a bar with a start and an end, **When** it is dragged, **Then** both
+   move by the same number of days in one change; **when** one end is dragged,
+   only that one moves.
+8. **Given** a timeline of a few days, **Then** it fills the width, and choosing
+   Day, Week or Month redraws it around the same date.
 
 ---
 
@@ -202,8 +215,18 @@ the row in the database.
   (`wiki/views.md`), by pointer, touch and keyboard. The board MUST scroll while
   a card is held near an edge, also to a lane out of sight.
 - **FR-008**: A new database MUST open on its board, as in the current frontend.
-- **FR-009**: The board on a phone: [NEEDS CLARIFICATION: one column at a time,
-  or columns side by side to swipe through?]
+- **FR-009**: On a phone the columns MUST stand side by side to swipe through,
+  as today, each narrow enough that the next one shows at the edge. A card is
+  dragged after a hold, so that a swipe keeps scrolling.
+- **FR-009a**: A person who may change the views MUST be able to put a board's
+  columns in an order of the view's own (#1179): by dragging a column by its
+  heading, by keyboard, and in a list of all groups in the Group panel, which
+  also shows and hides each. It is one order, the same in both places, kept for
+  everyone, and an agent can read and set it. A new option stands after the
+  ordered ones, and "No …" stays last. A table or list grouped by the same
+  property follows its view's order too. Dates keep the order of time.
+- **FR-009b**: Hidden columns MUST be counted at the end of the board, with a way
+  to show them, so that no card is missing without a word.
 
 **The others**
 
@@ -211,16 +234,22 @@ the row in the database.
   the same outcome as in the current frontend and through an agent.
 - **FR-011**: The list, gallery, calendar, timeline, chart and form MUST offer
   every setting they have today.
-- **FR-012**: A calendar and a timeline: [NEEDS CLARIFICATION: only show rows, as
-  today, or can a row also be dragged to another date and be added on a day?]
+- **FR-012**: On a calendar and a timeline a person who may change the rows MUST
+  be able to move a row to another date and to add one on a day, by pointer,
+  keyboard and touch. A bar moved keeps its length, and a bar's ends can be
+  dragged apart where the view has an end date. A time stored with the date is
+  kept. An end MUST NOT land before its start.
+- **FR-012a**: A timeline MUST fill the width it has, however short its range,
+  and offer day, week and month as its scale (#822). Without a choice the scale
+  suits the range. The choice is the view's, for everyone who opens it; who may
+  not change the view changes it for the moment only. An agent can set it.
 - **FR-013**: The public form MUST be part of the new frontend, load without the
   rest of it, and show nothing but the form.
 
 **Open wishes and limits**
 
-- **FR-014**: [NEEDS CLARIFICATION: which of the owner's open wishes are built
-  here: a board's own column order (#1179), the timeline filling the width with
-  day, week and month zoom (#822), a chart's second grouping (#282)?]
+- **FR-014**: Of the owner's open wishes, #1179 (FR-009a) and #822 (FR-012a) are
+  built here. A chart's second grouping (#282) is not.
 - **FR-015**: Cards, columns, day cells, bars and form fields MUST be components
   of the new design system before a screen uses them. The cut-off chip of #1178
   is not carried over.
@@ -233,7 +262,9 @@ the row in the database.
 ### Measurable Outcomes
 
 - **SC-001**: On the wiki's sample instance, every stored view shows the same
-  rows, in the same groups, order and numbers, in both frontends.
+  rows, in the same groups, order and numbers, in both frontends. The one
+  exception: a table with hidden groups that was turned into a board hides them
+  there too, and says so (FR-009b).
 - **SC-002**: A board, list and gallery of 5,000 rows show their first rows
   within 1 second of opening, and a dragged card follows the pointer without a
   visible lag.
@@ -252,8 +283,22 @@ the row in the database.
 - Order: board with layouts, list and gallery, calendar and timeline, chart,
   form. Each is a pull request or two, usable on the test instance. Until a
   kind is drawn it is not offered, and its views keep today's sentence.
-- Nothing changes on the server unless FR-014 brings a new view setting; that
-  one is then readable and settable by agents too.
+- The server gains two view settings, the order of the groups and the timeline's
+  scale, and hides columns on a board too. Agents read and set all three. The
+  current frontend keeps them when it saves a view, and does not draw them.
 - The board, the calendar and the timeline on a phone are new layouts, so the
   owner sees a mockup before they are built.
 - The wiki waits for the switch (#1214); this spec adds its lines to #1215.
+
+## Clarifications
+
+### Session 2026-12-28
+
+- Q1: The board on a phone? → B, columns side by side to swipe through, as today.
+  Turned down: A, one column at a time with the column names on top.
+- Q2: Calendar and timeline? → B, a row can also be dragged to another date and
+  added on a day. Turned down: A, only showing rows, as today.
+- Q3: The open wishes? → B, a board's own column order (#1179) and the timeline
+  that fills the width with day, week and month (#822). Turned down: A, none; C,
+  also a chart's second grouping (#282), which needs the server to group by two
+  properties at once.

@@ -13,7 +13,7 @@
 
 ## Requirement Completeness
 
-- [ ] No [NEEDS CLARIFICATION] markers remain
+- [x] No [NEEDS CLARIFICATION] markers remain
 - [x] Requirements are testable and unambiguous
 - [x] Success criteria are measurable
 - [x] Success criteria are technology-agnostic (no implementation details)
@@ -24,14 +24,13 @@
 
 ## Feature Readiness
 
-- [ ] All functional requirements have clear acceptance criteria
+- [x] All functional requirements have clear acceptance criteria
 - [x] User scenarios cover primary flows
 - [x] Feature meets measurable outcomes defined in Success Criteria
 - [x] No implementation details leak into specification
 
 ## Notes
 
-- Three questions are open for the owner: FR-009 (the board on a phone), FR-012
-  (dates by dragging) and FR-014 (which open wishes). The two unticked items
-  wait for them.
+- The three open questions were answered by the owner on 2026-12-28 (spec,
+  Clarifications).
 - The Context section names code on purpose (constitution IV), as in spec 035.
