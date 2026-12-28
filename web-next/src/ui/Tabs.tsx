@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type FocusEvent, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type FocusEvent, type ReactNode } from 'react';
 import { Tabs as BaseTabs } from '@base-ui/react/tabs';
 import { cva } from 'class-variance-authority';
 import { Button } from './Button';
@@ -80,13 +80,29 @@ export function Tabs({ label, items, value, onValueChange, menu, add, after, end
     if (o.left < r.left) row.scrollLeft -= r.left - o.left;
     else if (o.right > r.right) row.scrollLeft += o.right - r.right;
   }, [value, items.length]);
+  // The page's own enter and leave, not React's: for React the pointer on a
+  // menu opened from in here is still in here, and a menu that closes under it
+  // says nothing, so the toolbar stayed until the pointer had come and gone.
+  const root = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = root.current;
+    if (!quiet || !el) return;
+    const enter = () => setHovered(true);
+    const leave = () => setHovered(false);
+    el.addEventListener('pointerenter', enter);
+    el.addEventListener('pointerleave', leave);
+    return () => {
+      el.removeEventListener('pointerenter', enter);
+      el.removeEventListener('pointerleave', leave);
+      leave();
+    };
+  }, [quiet]);
   return (
     <BaseTabs.Root
+      ref={root}
       value={value}
       onValueChange={(v) => onValueChange(String(v))}
       {...(quiet && {
-        onPointerEnter: () => setHovered(true),
-        onPointerLeave: () => setHovered(false),
         // React's: what a menu or a panel opened from in here does counts,
         // wherever on the page it is drawn.
         onFocus: () => setFocused(true),

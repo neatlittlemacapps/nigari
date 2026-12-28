@@ -1,3 +1,4 @@
+import { cva } from 'class-variance-authority';
 import { inkClass } from './hues';
 import { parseSymbol } from './symbol';
 import { useLucide } from './lucide';
@@ -9,14 +10,18 @@ import { useLucide } from './lucide';
 // bundle's cap, SC-005). The icon set itself still loads on first use.
 // Owns its look: no className or style from where it is used.
 
-/** Draws a stored symbol at the size of a line of body text. */
-export function SymbolGlyph({ value }: { value: string }) {
+const emoji = cva('leading-none', { variants: { large: { true: 'text-display', false: 'text-lg' } } });
+
+/** Draws a stored symbol at the size of a line of body text; `large`, as the
+ *  picture of a card. */
+export function SymbolGlyph({ value, large = false }: { value: string; large?: boolean }) {
   const sym = parseSymbol(value);
   const lucide = useLucide();
-  if (sym.kind === 'emoji') return <span className="text-lg leading-none">{sym.emoji}</span>;
+  if (sym.kind === 'emoji') return <span className={emoji({ large })}>{sym.emoji}</span>;
   if (sym.kind === 'none') return null;
   const Icon = lucide?.icons[sym.name];
+  const size = large ? 'size-600' : 'size-button-icon-size-md';
   // Until the set is in, an empty box of the icon's size, so nothing jumps.
-  if (!Icon) return <span className="size-button-icon-size-md" />;
-  return <Icon className={['size-button-icon-size-md', sym.hue ? inkClass[sym.hue] : 'text-text-default'].join(' ')} aria-hidden="true" />;
+  if (!Icon) return <span className={size} />;
+  return <Icon className={[size, sym.hue ? inkClass[sym.hue] : 'text-text-default'].join(' ')} aria-hidden="true" />;
 }

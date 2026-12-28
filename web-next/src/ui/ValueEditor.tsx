@@ -28,11 +28,12 @@ import { Meter } from './Meter';
 
 const ring = 'focus-visible:outline-(length:--focus-width) focus-visible:outline-solid focus-visible:outline-focus';
 
-const trigger = cva(`flex w-full min-w-0 cursor-pointer items-center rounded-sm text-left ${ring}`, {
+const trigger = cva(`flex w-full cursor-pointer items-center rounded-sm text-left ${ring}`, {
   variants: {
     // The padding shows on a value of several lines alone: its first line
-    // stays level with its name.
-    finger: { true: 'min-h-button-height-finger py-100', false: 'min-h-button-height-xs' },
+    // stays level with its name. On a card it is as wide as its value, which
+    // can be one short word.
+    finger: { true: 'min-h-button-height-finger min-w-button-height-finger py-100', false: 'min-h-button-height-xs min-w-0' },
     align: { start: 'justify-start', end: 'justify-end' },
   },
 });

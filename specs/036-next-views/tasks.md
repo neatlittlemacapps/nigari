@@ -75,11 +75,11 @@ checkpoint. Each ends with the gate, `/code-review`, CodeGraph `sync` and
 
 **Independent Test**: open the same rows as list and gallery, tick a row's box in the list, set a status on a gallery card.
 
-- [ ] T024 [P] [US3] [ui] **The list.** `web-next/src/database/ListView.tsx`: name, tags and the first three shown properties, led by the first shown checkbox; groups and sub-items as today.
-- [ ] T025 [P] [US3] [ui] **The gallery.** `web-next/src/database/GalleryView.tsx` on `ui/Card`: the picture from where the view says, and Card image to change it.
-- [ ] T026 [US3] [ui] **Both offered, and in a document.** Add view and Layout; 25 rows with Show more in a document (FR-006).
-- [ ] T027 [P] [US3] [i18n] **Strings of list and gallery** in `web-next/src/locales/{de,es,nl}.json`.
-- [ ] T028 [US3] [test] **Browser tests and figures.** `web/tests/next-list-gallery.mjs`: the independent test, keyboard, 390 px, a document, the parity file; 5,000 rows within 1 s in each.
+- [x] T024 [P] [US3] [ui] **The list.** `web-next/src/database/ListView.tsx`: name, tags and the first three shown properties, led by the first shown checkbox; groups and sub-items as today.
+- [x] T025 [P] [US3] [ui] **The gallery.** `web-next/src/database/GalleryView.tsx` on `ui/Card`: the picture from where the view says, and Card image to change it.
+- [x] T026 [US3] [ui] **Both offered, and in a document.** Add view and Layout; 25 rows with Show more in a document (FR-006).
+- [x] T027 [P] [US3] [i18n] **Strings of list and gallery** in `web-next/src/locales/{de,es,nl}.json`.
+- [x] T028 [US3] [test] **Browser tests and figures.** `web/tests/next-list-gallery.mjs`: the independent test, keyboard, 390 px, a document, the parity file; 5,000 rows within 1 s in each.
 
 **Checkpoint**: slice 5 pull request.
 

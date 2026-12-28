@@ -13,12 +13,12 @@ import type { MenuFunction } from '../editor/menuIcons';
 
 /** The kinds of view that are drawn, in the order they are offered (spec 036,
  *  FR-013). */
-export const DRAWN_KINDS = ['table', 'board'] as const;
+export const DRAWN_KINDS = ['table', 'board', 'list', 'gallery'] as const;
 export type DrawnKind = (typeof DRAWN_KINDS)[number];
 export const isDrawn = (type: string): type is DrawnKind => (DRAWN_KINDS as readonly string[]).includes(type);
 
 export type ViewAction = {
-  id: 'rename' | 'layout' | 'propertyVisibility' | 'openRowsIn' | 'quickFilters' | 'subItems' | 'moveLeft' | 'moveRight' | 'lockViews' | 'remove';
+  id: 'rename' | 'layout' | 'propertyVisibility' | 'openRowsIn' | 'cardImage' | 'quickFilters' | 'subItems' | 'moveLeft' | 'moveRight' | 'lockViews' | 'remove';
   fn: MenuFunction;
   group: 'name' | 'settings' | 'row' | 'danger';
   kinds?: readonly DrawnKind[];
@@ -32,6 +32,7 @@ export const VIEW_ACTIONS: readonly ViewAction[] = [
   { id: 'layout', fn: 'viewLayout', group: 'settings', kinds: DRAWN_KINDS, choice: true },
   { id: 'propertyVisibility', fn: 'propertyVisibility', group: 'settings', kinds: DRAWN_KINDS, choice: true },
   { id: 'openRowsIn', fn: 'openRowsIn', group: 'settings', kinds: DRAWN_KINDS, choice: true },
+  { id: 'cardImage', fn: 'cardImage', group: 'settings', kinds: ['gallery'], choice: true },
   { id: 'quickFilters', fn: 'quickFilters', group: 'settings', kinds: DRAWN_KINDS, choice: true },
   { id: 'subItems', fn: 'subItems', group: 'settings', kinds: ['table'], choice: true },
   { id: 'moveLeft', fn: 'moveLeft', group: 'row' },
@@ -43,7 +44,6 @@ export const VIEW_ACTIONS: readonly ViewAction[] = [
 /** What the current frontend's view settings have beside these, and why it is
  *  not here. */
 export const VIEW_LEFT_OUT: readonly { id: string; reason: string }[] = [
-  { id: 'cardImage', reason: 'A gallery’s, which is not drawn yet.' },
   { id: 'timelineDates', reason: 'A calendar’s and a timeline’s, which are not drawn yet.' },
   { id: 'subGroupBy', reason: 'In a board’s Group panel, beside its columns (spec 036, T021).' },
 ];

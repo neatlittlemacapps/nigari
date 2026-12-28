@@ -451,6 +451,12 @@ export const ViewLayoutIcon = () => (
     <path d="M4 4h7v9H4zM15 4h5v5h-5zM15 13h5v7h-5zM4 17h7v3H4z" />
   </Icon>
 );
+/** Where a gallery's pictures come from: several, not the editor's one. */
+export const CardImageIcon = () => (
+  <Icon>
+    <path d="M8 4h12v12H8zM8 14l4-4 4 4M4 8v12h12" />
+  </Icon>
+);
 export const ViewSettingsIcon = () => (
   <Icon>
     <path d="M4 5h16v14H4zM4 10h16M8 14h3M14 14h2" />

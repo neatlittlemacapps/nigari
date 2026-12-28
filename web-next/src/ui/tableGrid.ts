@@ -39,6 +39,28 @@ export function step(lines: readonly Line[], at: At, key: string, mod: boolean, 
   return null;
 }
 
+/** The same among cards that stand in lines of `per` (ui/Gallery): the card a
+ *  key goes to, itself at an edge; null for a key that moves nothing. Down from
+ *  over the end of a last line that is not full goes to its last card. */
+export function besideIn(at: number, per: number, count: number, key: string, mod: boolean): number | null {
+  const first = at - (at % per);
+  switch (key) {
+    case 'ArrowRight':
+      return mod ? null : Math.min(at + 1, count - 1);
+    case 'ArrowLeft':
+      return mod ? null : Math.max(at - 1, 0);
+    case 'ArrowDown':
+      return mod ? null : first + per >= count ? at : Math.min(at + per, count - 1);
+    case 'ArrowUp':
+      return mod ? null : at < per ? at : at - per;
+    case 'Home':
+      return mod ? 0 : first;
+    case 'End':
+      return mod ? count - 1 : Math.min(first + per, count) - 1;
+  }
+  return null;
+}
+
 /** The cell a line has in that column: its last one when it has fewer. */
 export const cellOn = (line: Line, cell: number): number => Math.min(cell, line.cells - 1);
 

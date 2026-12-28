@@ -12,6 +12,7 @@ import { Page } from '../src/ui/Page';
 import { Checkbox } from '../src/ui/Checkbox';
 import { Board, type BoardCell, type BoardColumn, type BoardLane } from '../src/ui/Board';
 import { Card, type CardContent } from '../src/ui/Card';
+import { Gallery } from '../src/ui/Gallery';
 import { Toolbar, ToolbarSeparator, ToolbarSpacer } from '../src/ui/Toolbar';
 import { KeyboardBar } from '../src/ui/KeyboardBar';
 import { Floating } from '../src/ui/Floating';
@@ -266,6 +267,34 @@ function LiveDemo({ stacked }: { stacked?: boolean }) {
     </div>
   );
 }
+
+/** A table as a list: grouped, or its rows alone. */
+function ListDemo({ finger, flat, onLast }: { finger?: boolean; flat?: boolean; onLast: (what: string) => void }) {
+  const [folded, setFolded] = useState<string[]>([]);
+  const [done, setDone] = useState<string[]>([]);
+  const group = (key: string, rows: Task[]): TableGroup<Task> => ({ key, label: key, heading: <OptionChip kind="option" hue={key === 'Doing' ? 'blue' : 'yellow'} label={key} />, count: String(rows.length), countLabel: `${rows.length} rows`, rows, open: !folded.includes(key), toggleLabel: `Rows of ${key}` });
+  return (
+    <Table<Task>
+      quiet
+      finger={finger}
+      label={`A list${flat ? '' : ', grouped'}${finger ? ', on a phone' : ''}`}
+      nameLabel="Name"
+      columns={TASK_COLUMNS.slice(0, 3)}
+      rows={flat ? TASKS : undefined}
+      groups={flat ? undefined : [group('Doing', TASKS), group('Next', NEXT)]}
+      rowKey={taskKey}
+      name={flatName}
+      cell={taskCell}
+      lead={{ heading: 'Done', label: (r) => `Done: ${r.title}`, checked: (r) => done.includes(r.id), onChange: (r, on) => setDone(on ? [...done, r.id] : done.filter((x) => x !== r.id)) }}
+      onOpen={(r, e) => (e.preventDefault(), onLast(`list open ${r.id}`))}
+      menu={{ label: (r) => `Actions for ${r.title}`, open: (r) => onLast(`list menu ${r.id}`) }}
+      onToggleGroup={(key) => setFolded(folded.includes(key) ? folded.filter((x) => x !== key) : [...folded, key])}
+      addToGroup={{ text: 'New', label: (g) => `New in ${g.label}`, add: (key) => onLast(`list new ${key}`) }}
+      empty="No rows"
+    />
+  );
+}
+const flatName = (r: Task) => ({ title: r.title, href: `#${r.id}` });
 
 function TableDemo({ stacked, onLast }: { stacked?: boolean; onLast: (what: string) => void }) {
   const [folded, setFolded] = useState<string[]>([]);
@@ -712,6 +741,26 @@ const LONG_CARD: CardContent = {
   ],
   rest: { more: '+2 more', less: 'Show less', values: [{ key: 'where', label: 'Where', value: 'Ghent', named: true }, { key: 'note', label: 'Note', value: LONG, named: true }] },
 };
+/** A card's values that are changed on it: one filled, one without. */
+function CardField({ prop, first, finger }: { prop: PropDef; first?: unknown; finger?: boolean }) {
+  const [value, setValue] = useState(first);
+  return <EditableValue prop={prop} value={value} names={EDIT_NAMES} line finger={finger} empty={prop.name} place={`card ${prop.id} ${finger}`} onChange={setValue} onAmend={(next) => setValue(next(value))} onNewOption={async (_, name) => name.toLowerCase()} onError={() => {}} />;
+}
+const cardFields = (finger?: boolean) =>
+  (['status', 'select'] as const).map((id) => {
+    const prop = PROPS.find((p) => p.id === id)!;
+    return { key: id, label: prop.name, value: <CardField prop={prop} first={id === 'status' ? 'doing' : undefined} finger={finger} /> };
+  });
+
+const PICTURES: CardContent['picture'][] = [PICTURE, { gradient: 'linear-gradient(120deg,#4fa872,#2f7d4f)' }, { symbol: '📦' }, { symbol: '' }];
+/** `many`: five hundred cards. */
+function GalleryDemo({ label, finger, many, onLast }: { label: string; finger?: boolean; many?: boolean; onLast: (what: string) => void }) {
+  const [named, setNamed] = useState<string | null>(null);
+  const card = useMemo(() => (j: Job): CardContent => ({ ...jobCard(j), rest: undefined, picture: PICTURES[(many ? MANY_JOBS : JOBS).indexOf(j) % 4], fields: cardFields(finger) }), [many, finger]);
+  const stable = useMemo(() => ({ open: (j: Job, e: MouseEvent) => (e.preventDefault(), onLast(`gallery open ${j.id}`)), menu: { label: (j: Job) => `Actions for ${j.title || 'the notes'}`, open: (j: Job) => (onLast(`gallery menu ${j.id}`), setNamed(j.id)) } }), [onLast]);
+  return <Gallery<Job> label={label} rows={many ? MANY_JOBS : JOBS} cardKey={jobKey} card={card} onOpen={stable.open} menu={stable.menu} naming={named ? { card: named, label: 'Name', value: '', onSave: (name) => onLast(`gallery name ${name}`), onClose: () => setNamed(null) } : undefined} current="links" finger={finger} />;
+}
+
 function CardsDemo({ finger, onLast }: { finger?: boolean; onLast: (what: string) => void }) {
   const [open, setOpen] = useState(false);
   const menu = (of: string) => ({ label: `Actions for ${of}`, open: () => onLast(`card menu ${of}`) });
@@ -720,6 +769,10 @@ function CardsDemo({ finger, onLast }: { finger?: boolean; onLast: (what: string
       <Card name="Only a name" href="#only" finger={finger} />
       <Card {...LONG_CARD} finger={finger} open={open} onToggle={() => setOpen(!open)} menu={menu('the long one')} />
       <Card name="With a picture" href="#picture" picture={PICTURE} icon="🌐" facts={[{ key: 'due', label: 'Due', value: '23 Dec' }]} finger={finger} menu={menu('the picture')} />
+      <Card name="A gradient, and values to change" href="#gradient" picture={{ gradient: 'linear-gradient(135deg,#a1c4fd,#c2e9fb 45%,#6aa9e0)' }} fields={cardFields(finger)} finger={finger} menu={menu('the gradient')} />
+      <Card name="An emoji" href="#emoji" picture={{ symbol: '🚀' }} finger={finger} />
+      <Card name="An icon" href="#icon" picture={{ symbol: 'lucide:Rocket:blue' }} finger={finger} />
+      <Card name="No picture, or one that does not load" href="#broken" picture="data:image/png;base64,AA" finger={finger} />
       <Card name="Its page is open beside it" href="#current" current finger={finger} />
       <Card name="Held by a finger" href="#held" drag="held" finger={finger} />
       <Card name="On its way from here" href="#lifted" drag="lifted" finger={finger} />
@@ -1075,6 +1128,22 @@ function Catalog() {
           <div className="w-dialog-width-sm max-w-full">
             <Table<Task> stacked label="Every type" nameLabel="Name" columns={FORTY.slice(0, PROPS.length)} rows={WIDE_ROWS.slice(0, 1)} rowKey={taskKey} name={taskName} cell={phoneCell} long={wideLong} empty="No rows" />
             <Table<Task> stacked label="No tasks here" nameLabel="Name" columns={TASK_COLUMNS} rows={[]} rowKey={taskKey} name={taskName} cell={taskCell} empty="No rows" />
+          </div>
+        </Row>
+      </Section>
+
+      <Section id="table-quiet" title="Table, as a list">
+        <Row label="rows alone; groups; no rows">
+          <div className="w-full min-w-0">
+            <ListDemo flat onLast={setLast} />
+            <ListDemo onLast={setLast} />
+            <Table<Task> quiet label="An empty list" nameLabel="Name" columns={TASK_COLUMNS} rows={[]} rowKey={taskKey} name={taskName} cell={taskCell} empty="No rows" />
+          </div>
+        </Row>
+        <Row label="on a phone: a row stays one line, and the list scrolls sideways">
+          <div className="w-dialog-width-sm max-w-full">
+            <ListDemo finger flat onLast={setLast} />
+            <ListDemo finger onLast={setLast} />
           </div>
         </Row>
       </Section>
@@ -1670,6 +1739,26 @@ function Catalog() {
       <Section id="card-finger" title="Card, on a phone">
         <Row label="the same with controls of 44px">
           <CardsDemo finger onLast={setLast} />
+        </Row>
+      </Section>
+
+      <Section id="gallery" title="Gallery">
+        <Row label="pictures of every kind, values to change, a long card; ⋯ makes the name a field">
+          <div className="w-full min-w-0">
+            <GalleryDemo label="Jobs in a gallery" onLast={setLast} />
+          </div>
+        </Row>
+        <Row label="five hundred cards, drawn near the screen only">
+          <div role="group" aria-label="Many cards scroll" className="h-embed-height w-full min-w-0 overflow-y-auto">
+            <GalleryDemo label="Many cards" many onLast={setLast} />
+          </div>
+        </Row>
+      </Section>
+      <Section id="gallery-finger" title="Gallery, on a phone">
+        <Row label="one card wide, controls of 44px">
+          <div className="w-dialog-width-sm max-w-full">
+            <GalleryDemo label="Jobs in a gallery on a phone" finger onLast={setLast} />
+          </div>
         </Row>
       </Section>
 
