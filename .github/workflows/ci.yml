@@ -55,6 +55,10 @@ jobs:
       - name: Installer move
         run: scripts/test-install-move.sh
 
+      # The hook that refuses an edit before the code graph was asked (#1561).
+      - name: Graph-first hook
+        run: node --no-warnings .claude/hooks/graph-first.mjs --self-test
+
       - name: Go build
         run: CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o nigari .
 

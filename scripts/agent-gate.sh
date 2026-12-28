@@ -60,6 +60,13 @@ if touches '\.go$|^go\.(mod|sum)$'; then
   fi
 fi
 
+# ---- The check that the code graph is asked before an edit -------------------
+if touches '^\.claude/hooks/graph-first\.mjs$'; then
+  if ! out="$(node --no-warnings .claude/hooks/graph-first.mjs --self-test 2>&1)"; then
+    report "the graph-first hook fails its own test:"; echo "$out" >&2
+  fi
+fi
+
 # ---- Installer ---------------------------------------------------------------
 if touches '^install\.sh$|^scripts/test-install-move\.sh$'; then
   if ! out="$(scripts/test-install-move.sh 2>&1)"; then

@@ -12,6 +12,9 @@ shared instructions.
   If it fails, its output comes back to you: fix the cause, do not weaken the
   check. If a check is genuinely wrong, say so and stop; changing a check is a
   decision for a person.
+- **The code graph comes before an edit.** `.claude/hooks/graph-first.mjs`
+  refuses a change to a code file the graph was not asked about in this session
+  (`codegraph.md`, "A hook holds you to it"). A refusal names the query to run.
 - **Protected files.** Deny rules in `.claude/settings.json` refuse edits to
   `LICENSE`, `CLA.md`, `THIRD-PARTY-NOTICES.md`, lockfiles and `go.sum`,
   `wiki/img/`, `.github/cla-signatures.json` and `.gitignore`. Do not work

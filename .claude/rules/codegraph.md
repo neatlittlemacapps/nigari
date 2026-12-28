@@ -29,6 +29,14 @@ Use it as a coding tool, not a curiosity:
   hops grep cannot see (a component rendered, a callback, a REST route and
   its handler). This is what keeps a change from missing a surface: the MCP
   path beside the REST path, the second caller of a gate.
+- **A hook holds you to it** (owner, 2026-12-28; `.claude/hooks/graph-first.mjs`).
+  Edit and Write on a code file are refused until the graph was asked about
+  that file in this session: by a query that names it, or an answer that shows
+  it. What a shell command changed is found right after it, and until the graph
+  was asked about those files nothing can be committed or finished. After the
+  conversation is compacted it starts over. It sees that you asked, not that
+  you used the answer: that part is still yours. Never write a file through the
+  shell to get past a refusal.
 - **While carrying out tasks, too** (owner, 2026-11-02). Before editing a
   component or function, `codegraph_explore` it (its source, callers and
   blast radius in one call). After the edits, and before a pull request,
