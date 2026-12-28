@@ -89,7 +89,7 @@ A kind joins Add view and Layout in the slice that draws it.
 - **R6. A date is moved by days, never by moments.** The day in the stored value is replaced and the rest kept. A bar's two dates go in one request, so nobody sees half of it. By keyboard, the keys that move a row (Ctrl+Shift with an arrow, ⌘ on a Mac) move an entry or a bar by a day, and up or down by a week on a calendar.
 - **R7. Charts stay on `chart.js`**, with `web/`'s rules and colours (`chartLayout`, `chartTheme`), in a chunk of their own. Turned down: drawing them ourselves in SVG, which could not promise the same picture (US5.1); sharing `ChartFigure`, which brings `web/`'s components.
 - **R8. The public form is answered before the app starts**, from its own chunk, with no question about who is signed in. It uses the value editors of 035 through a form field component.
-- **R9. On a phone a calendar is a month and a day.** A month of 390 px has no room for names: days show marks, and the day chosen lists its rows below, with + to add one. The mockup asks the owner. Turned down: today's month, whose names are cut to a letter or two.
+- **R9. On a phone a calendar is a month and a day.** A month of 390 px has no room for names: days show marks, and the day chosen lists its rows below, with + to add one. The owner approved it on the [mockup](https://claude.ai/artifact/X9XgBCVbUqeD5aL6PWVReL) (2026-12-28, E4). Turned down: today's month, whose names are cut to a letter or two.
 - **R10. Long columns are drawn as long tables are** (035, R4), per column, and only columns near the screen draw their cards.
 
 ## Surfaces
