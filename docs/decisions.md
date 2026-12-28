@@ -7,6 +7,28 @@ entries are not edited away.
 
 ---
 
+## 2026-12-28 — The code graph is asked before an edit, and a hook checks it
+
+**Decision** (owner: "Yes, build that check first"): in a session with a graph, a
+code file is not changed before the graph was asked about it in that session
+(`.claude/hooks/graph-first.mjs`, #1561). The rule stood in three places and was
+not kept: building spec 035's slice 8, a session asked the graph about once in
+its busiest hour and opened source files 66 times. The one check there was, a
+CodeGraph section in the pull request, can be filled in afterwards.
+
+- **Edit and Write are refused; a shell command's changes are found after it.**
+  No pattern foretells what a script writes, and git says exactly what it wrote.
+  Until the graph was asked, `git commit` and finishing are refused.
+- **What counts as asking:** a query that names the file, or an answer that shows
+  it. An answer nobody saw (`>/dev/null`) does not count.
+- **It starts over when the conversation is compacted**: the answers are gone.
+- **Let through:** machines without a graph, files the index does not know, and
+  a new file once the graph was asked anything.
+- **Turned down:** checking reads and text searches as well. Reading the source
+  after asking is what the rule wants, text search is right for strings, and a
+  refusal there would mostly hit work that is in order.
+- **What it cannot do:** see whether the answer was used.
+
 ## 2026-12-27 — Views, columns and rows are changed where they stand
 
 Built for spec 035, slice 8, from a mockup the owner approved.
