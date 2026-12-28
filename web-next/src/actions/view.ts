@@ -6,16 +6,22 @@ import type { MenuFunction } from '../editor/menuIcons';
 // view's, for everyone, so none of it is offered while the views are locked;
 // Unlock is on the lock itself.
 //
-// `table`: about how a table draws its rows. A view of a kind this frontend
-// does not draw yet has only what belongs to every view, so nothing of it is
-// changed unseen (FR-014). `ofDatabase`: not of a document's own views, which
-// whoever may write the document may change.
+// `kinds`: about how views of these kinds draw their rows. A view of a kind
+// this frontend does not draw yet has only what belongs to every view, so
+// nothing of it is changed unseen (FR-014). `ofDatabase`: not of a document's
+// own views, which whoever may write the document may change.
+
+/** The kinds of view that are drawn, in the order they are offered (spec 036,
+ *  FR-013). */
+export const DRAWN_KINDS = ['table', 'board'] as const;
+export type DrawnKind = (typeof DRAWN_KINDS)[number];
+export const isDrawn = (type: string): type is DrawnKind => (DRAWN_KINDS as readonly string[]).includes(type);
 
 export type ViewAction = {
-  id: 'rename' | 'propertyVisibility' | 'openRowsIn' | 'quickFilters' | 'subItems' | 'moveLeft' | 'moveRight' | 'lockViews' | 'remove';
+  id: 'rename' | 'layout' | 'propertyVisibility' | 'openRowsIn' | 'quickFilters' | 'subItems' | 'moveLeft' | 'moveRight' | 'lockViews' | 'remove';
   fn: MenuFunction;
   group: 'name' | 'settings' | 'row' | 'danger';
-  table?: true;
+  kinds?: readonly DrawnKind[];
   ofDatabase?: true;
   /** A choice among values, or several: drawn as a submenu. */
   choice?: true;
@@ -23,10 +29,11 @@ export type ViewAction = {
 
 export const VIEW_ACTIONS: readonly ViewAction[] = [
   { id: 'rename', fn: 'edit', group: 'name' },
-  { id: 'propertyVisibility', fn: 'propertyVisibility', group: 'settings', table: true, choice: true },
-  { id: 'openRowsIn', fn: 'openRowsIn', group: 'settings', table: true, choice: true },
-  { id: 'quickFilters', fn: 'quickFilters', group: 'settings', table: true, choice: true },
-  { id: 'subItems', fn: 'subItems', group: 'settings', table: true, choice: true },
+  { id: 'layout', fn: 'viewLayout', group: 'settings', kinds: DRAWN_KINDS, choice: true },
+  { id: 'propertyVisibility', fn: 'propertyVisibility', group: 'settings', kinds: DRAWN_KINDS, choice: true },
+  { id: 'openRowsIn', fn: 'openRowsIn', group: 'settings', kinds: DRAWN_KINDS, choice: true },
+  { id: 'quickFilters', fn: 'quickFilters', group: 'settings', kinds: DRAWN_KINDS, choice: true },
+  { id: 'subItems', fn: 'subItems', group: 'settings', kinds: ['table'], choice: true },
   { id: 'moveLeft', fn: 'moveLeft', group: 'row' },
   { id: 'moveRight', fn: 'moveRight', group: 'row' },
   { id: 'lockViews', fn: 'lockViews', group: 'row', ofDatabase: true },
@@ -36,12 +43,12 @@ export const VIEW_ACTIONS: readonly ViewAction[] = [
 /** What the current frontend's view settings have beside these, and why it is
  *  not here. */
 export const VIEW_LEFT_OUT: readonly { id: string; reason: string }[] = [
-  { id: 'layout', reason: 'Only tables are drawn: another layout is offered once it can be (FR-013).' },
   { id: 'cardImage', reason: 'A gallery’s, which is not drawn yet.' },
   { id: 'timelineDates', reason: 'A calendar’s and a timeline’s, which are not drawn yet.' },
-  { id: 'subGroupBy', reason: 'A board’s, which is not drawn yet.' },
+  { id: 'subGroupBy', reason: 'A board’s lanes, which are not drawn yet (spec 036, slice 4).' },
 ];
 
-/** The menu in its sections. */
-export const viewMenu = (isTable: boolean, inDocument = false): ViewAction[][] =>
-  (['name', 'settings', 'row', 'danger'] as const).map((g) => VIEW_ACTIONS.filter((a) => a.group === g && (isTable || !a.table) && !(inDocument && a.ofDatabase))).filter((s) => s.length > 0);
+/** The menu in its sections, for a view of this kind; undefined: one that is
+ *  not drawn yet. */
+export const viewMenu = (kind: DrawnKind | undefined, inDocument = false): ViewAction[][] =>
+  (['name', 'settings', 'row', 'danger'] as const).map((g) => VIEW_ACTIONS.filter((a) => a.group === g && (!a.kinds || (!!kind && a.kinds.includes(kind))) &&!(inDocument && a.ofDatabase))).filter((s) => s.length > 0);

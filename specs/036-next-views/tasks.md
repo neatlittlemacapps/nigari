@@ -48,14 +48,14 @@ checkpoint. Each ends with the gate, `/code-review`, CodeGraph `sync` and
 
 **Independent Test**: make a database, land on its board, add a card in a column, move it by dragging and by keyboard, find its value in the table; turn a grouped table into a board and back with its settings as they were.
 
-- [ ] T011 [US1] [ui] **The screen decides once what draws the view.** `web-next/src/database/useDatabaseTable.tsx`: what every view needs stays, the table becomes one component of several, each kind a chunk behind `OnDemand` (R1, SC-005); on the page and in a document.
-- [ ] T012 [US1] [ui] **The board.** `web-next/src/database/BoardView.tsx` on `web/`'s rules (`boardLanes.ts`, `cardLayout.ts`): columns, counts, "No …", cards as the board shows and orders their properties, + New with the filters' values and the name ready to type; no rows and no match each say so; a missing property says what to do.
-- [ ] T013 [US1] [ui] **Moving a card.** By pointer, finger and keyboard, and Move to a column in the row menu (`web-next/src/actions/row.ts`); the place it lands shown; a refused drop goes back with the reason; nothing offered to a reader.
-- [ ] T014 [US2] [ui] **Add view and Layout.** `web-next/src/actions/view.ts`: the kinds that can be drawn, with `switchLayout` and the current first settings; not while locked; a document can copy a board (`useEmbedConfig.ts`).
-- [ ] T015 [US1] [ui] **A new database opens on its board** (FR-008), and a link to one too.
-- [ ] T016 [P] [US1] [i18n] **Strings of the board and layouts** in `web-next/src/locales/{de,es,nl}.json`, with `web/`'s wording.
-- [ ] T017 [US1] [test] **Browser tests of the board.** `web/tests/next-board.mjs`: the independent test, a refusal, a reader, a change from elsewhere during a drag, a multi-select card in two columns, 390 px by touch, a board in a document; boards join `next-database-parity.mjs`.
-- [ ] T018 [US1] [perf] **Measure a board of 5,000 rows.** First cards within 1 s, a drag without visible lag, a column of 500 and forty columns; the first load within its budget. A missed figure stops the merge.
+- [x] T011 [US1] [ui] **The screen decides once what draws the view.** `web-next/src/database/useDatabaseTable.tsx`: what every view needs stays, the table becomes one component of several, each kind a chunk behind `OnDemand` (R1, SC-005); on the page and in a document.
+- [x] T012 [US1] [ui] **The board.** `web-next/src/database/BoardView.tsx` on `web/`'s rules (`boardLanes.ts`, `cardLayout.ts`): columns, counts, "No …", cards as the board shows and orders their properties, + New with the filters' values and the name ready to type; no rows and no match each say so; a missing property says what to do.
+- [x] T013 [US1] [ui] **Moving a card.** By pointer, finger and keyboard, and Move to a column in the row menu (`web-next/src/actions/row.ts`); the place it lands shown; a refused drop goes back with the reason; nothing offered to a reader.
+- [x] T014 [US2] [ui] **Add view and Layout.** `web-next/src/actions/view.ts`: the kinds that can be drawn, with `switchLayout` and the current first settings; not while locked; a document can copy a board (`useEmbedConfig.ts`).
+- [x] T015 [US1] [ui] **A new database opens on its board** (FR-008), and a link to one too.
+- [x] T016 [P] [US1] [i18n] **Strings of the board and layouts** in `web-next/src/locales/{de,es,nl}.json`, with `web/`'s wording.
+- [x] T017 [US1] [test] **Browser tests of the board.** `web/tests/next-board.mjs`: the independent test, a refusal, a reader, a change from elsewhere during a drag, a multi-select card in two columns, 390 px by touch, a board in a document; boards join `next-database-parity.mjs`.
+- [x] T018 [US1] [perf] **Measure a board of 5,000 rows.** First cards within 1 s, a drag without visible lag, a column of 500 and forty columns; the first load within its budget. A missed figure stops the merge.
 
 **Checkpoint**: slice 3 pull request.
 

@@ -1,13 +1,18 @@
-import { useCallback, useMemo, useRef, useState, type MouseEvent, type ReactNode, type RefObject } from 'react';
+import { lazy, useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type RefObject } from 'react';
 import { cva } from 'class-variance-authority';
 import { EMBED_ROW_STEP, nextLimit } from '../../../web/src/embedRows';
 import { rowOpenAction } from '../../../web/src/peek';
+import { NO_VALUE } from '../../../web/src/rowGroups';
 import type { PropDef, ViewDef } from '../../../web/src/types';
-import { moveColumn, moveToGap, orderedColumns, storedOrder } from '../../../web/src/columnOrder';
+import { moveColumn, orderedColumns, storedOrder } from '../../../web/src/columnOrder';
 import { withLead } from '../../../web/src/tableLead';
 import { withPersonalEdit } from '../../../web/src/viewState';
+import { isDrawn, type DrawnKind } from '../actions/view';
 import { api, type Row } from '../api';
-import { EditableValue, isEditable } from './EditableValue';
+import { boardProp, columnKeys, columnsIn, columnValue } from './board';
+import { withAsked } from './filters';
+import { groupLabel } from './groupLabel';
+import type { Editing } from './TableView';
 import { amend, reason, TITLE } from './unsent';
 import { limitGroups, limitTrees } from './embedLimit';
 import { useDatabaseHost } from './host';
@@ -28,14 +33,19 @@ import { t } from '../i18n';
 import { closePeek, follow, navigate, pagePath, useNarrow, usePeek, usePhone } from '../router';
 import { Alert } from '../ui/Alert';
 import { Button } from '../ui/Button';
-import { SymbolGlyph } from '../ui/SymbolGlyph';
-import { LEAD, NAME, Table, type RowNaming, type TableColumn } from '../ui/Table';
+import { OnDemand } from '../ui/OnDemand';
+import type { RowNaming } from '../ui/Table';
 
-// A database's table with everything around it (spec 035, T012 to T051): one
-// for the database's own screen (pages/DatabaseScreen.tsx) and for a document
-// (EmbeddedDatabase.tsx), so what works in one works in the other. They differ
-// in where the views come from and go to (`source`, plan R6), in who may
-// change what, and in how the pieces are laid out, which is theirs.
+// A database's view with everything around it (spec 035, T012 to T051; spec
+// 036, T011): one for the database's own screen (pages/DatabaseScreen.tsx) and
+// for a document (EmbeddedDatabase.tsx), so what works in one works in the
+// other. They differ in where the views come from and go to (`source`, plan
+// R6), in who may change what, and in how the pieces are laid out, which is
+// theirs.
+//
+// What every kind of view needs is here, and each kind is drawn by a component
+// of its own (TableView.tsx, BoardView.tsx), loaded once such a view is open:
+// a table never loads what draws a board, nor the other way round (SC-005).
 //
 // The view is drawn as this person sees it: their own filters and sort laid
 // over the shared ones, changed in the filter bar (useFilterBar.tsx), in its
@@ -44,6 +54,11 @@ import { LEAD, NAME, Table, type RowNaming, type TableColumn } from '../ui/Table
 // (useViews.tsx), columns from their headings, rows from their menu
 // (useRowMenu.tsx) or by dragging them (useRowMoves.ts). Other types of view
 // say that they come later, and nothing of theirs is changed (FR-014).
+
+const LOAD = { table: () => import('./TableView'), board: () => import('./BoardView') } satisfies Record<DrawnKind, () => Promise<unknown>>;
+const NO_RELATED: ReadonlyMap<string, Row> = new Map();
+const TableView = lazy(LOAD.table);
+const BoardView = lazy(LOAD.board);
 
 const Plus = () => (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true" className="size-button-icon-size-sm">
@@ -95,8 +110,14 @@ export function useDatabaseTable({ id, name, source, chosen, onPick, scopeOf, ca
   const view = views?.find((v) => v.id === chosen) ?? views?.[0];
   const scope = view ? scopeOf(view.id) : '';
   const schema = config?.schema;
-  const isTable = view?.type === 'table';
-  const query = useMemo(() => (view && schema && isTable ? viewQuery(view, schema, personal.states[scope]) : null), [view, schema, isTable, personal.states, scope]);
+  const kind = view && isDrawn(view.type) ? view.type : undefined;
+  const isTable = kind === 'table';
+  // What draws it is asked for beside its rows, not after them. That it does
+  // not come is said where it would stand (OnDemand).
+  useEffect(() => {
+    if (kind) LOAD[kind]().catch(() => {});
+  }, [kind]);
+  const query = useMemo(() => (view && schema && kind ? viewQuery(view, schema, personal.states[scope]) : null), [view, schema, kind, personal.states, scope]);
   const data = useRows(id, view?.id, query, refuse);
   const names = useNames(schema ?? NONE);
   const maySave = canEditViews && !config?.viewsLocked;
@@ -104,7 +125,7 @@ export function useDatabaseTable({ id, name, source, chosen, onPick, scopeOf, ca
   const maySchema = canEdit && (!inside || canEditViews);
   const { buttons: filterButtons, bar: filterBar, on: filterState } = useFilterBar({
     id: inside?.place ?? id,
-    view: isTable ? view : undefined,
+    view: kind ? view : undefined,
     scope,
     document: inside,
     schema: schema ?? NONE,
@@ -120,7 +141,7 @@ export function useDatabaseTable({ id, name, source, chosen, onPick, scopeOf, ca
   const rows = useMemo(() => data.rows && inOrder(data.rows, query?.sort ?? null, schema ?? NONE), [data.rows, query, schema]);
   // The rows under their rows, when the view draws a relation of the database
   // to itself so. Folding them away is this screen's, and a wide one's.
-  const subProp = isTable && schema ? subItemProps(id, schema).find((p) => p.id === view.subItemProp)?.id : undefined;
+  const subProp = view && isTable && schema ? subItemProps(id, schema).find((p) => p.id === view.subItemProp)?.id : undefined;
   const [folds, setFolds] = useState<Record<string, ReadonlySet<string>>>({});
   const folded = (!phone && view && folds[view.id]) || NO_FOLDS;
   const fold = useCallback((viewId: string, path: string, on: boolean) => {
@@ -139,10 +160,13 @@ export function useDatabaseTable({ id, name, source, chosen, onPick, scopeOf, ca
   }, [rows, subProp, folded]);
   const drawnRows = useMemo<readonly DrawnRow[] | null>(() => (trees ? trees.flatMap((x) => x.drawn) : rows), [trees, rows]);
   const { lead: leading, columns: props } = useMemo(() => (view && schema ? tableColumns(view, schema) : { lead: undefined, columns: [] as PropDef[] }), [view, schema]);
-  const columns = useMemo<TableColumn[]>(
-    () => props.map((p) => ({ key: p.id, label: p.name, width: view?.colWidths?.[p.id], align: p.type === 'number' ? 'end' : 'start' })),
-    [props, view],
-  );
+  // A board's columns, and what they come from.
+  const by = useMemo(() => (kind === 'board' && view && schema ? boardProp(view, schema) : undefined), [kind, view, schema]);
+  // A relation to a database this person may not read, or to none, has no rows
+  // to make columns from: every card stands under "No …", as in web/.
+  const target = by?.type === 'relation' ? by.relationCollection ?? '' : undefined;
+  const related = target === undefined ? null : names.rows(target) ?? (!target || names.failed(target) === 'refused' ? NO_RELATED : null);
+  const columnsOf = useMemo(() => (by ? columnKeys(by, related) : null), [by, related]);
 
   // The properties as they are now, for an editor that outlived its own.
   const known = useRef(schema);
@@ -167,64 +191,9 @@ export function useDatabaseTable({ id, name, source, chosen, onPick, scopeOf, ca
   // A phone's row lays out what has a value, and long values wide. While an
   // editor is open in a row that stays as it was: a value emptied, or grown
   // long, would otherwise move its own open sheet away.
-  const [editing, setEditing] = useState<{ row: string; key: string; shown: Set<string>; long: Set<string> } | null>(null);
+  const [editing, setEditing] = useState<Editing | null>(null);
   // The groups' (below): a cell is the same function whatever they do.
   const groupsNow = useRef<Groups | null>(null);
-  const cell = useCallback(
-    (row: Row, key: string) => {
-      const prop = props.find((p) => p.id === key);
-      if (!prop) return null;
-      const value = row.props[key];
-      if (phone && !(editing?.row === row.id ? editing.shown.has(key) : hasValue(prop, value))) return null;
-      return (
-        <EditableValue
-          place={`${row.id} ${key}`}
-          prop={prop}
-          value={value}
-          names={names}
-          onChange={canEdit && isEditable(prop) ? (next) => change(row.id, key, next) : undefined}
-          onAmend={(next) => amendValue(row.id, key, next)}
-          onNewOption={addOption}
-          onError={refuse}
-          line={!phone}
-          finger={phone}
-          align={!phone && prop.type === 'number' ? 'end' : 'start'}
-          onEditing={(open) => {
-            groupsNow.current?.onEditing(row, key, open);
-            if (!phone) return;
-            const ids = (test: (p: PropDef) => boolean) => new Set(props.filter(test).map((p) => p.id));
-            // From the row's menu it is drawn for this already, empty as it is.
-            if (open) setEditing((cur) => (cur?.row === row.id && cur.key === key ? cur : { row: row.id, key, shown: ids((p) => hasValue(p, row.props[p.id])), long: ids((p) => isLong(p, row.props[p.id])) }));
-            else setEditing((cur) => (cur?.row === row.id && cur.key === key ? null : cur));
-          }}
-        />
-      );
-    },
-    [props, phone, editing, names, canEdit, change, amendValue, addOption, refuse],
-  );
-  const viewId = view?.id;
-  const rowName = useCallback(
-    (r: DrawnRow) => ({
-      title: r.title || t('Untitled'),
-      href: pagePath(r.id),
-      icon: r.icon ? <SymbolGlyph value={r.icon} /> : undefined,
-      depth: r.depth,
-      partOf: r.under && t('Part of {name}', { name: r.under.row.title || t('Untitled') }),
-      fold: r.kids && !phone ? { open: r.kids === 'open', label: t('Sub-items of {name}', { name: r.title || t('Untitled') }), toggle: () => fold(viewId!, keyOf(r), r.kids === 'open') } : undefined,
-    }),
-    [phone, fold, viewId],
-  );
-  const long = useCallback((r: Row, key: string) => (editing?.row === r.id ? editing.long.has(key) : isLong(props.find((p) => p.id === key)!, r.props[key])), [props, editing]);
-  const leadBox = useMemo(
-    () =>
-      leading && {
-        heading: leading.name,
-        label: (r: Row) => `${leading.name}: ${r.title || t('Untitled')}`,
-        checked: (r: Row) => r.props[leading.id] === true,
-        onChange: canEdit ? (r: Row, on: boolean) => change(r.id, leading.id, on) : undefined,
-      },
-    [leading, canEdit, change],
-  );
   // Where a row opens is the view's choice, by web/'s rule (peek.ts).
   const openIn = view?.openIn;
   const root = inside?.root;
@@ -321,26 +290,22 @@ export function useDatabaseTable({ id, name, source, chosen, onPick, scopeOf, ca
 
   // ---- Figures and groups ----
   const calculations = useCalculations({ view, lead: leading, columns: props, phone, maySave, changeView, onSay: refuse });
+  /** Changes the view for everyone, shown at once. */
+  const saveView = (change: Parameters<Config['changeView']>[1]) => view && void changeView(view.id, change, true).catch((err) => refuse(reason(err)));
   /** The view's columns moved: only the ones that move (the first checkbox
    *  leads the rows), the hidden ones keeping their places. */
-  const moveColumns = (move: (order: string[]) => string[]) => {
-    if (!view) return;
-    void changeView(
-      view.id,
-      (now, all) => {
-        const { lead, columns } = tableColumns(now, all);
-        const ids = all.map((p) => p.id);
-        const shown = orderedColumns(ids, now.colOrder, now.hidden ?? []);
-        return { colOrder: storedOrder(ids, now.colOrder, withLead(move(columns.map((p) => p.id)), lead?.id, shown)) };
-      },
-      true,
-    ).catch((err) => refuse(reason(err)));
-  };
+  const moveColumns = (move: (order: string[]) => string[]) =>
+    saveView((now, all) => {
+      const { lead, columns } = tableColumns(now, all);
+      const ids = all.map((p) => p.id);
+      const shown = orderedColumns(ids, now.colOrder, now.hidden ?? []);
+      return { colOrder: storedOrder(ids, now.colOrder, withLead(move(columns.map((p) => p.id)), lead?.id, shown)) };
+    });
   const columnAt = (prop: string) => props.findIndex((p) => p.id === prop);
   const arrange = {
     can: (prop: string, by: -1 | 1) => columnAt(prop) >= 0 && !!props[columnAt(prop) + by],
     move: (prop: string, by: -1 | 1) => moveColumns((order) => moveColumn(order, prop, by)),
-    hide: (prop: string) => view && void changeView(view.id, (now) => ({ hidden: [...(now.hidden ?? []).filter((x) => x !== prop), prop] }), true).catch((err) => refuse(reason(err))),
+    hide: (prop: string) => saveView((now) => ({ hidden: [...(now.hidden ?? []).filter((x) => x !== prop), prop] })),
   };
   const properties = useProperties({ id, name, schema: schema ?? NONE, names, changeSchema, place: 'heading', maySave, confirmFirst: !!inside, calculations: calculations.choices, arrange, finger: phone, onSay: refuse });
   const { complete } = data;
@@ -349,7 +314,8 @@ export function useDatabaseTable({ id, name, source, chosen, onPick, scopeOf, ca
   const footOf = useCallback((of: readonly Row[], groupedBy?: PropDef) => (complete && of.length ? figures(of, groupedBy) : undefined), [complete, figures]);
   const foot = useMemo(() => (rows ? footOf(rows) : undefined), [rows, footOf]);
   const groups = useGroups({
-    view: isTable ? view : undefined,
+    view: kind ? view : undefined,
+    boardBy: by,
     scope,
     schema: schema ?? NONE,
     query,
@@ -375,12 +341,14 @@ export function useDatabaseTable({ id, name, source, chosen, onPick, scopeOf, ca
   const { groups: allGroups } = groups.table ?? {};
   const { isNew } = groups;
   const part = useMemo(() => {
-    if (!inside) return null;
+    // A board stands whole: its columns scroll sideways, and a limit would
+    // hide cards of the last ones (FR-006).
+    if (!inside || !isTable) return null;
     const isRevealed = (r: DrawnRow) => revealed.has(r.id);
     return allGroups ? { rows: drawnRows, ...limitGroups(allGroups, limit, isRevealed, isNew) } : { groups: undefined, ...limitTrees(drawnRows, limit, isRevealed) };
     // `inside` is written anew each time; whether there is one does not change.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [!inside, allGroups, drawnRows, limit, revealed, isNew]);
+  }, [!inside, isTable, allGroups, drawnRows, limit, revealed, isNew]);
 
   // ---- Moving a row, and its menu ----
   const moves = useRowMoves({
@@ -395,8 +363,18 @@ export function useDatabaseTable({ id, name, source, chosen, onPick, scopeOf, ca
     change,
     place: data.place,
   });
+  // A drop puts the column's value in the place of what was there (web/).
+  const moveCard = (row: string, column: string) => by && change(row, by.id, columnValue(by, column));
+  /** The columns a card is not in, for its menu. */
+  const otherColumns = (row: Row) => {
+    if (!by || !columnsOf) return [];
+    const own = columnsIn(row.props[by.id], new Set(columnsOf.filter((k) => k !== NO_VALUE)));
+    return columnsOf.filter((k) => !own.includes(k)).map((key) => ({ key, name: groupLabel(key, by, {}, names).words }));
+  };
   const rowMenu = useRowMenu({
     canEdit,
+    kind: kind ?? 'table',
+    columns: otherColumns,
     tree: !!subProp,
     phone,
     narrow,
@@ -433,6 +411,16 @@ export function useDatabaseTable({ id, name, source, chosen, onPick, scopeOf, ca
       addBelow: (row, group) => void (row.under ? addRow(undefined, { under: row.under, behind: row.id }) : addRow(group ? groups.valuesIn(group) : undefined, { after: row.id })),
       addSubItem: (row) => void addRow(undefined, { under: { path: keyOf(row), row } }),
       move: moves.step,
+      moveToColumn: (row, column) => {
+        moveCard(row.id, column);
+        // The card the menu was opened from is gone from there: the focus
+        // follows it to its new column.
+        requestAnimationFrame(() => {
+          if (document.activeElement && document.activeElement !== document.body) return;
+          const card = [...(inside?.root.current ?? document).querySelectorAll<HTMLElement>('[data-stop]')].find((el) => el.dataset.stop!.endsWith(`,${JSON.stringify(row.id)}]`));
+          card?.querySelector('a')?.focus();
+        });
+      },
       favorite: (row) => host.onFavorite(row.id),
       copyFailed: () => refuse(t('The link could not be copied.')),
       duplicate: (row) => void api.duplicatePage(row.id).then(
@@ -466,7 +454,7 @@ export function useDatabaseTable({ id, name, source, chosen, onPick, scopeOf, ca
   });
 
   // ---- What is on the screen ----
-  const toolbar = isTable && (
+  const toolbar = kind && (
     <span className="flex shrink-0 items-center gap-50">
       {filterButtons}
       {groups.button}
@@ -526,29 +514,10 @@ export function useDatabaseTable({ id, name, source, chosen, onPick, scopeOf, ca
       : schema?.length
         ? t('No rows yet. Press New to add the first one.')
         : t('No rows and no properties yet. Press New to add a row; its text is written on its own page.');
-  const headingMenu = {
-    label: (column: string) => t('{name}: property actions', { name: (column === LEAD ? leading : props.find((p) => p.id === column))?.name ?? '' }),
-    // The checkbox before the names has a heading too, by its place.
-    open: (column: string, at: HTMLElement) => properties.menu.open(column === LEAD ? leading!.id : column, at),
-  };
-  const columnsBy = {
-    hint: t('Drag to resize, double-click for the usual width'),
-    move: (column: string, gap: number) => moveColumns((order) => moveToGap(order, column, gap)),
-    resize: (widths: Readonly<Record<string, number | null>>) => {
-      if (!view) return;
-      const change = (now: ViewDef) => {
-        const colWidths = { ...now.colWidths };
-        for (const [key, width] of Object.entries(widths)) {
-          const stored = key === NAME ? '__title' : key;
-          if (width === null) delete colWidths[stored];
-          else colWidths[stored] = width;
-        }
-        return { colWidths };
-      };
-      void changeView(view.id, change, true).catch((err) => refuse(reason(err)));
-    },
-  };
-  const body = !view ? null : !isTable ? (
+  /** What a new card in a column is given. Several values: also the one a
+   *  filter asks for, which the server leaves alone once a value is given. */
+  const addCard = (column: string) => void addRow(by && column !== NO_VALUE ? { [by.id]: withAsked(by.id, columnValue(by, column), query?.filters) } : undefined);
+  const body = !view ? null : !kind ? (
     <p className={note({ flush: !!inside })}>{t('This view opens in a later version of the new frontend. Its settings are kept.')}</p>
   ) : !drawnRows ? (
     !data.failed && (
@@ -557,37 +526,71 @@ export function useDatabaseTable({ id, name, source, chosen, onPick, scopeOf, ca
       </p>
     )
   ) : (
-    <Table<DrawnRow>
-      // Each view its own: a cell in use or a scroll belongs to one of them.
-      key={view.id}
-      label={`${name}: ${view.name}`}
-      nameLabel={t('Name')}
-      nameWidth={view.colWidths?.__title}
-      columns={columns}
-      rows={part ? part.rows ?? [] : drawnRows}
-      {...groups.table}
-      {...(part?.groups && { groups: part.groups })}
-      rowKey={keyOf}
-      name={rowName}
-      cell={cell}
-      long={long}
-      lead={leadBox}
-      onOpen={onOpen}
-      menu={rowMenu.menu}
-      moveRow={canEdit && !phone ? moves.table : undefined}
-      tree={!!subProp}
-      arrange={maySave && !phone ? columnsBy : undefined}
-      naming={naming}
-      foot={foot}
-      {...(complete ? calculations.table : undefined)}
-      columnMenu={maySchema && !phone ? headingMenu : undefined}
-      addColumn={maySchema && !phone ? { label: t('New property'), open: properties.add } : undefined}
-      empty={empty}
-      stacked={phone}
-      flush={!!inside}
-      keep={peekedAt}
-      openRow={peekedAt}
-    />
+    <OnDemand key={kind} failed={<Alert>{t('This view could not be loaded. Reload the page and try again.')}</Alert>}>
+      {kind === 'table' ? (
+        <TableView
+          name={name}
+          view={view}
+          leading={leading}
+          props={props}
+          names={names}
+          rows={part ? part.rows ?? [] : drawnRows}
+          groups={groups}
+          shownGroups={part?.groups}
+          tree={!!subProp}
+          phone={phone}
+          flush={!!inside}
+          canEdit={canEdit}
+          maySave={maySave}
+          maySchema={maySchema}
+          editing={editing}
+          setEditing={setEditing}
+          groupsNow={groupsNow}
+          change={change}
+          amend={amendValue}
+          addOption={addOption}
+          onSay={refuse}
+          fold={fold}
+          onOpen={onOpen}
+          menu={rowMenu.menu}
+          moveRow={canEdit && !phone ? moves.table : undefined}
+          naming={naming}
+          foot={foot}
+          calculate={complete ? calculations.table : undefined}
+          properties={properties}
+          moveColumns={moveColumns}
+          save={saveView}
+          empty={empty}
+          peeked={peekedAt}
+        />
+      ) : (
+        <BoardView
+          name={name}
+          view={view}
+          schema={schema ?? NONE}
+          by={by}
+          missing={maySave && maySchema ? `${t('This board has no property to make columns from.')} ${t('Choose one with Group, or add a select under Properties.')}` : t('This board has no property to make columns from.')}
+          keys={columnsOf}
+          names={names}
+          rows={drawnRows}
+          sort={query?.sort ?? null}
+          order={query?.sort ? data.rows ?? drawnRows : drawnRows}
+          workspace={host.workspaceOf(id)}
+          phone={phone}
+          flush={!!inside}
+          onOpen={onOpen}
+          menu={rowMenu.menu}
+          naming={naming}
+          current={peeked}
+          // The server gives a new row its first status, so one without cannot
+          // be made (server/status.go, fillStatusDefaults).
+          mayAdd={(column) => !(by?.type === 'status' && column === NO_VALUE)}
+          onAdd={canEdit ? addCard : undefined}
+          onMove={canEdit ? moveCard : undefined}
+          empty={empty}
+        />
+      )}
+    </OnDemand>
   );
 
   const boxes = (

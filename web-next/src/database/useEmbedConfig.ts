@@ -2,6 +2,7 @@ import { useCallback, useMemo, useRef } from 'react';
 import { copyableViews, encodeEmbedLocal, readEmbedLocal, withOpenView, type EmbedViews } from '../../../web/src/embedViews';
 import { tidyViewsAfterSchema } from '../../../web/src/propertyDelete';
 import type { PropDef, ViewDef } from '../../../web/src/types';
+import { isDrawn } from '../actions/view';
 import { ApiError } from '../api';
 import { t } from '../i18n';
 import { useConfig, type Config } from './useDatabase';
@@ -82,6 +83,6 @@ export function useEmbedConfig(id: string, local: string, onLocal: (next: string
 
   const own = useMemo(() => (dbViews ? read(local, dbViews) : null), [read, local, dbViews]);
   const config = useMemo(() => base.config && own && { ...base.config, views: own.views, viewsLocked: null }, [base.config, own]);
-  const copies = useMemo(() => (dbViews ? copyableViews(dbViews).filter((v) => v.type === 'table') : NONE), [dbViews]);
+  const copies = useMemo(() => (dbViews ? copyableViews(dbViews).filter((v) => isDrawn(v.type)) : NONE), [dbViews]);
   return { ...base, config, changeSchema, changeView, changeViews, viewId: own?.viewId ?? null, open, copies };
 }

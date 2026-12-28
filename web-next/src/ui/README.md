@@ -172,7 +172,8 @@ A row as a card, on a `Board` and in a gallery: `picture`, `name`, `chips`
 front), and `rest`, a button ("+2 more") that shows what was left out in place.
 The whole card is the name's link. A value too long ends in "…"; the name wraps.
 `menu` opens from ⋯, a right click or Shift+F10. `finger` makes its controls
-44px. `tab` and `drag` are for the parent that arranges the cards.
+44px. With `naming` its name is a field instead of the link: a new card, or
+Rename. `tab` and `drag` are for the parent that arranges the cards.
 
 ## Board
 
@@ -180,7 +181,8 @@ Columns of `Card`s side by side in a box that scrolls sideways, on a phone
 (`finger`) with the next column at the screen's edge. `lanes` adds a row of
 them for each lane, which folds. The caller gives the cards of each cell,
 always the same list while nothing changed, and what a card shows; `add` puts a
-+ in each column (in each cell with lanes), `hidden` a line under the board.
++ in each column (in each cell with lanes), `hidden` a line under the board,
+`naming` a field for one card's name, in the first cell that holds it.
 
 One Tab stop: ↑ and ↓ go through a column (its +, its cards, a card's "+2
 more", the lanes' headings), ← and → to the next column that has something,

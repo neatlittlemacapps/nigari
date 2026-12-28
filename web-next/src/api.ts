@@ -75,7 +75,7 @@ export type Page = PageMeta & {
 /** A database's properties and views (GET /api/collections/{id}), in the
  *  stored shape both frontends read. */
 export type { CollectionConfig, PropDef };
-export type Row = { id: string; title: string; icon: string; props: Record<string, unknown>; /** Its place in the database's own order. */ position?: number };
+export type Row = { id: string; title: string; icon: string; props: Record<string, unknown>; tags?: string[]; /** Its place in the database's own order. */ position?: number };
 /** Beside which row, and on which side of it. */
 export type RowSpot = { anchor: string; side: 'after' | 'before' };
 export type RowFilter = { property: string; op?: string; value: string; values?: string[]; value2?: string };
@@ -250,6 +250,8 @@ export const api = {
   members: (workspaceId: string) => send<Member[]>('GET', `/api/workspaces/${encodeURIComponent(workspaceId)}/members`),
   upload,
   comments: (pageId: string) => send<Comment[]>('GET', `/api/pages/${encodeURIComponent(pageId)}/comments`),
+  /** How many open ones each page of a workspace has; none is not listed. */
+  commentCounts: (workspaceId: string) => send<{ [pageId: string]: number }>('GET', `/api/comment-counts?workspaceId=${encodeURIComponent(workspaceId)}`),
   /** The editor's autosave. keepalive for the one sent as the page closes,
    *  which a normal request would lose. */
   saveBody: (id: string, content: unknown, gen: number | null, replaced: boolean, keepalive = false) =>

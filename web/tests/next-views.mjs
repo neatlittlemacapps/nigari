@@ -23,7 +23,7 @@ await withNextFixture(async ({ browser, base, owner }) => {
   const shot = (p, name) => process.env.NIGARI_SHOTS && p.screenshot({ path: join(process.env.NIGARI_SHOTS, `${name}.png`) });
   const ws = (await api('GET', '/api/workspaces'))[0];
   const me = (await api('GET', '/api/me')).user;
-  const { tasks, schema } = await seedDatabase(api, { workspaceId: ws.id, person: me.id, views: TABLE_VIEWS });
+  const { tasks, schema } = await seedDatabase(api, { workspaceId: ws.id, person: me.id, views: TABLE_VIEWS.map((v) => (v.id === 'board' ? { id: 'later', name: 'Later', type: 'calendar', dateProp: 'due' } : v)) });
   // A second relation, of the database to itself: what sub-items hang in.
   await api('PUT', `/api/collections/${tasks.id}`, { schema: [...schema, { id: 'parts', name: 'Parts', type: 'relation', relationCollection: tasks.id }] });
   const views = async () => (await api('GET', `/api/collections/${tasks.id}`)).views;
@@ -41,7 +41,7 @@ await withNextFixture(async ({ browser, base, owner }) => {
   await item('Rename').waitFor();
   assert.deepEqual(
     (await page.getByRole('menuitem').allInnerTexts()).map((x) => x.split('\n')[0]),
-    ['Rename', 'Properties', 'Open rows in', 'Quick filters', 'Sub-items', 'Move left', 'Move right', 'Lock views', 'Remove view'],
+    ['Rename', 'Layout', 'Properties', 'Open rows in', 'Quick filters', 'Sub-items', 'Move left', 'Move right', 'Lock views', 'Remove view'],
   );
   assert.equal(await item('Move left').getAttribute('aria-disabled'), 'true', 'the first view cannot go further left');
   // Its properties: several ticks, the menu staying open.
@@ -77,6 +77,9 @@ await withNextFixture(async ({ browser, base, owner }) => {
 
   // ---- A new view, named as it opens ----
   await page.getByRole('button', { name: 'New view' }).click();
+  await item('Table').waitFor();
+  assert.deepEqual(await page.getByRole('menuitem').allInnerTexts(), ['Table', 'Board'], 'the kinds a new view can be');
+  await item('Table').click();
   await tab('Table').waitFor();
   await focusIn(page, '[role=dialog] input');
   await shot(page, 'new-view');
@@ -89,10 +92,10 @@ await withNextFixture(async ({ browser, base, owner }) => {
   // Moved, and removed after a question; the focus stays with the tabs.
   await tab('Everything').click();
   await item('Move left').click();
-  await eventually(async () => (await views()).map((v) => v.name).join() === 'All,Web only,By hours,Everything,Board');
+  await eventually(async () => (await views()).map((v) => v.name).join() === 'All,Web only,By hours,Everything,Later');
   await item('Rename').waitFor({ state: 'detached' });
   // A view not drawn yet has only what every view has, and keeps its own.
-  await tab('Board').click({ button: 'right' });
+  await tab('Later').click({ button: 'right' });
   await item('Remove view').waitFor();
   assert.deepEqual(await page.getByRole('menuitem').allInnerTexts(), ['Rename', 'Move left', 'Move right', 'Lock views', 'Remove view']);
   await page.keyboard.press('Escape');
@@ -108,7 +111,7 @@ await withNextFixture(async ({ browser, base, owner }) => {
   await eventually(async () => (await views()).length === 4);
   await page.getByRole('tab', { selected: true }).waitFor();
   await focusIn(page, '[role=tab]');
-  assert.equal((await stored('board')).groupBy, 'step', 'a view not drawn keeps its settings (FR-014)');
+  assert.equal((await stored('later')).dateProp, 'due', 'a view not drawn keeps its settings (FR-014)');
 
   // ---- Columns (T046) ----
   await tab('By hours').click();
@@ -210,6 +213,7 @@ await withNextFixture(async ({ browser, base, owner }) => {
   await eventually(async () => (await views()).some((v) => v.openIn === 'center_peek'));
   await button.click();
   await row('New view').click();
+  await row('Table').click();
   await small.getByRole('dialog', { name: 'Rename view' }).getByRole('textbox').fill('On the go, with a name that is wider than a phone');
   await small.getByRole('button', { name: 'Done' }).click();
   await small.getByRole('button', { name: /^View: On the go/ }).waitFor();

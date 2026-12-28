@@ -26,6 +26,9 @@ export type DatabaseHost = {
   onCommenting: () => void;
   /** May this person change what is in this database. */
   mayWrite: (databaseId: string) => boolean;
+  /** The workspace a database is in, for what is read of all its pages at
+   *  once; undefined while that is not known. */
+  workspaceOf: (databaseId: string) => string | undefined;
   /** The properties of a page that is a row, read by itself. */
   properties: (page: Page, canEdit: boolean, onTitle: (title: string) => void) => ReactNode;
 };

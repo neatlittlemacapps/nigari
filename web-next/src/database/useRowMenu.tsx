@@ -2,6 +2,7 @@ import { useMemo, useRef, type ReactNode } from 'react';
 import type { PeekMode } from '../../../web/src/peek';
 import type { PropDef } from '../../../web/src/types';
 import { ROW_ACTIONS, rowMenu, type RowAction } from '../actions/row';
+import type { DrawnKind } from '../actions/view';
 import { chordLabel } from '../editor/chord';
 import { MenuIcon, type MenuFunction } from '../editor/menuIcons';
 import { t } from '../i18n';
@@ -21,6 +22,10 @@ export type RowPlace = 'full' | PeekMode | 'tab';
 
 export type RowMenuOptions = {
   canEdit: boolean;
+  /** What draws the rows. */
+  kind: DrawnKind;
+  /** A board's columns that a card is not in. */
+  columns: (row: DrawnRow) => { key: string; name: string }[];
   /** The view draws sub-items. */
   tree: boolean;
   phone: boolean;
@@ -40,6 +45,7 @@ export type RowMenuOptions = {
     addBelow: (row: DrawnRow, group: string) => void;
     addSubItem: (row: DrawnRow) => void;
     move: (row: DrawnRow, group: string, by: -1 | 1) => void;
+    moveToColumn: (row: DrawnRow, column: string) => void;
     favorite: (row: DrawnRow) => void;
     /** The browser would not take the link. */
     copyFailed: () => void;
@@ -49,7 +55,7 @@ export type RowMenuOptions = {
 };
 
 export function useRowMenu(options: RowMenuOptions): { menu: TableProps<DrawnRow>['menu']; box: ReactNode } {
-  const { canEdit, tree, phone, narrow, props, favorites, canMove, do: act } = options;
+  const { canEdit, kind, columns, tree, phone, narrow, props, favorites, canMove, do: act } = options;
   const target = useMenu<{ row: DrawnRow; at: HTMLElement }>();
   const show = useRef(target.show);
   show.current = target.show;
@@ -109,15 +115,16 @@ export function useRowMenu(options: RowMenuOptions): { menu: TableProps<DrawnRow
             }}
           />
         )),
+      moveToColumn: () => columns(row).map((c) => <MenuItem key={c.key} icon={null} label={c.name} onClick={() => target.close(() => act.moveToColumn(row, c.key))} />),
     };
-    return rowMenu(canEdit, tree).map((section, i) => [
+    return rowMenu(canEdit, tree, kind).map((section, i) => [
       i > 0 && <MenuSeparator key={`line ${i}`} />,
       ...section.map((a) => {
         const list = choices[a.id]?.();
         if (!list) return <MenuItem key={a.id} icon={<MenuIcon fn={a.fn} />} label={label(a)} danger={a.id === 'moveToTrash'} onClick={run[a.id]!} />;
         // Nothing to choose from (no property yet): not shown dead.
         return list.length ? (
-          <MenuSubmenu key={a.id} id={a.id} icon={<MenuIcon fn={a.fn} />} label={label(a)} long={a.id === 'editProperty'}>
+          <MenuSubmenu key={a.id} id={a.id} icon={<MenuIcon fn={a.fn} />} label={label(a)} long={a.id === 'editProperty' || a.id === 'moveToColumn'}>
             {list}
           </MenuSubmenu>
         ) : null;
@@ -149,6 +156,7 @@ const LABELS: Record<(typeof ROW_ACTIONS)[number]['id'], () => string> = {
   addRowBelow: () => t('Add row below'),
   addSubItem: () => t('Add sub-item'),
   move: () => t('Move'),
+  moveToColumn: () => t('Move to'),
   favorite: () => t('Add to favourites'),
   copyLink: () => t('Copy link'),
   duplicate: () => t('Duplicate'),

@@ -515,7 +515,7 @@ function PropertiesDemo({ finger, menu }: { finger?: boolean; menu?: (what: stri
 }
 
 // Every type with its editor, in a cell's form and a phone's.
-const EDIT_NAMES = { ...NAMES, refresh: () => {} };
+const EDIT_NAMES = { ...NAMES, refresh: () => {}, failed: () => undefined };
 function EditDemo({ finger }: { finger?: boolean }) {
   const [values, setValues] = useState<Record<string, unknown>>(SAMPLE);
   const [empty, setEmpty] = useState<Record<string, unknown>>({});
@@ -767,6 +767,29 @@ function BoardDemo({ label, finger, reader, laned, many, onLast }: { label: stri
       } }}
       hidden={many ? undefined : { text: '1 column is hidden: Dropped, 2 cards.', show: { text: 'Show', onClick: () => onLast('show hidden') } }}
     />
+  );
+}
+
+const NAMED_COLUMNS: BoardColumn[] = [{ key: 'Next', label: 'Next', heading: <OptionChip kind="option" hue="yellow" label="Next" />, count: '1', countLabel: '1 card' }];
+function NamedCardDemo({ finger }: { finger?: boolean }) {
+  const [jobs, setJobs] = useState([JOBS[0]]);
+  const [naming, setNaming] = useState(false);
+  const what = finger ? 'Named on a phone board' : 'Named on a board';
+  return (
+    <div className="flex w-full min-w-0 flex-col gap-200">
+      <Button size={finger ? 'finger' : 'sm'} onClick={() => setNaming(true)}>
+        {finger ? 'Name a card on a phone' : 'Name a card'}
+      </Button>
+      <Board<Job>
+        label={what}
+        finger={finger}
+        columns={NAMED_COLUMNS}
+        cards={() => jobs}
+        cardKey={jobKey}
+        card={jobCard}
+        naming={naming ? { card: jobs[0].id, label: `${what}: name`, value: jobs[0].title, onSave: (title) => setJobs([{ ...jobs[0], title }]), onClose: () => setNaming(false) } : undefined}
+      />
+    </div>
   );
 }
 
@@ -1636,6 +1659,9 @@ function Catalog() {
             <BoardDemo label="Many jobs" many onLast={setLast} />
           </div>
         </Row>
+        <Row label="a card whose name is a field: a new one, or Rename">
+          <NamedCardDemo />
+        </Row>
       </Section>
       <Section id="board-finger" title="Board, on a phone">
         <Row label="the next column at the edge; a finger holds a card to drag it">
@@ -1646,6 +1672,11 @@ function Catalog() {
         <Row label="lanes">
           <div className="w-dialog-width-sm max-w-full">
             <BoardDemo label="Lanes on a phone" finger laned onLast={setLast} />
+          </div>
+        </Row>
+        <Row label="a card whose name is a field">
+          <div className="w-dialog-width-sm max-w-full">
+            <NamedCardDemo finger />
           </div>
         </Row>
       </Section>

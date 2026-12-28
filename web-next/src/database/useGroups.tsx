@@ -15,7 +15,8 @@ import { Menu, MenuItem, MenuSeparator, MenuSubmenu } from '../ui/Menu';
 import type { TableFoot, TableGroup, TableProps } from '../ui/Table';
 import { ChoiceEditor, EditorPanel } from '../ui/ValueEditor';
 import { groupName } from './EditableValue';
-import { opOf, valuesOf } from './filters';
+import { BOARD_TYPES } from './board';
+import { withAsked } from './filters';
 import { groupLabel } from './groupLabel';
 import type { Config } from './useDatabase';
 import { reason } from './unsent';
@@ -32,6 +33,9 @@ import type { ViewQuery } from './viewQuery';
 
 export type GroupsOptions = {
   view: ViewDef | undefined;
+  /** What a board makes its columns from. It has no groups of a table's kind:
+   *  here is only its Group button, which chooses this. */
+  boardBy: PropDef | undefined;
   /** Under what this person's own changes to the view are kept. */
   scope: string;
   schema: PropDef[];
@@ -89,8 +93,9 @@ export type Groups = {
 
 const NO_KEYS: readonly string[] = [];
 
-export function useGroups({ view, scope, schema, query, rows, trees, names, personal, phone, canEdit, maySave, mayChange, askFirst, foot, addRow, addOption, changeView, onSay }: GroupsOptions): Groups {
-  const prop = view?.grouped ? schema.find((p) => p.id === view.groupBy && ROW_GROUP_TYPES.includes(p.type)) : undefined;
+export function useGroups({ view, boardBy, scope, schema, query, rows, trees, names, personal, phone, canEdit, maySave, mayChange, askFirst, foot, addRow, addOption, changeView, onSay }: GroupsOptions): Groups {
+  const board = view?.type === 'board';
+  const prop = view?.grouped && !board ? schema.find((p) => p.id === view.groupBy && ROW_GROUP_TYPES.includes(p.type)) : undefined;
   const folded = personal.states[scope]?.foldedGroups ?? NO_KEYS;
   const settings = useMemo<GroupSettings>(
     () => ({ period: view?.groupPeriod, statusGroups: view?.statusGroups, reverse: view?.groupReverse, showEmpty: view?.showEmptyGroups, hidden: view?.hiddenGroups }),
@@ -167,7 +172,7 @@ export function useGroups({ view, scope, schema, query, rows, trees, names, pers
   const group = (id: string) =>
     // Another property's groups are not this one's: what was hidden, the
     // period and status groups mean nothing there, as in web/.
-    save((now) => ({ grouped: true, groupBy: id, ...(id === now.groupBy ? {} : { ...FORGET_GROUPS, groupPeriod: undefined, statusGroups: undefined }) }));
+    save((now) => ({ ...(board ? {} : { grouped: true }), groupBy: id, ...(id === now.groupBy ? {} : { ...FORGET_GROUPS, groupPeriod: undefined, statusGroups: undefined }) }));
   const run: Record<GroupAction['id'], (key: string) => void> = {
     hideGroup: (key) =>
       void save((now) => ({ hiddenGroups: [...(now.hiddenGroups ?? []).filter((k) => k !== key), key] }))?.then(() =>
@@ -187,12 +192,7 @@ export function useGroups({ view, scope, schema, query, rows, trees, names, pers
     // made (server/status.go, fillStatusDefaults).
     if (prop.type === 'status' && key === NO_VALUE) return null;
     const patch = groupDropPatch(prop.id, prop as GroupProp, '\u0000', key, undefined, settings);
-    const value = patch?.[prop.id];
-    if (!Array.isArray(value)) return patch;
-    // Several values: also the one a filter asks for, which the server leaves
-    // alone once a value is given.
-    const asked = (query?.filters ?? []).filter((f) => f.property === prop.id && opOf(f) === 'is' && valuesOf(f).length === 1).map((f) => valuesOf(f)[0]);
-    return { [prop.id]: [...new Set([...asked, ...value])] };
+    return patch && { ...patch, [prop.id]: withAsked(prop.id, patch[prop.id], query?.filters) };
   };
 
   const words = (key: string) => (prop ? groupLabel(key, prop, settings, names, numbers).words : key);
@@ -223,6 +223,8 @@ export function useGroups({ view, scope, schema, query, rows, trees, names, pers
   };
 
   const size = phone ? 'finger' : 'sm';
+  const by = prop ?? boardBy;
+  const types = board ? BOARD_TYPES : ROW_GROUP_TYPES;
   const openMain = () => (prop ? main.show(true, button.current!) : setPanel('property'));
   const toggle = view && (maySave || prop) && (
     <Button
@@ -231,7 +233,7 @@ export function useGroups({ view, scope, schema, query, rows, trees, names, pers
       tone={prop ? 'primary' : 'neutral'}
       size={size}
       icon={<MenuIcon fn="groupBy" />}
-      label={prop ? t('Group: {name}', { name: prop.name }) : t('Group')}
+      label={by ? t('Group: {name}', { name: by.name }) : t('Group')}
       aria-haspopup={prop ? 'menu' : 'dialog'}
       aria-expanded={main.menu.open || panel !== null}
       onClick={openMain}
@@ -305,7 +307,7 @@ export function useGroups({ view, scope, schema, query, rows, trees, names, pers
           label={t('Group by')}
           multiple={false}
           empty={t('No properties that can group')}
-          groups={[{ choices: schema.filter((p) => ROW_GROUP_TYPES.includes(p.type)).map((p) => ({ key: p.id, text: p.name, checked: p.id === prop?.id, content: <span className="truncate">{p.name}</span> })) }]}
+          groups={[{ choices: schema.filter((p) => types.includes(p.type)).map((p) => ({ key: p.id, text: p.name, checked: p.id === by?.id, content: <span className="truncate">{p.name}</span> })) }]}
           onPick={(id) => {
             setPanel(null);
             void group(id);

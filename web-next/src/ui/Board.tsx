@@ -3,7 +3,7 @@ import { cva } from 'class-variance-authority';
 import { scrollParent } from '../../../web/src/dragScroll';
 import { Tooltip } from '@base-ui/react/tooltip';
 import { Button } from './Button';
-import { Card, type CardContent, type CardProps } from './Card';
+import { Card, type CardContent, type CardNaming, type CardProps } from './Card';
 import { DropLine } from './DropLine';
 import { useNear } from './near';
 import { dragFrom, letHold } from './tableDrag';
@@ -42,6 +42,9 @@ export type BoardProps<R> = {
   card: (row: R) => CardContent;
   onOpen?: (row: R, e: MouseEvent<HTMLAnchorElement>) => void;
   menu?: { label: (row: R) => string; open: (row: R, anchor: HTMLElement) => void };
+  /** The card whose name is a field, in the first of its cells: a new one, or
+   *  Rename. */
+  naming?: CardNaming & { card: string };
   /** The card whose page is open beside the board. */
   current?: string;
   /** + in a column, or in each cell of a board with lanes; null where a row
@@ -259,7 +262,8 @@ export function Board<R>(props: BoardProps<R>) {
     // A menu opened from a card is drawn elsewhere on the page, but its keys
     // still come through here (React's tree, not the page's).
     const from = stopOf(e.target as Element);
-    if (!from || e.defaultPrevented || e.nativeEvent.isComposing || e.altKey) return;
+    // In a card's name field the keys are the field's.
+    if (!from || e.defaultPrevented || e.nativeEvent.isComposing || e.altKey || (e.target as Element).closest('input')) return;
     const mod = e.ctrlKey || e.metaKey;
     const turn = e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 1;
     const sideways = e.key === 'ArrowLeft' || e.key === 'ArrowRight';
@@ -347,7 +351,7 @@ export function Board<R>(props: BoardProps<R>) {
   const onPointerDown = (e: PointerEvent<HTMLTableElement>) => {
     const target = e.target as HTMLElement;
     const from = move && stopOf(target);
-    if (!from || from.card === undefined || target.closest('button')) return;
+    if (!from || from.card === undefined || target.closest('button, input')) return;
     const card = from.card;
     const cell = cellOnly(from);
     const box = target.closest('[data-stop]')!.getBoundingClientRect();
@@ -394,6 +398,8 @@ export function Board<R>(props: BoardProps<R>) {
       <Button data-stop={id} tabIndex={atId === id ? 0 : -1} emphasis="low" size={finger ? 'finger' : 'xs'} icon={<Plus />} label={text} onClick={() => add!.add({ column: column.key, lane: lane?.key })} />
     );
   };
+  const { naming } = props;
+  const named = naming && cells.find((c) => c.index.has(naming.card))?.id;
   const list = (column: BoardColumn, i: number, lane?: BoardLane) => {
     const cell = cellAt({ column: column.key, lane: lane?.key });
     if (!cell) return null;
@@ -427,6 +433,7 @@ export function Board<R>(props: BoardProps<R>) {
               at={here && holds(here.card) ? here.card! : null}
               more={here?.kind === 'more'}
               taken={from && holds(from.card) ? from : null}
+              naming={named === cell.id && holds(naming!.card) ? naming : undefined}
               gap={mine}
               room={lanes ? 0 : size.current.height}
               opened={opened}
@@ -578,15 +585,16 @@ type CardBlockProps<R> = {
   at: string | null;
   more: boolean;
   taken: Taken | null;
+  naming?: CardNaming & { card: string };
   gap: number | null;
   room: number;
   opened: ReadonlySet<string>;
   toggle: (card: string) => void;
 };
 
-function CardBlockOf<R>({ rows, column, lane, start, total, shared, windowed, first, at, more, taken, gap, room, opened, toggle }: CardBlockProps<R>) {
+function CardBlockOf<R>({ rows, column, lane, start, total, shared, windowed, first, at, more, taken, naming, gap, room, opened, toggle }: CardBlockProps<R>) {
   const { cardKey, card, onOpen, menu, current, finger = false } = shared;
-  const { ref, drawn, height } = useNear(windowed, at !== null || taken !== null || gap !== null, rows.length, finger ? CARD_GUESS.finger : CARD_GUESS.wide, first, true);
+  const { ref, drawn, height } = useNear(windowed, at !== null || taken !== null || gap !== null || !!naming, rows.length, finger ? CARD_GUESS.finger : CARD_GUESS.wide, first, true);
   if (!drawn) {
     return (
       <div ref={ref} aria-hidden="true">
@@ -606,6 +614,7 @@ function CardBlockOf<R>({ rows, column, lane, start, total, shared, windowed, fi
               <Card
                 {...card(r)}
                 finger={finger}
+                naming={naming?.card === key ? naming : undefined}
                 current={current === key}
                 onOpen={onOpen && ((e) => onOpen(r, e))}
                 menu={menu && { label: menu.label(r), open: (anchor) => menu.open(r, anchor) }}

@@ -7,7 +7,7 @@ import { DropLine } from './DropLine';
 import { dragFrom } from './tableDrag';
 import { LineEditor } from './ValueEditor';
 import { useNear } from './near';
-import { blocks, cellOn, pairs, step, type At, type Block, type Line } from './tableGrid';
+import { blocks, cellOn, LEAD, NAME, pairs, step, type At, type Block, type Line } from './tableGrid';
 
 // The table of a database (spec 035, T007 and T008; plan R2, R4): headings,
 // rows, groups with their own foot, a foot for the whole. From one set of
@@ -52,8 +52,7 @@ export type TableColumn = {
 /** A foot's figures by column key; the name column's is under NAME, the
  *  leading checkbox's under LEAD. */
 export type TableFoot = Readonly<Record<string, ReactNode>>;
-export const NAME = '__name';
-export const LEAD = '__lead';
+export { LEAD, NAME };
 
 export type TableGroup<R> = {
   key: string;
