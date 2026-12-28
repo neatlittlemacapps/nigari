@@ -1551,6 +1551,16 @@ func (s *Server) mcpCallAsk(u *user, name string, rawArgs json.RawMessage, publi
 		return reply, err
 	}
 
+	// What is done to a comment belongs in the log of the comment's own page:
+	// page_id may name another one, and delete_comment names none (#740). Looked
+	// up before the act, because a deleted comment no longer says where it was.
+	auditPage := args.PageID
+	if mutating && (name == "delete_comment" || (name == "comments" && args.Action != "add")) {
+		if p, ok := s.commentPage(args.CommentID); ok {
+			auditPage = p
+		}
+	}
+
 	result, err := run()
 	// Record who did what (agent vs human) and cache for idempotent retries.
 	//
@@ -1587,7 +1597,7 @@ func (s *Server) mcpCallAsk(u *user, name string, rawArgs json.RawMessage, publi
 			ownAudit = false
 		}
 		if name != "working_on" && name != "note" && name != "set_properties" && !ownAudit {
-			action, pageID, detail, asAct := agentAuditEntry(name, args.PageID, args.Trashed, result)
+			action, pageID, detail, asAct := agentAuditEntry(name, auditPage, args.Trashed, result)
 			if asAct {
 				// The page's title, as a person's entry for the same act carries.
 				s.db.QueryRow(`SELECT title FROM pages WHERE id = ?`, pageID).Scan(&detail)

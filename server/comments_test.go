@@ -414,3 +414,49 @@ func TestAFileLinkedFromAnEarlierCommentTextIsKept(t *testing.T) {
 		t.Errorf("the file an earlier comment text links to was removed: %v", err)
 	}
 }
+
+// #740: what an agent does to a comment is logged with the comment's own page,
+// not the page_id the call names, which may be any page it can write on.
+// delete_comment names no page, so its entry stood in no workspace's log.
+func TestAnAgentsCommentActIsLoggedWithTheCommentsPage(t *testing.T) {
+	w := newCommentWorld(t)
+	other := makeNamedWorkspace(t, w.s, w.author, "Elsewhere")
+	named := w.s.makePage(t, other, w.author, "", "The page the call names", `{}`)
+	id := w.comment(t, "Look at this")
+	last := func(action string) (page, ws string) {
+		t.Helper()
+		var p, q *string
+		if err := w.s.db.QueryRow(`SELECT page_id, workspace_id FROM audit_log WHERE action = ? ORDER BY id DESC LIMIT 1`, action).Scan(&p, &q); err != nil {
+			t.Fatalf("no %s entry: %v", action, err)
+		}
+		if p != nil {
+			page = *p
+		}
+		if q != nil {
+			ws = *q
+		}
+		return page, ws
+	}
+	for _, action := range []string{"resolve", "reopen"} {
+		if _, err := w.mcp(t, w.author, "write", map[string]string{"page_id": named, "action": action, "comment_id": id}); err != nil {
+			t.Fatalf("%s: %v", action, err)
+		}
+		if page, ws := last("comments"); page != w.page || ws != w.ws {
+			t.Errorf("%s is logged on page %q in workspace %q, want the comment's: %q in %q", action, page, ws, w.page, w.ws)
+		}
+	}
+	// A new comment is on the page the call names, whatever comment it mentions.
+	if _, err := w.mcp(t, w.author, "write", map[string]string{"page_id": named, "action": "add", "body": "Another", "comment_id": id}); err != nil {
+		t.Fatal(err)
+	}
+	if page, ws := last("comments"); page != named || ws != other {
+		t.Errorf("add is logged on page %q in workspace %q, want %q in %q", page, ws, named, other)
+	}
+	u := &user{ID: w.author, Name: "Agent", TokenScope: "write", TokenKind: tokenKindAPI}
+	if _, err := callTool(t, w.s, u, "delete_comment", `{"comment_id":"`+id+`"}`); err != nil {
+		t.Fatal(err)
+	}
+	if page, ws := last("delete_comment"); page != w.page || ws != w.ws {
+		t.Errorf("delete_comment is logged on page %q in workspace %q, want %q in %q", page, ws, w.page, w.ws)
+	}
+}

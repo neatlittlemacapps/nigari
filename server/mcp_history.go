@@ -162,9 +162,8 @@ func (s *Server) mcpDeleteComment(commentID string) (string, error) {
 	return fmt.Sprintf("Deleted comment %s", commentID), nil
 }
 
-// commentPage works out which page a comment belongs to, so the permission
-// check can bite — otherwise an agent could write into somebody else's
-// workspace through a comment id.
+// commentPage works out which page a comment belongs to, for the log entry of
+// what an agent did to it. The permission check is the gates' in comments.go.
 func (s *Server) commentPage(commentID string) (string, bool) {
 	var pageID string
 	if err := s.db.QueryRow(`SELECT page_id FROM comments WHERE id = ?`, commentID).Scan(&pageID); err != nil {
