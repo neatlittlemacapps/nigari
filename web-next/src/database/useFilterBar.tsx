@@ -1,7 +1,7 @@
-import { useRef, useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode, type RefObject } from 'react';
 import { pickedGroup } from '../../../web/src/statusPick';
 import type { Filter, FilterOp, PropDef, Sort, ViewDef } from '../../../web/src/types';
-import { hasPersonalChange, mergeViewState, viewScope, withoutViewChanges, withPersonalEdit, withQuickPick, type PersonalViewState } from '../../../web/src/viewState';
+import { hasPersonalChange, mergeViewState, withoutViewChanges, withPersonalEdit, withQuickPick, type PersonalViewState } from '../../../web/src/viewState';
 import { formatNumber } from '../format';
 import { t } from '../i18n';
 import { Button } from '../ui/Button';
@@ -23,9 +23,14 @@ import { armed } from './viewQuery';
 // theirs alone (viewState.ts merges it, as in web/) until Save for everyone.
 
 export type FilterBarOptions = {
-  /** The database's. */
+  /** Where its views stand, for whether the bar is shown: the database's id, or
+   *  the block's in a document. */
   id: string;
   view: ViewDef | undefined;
+  /** Under what this person's own changes to the view are kept. */
+  scope: string;
+  /** In a document: closed until it is opened, and `root` holds the table. */
+  document?: { root: RefObject<HTMLElement> };
   schema: PropDef[];
   personal: Personal;
   names: LoadedNames;
@@ -38,15 +43,14 @@ export type FilterBarOptions = {
 };
 
 /** The toolbar's buttons, and the bar while it is shown. */
-export function useFilterBar({ id, view: stored, schema, personal, names, me, phone, maySave, changeView, onSay }: FilterBarOptions): { buttons: ReactNode; bar: ReactNode } {
+export function useFilterBar({ id, view: stored, scope, document: inside, schema, personal, names, me, phone, maySave, changeView, onSay }: FilterBarOptions): { buttons: ReactNode; bar: ReactNode; /** Said where the bar is not seen. */ on: { filters: boolean; sort: boolean } } {
   const view = stored && withLiveQuickFilters(stored, schema);
-  const scope = view ? viewScope(view.id) : '';
   const state = personal.states[scope] as PersonalViewState | undefined;
   // Without the picks: written into the filters by an edit, one would stay
   // after its chip is cleared.
   const { filters, sort } = mergeViewState({ filters: view?.filters, sort: view?.sort }, state);
   const quick = view?.quickFilters ?? [];
-  const [shown, setShown] = useBarShown(id, view?.id ?? '', filters.length > 0 || !!sort || quick.length > 0);
+  const [shown, setShown] = useBarShown(id, view?.id ?? '', !inside && (filters.length > 0 || !!sort || quick.length > 0));
   // The chip whose panel is open, by its key.
   const [open, setOpen] = useState<string | null>(null);
   const [sorting, setSorting] = useState(false);
@@ -58,7 +62,7 @@ export function useFilterBar({ id, view: stored, schema, personal, names, me, ph
   latest.current = { state, filters };
   const states = useRef(personal.states);
   states.current = personal.states;
-  if (!view) return { buttons: null, bar: null };
+  if (!view) return { buttons: null, bar: null, on: { filters: false, sort: false } };
 
   const byId = (id: string) => schema.find((p) => p.id === id);
   const write = (next: PersonalViewState | null) => {
@@ -69,7 +73,7 @@ export function useFilterBar({ id, view: stored, schema, personal, names, me, ph
   const setSort = (next: Sort | null) => write(withPersonalEdit(view, latest.current.state, { sort: next }));
 
   /** The bar is where the focus stays when a chip goes. */
-  const toBar = () => requestAnimationFrame(() => document.querySelector<HTMLElement>('[data-add-filter]')?.focus());
+  const toBar = () => requestAnimationFrame(() => (inside?.root.current ?? document).querySelector<HTMLElement>('[data-add-filter]')?.focus());
   const reset = () => {
     setOpen(null);
     write(withoutViewChanges(latest.current.state));
@@ -245,6 +249,7 @@ export function useFilterBar({ id, view: stored, schema, personal, names, me, ph
     <FilterBar
       label={t('Filters')}
       finger={phone}
+      flush={!!inside}
       sort={sortChip}
       own={own}
       add={{
@@ -267,7 +272,7 @@ export function useFilterBar({ id, view: stored, schema, personal, names, me, ph
       {picks}
     </FilterBar>
   );
-  return { buttons, bar };
+  return { buttons, bar, on: { filters: !shown && on > 0, sort: !shown && !!sort } };
 }
 
 /** Which way, in the words of what is sorted. */

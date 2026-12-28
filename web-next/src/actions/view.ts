@@ -8,13 +8,15 @@ import type { MenuFunction } from '../editor/menuIcons';
 //
 // `table`: about how a table draws its rows. A view of a kind this frontend
 // does not draw yet has only what belongs to every view, so nothing of it is
-// changed unseen (FR-014).
+// changed unseen (FR-014). `ofDatabase`: not of a document's own views, which
+// whoever may write the document may change.
 
 export type ViewAction = {
   id: 'rename' | 'propertyVisibility' | 'openRowsIn' | 'quickFilters' | 'subItems' | 'moveLeft' | 'moveRight' | 'lockViews' | 'remove';
   fn: MenuFunction;
   group: 'name' | 'settings' | 'row' | 'danger';
   table?: true;
+  ofDatabase?: true;
   /** A choice among values, or several: drawn as a submenu. */
   choice?: true;
 };
@@ -27,7 +29,7 @@ export const VIEW_ACTIONS: readonly ViewAction[] = [
   { id: 'subItems', fn: 'subItems', group: 'settings', table: true, choice: true },
   { id: 'moveLeft', fn: 'moveLeft', group: 'row' },
   { id: 'moveRight', fn: 'moveRight', group: 'row' },
-  { id: 'lockViews', fn: 'lockViews', group: 'row' },
+  { id: 'lockViews', fn: 'lockViews', group: 'row', ofDatabase: true },
   { id: 'remove', fn: 'delete', group: 'danger' },
 ];
 
@@ -41,5 +43,5 @@ export const VIEW_LEFT_OUT: readonly { id: string; reason: string }[] = [
 ];
 
 /** The menu in its sections. */
-export const viewMenu = (isTable: boolean): ViewAction[][] =>
-  (['name', 'settings', 'row', 'danger'] as const).map((g) => VIEW_ACTIONS.filter((a) => a.group === g && (isTable || !a.table))).filter((s) => s.length > 0);
+export const viewMenu = (isTable: boolean, inDocument = false): ViewAction[][] =>
+  (['name', 'settings', 'row', 'danger'] as const).map((g) => VIEW_ACTIONS.filter((a) => a.group === g && (isTable || !a.table) && !(inDocument && a.ofDatabase))).filter((s) => s.length > 0);

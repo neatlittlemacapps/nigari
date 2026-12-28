@@ -7,6 +7,33 @@ entries are not edited away.
 
 ---
 
+## 2026-12-28 — A database in a document is the database's own table
+
+Built for spec 035, slice 9 (plan R6).
+
+- **One table, two places.** The page and the document draw the same thing
+  (`useDatabaseTable.tsx`); only where the views are kept differs. Turned down: a
+  smaller table for documents, which is what stood there and fell behind.
+- **Changing the properties from a document asks first**, once for as long as
+  the panel is open: it changes every view of the database, and nothing around
+  the table says so. A question that has to be asked anyway (deleting) carries
+  the sentence instead of a second question. An option typed as a new value in
+  a cell is not asked about, as in `web/`.
+- **A new view can start from a copy of one of the database's**, or as an empty
+  table. Only tables are offered until the other kinds are drawn. Such views
+  have no lock: whoever may write the document may change them.
+- **Quiet until used.** The toolbar shows under the pointer, with the focus
+  inside and on touch. "Filtered" and "Sorted" stay, so that rows left out are
+  not a surprise. The filter bar is closed at first.
+- **The text's selection ends when the focus comes into the table.** The browser
+  cuts and pastes at the selection, not at the focus: Mod+X on a cell cut the
+  text that was still selected. Turned down: refusing cut and paste there, which
+  has to foresee every way in.
+- **The server does not look for a document's view before it keeps a person's
+  own filter for it** (#1563). The text is stored a few seconds after it is
+  written, so a new view would be refused. What is kept is the person's own and
+  capped, and goes once the document no longer has the view.
+
 ## 2026-12-28 — The code graph is asked before an edit, and a hook checks it
 
 **Decision** (owner: "Yes, build that check first"): in a session with a graph, a

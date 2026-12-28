@@ -13,6 +13,11 @@ export type RowMovesOptions = {
   /** In the view's order; null until they are here. */
   rows: readonly DrawnRow[] | null;
   groups: readonly TableGroup<DrawnRow>[] | undefined;
+  /** What of them is on the screen, where that is not all (a document's first
+   *  rows): a drop lands between these, a step up or down is among all. */
+  drawn?: { rows: readonly DrawnRow[] | null; groups: readonly TableGroup<DrawnRow>[] | undefined };
+  /** Before a row moves: it may land past those on the screen. */
+  onMove?: (row: DrawnRow) => void;
   /** The relation that holds a row's sub-items. */
   subProp: string | undefined;
   /** The view is sorted, for this person. */
@@ -34,11 +39,14 @@ export type RowMoves = {
 
 const idOf = (key: string) => key.slice(key.lastIndexOf('/') + 1);
 
-export function useRowMoves({ rows, groups, subProp, sorted, dropSort, patch, change, place }: RowMovesOptions): RowMoves {
-  const drawn = useMemo<DrawnGroup[]>(() => {
-    const placed = (list: readonly DrawnRow[]): PlacedRow[] => list.map((r) => ({ id: keyOf(r), parentId: r.under?.path ?? null, depth: r.depth }));
-    return groups ? groups.map((g) => ({ key: g.key, rows: g.open ? placed(g.rows) : [] })) : [{ key: '', rows: placed(rows ?? []) }];
-  }, [rows, groups]);
+const placesOf = (rows: readonly DrawnRow[] | null, groups: readonly TableGroup<DrawnRow>[] | undefined): DrawnGroup[] => {
+  const placed = (list: readonly DrawnRow[]): PlacedRow[] => list.map((r) => ({ id: keyOf(r), parentId: r.under?.path ?? null, depth: r.depth }));
+  return groups ? groups.map((g) => ({ key: g.key, rows: g.open ? placed(g.rows) : [] })) : [{ key: '', rows: placed(rows ?? []) }];
+};
+
+export function useRowMoves({ rows, groups, drawn: seen, onMove, subProp, sorted, dropSort, patch, change, place }: RowMovesOptions): RowMoves {
+  const all = useMemo(() => placesOf(rows, groups), [rows, groups]);
+  const drawn = useMemo(() => (seen ? placesOf(seen.rows, seen.groups) : all), [seen, all]);
   const byKey = (key: string) => rows?.find((r) => keyOf(r) === key);
 
   /** What a drop does; null where it would do nothing. */
@@ -63,7 +71,7 @@ export function useRowMoves({ rows, groups, subProp, sorted, dropSort, patch, ch
     if (!above) place(row.id, beside, values);
     else if (subProp) change(above.id, subProp, reordered(childIds(above, subProp), row.id, beside));
   };
-  const stepOf = (key: string, group: string, by: -1 | 1) => rowStep(drawn.find((g) => g.key === group)?.rows ?? [], key, by);
+  const stepOf = (key: string, group: string, by: -1 | 1) => rowStep(all.find((g) => g.key === group)?.rows ?? [], key, by);
 
   // A step in a sorted view is one in the order by hand, which is drawn first.
   const [waiting, setWaiting] = useState<{ key: string; group: string; by: -1 | 1 } | null>(null);
@@ -72,6 +80,7 @@ export function useRowMoves({ rows, groups, subProp, sorted, dropSort, patch, ch
     // older list of its row's sub-items.
     const row = byKey(keyOf(from));
     if (!row) return;
+    onMove?.(row);
     if (sorted && !row.under) {
       dropSort();
       setWaiting({ key: keyOf(row), group, by });
@@ -92,8 +101,10 @@ export function useRowMoves({ rows, groups, subProp, sorted, dropSort, patch, ch
   return {
     table: {
       start: (key) => {
+        const row = byKey(key);
+        if (row) onMove?.(row);
         // A sub-item's place is its row's, sorted or not.
-        if (sorted && !byKey(key)?.under) dropSort();
+        if (sorted && !row?.under) dropSort();
       },
       can: (key, from, to, gap) => !!drop(key, from, to, gap),
       move: (key, from, to, gap) => {

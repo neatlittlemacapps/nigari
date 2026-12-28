@@ -94,16 +94,22 @@ await withNextFixture(async ({ browser, base, owner }) => {
   const pick = page.getByRole('combobox', { name: 'Choose a database' });
   await pick.fill('Road');
   await pick.press('Enter');
-  await page.getByRole('tab', { name: 'Table' }).click();
-  await page.getByRole('button', { name: 'Filter' }).click();
-  await page.getByRole('button', { name: 'To do' }).click();
+  // It starts with one table of its own, not with the database's views.
+  const embed = page.getByRole('region', { name: 'Roadmap' });
+  await embed.getByRole('tab').waitFor();
+  assert.deepEqual(await embed.getByRole('tab').allTextContents(), ['Table']);
+  await embed.hover();
+  await embed.getByRole('button', { name: 'Filter bar' }).click();
+  await embed.getByRole('button', { name: 'Filter', exact: true }).click();
+  await page.getByRole('option', { name: 'Status', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Status filter' }).getByRole('option', { name: 'To do' }).click();
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Status is To do' }).waitFor();
+  await embed.getByRole('button', { name: 'Save for everyone' }).click();
   await eventually(async () => {
     const d = await block('database');
     if (d?.collectionId !== db.id) return false;
     const local = JSON.parse(d.local || '{}');
-    // The old shape ({viewId, views: {}}) until the filter writes the new one.
     const open = Array.isArray(local.views) ? local.views.find((v) => v.id === local.viewId) : null;
     return local.v === 2 && open?.type === 'table' && JSON.stringify(open.filters?.[0]?.values) === JSON.stringify([todo.id]);
   });
@@ -167,8 +173,8 @@ await withNextFixture(async ({ browser, base, owner }) => {
   await page.getByRole('img', { name: 'Diagram' }).waitFor();
   assert.equal(await divider.getAttribute('aria-valuenow'), '55', 'the columns keep their split');
   await page.getByRole('button', { name: 'Status is To do' }).waitFor();
-  const table = page.getByRole('table', { name: 'Roadmap' });
-  await eventually(async () => (await table.getByRole('row').count()) === 3); // header + two "To do"
+  const table = page.getByRole('grid', { name: 'Roadmap: Table' });
+  await eventually(async () => (await table.locator('[data-row]').count()) === 2);
   await page.getByText('2 rows').waitFor();
   await editorOf(page).getByRole('link', { name: /Launch plan/ }).first().waitFor();
   await editorOf(page).getByText('Mind the gap').waitFor();
@@ -200,10 +206,13 @@ await withNextFixture(async ({ browser, base, owner }) => {
   await readerPage.goto(`${base}/p/${doc.id}`);
   await editorOf(readerPage).waitFor();
   const before = (await block('database')).local;
+  const theirs = readerPage.getByRole('region', { name: 'Roadmap' });
+  await theirs.hover();
+  await theirs.getByRole('button', { name: 'Filter bar: 1 on' }).click();
   await readerPage.getByRole('button', { name: 'Status is To do' }).click();
-  await readerPage.getByRole('button', { name: 'In progress' }).click();
+  await readerPage.getByRole('dialog', { name: 'Status filter' }).getByRole('option', { name: 'In progress' }).click();
   await readerPage.keyboard.press('Escape');
-  await readerPage.getByRole('button', { name: /only for you/ }).waitFor();
+  await readerPage.getByRole('button', { name: 'Reset' }).waitFor();
   await readerPage.getByText('3 rows').waitFor();
   await readerPage.waitForTimeout(1500);
   assert.equal((await block('database')).local, before, "a reader's filter is never stored");

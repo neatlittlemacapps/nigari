@@ -117,7 +117,7 @@ func TestPersonalViewStateRefusals(t *testing.T) {
 		}
 	}
 
-	for _, scope := range []string{"nope", "embed:x", "embed:" + f.col + ":blk:nope", "a:b"} {
+	for _, scope := range []string{"nope", "embed:x", "embed:" + f.col + ":blk:" + strings.Repeat("v", 65), "a:b"} {
 		if rec := requestAs(t, f.s, f.cookie, "PUT", base+"/"+scope, mineOnly); rec.Code != 404 {
 			t.Errorf("scope %q: %d, want 404", scope, rec.Code)
 		}
@@ -138,6 +138,67 @@ func TestPersonalViewStateRefusals(t *testing.T) {
 	}
 	if f.prefRows(t) != 1 {
 		t.Fatalf("stored %d rows, want only the owner's embed state", f.prefRows(t))
+	}
+}
+
+// #1563: an embed's views are its own (spec 014), so a person's filter in one
+// is kept though the database has no such view, by a reader too, and also while
+// the document's text is not stored yet. A change to the database's views
+// leaves it, until the document no longer has the view.
+func TestPersonalViewStateOfAnEmbedsOwnView(t *testing.T) {
+	f := newLockFixture(t)
+	base := "/api/collections/" + f.col
+	doc := newID()
+	write := func(local string) {
+		t.Helper()
+		content, _ := json.Marshal([]any{map[string]any{"id": "blk", "type": "database", "props": map[string]any{"collectionId": f.col, "local": local}}})
+		if _, err := f.s.db.Exec(`INSERT INTO pages (id, workspace_id, owner_id, title, type, props, visibility, content, created_at, updated_at)
+			VALUES (?, ?, ?, 'Doc', 'doc', '{}', 'workspace', ?, ?, ?) ON CONFLICT (id) DO UPDATE SET content = excluded.content`,
+			doc, f.ws, f.owner, string(content), now(), now()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	saveViews := func() {
+		t.Helper()
+		if rec := requestAs(t, f.s, f.cookie, "PUT", base, `{"views":[{"id":"t","name":"Table","type":"table"}]}`); rec.Code != 200 {
+			t.Fatalf("views save: %d %s", rec.Code, rec.Body.String())
+		}
+	}
+	write("")
+	scope := "embed:" + doc + ":blk:own"
+	for _, cookie := range []string{f.cookie, f.readerCookie} {
+		if rec := requestAs(t, f.s, cookie, "PUT", base+"/personal/"+scope, mineOnly); rec.Code != 200 {
+			t.Fatalf("PUT: %d %s", rec.Code, rec.Body.String())
+		}
+	}
+	write(`{"v":2,"viewId":"own","views":[{"id":"own","name":"Ours","type":"table"}]}`)
+	saveViews()
+	if _, ok := f.personal(t, f.readerCookie)[scope]; !ok || f.prefRows(t) != 2 {
+		t.Fatalf("a views save of the database took an embed's states: %d left", f.prefRows(t))
+	}
+	write(`{"v":2,"viewId":"other","views":[{"id":"other","name":"Other","type":"table"}]}`)
+	saveViews()
+	if n := f.prefRows(t); n != 2 {
+		t.Fatalf("saved just now, the document may not be stored yet: %d state(s) left", n)
+	}
+	if _, err := f.s.db.Exec(`UPDATE view_prefs SET updated_at = '2026-01-01T00:00:00Z'`); err != nil {
+		t.Fatal(err)
+	}
+	trash := func(at any) {
+		t.Helper()
+		if _, err := f.s.db.Exec(`UPDATE pages SET trashed_at = ? WHERE id = ?`, at, doc); err != nil {
+			t.Fatal(err)
+		}
+	}
+	trash(now())
+	saveViews()
+	if n := f.prefRows(t); n != 2 {
+		t.Fatalf("a document in the trash may come back: %d state(s) left", n)
+	}
+	trash(nil)
+	saveViews()
+	if n := f.prefRows(t); n != 0 {
+		t.Fatalf("the document no longer has the view: %d state(s) left", n)
 	}
 }
 

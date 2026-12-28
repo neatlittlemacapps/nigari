@@ -138,14 +138,14 @@ one open bug is closed in its own small pull request.
 
 **Independent Test**: in a document, edit a cell and add a row past the first 25; find both on the database's page, its views unchanged.
 
-- [ ] T051 [US7] [ui] **The embed takes the same table.** `web-next/src/editor/blocks/Database.tsx` uses the shared table with the document's own views (R6), 25 rows and Show more, an added row shown past them; its own `TableView` and filter panel go; the editor's chunk does not grow by the database's (`nextEditorGzip`). Changing the database's properties from a document always asks first (FR-016, T041: until here no document changes them).
-- [ ] T052 [US7] [ui] **Keys, focus and the toolbar in a document.** Keys in the table never reach the text and the other way round; undo stays the text's; the toolbar shows on hover, focus and touch.
-- [ ] T053 [US7] [test] **Browser tests of the embed.** `web/tests/next-embed.mjs`: the independent test, keys both ways, a reader's own view, 390 px.
+- [x] T051 [US7] [ui] **The embed takes the same table.** `web-next/src/editor/blocks/Database.tsx` uses the shared table with the document's own views (R6), 25 rows and Show more, an added row shown past them; its own `TableView` and filter panel go; the editor's chunk does not grow by the database's (`nextEditorGzip`). Changing the database's properties from a document always asks first (FR-016, T041: until here no document changes them).
+- [x] T052 [US7] [ui] **Keys, focus and the toolbar in a document.** Keys in the table never reach the text and the other way round; undo stays the text's; the toolbar shows on hover, focus and touch.
+- [x] T053 [US7] [test] **Browser tests of the embed.** `web/tests/next-embed.mjs`: the independent test, keys both ways, a reader's own view, 390 px.
 
 ## Phase 10: Polish
 
-- [ ] T054 [P] [wiki] **What the wiki has to say at the switch.** Lines on #1215's "Wiki to write at the switch" for each screen of this spec; `docs/decisions.md` for what the slices decided.
-- [ ] T055 [test] **The whole at once.** SC-001 to SC-007 gone through on the wiki's sample instance; what fails becomes an issue under the epic.
+- [x] T054 [P] [wiki] **What the wiki has to say at the switch.** Lines on #1215's "Wiki to write at the switch" for each screen of this spec; `docs/decisions.md` for what the slices decided.
+- [x] T055 [test] **The whole at once.** SC-001 to SC-007 gone through on the wiki's sample instance; what fails becomes an issue under the epic.
 
 **Checkpoint**: slice 9 pull request.
 

@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type FocusEvent, type ReactNode } from 'react';
 import { Tabs as BaseTabs } from '@base-ui/react/tabs';
 import { cva } from 'class-variance-authority';
 import { Button } from './Button';
@@ -31,11 +31,17 @@ export type TabsProps = {
   /** A tab's menu. `anchor` is the tab; `hint` says what a second press does. */
   menu?: { hint: string; open: (value: string, anchor: HTMLElement) => void };
   /** A + after the last tab: another one. */
-  add?: { label: string; onAdd: () => void };
+  add?: { label: string; onAdd: (at: HTMLElement) => void };
   /** After the tabs: something about the whole row. */
   after?: ReactNode;
   /** At the end of the row, beside the tabs: a screen's main button. */
   end?: ReactNode;
+  /** Between lines of text, where buttons on every table would shout: `add`
+   *  and `end` show while the pointer or the focus is in here (also in a menu
+   *  opened from it), and always where nothing hovers. */
+  quiet?: boolean;
+  /** With `quiet`: stands in the place of `end` until that shows. */
+  resting?: ReactNode;
   children: ReactNode;
 };
 
@@ -51,10 +57,18 @@ const tab = cva(
   },
 );
 
-/** The tab that shows `value`, to open something at it. */
-export const tabOf = (value: string) => [...document.querySelectorAll<HTMLElement>('[data-tab]')].find((t) => t.dataset.tab === value) ?? null;
+// Whichever way the Tab key comes in, a tab or the panel has the focus before
+// one of these, and that shows them.
+const quietly = cva('flex shrink-0', { variants: { shown: { true: '', false: 'invisible pointer-coarse:visible' } } });
 
-export function Tabs({ label, items, value, onValueChange, menu, add, after, end, children }: TabsProps) {
+/** The tab that shows `value`, to open something at it. `within`: of the tabs
+ *  in there; two rows of them can hold the same one. */
+export const tabOf = (value: string, within: ParentNode = document) => [...within.querySelectorAll<HTMLElement>('[data-tab]')].find((t) => t.dataset.tab === value) ?? null;
+
+export function Tabs({ label, items, value, onValueChange, menu, add, after, end, quiet = false, resting, children }: TabsProps) {
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const shown = !quiet || hovered || focused;
   const list = useRef<HTMLDivElement>(null);
   // The open tab in sight, in a row wider than its place. Not scrollIntoView:
   // that would scroll the page as well.
@@ -67,7 +81,20 @@ export function Tabs({ label, items, value, onValueChange, menu, add, after, end
     else if (o.right > r.right) row.scrollLeft += o.right - r.right;
   }, [value, items.length]);
   return (
-    <BaseTabs.Root value={value} onValueChange={(v) => onValueChange(String(v))}>
+    <BaseTabs.Root
+      value={value}
+      onValueChange={(v) => onValueChange(String(v))}
+      {...(quiet && {
+        onPointerEnter: () => setHovered(true),
+        onPointerLeave: () => setHovered(false),
+        // React's: what a menu or a panel opened from in here does counts,
+        // wherever on the page it is drawn.
+        onFocus: () => setFocused(true),
+        // On its way to something else in here it has not left. Hiding in
+        // between takes the button away as it gets the focus, and that is lost.
+        onBlur: (e: FocusEvent<HTMLElement>) => !e.currentTarget.contains(e.relatedTarget) && setFocused(false),
+      })}
+    >
       <div className="flex items-center justify-between gap-200">
         <div className="flex min-w-0 items-center gap-100">
           <BaseTabs.List ref={list} aria-label={label} className="flex min-w-0 gap-50 overflow-x-auto">
@@ -103,12 +130,12 @@ export function Tabs({ label, items, value, onValueChange, menu, add, after, end
             ))}
           </BaseTabs.List>
           {add && (
-            <span className="flex shrink-0">
+            <span className={quietly({ shown })}>
               <Button
                 emphasis="low"
                 size="sm"
                 label={add.label}
-                onClick={add.onAdd}
+                onClick={(e) => add.onAdd(e.currentTarget as HTMLElement)}
                 icon={
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true" className="size-button-icon-size-sm">
                     <path d="M12 5v14M5 12h14" />
@@ -119,7 +146,12 @@ export function Tabs({ label, items, value, onValueChange, menu, add, after, end
           )}
           {after && <span className="flex shrink-0">{after}</span>}
         </div>
-        {end && <div className="flex shrink-0">{end}</div>}
+        {end && (
+          <div className="relative flex shrink-0">
+            {resting && !shown && <div className="absolute inset-y-0 right-0 flex items-center pointer-coarse:hidden">{resting}</div>}
+            <div className={quietly({ shown })}>{end}</div>
+          </div>
+        )}
       </div>
       <BaseTabs.Panel value={value} className="mt-100 focus-visible:outline-(length:--focus-width) focus-visible:outline-solid focus-visible:outline-focus">
         {children}

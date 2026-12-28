@@ -29,9 +29,12 @@ export type ConfirmDialogProps = {
   touch?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
+  /** Where the focus goes once it is answered, where the answer draws anew what
+   *  had it: null for that itself, as without this. */
+  returnTo?: () => HTMLElement | null;
 };
 
-export function ConfirmDialog({ open, title, body, confirmLabel, cancelLabel, destructive, touch, onConfirm, onCancel }: ConfirmDialogProps) {
+export function ConfirmDialog({ open, title, body, confirmLabel, cancelLabel, destructive, touch, onConfirm, onCancel, returnTo }: ConfirmDialogProps) {
   const cancel = useRef<HTMLButtonElement>(null);
   return (
     <AlertDialog.Root open={open} onOpenChange={(next) => !next && onCancel()}>
@@ -39,6 +42,7 @@ export function ConfirmDialog({ open, title, body, confirmLabel, cancelLabel, de
         <AlertDialog.Backdrop className="fixed inset-0 z-(--layer-modal) bg-dialog-backdrop" />
         <AlertDialog.Popup
           initialFocus={cancel}
+          finalFocus={returnTo}
           className="fixed inset-x-0 top-600 z-(--layer-modal) mx-auto flex w-dialog-width-md max-w-full flex-col gap-300 rounded-lg bg-surface-raised p-300 text-text-default shadow-overlay outline-none"
         >
           <AlertDialog.Title className="m-0 text-md font-button text-text-default">{title}</AlertDialog.Title>

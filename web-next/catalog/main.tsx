@@ -23,7 +23,6 @@ import { IconPicker, type IconPickerLabels } from '../src/ui/IconPicker';
 import { SymbolGlyph } from '../src/ui/SymbolGlyph';
 import type { Hue } from '../src/ui/hues';
 import { Tabs } from '../src/ui/Tabs';
-import { DataTable } from '../src/ui/DataTable';
 import { ChecklistEditor, ChoiceEditor, EditorPanel, FilesEditor, LiveField, SavedField, type ChecklistEntry } from '../src/ui/ValueEditor';
 import { EditableValue } from '../src/database/EditableValue';
 import { NAME, Table, type TableColumn, type TableGroup } from '../src/ui/Table';
@@ -94,18 +93,6 @@ const TAB_ITEMS = [
   { value: 'table', label: 'Table' },
   { value: 'board', label: 'Board' },
   { value: 'calendar', label: 'Calendar' },
-];
-
-const TABLE_COLUMNS = [
-  { key: 'name', label: 'Name' },
-  { key: 'status', label: 'Status' },
-  { key: 'due', label: 'Due' },
-];
-
-const TABLE_ROWS = [
-  { key: 'a', cells: ['Ship the editor', 'In progress', 'Dec 12'] },
-  { key: 'b', cells: ['Convert ten pages', 'Next', 'Dec 19'] },
-  { key: 'c', cells: ['Trial on real data', 'Next', 'Jan 9'] },
 ];
 
 const TREE: TreeNode[] = [
@@ -826,14 +813,10 @@ function Catalog() {
             <p className="text-sm text-text-muted">The settings of {tabValue} are on its tab</p>
           </Tabs>
         </Row>
-      </Section>
-
-      <Section id="data-table" title="DataTable">
-        <Row label="three rows, a footer">
-          <DataTable label="Roadmap" columns={TABLE_COLUMNS} rows={TABLE_ROWS} footer="3 rows" empty="No rows" />
-        </Row>
-        <Row label="no rows">
-          <DataTable label="Empty roadmap" columns={TABLE_COLUMNS} rows={[]} empty="No rows" />
+        <Row label="quiet: the buttons under the pointer or with the focus inside">
+          <Tabs label="Quiet views" items={TAB_ITEMS} value={tabValue} onValueChange={setTabValue} add={{ label: 'New quiet view', onAdd: () => setLast('new quiet view') }} end={<Button size="sm">Filter</Button>} quiet resting={<span className="text-xs text-text-muted">Filtered</span>}>
+            <p className="text-sm text-text-muted">Between lines of text</p>
+          </Tabs>
         </Row>
       </Section>
 

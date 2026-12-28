@@ -47,6 +47,9 @@ export type PageScreenProps = {
   commenting?: boolean;
   onCommenting?: () => void;
   peek?: { onClose: () => void; onOpenFull: () => void; /** Room for the comments beside the text. */ wide: boolean };
+  /** The row opened from a database in this document (RowPeek). A database
+   *  draws its own. */
+  rowPeek?: ReactNode;
 };
 
 const CloseIcon = () => (
@@ -60,7 +63,7 @@ const FullPageIcon = () => (
   </svg>
 );
 
-export function PageScreen({ id, me, lead, database, properties, peek, commenting, onCommenting }: PageScreenProps) {
+export function PageScreen({ id, me, lead, database, properties, peek, commenting, onCommenting, rowPeek }: PageScreenProps) {
   const [page, setPage] = useState<Page | null>(null);
   const [title, setTitle] = useState('');
   const [canEdit, setCanEdit] = useState(false);
@@ -268,6 +271,7 @@ export function PageScreen({ id, me, lead, database, properties, peek, commentin
       </div>
       </Body>
       </div>
+      {page && !collection && !peek && rowPeek}
       {page && shape !== 'blocknote' && panelLoaded && (
         <OnDemand
           onFailed={() => {

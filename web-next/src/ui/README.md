@@ -124,13 +124,8 @@ end of the row: a screen's main button.
 and so do a right click and Shift+F10 on any tab. `add` is a + after the last
 tab. `after` follows it, for what holds for all of them ("Locked").
 
-## DataTable
-
-Rows as a plain table: `columns` give the headers, each row its `cells` in
-the same order (text or a link, the caller's). A muted header, a hairline
-under each row, `footer` muted below (the row count), `empty` in place of
-rows when there are none. Wider than its place, it scrolls sideways inside
-itself. `label` is its accessible name.
+`quiet`, for tabs between lines of text: `add` and `end` show under the pointer,
+with the focus inside, and always where nothing hovers. `resting` stands in the place of `end` until then ("Filtered").
 
 ## Table
 
@@ -168,8 +163,7 @@ which Space on the name presses as well.
 Above 200 rows, only the blocks of 50 near the screen are drawn. The block with
 the focus stays, and so do the rows named in `keep`. The browser's own find
 does not see the others. Give it stable `cell` and `name` functions there, or
-every block is drawn again whenever its parent is. A plain list of text
-without any of this is `DataTable`.
+every block is drawn again whenever its parent is.
 
 ## ValueEditor
 
@@ -485,7 +479,8 @@ asks it, `body` says what follows, then Cancel and the confirming button,
 which names what it does (`confirmLabel`, never "OK") and is red with
 `destructive`. Cancel has the focus when it opens, so Enter alone destroys
 nothing; Escape answers Cancel, a press beside it does nothing, and focus goes
-back to where it was opened from. With `touch` (a phone) the buttons are a
+back to where it was opened from, or to what `returnTo` names when the answer
+draws that anew. With `touch` (a phone) the buttons are a
 finger high.
 
 ## DocTabs

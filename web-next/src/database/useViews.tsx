@@ -1,6 +1,6 @@
-import { useRef, useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode, type RefObject } from 'react';
 import { fullOrder } from '../../../web/src/columnOrder';
-import { moveView, newEmbedViewId, removeView } from '../../../web/src/embedViews';
+import { copyDatabaseView, moveView, newEmbedViewId, removeView } from '../../../web/src/embedViews';
 import { MAX_QUICK_FILTERS, quickFilterProps } from '../../../web/src/quickFilters';
 import type { PropDef, ViewDef, ViewsLock } from '../../../web/src/types';
 import { viewMenu, type ViewAction } from '../actions/view';
@@ -33,8 +33,11 @@ export type ViewsOptions = {
   view: ViewDef | undefined;
   schema: readonly PropDef[];
   lock: ViewsLock | null;
-  /** May change the database. */
+  /** May change the views' place: the database, or the document they are in. */
   canEdit: boolean;
+  /** The views are a document's own. A new one can start from a copy of the
+   *  database's (`copies`, of the database `name`). */
+  document?: { root: RefObject<HTMLElement>; name: string; copies: readonly ViewDef[] };
   phone: boolean;
   config: Pick<Config, 'changeView' | 'changeViews' | 'lockViews'>;
   onPick: (viewId: string) => void;
@@ -49,13 +52,14 @@ export type Views = {
   boxes: ReactNode;
 };
 
-export function useViews({ id, views, view, schema, lock, canEdit, phone, config, onPick, onSay }: ViewsOptions): Views {
+export function useViews({ id, views, view, schema, lock, canEdit, document: inside, phone, config, onPick, onSay }: ViewsOptions): Views {
   const { changeView, changeViews, lockViews } = config;
   const maySave = canEdit && !lock;
   const button = useRef<HTMLButtonElement>(null);
   const from = useRef<HTMLElement | null>(null);
   const menu = useMenu<string>();
   const list = useMenu<true>();
+  const more = useMenu<true>();
   const [renaming, setRenaming] = useState<string | null>(null);
   const [asking, setAsking] = useState<ViewDef | null>(null);
   const [locked, setLocked] = useState(false);
@@ -64,7 +68,7 @@ export function useViews({ id, views, view, schema, lock, canEdit, phone, config
   const refused = (err: unknown) => onSay(reason(err));
   const save = (viewId: string, change: (now: ViewDef) => Partial<ViewDef>) => void changeView(viewId, change, true).catch(refused);
   /** Its tab, or a phone's button. */
-  const at = (viewId: string) => (phone ? button.current : tabOf(viewId));
+  const at = (viewId: string) => (phone ? button.current : tabOf(viewId, inside?.root.current ?? undefined));
   const rename = (viewId: string) => {
     from.current = at(viewId);
     setRenaming(viewId);
@@ -72,13 +76,17 @@ export function useViews({ id, views, view, schema, lock, canEdit, phone, config
   /** Once its tab is drawn. */
   const soon = (then: () => void) => requestAnimationFrame(then);
 
-  const add = () => {
-    const made: ViewDef = { id: newEmbedViewId(new Set(views.map((v) => v.id))), name: t('Table'), type: 'table' };
-    for (let n = 2; views.some((v) => v.name === made.name); n++) made.name = `${t('Table')} ${formatNumber(n)}`;
+  const add = (from?: ViewDef) => {
+    const taken = new Set(views.map((v) => v.id));
+    const first = from ? t('Copy of {name}', { name: from.name }) : t('Table');
+    const made: ViewDef = from ? copyDatabaseView(from, taken, first) : { id: newEmbedViewId(taken), name: first, type: 'table' };
+    for (let n = 2; views.some((v) => v.name === made.name); n++) made.name = `${first} ${formatNumber(n)}`;
     void changeViews((all) => (all.some((v) => v.id === made.id) ? all : [...all, made]), true).catch(refused);
     onPick(made.id);
     soon(() => rename(made.id));
   };
+  /** Another view: at once, or first which, where there are some to copy. */
+  const start = (at: HTMLElement | null) => (inside?.copies.length && at ? more.show(true, at) : add());
   const remove = (gone: ViewDef) => {
     const index = views.findIndex((v) => v.id === gone.id);
     const next = gone.id === view?.id ? views[index + 1] ?? views[index - 1] : view;
@@ -179,8 +187,8 @@ export function useViews({ id, views, view, schema, lock, canEdit, phone, config
       onBack={() => menu.close(() => button.current && list.show(true, button.current))}
     >
       {picked &&
-        viewMenu(picked.type === 'table')
-          // The last view stays: a database has one.
+        viewMenu(picked.type === 'table', !!inside)
+          // The last view stays: there is always one.
           .map((section) => section.filter((a) => a.id !== 'remove' || views.length > 1))
           .filter((section) => section.length > 0)
           .map((section, i) => [
@@ -221,7 +229,7 @@ export function useViews({ id, views, view, schema, lock, canEdit, phone, config
       <ConfirmDialog
         open={!!asking}
         title={t('Remove the view “{name}”?', { name: asking?.name ?? '' })}
-        body={t('It goes for everyone, with its settings. The rows stay.')}
+        body={inside ? t('It goes from this document, with its settings. The database and its rows stay.') : t('It goes for everyone, with its settings. The rows stay.')}
         confirmLabel={t('Remove view')}
         cancelLabel={t('Cancel')}
         destructive
@@ -274,17 +282,26 @@ export function useViews({ id, views, view, schema, lock, canEdit, phone, config
           />
         ))}
         {(maySave || lock) && <MenuSeparator />}
-        {maySave && <MenuItem icon={<MenuIcon fn="addView" />} label={t('New view')} onClick={() => list.close(add)} />}
+        {maySave && <MenuItem icon={<MenuIcon fn="addView" />} label={t('New view')} onClick={() => list.close(() => start(button.current))} />}
         {maySave && view && <MenuItem icon={<MenuIcon fn="viewSettings" />} label={t('Settings of “{name}”', { name: view.name })} onClick={() => list.close(() => button.current && menu.show(view.id, button.current))} />}
         {lock && <MenuItem icon={<MenuIcon fn="lockViews" />} label={t('The views are locked')} onClick={() => list.close(() => showLock(button.current))} />}
       </Menu>
+      {inside && (
+        <Menu {...more.menu} sheet={phone} label={t('New view')} title={phone ? t('New view') : undefined} backLabel={t('Back')}>
+          <MenuItem icon={<MenuIcon fn="addView" />} label={t('Table')} onClick={() => more.close(() => add())} />
+          <MenuSeparator />
+          {inside.copies.map((v) => (
+            <MenuItem key={v.id} icon={null} label={t('Copy of {name}', { name: v.name })} onClick={() => more.close(() => add(v))} />
+          ))}
+        </Menu>
+      )}
     </>
   );
 
   return {
     tabs: {
       menu: maySave ? { hint: t('Press again for the view’s settings'), open: menu.show } : undefined,
-      add: maySave ? { label: t('New view'), onAdd: add } : undefined,
+      add: maySave ? { label: t('New view'), onAdd: start } : undefined,
       after: lock && (
         <Button emphasis="low" tone="primary" size="sm" icon={<MenuIcon fn="lockViews" />} aria-haspopup="dialog" aria-expanded={locked} onClick={(e) => showLock(e.currentTarget as HTMLElement)}>
           {t('Locked')}

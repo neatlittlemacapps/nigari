@@ -131,7 +131,6 @@
   },
   "{left} / {right}": "{left} / {right}",
   "Choose a database": "Datenbank wählen",
-  "Clear filters": "Filter löschen",
   "Database": "Datenbank",
   "Databases": "Datenbanken",
   "Filter": "Filter",
@@ -139,24 +138,12 @@
   "No collection found": "Keine Sammlung gefunden",
   "No database chosen yet.": "Noch keine Datenbank gewählt.",
   "No rows": "Keine Zeilen",
-  "Only choice properties can be filtered here for now.": "Hier lassen sich vorerst nur Auswahl-Eigenschaften filtern.",
   "Search collections…": "Sammlungen suchen…",
-  "The rows could not be read: {reason}": "Die Zeilen konnten nicht gelesen werden: {reason}",
   "This collection is no longer available.": "Diese Sammlung ist nicht mehr verfügbar.",
-  "This database could not be read: {reason}": "Diese Datenbank konnte nicht gelesen werden: {reason}",
-  "This kind of view comes to the new editor with the database screens. Open the database to see it.": "Diese Art von Ansicht kommt mit den Datenbank-Bildschirmen in den neuen Editor. Öffne die Datenbank, um sie zu sehen.",
   "Views of {name}": "Ansichten von {name}",
-  "{filter} · only for you": "{filter} · nur für dich",
   "{n} rows": {
     "one": "{n} Zeile",
     "other": "{n} Zeilen"
-  },
-  "{property} is not {value}": "{property} ist nicht {value}",
-  "{property} is {value}": "{property} ist {value}",
-  "Yes": "Ja",
-  "{n} filters": {
-    "one": "{n} Filter",
-    "other": "{n} Filter"
   },
   "Press Escape, then Tab, to leave the text.": "Drücke Escape und dann Tab, um den Text zu verlassen.",
   "{chord} to send": "{chord} zum Senden",
@@ -559,5 +546,13 @@
   "{n} of {total}": "{n} von {total}",
   "“{name}” is in the trash.": "„{name}“ ist im Papierkorb.",
   "Undo": "Rückgängig",
-  "The link could not be copied.": "Der Link konnte nicht kopiert werden."
+  "The link could not be copied.": "Der Link konnte nicht kopiert werden.",
+  "Change properties": "Eigenschaften ändern",
+  "Change the properties of {database}?": "Die Eigenschaften von „{database}“ ändern?",
+  "Filtered": "Gefiltert",
+  "Show more": "Mehr anzeigen",
+  "Sorted": "Sortiert",
+  "This changes the database and every view of it, everywhere.": "Das ändert die Datenbank und jede ihrer Ansichten, überall.",
+  "The row could not be opened. Reload the page and try again.": "Die Zeile konnte nicht geöffnet werden. Lade die Seite neu und versuche es noch einmal.",
+  "It goes from this document, with its settings. The database and its rows stay.": "Sie verschwindet aus diesem Dokument, samt ihren Einstellungen. Die Datenbank und ihre Zeilen bleiben."
 }

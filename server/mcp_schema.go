@@ -180,6 +180,10 @@ func (s *Server) saveCollection(pageID string, schema []map[string]any, views []
 	if err != nil {
 		return err
 	}
+	_, before, err := s.loadCollection(pageID)
+	if err != nil {
+		return err
+	}
 	if _, err := s.db.Exec(`UPDATE collections SET schema = ?, views = ? WHERE page_id = ?`,
 		string(sb), string(vb), pageID); err != nil {
 		return err
@@ -189,7 +193,7 @@ func (s *Server) saveCollection(pageID string, schema []map[string]any, views []
 	}
 	// A removed view takes everybody's own filters for it along (spec 013);
 	// here, so every MCP path that writes views does it.
-	s.forgetViewStatesOfMissingViews(pageID, views)
+	s.forgetViewStatesOfMissingViews(pageID, before, views)
 	s.pagesChanged()
 	// Open views of this collection learn about it the way they learn about a
 	// change from another browser: an agent's new property used to stay

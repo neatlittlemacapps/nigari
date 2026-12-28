@@ -130,23 +130,10 @@
     "other": "{n} bloques"
   },
   "{left} / {right}": "{left} / {right}",
-  "Yes": "Sí",
-  "{n} filters": {
-    "one": "{n} filtro",
-    "other": "{n} filtros"
-  },
   "No database chosen yet.": "Aún no se ha elegido ninguna base de datos.",
-  "Only choice properties can be filtered here for now.": "Por ahora aquí solo se pueden filtrar propiedades de selección.",
-  "The rows could not be read: {reason}": "No se pudieron leer las filas: {reason}",
-  "This database could not be read: {reason}": "No se pudo leer esta base de datos: {reason}",
-  "This kind of view comes to the new editor with the database screens. Open the database to see it.": "Este tipo de vista llegará al nuevo editor con las pantallas de bases de datos. Abre la base de datos para verla.",
   "Views of {name}": "Vistas de {name}",
-  "{filter} · only for you": "{filter} · solo para ti",
-  "{property} is not {value}": "{property} no es {value}",
-  "{property} is {value}": "{property} es {value}",
   "Choose a database": "Elegir una base de datos",
   "Databases": "Bases de datos",
-  "Clear filters": "Borrar filtros",
   "Database": "Base de datos",
   "Filter": "Filtrar",
   "Name": "Nombre",
@@ -559,5 +546,13 @@
   "{n} of {total}": "{n} de {total}",
   "“{name}” is in the trash.": "«{name}» está en la papelera.",
   "Undo": "Deshacer",
-  "The link could not be copied.": "No se pudo copiar el enlace."
+  "The link could not be copied.": "No se pudo copiar el enlace.",
+  "Change properties": "Cambiar propiedades",
+  "Change the properties of {database}?": "¿Cambiar las propiedades de «{database}»?",
+  "Filtered": "Filtrada",
+  "Show more": "Mostrar más",
+  "Sorted": "Ordenada",
+  "This changes the database and every view of it, everywhere.": "Esto cambia la base de datos y todas sus vistas, en todas partes.",
+  "The row could not be opened. Reload the page and try again.": "No se pudo abrir la fila. Recarga la página e inténtalo de nuevo.",
+  "It goes from this document, with its settings. The database and its rows stay.": "Desaparece de este documento, con su configuración. La base de datos y sus filas se quedan."
 }

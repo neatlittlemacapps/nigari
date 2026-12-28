@@ -162,6 +162,9 @@ export type TableProps<R> = {
   /** In place of the rows when there are none. */
   empty: ReactNode;
   stacked?: boolean;
+  /** Stacked, where the page around it already leaves the margins: the rows
+   *  start where its text does. */
+  flush?: boolean;
   /** Rows that stay drawn wherever the screen is. */
   keep?: readonly string[];
   /** The row that is open beside the table: tinted, and marked as current.
@@ -197,7 +200,7 @@ const cellBox = cva('flex h-button-height-xs min-w-0 items-center', { variants: 
 const landing =
   'relative data-drop-above:*:before:pointer-events-none data-drop-above:*:before:absolute data-drop-above:*:before:inset-x-0 data-drop-above:*:before:top-0 data-drop-above:*:before:h-editor-drop-line-width data-drop-above:*:before:rounded-full data-drop-above:*:before:bg-focus data-drop-below:*:after:pointer-events-none data-drop-below:*:after:absolute data-drop-below:*:after:inset-x-0 data-drop-below:*:after:bottom-0 data-drop-below:*:after:h-editor-drop-line-width data-drop-below:*:after:rounded-full data-drop-below:*:after:bg-focus';
 
-const emptyLook = cva('py-300 text-sm text-text-muted', { variants: { stacked: { true: 'px-400', false: 'px-200' } } });
+const emptyLook = cva('py-300 text-sm text-text-muted', { variants: { form: { grid: 'px-200', stacked: 'px-400', flush: '' } } });
 
 const lineId = {
   head: 'head',
@@ -259,7 +262,7 @@ export function Table<R>(props: TableProps<R>) {
       {props.stacked ? <Stacked {...props} parts={parts} windowed={windowed} /> : <Grid {...props} parts={parts} windowed={windowed} />}
       {none && (
         <div className={props.stacked ? undefined : 'px-50'}>
-          <p className={emptyLook({ stacked: !!props.stacked })}>{props.empty}</p>
+          <p className={emptyLook({ form: !props.stacked ? 'grid' : props.flush ? 'flush' : 'stacked' })}>{props.empty}</p>
         </div>
       )}
     </div>
@@ -1059,13 +1062,13 @@ function FigureButton({ label, filled, align, onOpen, children }: { label: strin
 // ---- A phone's rows ----
 
 function Stacked<R>(props: FormProps<R>) {
-  const { label, parts, windowed, columns, nameLabel, foot, keep, lead, onToggleGroup, addToGroup, rowKey, naming, groupMenu, newGroup, calculate } = props;
+  const { label, parts, windowed, columns, nameLabel, foot, keep, lead, onToggleGroup, addToGroup, rowKey, naming, groupMenu, newGroup, calculate, flush = false } = props;
   const named = namingPart(props);
   const figures = (f: TableFoot) => {
     const shown = figuresOf(f);
-    if (!calculate) return <div className={totalsLook({ pressed: false })}>{shown}</div>;
+    if (!calculate) return <div className={totalsLook({ pressed: false, flush })}>{shown}</div>;
     return (
-      <button type="button" aria-haspopup="menu" aria-description={calculate.hint} className={totalsLook({ pressed: true })} onClick={(e) => calculate.open(null, e.currentTarget)}>
+      <button type="button" aria-haspopup="menu" aria-description={calculate.hint} className={totalsLook({ pressed: true, flush })} onClick={(e) => calculate.open(null, e.currentTarget)}>
         {shown}
       </button>
     );
@@ -1101,7 +1104,7 @@ function Stacked<R>(props: FormProps<R>) {
             {() => (
                 <section aria-label={g?.label ?? nameLabel}>
                   {g && (
-                    <div className={`flex items-center gap-200 bg-surface-sidebar pl-400 ${line}`}>
+                    <div className={groupLook({ flush })}>
                       {g.heading}
                       <Count group={g} />
                       <span className="ml-auto flex shrink-0">
@@ -1130,7 +1133,7 @@ function Stacked<R>(props: FormProps<R>) {
         );
       })}
       {newGroup && (
-        <div className={`flex px-200 ${line}`}>
+        <div className={underLook({ flush, line: true })}>
           <Button emphasis="low" size="finger" icon={<Plus />} aria-haspopup="dialog" onClick={(e) => newGroup.open(e.currentTarget)}>
             {newGroup.text}
           </Button>
@@ -1139,7 +1142,7 @@ function Stacked<R>(props: FormProps<R>) {
       {foot && figures(foot)}
       {/* Without a line of figures there is no heading to choose one from. */}
       {!foot && calculate && parts.some((p) => p.group ? p.group.rows.length > 0 : p.rows.length > 0) && (
-        <div className="flex px-200">
+        <div className={underLook({ flush })}>
           <Button emphasis="low" size="finger" aria-haspopup="menu" onClick={(e) => calculate.open(null, e.currentTarget)}>
             {calculate.text}
           </Button>
@@ -1148,8 +1151,16 @@ function Stacked<R>(props: FormProps<R>) {
     </div>
   );
 }
-const totalsLook = cva('flex w-full flex-wrap items-center gap-x-400 gap-y-100 px-400 text-left text-sm text-text-muted', {
-  variants: { pressed: { true: `min-h-button-height-finger cursor-pointer py-300 ${ring}`, false: 'py-300' } },
+// Its side margins are the screen's, unless the page around it has them.
+const groupLook = cva(`flex items-center gap-200 ${line}`, { variants: { flush: { true: '', false: 'bg-surface-sidebar pl-400' } }, defaultVariants: { flush: false } });
+const underLook = cva('flex', { variants: { flush: { true: '', false: 'px-200' }, line: { true: line, false: '' } }, defaultVariants: { flush: false } });
+const valuesLook = cva('flex flex-col gap-150', {
+  variants: { lead: { true: 'pl-button-height-finger', false: '' }, flush: { true: '', false: 'pr-400' } },
+  compoundVariants: [{ lead: false, flush: false, class: 'pl-400' }],
+});
+const totalsLook = cva('flex w-full flex-wrap items-center gap-x-400 gap-y-100 text-left text-sm text-text-muted', {
+  variants: { flush: { true: '', false: 'px-400' }, pressed: { true: `min-h-button-height-finger cursor-pointer py-300 ${ring}`, false: 'py-300' } },
+  defaultVariants: { flush: false },
 });
 
 function StackedBlock<R>({ rows, group, shared, windowed, first, kept, naming }: { rows: readonly R[]; group: string; shared: TableProps<R>; windowed: boolean; first: boolean; kept: boolean; naming?: RowNaming }) {
@@ -1167,7 +1178,7 @@ function StackedBlock<R>({ rows, group, shared, windowed, first, kept, naming }:
       </div>
     );
   }
-  const { columns, rowKey, name, lead, onOpen, menu, cell, long } = shared;
+  const { columns, rowKey, name, lead, onOpen, menu, cell, long, flush = false } = shared;
   return (
     <div ref={ref} role="list" onFocus={() => setFocused(true)} onBlur={blur}>
       {rows.map((r) => {
@@ -1176,7 +1187,7 @@ function StackedBlock<R>({ rows, group, shared, windowed, first, kept, naming }:
         return (
           <div key={rowKey(r)} role="listitem" data-row={rowKey(r)} data-in={group} className={`flex flex-col gap-100 py-150 ${line}`}>
             <div className="flex items-center">
-              {lead ? <Checkbox size="finger" checked={lead.checked(r)} onCheckedChange={(on) => lead.onChange?.(r, on)} label={lead.label(r)} disabled={!lead.onChange} /> : <span className="w-400 shrink-0" />}
+              {lead ? <Checkbox size="finger" checked={lead.checked(r)} onCheckedChange={(on) => lead.onChange?.(r, on)} label={lead.label(r)} disabled={!lead.onChange} /> : !flush && <span className="w-400 shrink-0" />}
               <div className="w-full min-w-0">
                 {n.partOf && <p className="truncate text-xs text-text-muted">{n.partOf}</p>}
                 <NameOrField name={n} stacked naming={naming?.row === rowKey(r) ? naming : undefined} onOpen={onOpen && ((e) => onOpen(r, e))} />
@@ -1186,11 +1197,11 @@ function StackedBlock<R>({ rows, group, shared, windowed, first, kept, naming }:
                   <Button emphasis="low" size="finger" icon={<Dots />} label={menu.label(r)} onClick={(e) => menu.open(r, e.currentTarget)} />
                 </span>
               ) : (
-                <span className="w-400 shrink-0" />
+                !flush && <span className="w-400 shrink-0" />
               )}
             </div>
             {values.length > 0 && (
-              <div className={lead ? 'flex flex-col gap-150 pr-400 pl-button-height-finger' : 'flex flex-col gap-150 px-400'}>
+              <div className={valuesLook({ lead: !!lead, flush })}>
                 {pairs(values, ({ c }) => !!long?.(r, c.key)).map((pair) => (
                   <dl key={pair[0].c.key} className="flex gap-300">
                     {pair.map(({ c, value }) => (
