@@ -1,4 +1,4 @@
-import { createContext, useContext, type ReactNode } from 'react';
+import { createContext, useContext, type ReactNode, type RefObject } from 'react';
 import type { Peek } from '../../../web/src/peekHistory';
 import type { Me, Page } from '../api';
 
@@ -17,8 +17,10 @@ export type DatabaseHost = {
   favorites: readonly string[];
   onFavorite: (id: string) => void;
   /** A row beside or over what is on the screen, with its comments when
-   *  somebody is about to write one. */
-  openPeek: (row: Peek, comment?: boolean) => void;
+   *  somebody is about to write one. `from`: the embed it stands in, one of
+   *  several in a document, where the focus goes back to. */
+  openPeek: (row: Peek, comment?: boolean, from?: HTMLElement | null) => void;
+  peekFrom: RefObject<HTMLElement | null>;
   /** The row to comment on, until its page took it up. */
   commenting: string | null;
   onCommenting: () => void;

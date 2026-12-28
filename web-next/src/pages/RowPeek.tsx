@@ -36,8 +36,9 @@ export default function RowPeek({ page: from, properties }: RowPeekProps) {
         if (location.pathname !== pagePath(from)) return null;
         // The row, or, when a filter took it away, the table.
         const row = CSS.escape(last.current ?? '');
-        const link = document.querySelector<HTMLElement>(`[data-row="${row}"] a, [data-row$="/${row}"] a`);
-        return link?.closest<HTMLElement>('[data-line]') ?? link ?? document.querySelector<HTMLElement>('main table [data-line][tabindex="0"], main button');
+        const box = host.peekFrom.current?.isConnected ? host.peekFrom.current : document.querySelector('main');
+        const link = box?.querySelector<HTMLElement>(`[data-row="${row}"] a, [data-row$="/${row}"] a`);
+        return link?.closest<HTMLElement>('[data-line]') ?? link ?? box?.querySelector<HTMLElement>('table [data-line][tabindex="0"], button') ?? null;
       }}
     >
       <PageScreen

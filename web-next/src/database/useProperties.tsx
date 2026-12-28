@@ -123,6 +123,10 @@ export function useProperties({ id, name, schema, names, changeSchema, place, ma
     });
     return asking.current;
   };
+  /** Before another question, which may come after a wait: the one on the screen
+   *  is answered first. Drawn over it, it was never answered, and every later
+   *  change waited for that. */
+  const cleared = () => asking.current ?? Promise.resolve(true);
   /** Its own question says it too, and is the only one. */
   const saidIn = (body: string) => (confirmFirst && !agreed.current ? `${body} ${everywhere()}` : body);
 
@@ -210,6 +214,7 @@ export function useProperties({ id, name, schema, names, changeSchema, place, ma
       );
       if (other) body += ` ${t('Its links to rows of “{database}” go with it.', { database: other })}`;
     }
+    if (!(await cleared())) return;
     setQuestion({
       title: t('Delete “{property}” from “{database}”?', { property: p.name, database: name }),
       body: saidIn(body),
@@ -233,6 +238,7 @@ export function useProperties({ id, name, schema, names, changeSchema, place, ma
       () => null,
     );
     if (rows === 0) return change();
+    if (!(await cleared())) return;
     const kept = t('The values are kept, and show again when you change the type back.');
     setQuestion({
       title: t('Change “{property}” in “{database}” to {type}?', { property: p.name, database: name, type: typeName(type) }),
@@ -441,14 +447,18 @@ export function useProperties({ id, name, schema, names, changeSchema, place, ma
 
   const at = useRef<HTMLElement | null>(null);
   const picked = menu.for ? byId(menu.for) : undefined;
+  /** For what may ask: once the menu is gone, or its going takes the focus out
+   *  of the question; and from where the question gives it back. */
+  const closed = (then: () => void) =>
+    menu.close(() => {
+      at.current?.focus();
+      then();
+    });
   const run = (a: PropertyAction, p: PropDef) => {
     if (a.id === 'rename') menu.close(() => at.current && show(at.current, { at: 'rename', id: p.id }));
     else if (a.id === 'editProperty') menu.close(() => at.current && show(at.current, { at: 'property', id: p.id }));
-    else if (a.id === 'delete') menu.close(() => {
-      // Where the question gives the focus back.
-      at.current?.focus();
-      void remove(p);
-    });
+    else if (a.id === 'delete') closed(() => void remove(p));
+    else if (a.id === 'duplicate') closed(() => void duplicate(p));
     else if (a.id === 'hideInView') {
       // The focus goes to a neighbour: its own heading leaves.
       const own = at.current;
@@ -459,8 +469,7 @@ export function useProperties({ id, name, schema, names, changeSchema, place, ma
       arrange?.hide(p.id);
     } else {
       menu.close();
-      if (a.id === 'duplicate') void duplicate(p);
-      else arrange?.move(p.id, by(a));
+      arrange?.move(p.id, by(a));
     }
   };
   const by = (a: PropertyAction) => (a.id === 'moveLeft' ? -1 : 1);
@@ -482,10 +491,7 @@ export function useProperties({ id, name, schema, names, changeSchema, place, ma
               icon={null}
               label={label()}
               checked={p.pageVisibility === value}
-              onClick={() => {
-                menu.close();
-                void save((all) => applyPropertyChange(all, p.id, { pageVisibility: value }), true);
-              }}
+              onClick={() => closed(() => void save((all) => applyPropertyChange(all, p.id, { pageVisibility: value }), true))}
             />
           ))}
         </MenuSubmenu>

@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useRef } from 'react';
 import { copyableViews, encodeEmbedLocal, readEmbedLocal, withOpenView, type EmbedViews } from '../../../web/src/embedViews';
-import type { ViewDef } from '../../../web/src/types';
+import { tidyViewsAfterSchema } from '../../../web/src/propertyDelete';
+import type { PropDef, ViewDef } from '../../../web/src/types';
 import { ApiError } from '../api';
 import { t } from '../i18n';
 import { useConfig, type Config } from './useDatabase';
@@ -57,6 +58,21 @@ export function useEmbedConfig(id: string, local: string, onLocal: (next: string
     [change],
   );
   const changeViews = useCallback<Config['changeViews']>(async (make) => change((from) => ({ ...from, views: make(from.views, now.current.schema) })), [change]);
+  // The database lets its own views go of a deleted property; these stand here.
+  const { changeSchema: changeBase } = base;
+  const changeSchema = useCallback<Config['changeSchema']>(
+    async (make, atOnce) => {
+      let gone = false;
+      let left: PropDef[] = [];
+      await changeBase((schema) => {
+        left = make(schema);
+        gone ||= schema.some((p) => !left.some((q) => q.id === p.id));
+        return left;
+      }, atOnce);
+      if (gone) change((from) => ({ ...from, views: tidyViewsAfterSchema(left, from.views) }));
+    },
+    [changeBase, change],
+  );
   const open = useCallback((viewId: string) => {
     const { local, dbViews, onLocal } = now.current;
     if (!dbViews) return;
@@ -67,5 +83,5 @@ export function useEmbedConfig(id: string, local: string, onLocal: (next: string
   const own = useMemo(() => (dbViews ? read(local, dbViews) : null), [read, local, dbViews]);
   const config = useMemo(() => base.config && own && { ...base.config, views: own.views, viewsLocked: null }, [base.config, own]);
   const copies = useMemo(() => (dbViews ? copyableViews(dbViews).filter((v) => v.type === 'table') : NONE), [dbViews]);
-  return { ...base, config, changeView, changeViews, viewId: own?.viewId ?? null, open, copies };
+  return { ...base, config, changeSchema, changeView, changeViews, viewId: own?.viewId ?? null, open, copies };
 }

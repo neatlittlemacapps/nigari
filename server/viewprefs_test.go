@@ -178,6 +178,25 @@ func TestPersonalViewStateOfAnEmbedsOwnView(t *testing.T) {
 	}
 	write(`{"v":2,"viewId":"other","views":[{"id":"other","name":"Other","type":"table"}]}`)
 	saveViews()
+	if n := f.prefRows(t); n != 2 {
+		t.Fatalf("saved just now, the document may not be stored yet: %d state(s) left", n)
+	}
+	if _, err := f.s.db.Exec(`UPDATE view_prefs SET updated_at = '2026-01-01T00:00:00Z'`); err != nil {
+		t.Fatal(err)
+	}
+	trash := func(at any) {
+		t.Helper()
+		if _, err := f.s.db.Exec(`UPDATE pages SET trashed_at = ? WHERE id = ?`, at, doc); err != nil {
+			t.Fatal(err)
+		}
+	}
+	trash(now())
+	saveViews()
+	if n := f.prefRows(t); n != 2 {
+		t.Fatalf("a document in the trash may come back: %d state(s) left", n)
+	}
+	trash(nil)
+	saveViews()
 	if n := f.prefRows(t); n != 0 {
 		t.Fatalf("the document no longer has the view: %d state(s) left", n)
 	}

@@ -453,6 +453,7 @@ export function Shell({
   ) : null;
   // What a database asks of the app, on a page of its own or in a document.
   const [commenting, setCommenting] = useState<string | null>(null);
+  const peekFrom = useRef<HTMLElement | null>(null);
   const mayWrite = (workspaceId: string | undefined) => !!workspaces.length && workspaces.find((w) => w.id === workspaceId)?.role !== 'viewer';
   const host: DatabaseHost = {
     me,
@@ -460,8 +461,10 @@ export function Shell({
     onOpenInNewTab: openInNewTab,
     favorites,
     onFavorite: (id) => void commands.run('favourite', id),
-    openPeek: (row, comment) => {
+    peekFrom,
+    openPeek: (row, comment, from = null) => {
       if (route.name !== 'page') return;
+      peekFrom.current = from;
       if (comment) setCommenting(row.id);
       openPeek(route.id, row);
     },

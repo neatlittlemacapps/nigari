@@ -1,5 +1,6 @@
-import type { FocusEvent, SyntheticEvent } from 'react';
+import type { DragEvent, FocusEvent, SyntheticEvent } from 'react';
 import { createPlatePlugin, type PlateEditor } from 'platejs/react';
+import { KIND } from '../blockDragging';
 
 // What happens inside a database in a document is the database's (spec 035,
 // T052). It stands in the editor's React tree, so every key pressed in it, and
@@ -34,10 +35,21 @@ const leaveText = (e: FocusEvent) => {
   if (at && !e.currentTarget.contains(at) && e.currentTarget.closest('[data-slate-editor]')?.contains(at)) selection.removeAllRanges();
 };
 
+/** A block on its way, or a file, is the document's wherever it is held: a
+ *  block lands above or below the database. Anything else is not dropped into
+ *  the text from here. */
+const drag = (e: DragEvent) => {
+  if (!e.dataTransfer.types.some((type) => type === KIND || type === 'Files')) mark(e);
+};
+
 /** Spread over the element around a database. */
 export const ownEvents = {
   ...(Object.fromEntries(EVENTS.map((name) => [name, mark])) as Record<(typeof EVENTS)[number], (e: SyntheticEvent) => void>),
   onFocus: leaveText,
+  onDragEnter: drag,
+  onDragOver: drag,
+  onDragLeave: drag,
+  onDrop: drag,
 };
 
 export const EmbedEventsPlugin = createPlatePlugin({

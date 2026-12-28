@@ -28,7 +28,8 @@ import { currentDrag, setDrag } from './dragStore';
 // moves the selected text) never sees one: the grip's dragstart stops there,
 // and the editor's dragover and drop return handled (Editor.tsx).
 
-const KIND = 'application/x-nigari-blocks';
+/** What a drag of blocks carries. */
+export const KIND = 'application/x-nigari-blocks';
 /** Under this editor width columns stack (ui/ColumnRow's NARROW). */
 const NARROW = 480;
 

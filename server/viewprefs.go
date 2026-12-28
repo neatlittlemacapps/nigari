@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"strings"
+	"time"
 )
 
 // A person's own changes to a view (spec 013, US1): a filter or sort someone
@@ -36,6 +37,10 @@ const maxViewStateBytes = 32 << 10
 // are few, but an embed scope carries a block id the server does not check
 // against the document, so without a bound a script could add rows forever.
 const maxViewStatesPerDatabase = 200
+
+// embedStoreGrace is longer than a document takes to be stored after a change
+// in the browser.
+const embedStoreGrace = time.Minute
 
 const embedScopePrefix = "embed:"
 
@@ -92,11 +97,16 @@ func (s *Server) checkViewScope(r *http.Request, views []map[string]any, scope s
 }
 
 // embedHasView reports whether the document of an embed scope still has that
-// embed, of this database, with that view.
+// embed, of this database, with that view. A document in the trash may come
+// back, and keeps what it had.
 func (s *Server) embedHasView(colID string, views []map[string]any, scope string) bool {
 	parts := strings.Split(strings.TrimPrefix(scope, embedScopePrefix), ":")
 	if len(parts) != 3 {
 		return false
+	}
+	var trashed bool
+	if s.db.QueryRow(`SELECT trashed_at IS NOT NULL FROM pages WHERE id = ?`, parts[0]).Scan(&trashed) == nil && trashed {
+		return true
 	}
 	shown, local, err := s.embedOf(parts[0], parts[1])
 	if err != nil || shown != colID {
@@ -343,17 +353,21 @@ func mergeViewState(view map[string]any, personal map[string]json.RawMessage) (f
 }
 
 // forgetViewStatesOfMissingViews removes every person's state for a view
-// that is no longer among the database's views. Called after each views save
-// (REST and MCP): a deleted view's filters must not come back on a new view
+// that is no longer among the database's views, given as they were before and
+// after a save. Called after each views save (REST and MCP): a deleted view's filters must not come back on a new view
 // that happens to get the same id. An embed's own view is looked for in its
 // document. Uses the index on collection_id.
-func (s *Server) forgetViewStatesOfMissingViews(colID string, views []map[string]any) {
-	keep := map[string]bool{}
-	for _, v := range views {
-		if id, _ := v["id"].(string); id != "" {
-			keep[id] = true
+func (s *Server) forgetViewStatesOfMissingViews(colID string, before, views []map[string]any) {
+	idsOf := func(views []map[string]any) map[string]bool {
+		ids := map[string]bool{}
+		for _, v := range views {
+			if id, _ := v["id"].(string); id != "" {
+				ids[id] = true
+			}
 		}
+		return ids
 	}
+	had, keep := idsOf(before), idsOf(views)
 	rows, err := s.db.Query(`SELECT DISTINCT scope FROM view_prefs WHERE collection_id = ?`, colID)
 	if err != nil {
 		return
@@ -370,8 +384,17 @@ func (s *Server) forgetViewStatesOfMissingViews(colID string, views []map[string
 	}
 	rows.Close()
 	for _, scope := range gone {
-		if strings.HasPrefix(scope, embedScopePrefix) && s.embedHasView(colID, views, scope) {
-			continue
+		if strings.HasPrefix(scope, embedScopePrefix) {
+			if s.embedHasView(colID, views, scope) {
+				continue
+			}
+			// Not one just deleted from the database: it may be seconds old,
+			// and its document not stored yet. What was saved just now waits
+			// for the next views save.
+			if viewID, _, _ := scopeViewID(scope); !had[viewID] {
+				s.db.Exec(`DELETE FROM view_prefs WHERE collection_id = ? AND scope = ? AND updated_at < ?`, colID, scope, time.Now().UTC().Add(-embedStoreGrace).Format(time.RFC3339Nano))
+				continue
+			}
 		}
 		s.db.Exec(`DELETE FROM view_prefs WHERE collection_id = ? AND scope = ?`, colID, scope)
 	}

@@ -227,10 +227,11 @@ export function useDatabaseTable({ id, name, source, chosen, onPick, scopeOf, ca
   );
   // Where a row opens is the view's choice, by web/'s rule (peek.ts).
   const openIn = view?.openIn;
+  const root = inside?.root;
   const openRow = (row: string, where?: RowPlace) => {
     const how = where ?? rowOpenAction({}, openIn, rowsInNewTab, !narrow);
     if (how === 'tab' || how === 'new_tab') host.onOpenInNewTab(row);
-    else if (how === 'side' || how === 'center') host.openPeek({ id: row, mode: how });
+    else if (how === 'side' || how === 'center') host.openPeek({ id: row, mode: how }, false, root?.current);
     else navigate(pagePath(row));
   };
   const { onOpenInNewTab, openPeek } = host;
@@ -242,9 +243,9 @@ export function useDatabaseTable({ id, name, source, chosen, onPick, scopeOf, ca
       if (how === 'navigate') return follow(e);
       e.preventDefault();
       if (how === 'new_tab') onOpenInNewTab(r.id);
-      else openPeek({ id: r.id, mode: how });
+      else openPeek({ id: r.id, mode: how }, false, root?.current);
     },
-    [openPeek, openIn, rowsInNewTab, narrow, onOpenInNewTab],
+    [openPeek, openIn, rowsInNewTab, narrow, onOpenInNewTab, root],
   );
 
   // The row that is open beside or over the table (pages/RowPeek.tsx).
@@ -427,7 +428,7 @@ export function useDatabaseTable({ id, name, source, chosen, onPick, scopeOf, ca
         requestAnimationFrame(press);
       },
       comment: (row) => {
-        openPeek({ id: row.id, mode: narrow || openIn === 'center_peek' ? 'center' : 'side' }, true);
+        openPeek({ id: row.id, mode: narrow || openIn === 'center_peek' ? 'center' : 'side' }, true, root?.current);
       },
       addBelow: (row, group) => void (row.under ? addRow(undefined, { under: row.under, behind: row.id }) : addRow(group ? groups.valuesIn(group) : undefined, { after: row.id })),
       addSubItem: (row) => void addRow(undefined, { under: { path: keyOf(row), row } }),

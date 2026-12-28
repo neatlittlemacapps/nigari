@@ -148,6 +148,16 @@ await withNextFixture(async ({ browser, base, owner }) => {
   assert.equal(await page.getByRole('listbox', { name: 'Blocks' }).count(), 0, 'a / in a cell opened the menu of blocks');
   await page.keyboard.press('Enter');
   await eventuallyIs(() => valueOf('Brochure', 'note'), '/x **y** ');
+  // Straight from the text into a field, and cut there: the text took that as
+  // its own, and the whole table went.
+  await page.getByText('Above the table').dblclick();
+  await page.waitForTimeout(200);
+  await cell('Brochure', 'note').getByRole('button').click();
+  await page.keyboard.type('ab');
+  await page.keyboard.press('ControlOrMeta+x');
+  await page.waitForTimeout(200);
+  assert.equal(await grid.count(), 1, 'a cut in a field took the table out of the text');
+  await page.keyboard.press('Escape');
   // In a panel drawn elsewhere on the page too.
   await cell('Brochure', 'kind').getByRole('button').click();
   await page.getByRole('combobox').fill('web');
@@ -156,6 +166,7 @@ await withNextFixture(async ({ browser, base, owner }) => {
   // Longer than the text waits to be stored.
   await page.waitForTimeout(2300);
   assert.deepEqual(await text0(), written, 'a key pressed in the table changed the text');
+  assert.deepEqual(await words(), same);
 
   // ---- And the text's are not the table's; undo is the text's ----
   await page.getByText('Below the table').click();
@@ -266,6 +277,95 @@ await withNextFixture(async ({ browser, base, owner }) => {
   const after = await config();
   assert.deepEqual(after.views, before.views, "the database's views changed");
   assert.deepEqual(after.schema, before.schema);
+
+  // ---- The same database twice in one document ----
+  {
+    const two = (id, view) => ({ type: 'database', id, collectionId: tasks.id, local: JSON.stringify({ v: 2, viewId: view.id, views: [view] }), children: [{ text: '' }] });
+    const twice = await api('POST', '/api/pages', { title: 'Twice', workspaceId: ws.id });
+    const shown = HIDDEN.filter((id) => id !== 'link');
+    await api('PATCH', `/api/pages/${twice.id}`, {
+      content: { format: 'plate', blocks: [text('first', 'First words'), two('one', { ...VIEWS[1], id: 'a', filters: [{ property: 'hours', op: 'is_empty', value: '' }] }), text('middle', 'Middle words'), two('two', { ...VIEWS[1], id: 'b', hidden: shown, filters: [{ property: 'link', op: 'is_empty', value: '' }, { property: 'hours', op: 'is_empty', value: '' }] })] },
+    });
+    const its = async () => (await api('GET', `/api/pages/${twice.id}`)).content.blocks;
+    await page.goto(`${base}/p/${twice.id}`);
+    const second = page.getByRole('region', { name: 'Tasks' }).nth(1);
+    await second.locator('[data-row]').first().waitFor();
+    const focused = (on) => on.evaluate((el) => el === document.activeElement);
+
+    // Closing a row gives the focus back in the table it was opened from. The
+    // first table shows the row too: it has the same condition, and fewer.
+    const opened = second.locator('[data-row]').first();
+    await opened.getByRole('link').first().click();
+    await side.waitFor();
+    await page.keyboard.press('Escape');
+    await side.waitFor({ state: 'detached' });
+    await eventuallyIs(() => second.evaluate((el) => el.contains(document.activeElement)), true, 'the focus is not back in the second table');
+
+    // Asked from a menu with the keyboard: the focus stays in the question.
+    const heading = second.getByRole('columnheader', { name: 'Note', exact: true });
+    await heading.getByRole('button').first().focus();
+    await page.keyboard.press('Enter');
+    await page.getByRole('menuitem', { name: 'Duplicate property' }).press('Enter');
+    await ask.waitFor();
+    await page.waitForTimeout(500);
+    assert.equal(await ask.evaluate((el) => el.contains(document.activeElement)), true, 'the focus left the question');
+    await page.keyboard.press('Escape');
+    await ask.waitFor({ state: 'detached' });
+    await eventuallyIs(() => focused(heading), true, 'the focus is not back on the heading');
+
+    // A question that comes late waits for the one on the screen.
+    let release;
+    const held = new Promise((go) => (release = go));
+    const late = `**/api/collections/${tasks.id}/rows**`;
+    await second.getByRole('columnheader', { name: 'Hours' }).click();
+    await page.getByRole('menuitem', { name: 'Edit property' }).click();
+    let asked = false;
+    await page.route(late, async (r) => {
+      if (/is_not_empty/.test(decodeURIComponent(r.request().url()) + (r.request().postData() ?? ''))) {
+        asked = true;
+        await held;
+      }
+      await r.continue().catch(() => {});
+    });
+    await page.getByRole('button', { name: 'Type: Number' }).click();
+    await page.getByRole('menuitemradio', { name: 'Date', exact: true }).click();
+    await eventuallyIs(() => asked, true, 'the rows with a value were not asked for');
+    await name.fill('Time');
+    await page.keyboard.press('Enter');
+    await ask.waitFor();
+    release();
+    await page.waitForTimeout(500);
+    await ask.getByRole('button', { name: 'Change properties' }).click();
+    await eventuallyIs(nameNow, 'Time', 'the first question was never answered');
+    const type = page.getByRole('alertdialog', { name: /to Date/ });
+    await type.getByRole('button', { name: 'Cancel' }).click();
+    await page.unroute(late);
+    await name.fill('Hours');
+    await page.keyboard.press('Enter');
+    await eventuallyIs(nameNow, 'Hours');
+    await page.keyboard.press('Escape');
+
+    // A block is dropped above the table by pointing at the table.
+    const order = async () => (await its()).map((b) => b.id);
+    await page.getByText('Middle words').hover();
+    const middle = await page.getByText('Middle words').boundingBox();
+    // The block with the caret has one too: the one level with the words.
+    const g = (await Promise.all((await page.getByRole('button', { name: 'Block menu' }).all()).map((b) => b.boundingBox()))).sort((a, b) => Math.abs(a.y - middle.y) - Math.abs(b.y - middle.y))[0];
+    const over = await page.getByRole('region', { name: 'Tasks' }).first().boundingBox();
+    await page.mouse.move(g.x + g.width / 2, g.y + g.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(over.x + over.width / 2, over.y + 12, { steps: 12 });
+    await page.mouse.up();
+    await eventuallyIs(order, ['first', 'middle', 'one', 'two'], 'the table takes no block');
+
+    // A deleted property leaves the document's own views too.
+    await second.getByRole('columnheader', { name: 'Link' }).click();
+    await page.getByRole('menuitem', { name: 'Delete property' }).click();
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Delete property' }).click();
+    await eventuallyIs(async () => JSON.parse((await its()).find((b) => b.id === 'two').local).views[0].filters.map((f) => f.property), ['hours'], 'the filter on the deleted property stays');
+  }
+  await page.goto(`${base}/p/${doc.id}`);
+  await grid.waitFor();
 
   // ---- A reader ----
   const reader = { name: 'Rita Reader', email: 'rita@example.test', password: 'next-reader-test-1' };
