@@ -7,6 +7,27 @@ entries are not edited away.
 
 ---
 
+## 2026-12-28 — The order of a view's groups is the view's own
+
+Built for spec 036, slice 1 (plan R3, R4).
+
+- **`groupOrder` on the view**, one key for a board's columns and a table's or
+  list's groups, so a board that becomes a table keeps it. Turned down: ordering
+  the property's options, which changes every view of the database.
+- **The server clears it, and a board's hidden columns, when the view is grouped
+  by another property**, and does not leave that to the interface: `web/` knows
+  neither and sends them back with the new grouping.
+  A document's own views never pass that check, because the browser writes
+  them, so there both interfaces forget them too (`FORGET_GROUPS`,
+  `web/src/rowGroups.ts`).
+- **A key whose option is gone stays stored, unread, until the order is set
+  again.** Turned down: dropping it at any save, which puts a change of order
+  nobody made in the activity log.
+- **An agent that passes an option's name is refused; the interface's save drops
+  a key that names nothing.** An agent would otherwise hear that it worked.
+- **A timeline's scale is one of three names, on the view.** Not in the activity
+  log, like a column's width.
+
 ## 2026-12-28 — A database in a document is the database's own table
 
 Built for spec 035, slice 9 (plan R6).

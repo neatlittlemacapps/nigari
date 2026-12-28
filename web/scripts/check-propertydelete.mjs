@@ -69,6 +69,11 @@ try {
   };
   const [b, c, tb] = tidyViewsAfterSchema(schema, [board, cal, table]);
   check('a board regroups by the first groupable property', b.groupBy, 'status');
+  // The order and the hidden columns were the gone property's (spec 036): in a
+  // document no server clears them.
+  const ordered = tidyViewsAfterSchema(schema, [{ ...board, groupOrder: ['x'], hiddenGroups: [''] }, { ...board, groupBy: 'status', groupOrder: ['todo'], hiddenGroups: [''] }]);
+  check('a board that regroups forgets its order and hidden columns', [ordered[0].groupOrder, ordered[0].hiddenGroups], [undefined, undefined]);
+  check('a board that keeps its property keeps them', [ordered[1].groupOrder, ordered[1].hiddenGroups], [['todo'], ['']]);
   check('a calendar takes the first date', c.dateProp, 'due');
   check('filters drop the gone property', tb.filters, [{ property: 'status', op: 'is', value: 'todo' }]);
   check('a sort on it is cleared', tb.sort, null);

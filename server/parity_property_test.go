@@ -114,6 +114,10 @@ var parityActs = []parityAct{
 	// on both doors, behind the database's write gate.
 	{"set a calculation", "PUT", "/api/collections/%s", `{"views":[{"id":"v-parity","name":"To do","type":"table","calcs":{"status":"count"},"filters":[{"property":"status","op":"is","value":"todo"}]}]}`,
 		"set_view", `{"page_id":"%s","view_id":"v-parity","calculations":{"status":"count"}}`, true},
+	// The order of a view's groups (spec 036): one rule (checkGroupOrder) on
+	// both doors, behind the database's write gate.
+	{"order the groups", "PUT", "/api/collections/%s", `{"views":[{"id":"v-parity","name":"To do","type":"table","grouped":true,"groupBy":"status","groupOrder":["todo"],"filters":[{"property":"status","op":"is","value":"todo"}]}]}`,
+		"set_view", `{"page_id":"%s","view_id":"v-parity","group_by":"status","group_order":["todo"]}`, true},
 	// A table grouped by a property (spec 024): one rule
 	// (checkViewGrouping) on both doors, behind the database's write gate.
 	{"group a table", "PUT", "/api/collections/%s", `{"views":[{"id":"v-parity","name":"To do","type":"table","grouped":true,"groupBy":"status","filters":[{"property":"status","op":"is","value":"todo"}]}]}`,

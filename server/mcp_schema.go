@@ -518,6 +518,13 @@ type viewSpec struct {
 	// default. Checked by checkViewCalcs, the rule PUT /api/collections
 	// applies too.
 	Calculations *map[string]string `json:"calculations"`
+	// The order of a board's columns, or of a table's or list's groups (spec
+	// 036), stored as groupOrder; [] goes back to the property's order.
+	// Checked by checkGroupOrder, as hidden_groups on a board is.
+	GroupOrder *[]string `json:"group_order"`
+	// How wide a timeline draws a day (spec 036), stored as timelineScale; ""
+	// goes back to automatic. Checked by checkTimelineScale.
+	TimelineScale *string `json:"timeline_scale"`
 }
 
 var validFilterOps = map[string]bool{
@@ -626,6 +633,7 @@ func applyViewSpec(view map[string]any, spec viewSpec, schema []map[string]any) 
 		view["name"] = spec.Name
 	}
 	groupByWas, _ := view["groupBy"].(string)
+	was := cloneView(view)
 	for key, val := range map[string]*string{
 		"groupBy": spec.GroupBy, "dateProp": spec.DateProp, "endDateProp": spec.EndDateProp,
 	} {
@@ -807,6 +815,19 @@ func applyViewSpec(view map[string]any, spec viewSpec, schema []map[string]any) 
 	} else if spec.GroupReverse != nil || spec.ShowEmptyGroups != nil {
 		return fmt.Errorf("group_reverse and show_empty_groups are settings of a grouped table or list; this view is a %s", viewType)
 	}
+	// The order of the groups, and a board's hidden columns (spec 036).
+	if err := applyGroupOrderSpec(view, spec, schema, was); err != nil {
+		return err
+	}
+	if err := checkGroupOrder(view, schema, was, spec.GroupOrder != nil, spec.HiddenGroups != nil); err != nil {
+		return err
+	}
+	if spec.TimelineScale != nil {
+		view["timelineScale"] = *spec.TimelineScale
+	}
+	if err := checkTimelineScale(view, was["timelineScale"], spec.TimelineScale != nil); err != nil {
+		return fmt.Errorf("timeline_scale: %w", err)
+	}
 	if err := applyChartSpec(view, spec); err != nil {
 		return err
 	}
@@ -826,6 +847,11 @@ func applyChartSpec(view map[string]any, spec viewSpec) error {
 		if t == "table" || t == "list" {
 			chartArgs = spec.ChartKind != nil || spec.Aggregate != nil || spec.AggregateProperty != nil ||
 				spec.ShowEmpty != nil || spec.ShowZero != nil || spec.ChartSort != nil || spec.ChartStyle != nil
+		}
+		// A board hides columns by the same argument (applyGroupOrderSpec).
+		if t == "board" {
+			chartArgs = spec.ChartKind != nil || spec.Period != nil || spec.Aggregate != nil || spec.AggregateProperty != nil ||
+				spec.ShowEmpty != nil || spec.ShowZero != nil || spec.ChartSort != nil || spec.ChartStyle != nil || spec.StatusGroups != nil
 		}
 		if chartArgs {
 			return fmt.Errorf("chart_kind, period, aggregate, aggregate_property, chart_sort, hidden_groups, show_empty, show_zero, chart_style and status_groups are settings of a chart view; this view is a %s", t)

@@ -98,6 +98,12 @@ export function switchLayout(
       break;
     }
   }
+  // Grouped by another property: the order of the groups, and the columns a
+  // board hides, were the old one's (spec 036, R3).
+  if (out.groupBy !== view.groupBy) {
+    delete out.groupOrder;
+    if (type === 'board') delete out.hiddenGroups;
+  }
   return { view: out, needsDate: false };
 }
 

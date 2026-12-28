@@ -1427,7 +1427,9 @@ Create a view, or change one.
 | `aggregate` | string | chart |
 | `aggregate_property` | string | chart, unless counting |
 | `chart_sort` | string | chart |
-| `hidden_groups` | array of string | chart, grouped table/list |
+| `hidden_groups` | array of string | chart, board, grouped table/list |
+| `group_order` | array of string | board, grouped table/list |
+| `timeline_scale` | string | timeline |
 | `show_empty` | boolean | chart |
 | `show_zero` | boolean | chart |
 | `chart_style` | object | chart |
@@ -1480,8 +1482,8 @@ default) or `year`. `group_reverse` turns the groups' order round (No value stay
 last), `show_empty_groups` also draws a select's, status's or checkbox's groups
 that no row is in, `status_groups` groups a status by its three groups, and
 `hidden_groups` names the groups not drawn, by key (`""` for No value). Another
-`group_by` forgets the old property's `period`, `status_groups` and
-`hidden_groups`. Folding a group is each person's own and is not part of the
+`group_by` forgets the old property's `period`, `status_groups`,
+`hidden_groups` and `group_order`. Folding a group is each person's own and is not part of the
 view. A board changed to a table or list stays grouped by its columns' property.
 
 Filters take the same operators `query_rows` does. A board people actually work
@@ -1563,6 +1565,27 @@ entry, and its column shows the default.
 The current interface shows the default under every column and keeps what an
 agent set. The new version of the interface, still being built, draws the
 calculation.
+
+`group_order` puts the columns of a board, or the groups of a table or list, in
+an order for this view alone, for everyone who opens it: a list of group keys,
+which are option, person or page ids (`todo`, `in_progress` and `complete` with
+`status_groups`; the value itself for a formula or rollup). Groups you leave out
+follow in the property's order, and No value always stands last. Groups of a
+date or a checkbox keep their own order. `hidden_groups` on a board leaves out
+those columns (`""` is the No value column); their rows stay in the database and
+in `query_rows`. Both go when the view is grouped by another property, and `[]`
+sets each back. An option's name in place of its id is refused; the id of an
+option deleted since is ignored, and dropped when the order is next set. They
+come back as `groupOrder` and `hiddenGroups`.
+
+`timeline_scale` is how wide a timeline draws a day: `day`, `week` or `month`.
+`""` goes back to the scale that suits the dates. It comes back as
+`timelineScale`, and any other view refuses it. The interface's own save checks
+the same rules, with the codes `invalid_view_group` and `invalid_view_scale`.
+
+The current interface draws the property's order, every column of a board and
+the automatic scale, and keeps what an agent set. The new version of the
+interface, still being built, will draw them.
 
 **A table or a list groups its rows** under a header per value when you pass
 `group_by`: a select, multi-select, status, relation, person, checkbox, date,

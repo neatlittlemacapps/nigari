@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { t } from '../i18n';
+import { FORGET_GROUPS } from '../rowGroups';
 import { isOptionType, type PropDef, type ViewDef } from '../types';
 import { Button } from '../ui/Button';
 import { Switch } from '../ui/Switch';
@@ -60,7 +61,7 @@ export default function ViewGroupMenu({
   if (view.type === 'board') {
     return (
       <div className="fs-row">
-        <select className="prop-select" aria-label={t('Group by')} value={view.groupBy ?? ''} onChange={(e) => onChange({ groupBy: e.target.value })}>
+        <select className="prop-select" aria-label={t('Group by')} value={view.groupBy ?? ''} onChange={(e) => onChange({ groupBy: e.target.value, ...FORGET_GROUPS })}>
           {/* A relation belongs here as much as a select does: "one column
               per system" is the same question as "one column per status",
               just answered by another database. */}
@@ -91,7 +92,7 @@ export default function ViewGroupMenu({
             // the period and status groups mean nothing here, as set_view's
             // applyGroupSpec drops them (code review: status groups left on a
             // date were refused, so the grouping could not be changed).
-            if (id) onChange({ grouped: true, groupBy: id, ...(id !== view.groupBy ? { hiddenGroups: undefined, groupPeriod: undefined, statusGroups: undefined } : {}) });
+            if (id) onChange({ grouped: true, groupBy: id, ...(id !== view.groupBy ? { ...FORGET_GROUPS, groupPeriod: undefined, statusGroups: undefined } : {}) });
             else onChange({ grouped: false });
           }}
         >

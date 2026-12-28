@@ -90,6 +90,21 @@ try {
   check('drop targets: formula, rollup, date, status groups take none',
     [{ type: 'formula' }, { type: 'rollup' }, date, select].map((p) => rg.groupAcceptsDrops(p)), [false, false, false, true]);
 
+  // The view's own order of its groups (spec 036, R3).
+  const ordered = (order, more) => shape(rg.groupRows(rows, val, select, { order, showEmpty: true, ...more }));
+  check('order: the named groups first, an option it does not know after them, No value last', ordered(['c', 'b']), ['c:', 'b:14', 'a:3', ':25']);
+  check('order: a key whose option is gone, or named twice, changes nothing', ordered(['gone', 'c', 'c', 'b']), ['c:', 'b:14', 'a:3', ':25']);
+  check('order: reverse turns the ordered groups round, No value stays last', ordered(['c', 'b'], { reverse: true }), ['a:3', 'b:14', 'c:', ':25']);
+  check('order: No value named in it still comes last', ordered(['', 'c']), ['c:', 'a:3', 'b:14', ':25']);
+  check('order: an empty order is the property’s own', ordered([]), ['a:3', 'b:14', 'c:', ':25']);
+  check('order: people', shape(rg.groupRows([{ t: '1', v: 'u2' }, { t: '2', v: 'u1' }, { t: '3', v: 'u3' }], val, person, { order: ['u3', 'u1'] })), ['u3:3', 'u1:2', 'u2:1']);
+  check('order: status groups', shape(rg.groupRows(srows, val, status, { statusGroups: true, order: ['complete'] })), ['complete:1', 'todo:2', 'in_progress:3']);
+  check('order: a date and a checkbox keep their own',
+    [shape(rg.groupRows(drows, val, date, { order: ['2026-03'] })), shape(rg.groupRows([{ t: '1' }, { t: '2', v: true }], val, box, { order: ['false'] }))],
+    [['2026-01:2', '2026-03:13', ':4'], ['true:2', 'false:1']]);
+  const orderTypes = /groupOrderTypes = map\[string\]bool\{([^}]*)\}/.exec(readFileSync(join(web, '../server/viewgrouporder.go'), 'utf8'))[1];
+  check('the types whose groups take an order are the server’s', [...rg.GROUP_ORDER_TYPES].sort(), [...orderTypes.matchAll(/"(\w+)": +true/g)].map((m) => m[1]).sort());
+
   const server = /rowGroupTypes = map\[string\]bool\{([^}]*)\}/.exec(readFileSync(join(web, '../server/viewgroup.go'), 'utf8'))[1];
   check('the types that group are the server’s', [...rg.ROW_GROUP_TYPES].sort(), [...server.matchAll(/"(\w+)": true/g)].map((m) => m[1]).sort());
 

@@ -10,7 +10,7 @@
 // for a checkbox; the chart's period key for a date (2026-03-14, 2026-W11,
 // 2026-03, 2026); a status group id with statusGroups; "" for No value.
 
-import { laneIdsOf, laneValue, lanesFor, NO_VALUE as LANE_NO_VALUE } from './boardLanes';
+import { inGroupOrder, laneIdsOf, laneValue, lanesFor, NO_VALUE as LANE_NO_VALUE } from './boardLanes';
 import type { LaneProp } from './boardLanes';
 import { isOptionType } from './types';
 import type { StatusGroup } from './types';
@@ -36,7 +36,22 @@ export interface GroupSettings {
   showEmpty?: boolean;
   /** Keys of groups not drawn. */
   hidden?: string[];
+  /** The view's own order of its groups (groupOrder, spec 036); reverse turns
+   *  it round. web/ does not pass it: it draws the property's order and keeps
+   *  the key when it saves a view. */
+  order?: string[];
 }
+
+/** The property types whose groups can be put in an order by hand: the
+ *  server's groupOrderTypes (server/viewgrouporder.go), which
+ *  check-rowgroups.mjs compares. */
+export const GROUP_ORDER_TYPES: readonly string[] = ['select', 'multiselect', 'status', 'relation', 'person', 'formula', 'rollup'];
+
+/** What a view forgets when it is grouped by another property (spec 036): the
+ *  order of the groups and the ones it hides were the old property's. The
+ *  server clears them on a database's own view (checkGroupOrder); a document's
+ *  views are written by the browser, so there only this does. */
+export const FORGET_GROUPS = { hiddenGroups: undefined, groupOrder: undefined } as const;
 
 /** The property types a table or list groups by: the server's rowGroupTypes
  *  (server/viewgroup.go), which check-rowgroups.mjs compares. web/'s
@@ -143,6 +158,7 @@ export function groupRows<R>(
   }
   let keys = [...byKey.keys()].filter((k) => k !== NO_VALUE);
   if (prop.type === 'date') keys.sort();
+  if (GROUP_ORDER_TYPES.includes(prop.type)) keys = inGroupOrder(keys, settings.order);
   if (settings.reverse) keys.reverse();
   if (byKey.has(NO_VALUE) || settings.showEmpty) keys.push(NO_VALUE);
   if (prop.type === 'checkbox') keys = keys.filter((k) => k !== NO_VALUE);

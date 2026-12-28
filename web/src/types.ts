@@ -1,4 +1,5 @@
 import type { Prefs } from './i18n';
+import type { TimelineScale } from './timelineScale';
 
 export interface PageMeta {
   id: string;
@@ -401,7 +402,16 @@ export interface ViewDef {
   // (spec 016 R8). Ignored on any other grouping.
   statusGroups?: boolean;
   chartSort?: 'auto' | 'label_asc' | 'label_desc' | 'value_asc' | 'value_desc';
+  // Also a grouped table's or list's groups (spec 024) and, in web-next/, a
+  // board's columns (spec 036).
   hiddenGroups?: string[];
+  // A board's columns, or a grouped table's or list's groups, in this view's
+  // own order (spec 036): group keys as hiddenGroups holds them. Missing means
+  // the property's order. Set in web-next/; web/ keeps the key when it saves a
+  // view, as it keeps timelineScale.
+  groupOrder?: string[];
+  // timeline view: how wide a day is drawn (spec 036). Missing is automatic.
+  timelineScale?: TimelineScale;
   chartStyle?: ChartStyle;
 }
 

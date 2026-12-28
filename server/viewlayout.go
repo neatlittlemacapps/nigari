@@ -160,6 +160,14 @@ func switchViewLayout(view map[string]any, typ string, schema []map[string]any) 
 			}
 		}
 	}
+	// Grouped by another property: the order of the groups, and the columns a
+	// board hides, were the old one's (spec 036, R3).
+	if out["groupBy"] != view["groupBy"] {
+		delete(out, "groupOrder")
+		if typ == "board" {
+			delete(out, "hiddenGroups")
+		}
+	}
 	return out, false
 }
 

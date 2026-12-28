@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { groupAcceptsDrops, groupDropPatch, groupRows, NO_VALUE, ROW_GROUP_TYPES, type GroupProp, type GroupSettings } from '../../../web/src/rowGroups';
+import { FORGET_GROUPS, groupAcceptsDrops, groupDropPatch, groupRows, NO_VALUE, ROW_GROUP_TYPES, type GroupProp, type GroupSettings } from '../../../web/src/rowGroups';
 import { STATUS_GROUPS } from '../../../web/src/statusPick';
 import { guessStatusGroup } from '../../../web/src/statusRules';
 import type { PropDef, StatusGroup, ViewDef } from '../../../web/src/types';
@@ -167,7 +167,7 @@ export function useGroups({ view, scope, schema, query, rows, trees, names, pers
   const group = (id: string) =>
     // Another property's groups are not this one's: what was hidden, the
     // period and status groups mean nothing there, as in web/.
-    save((now) => ({ grouped: true, groupBy: id, ...(id === now.groupBy ? {} : { hiddenGroups: undefined, groupPeriod: undefined, statusGroups: undefined }) }));
+    save((now) => ({ grouped: true, groupBy: id, ...(id === now.groupBy ? {} : { ...FORGET_GROUPS, groupPeriod: undefined, statusGroups: undefined }) }));
   const run: Record<GroupAction['id'], (key: string) => void> = {
     hideGroup: (key) =>
       void save((now) => ({ hiddenGroups: [...(now.hiddenGroups ?? []).filter((k) => k !== key), key] }))?.then(() =>
@@ -268,7 +268,7 @@ export function useGroups({ view, scope, schema, query, rows, trees, names, pers
             {hidden.length > 0 && <MenuItem icon={<MenuIcon fn="hiddenGroups" />} label={t('Hidden groups ({n})', { n: formatNumber(hidden.length) })} onClick={act(() => setPanel('hidden'))} />}
             <MenuSeparator />
             {prop.type === 'status' && (
-              <MenuItem icon={null} label={t('Use status groups')} multiple checked={!!settings.statusGroups} onClick={act(() => void save((now) => ({ statusGroups: now.statusGroups ? undefined : true, hiddenGroups: undefined })))} />
+              <MenuItem icon={null} label={t('Use status groups')} multiple checked={!!settings.statusGroups} onClick={act(() => void save((now) => ({ statusGroups: now.statusGroups ? undefined : true, ...FORGET_GROUPS })))} />
             )}
             <MenuItem icon={null} label={t('Reverse order')} multiple checked={!!settings.reverse} onClick={act(() => void save((now) => ({ groupReverse: now.groupReverse ? undefined : true })))} />
             <MenuItem icon={null} label={t('Show empty groups')} multiple checked={!!settings.showEmpty} onClick={act(() => void save((now) => ({ showEmptyGroups: now.showEmptyGroups ? undefined : true })))} />

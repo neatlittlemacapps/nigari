@@ -120,6 +120,10 @@ export function serverMessage(code: string, fallback: string, data?: ErrorData):
     case 'invalid_view_calculation':
       return t('This calculation cannot be used: a table can sum, average or show the minimum or maximum of a number, formula or rollup, and show the earliest or latest of a date, so the view was not saved.');
 
+    // ---- a timeline's scale (spec 036) ----
+    case 'invalid_view_scale':
+      return t('This scale cannot be used: a timeline shows days, weeks or months, so the view was not saved.');
+
     // ---- a table's or list's grouping (spec 024) ----
     case 'invalid_view_group':
       return t('This grouping cannot be used: a table or list groups by a select, multi-select, status, relation, person, checkbox, date, formula or rollup, so the view was not saved.');

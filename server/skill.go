@@ -349,6 +349,10 @@ func skillHowto() string {
 - A table: ` + "`calculations`" + ` sets the figure under a column, by property id (sum,
   avg, earliest, percent_filled, none and more; "" is the default). It comes
   back on the view as calcs.
+- A board, or a table or list with groups: ` + "`group_order`" + ` puts its groups in an
+  order for this view alone, by option, person or page id, and ` + "`hidden_groups`" + `
+  leaves some out. They come back as groupOrder and hiddenGroups.
+- A timeline: ` + "`timeline_scale`" + ` is day, week or month; "" lets it suit the dates.
 - A table or list groups with ` + "`group_by`" + `, and with ` + "`period`" + ` for a date,
   ` + "`show_empty_groups`" + `, ` + "`hidden_groups`" + `, ` + "`group_reverse`" + ` and ` + "`status_groups`" + `. A
   board changed to a table or list stays grouped by its columns' property.

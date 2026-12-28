@@ -1471,5 +1471,6 @@
   "restored from trash": "hat aus dem Papierkorb wiederhergestellt",
   "{name}: {date}": "{name}: {date}",
   "This page was opened in the other version of nigari. Reload it to edit it here.": "Diese Seite wurde in der anderen Version von nigari geöffnet. Lade sie neu, um sie hier zu bearbeiten.",
+  "This scale cannot be used: a timeline shows days, weeks or months, so the view was not saved.": "Dieser Maßstab kann nicht verwendet werden: Eine Timeline zeigt Tage, Wochen oder Monate. Die Ansicht wurde nicht gespeichert.",
   "This calculation cannot be used: a table can sum, average or show the minimum or maximum of a number, formula or rollup, and show the earliest or latest of a date, so the view was not saved.": "Diese Berechnung kann nicht verwendet werden: Eine Tabelle kann eine Zahl, Formel oder ein Rollup summieren, den Durchschnitt, das Minimum oder das Maximum davon zeigen und bei einem Datum das früheste oder späteste. Die Ansicht wurde deshalb nicht gespeichert."
 }

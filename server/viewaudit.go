@@ -48,6 +48,8 @@ var viewAuditKeys = []string{
 	// A column's calculation (spec 035): a total that became an average is a
 	// change of what the view says, unlike the column's width.
 	"calcs",
+	// The order of the groups (spec 036): a board that opens on other columns.
+	"groupOrder",
 }
 
 // auditViewChanges writes the entries for one save. u is the person or the

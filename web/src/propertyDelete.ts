@@ -8,6 +8,7 @@
 // back-relation is computed from them (derived.go), so it shows nothing once
 // they are gone.
 
+import { FORGET_GROUPS } from './rowGroups';
 import { isOptionType, type PropDef, type ViewDef } from './types';
 
 type Translate = (key: string, vars?: Record<string, string>) => string;
@@ -42,7 +43,7 @@ export function tidyViewsAfterSchema(schema: PropDef[], views: ViewDef[]): ViewD
   return views.map((v) => {
     const next = { ...v };
     if (v.type === 'board' && !propIds.has(v.groupBy ?? '')) {
-      next.groupBy = groupable[0]?.id ?? '';
+      Object.assign(next, { groupBy: groupable[0]?.id ?? '' }, FORGET_GROUPS);
     }
     if (v.type === 'calendar' && !propIds.has(v.dateProp ?? '')) {
       next.dateProp = dates[0]?.id ?? '';

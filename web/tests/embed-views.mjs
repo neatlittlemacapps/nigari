@@ -179,6 +179,28 @@ await withFixture(async ({ page, context, api, base, workspace, path, read }) =>
   assert.deepEqual(await tabNames(embed), ['Only mine', 'Another']);
   assert.equal(await dbViews(), original);
 
+  // ---- Grouped by another property, a view forgets the old one's groups ----
+  // No server clears the order and the hidden columns here, as it does for a
+  // database's own view (spec 036, code review).
+  const kept = { groupBy: 'status', groupOrder: ['todo'], hiddenGroups: [''] };
+  const grouped = await embedDoc('Grouped', [block('groups', JSON.stringify({
+    v: 2,
+    viewId: 'b',
+    views: [{ id: 'b', name: 'Columns', type: 'board', ...kept }, { id: 't', name: 'Rows', type: 'table', grouped: true, ...kept }],
+  }))]);
+  await page.goto(`${base}/p/${grouped.id}`);
+  for (const [i, id] of ['b', 't'].entries()) {
+    const now = async () => (await storedLocal(grouped, 'groups')).views.find((v) => v.id === id);
+    await tabs(embed).nth(i).click();
+    await embed.getByRole('button', { name: 'Group', exact: true }).click();
+    await page.locator('.view-group-menu select, .fs-row select[aria-label="Group by"]').first().selectOption('labels');
+    await eventually(async () => (await now()).groupBy === 'labels');
+    const { groupOrder, hiddenGroups } = await now();
+    assert.deepEqual([groupOrder, hiddenGroups], [undefined, undefined], `${id}: the old property's order or hidden groups stayed`);
+    await page.locator('.fs-backdrop').click({ position: { x: 5, y: 5 } });
+    await page.locator('.fs-backdrop').waitFor({ state: 'hidden' });
+  }
+
   // ---- Many views: the buttons stay inside the embed, the open tab stays in view ----
   // Found by ux-ui-audit: from the fourth view on the toolbar ran past the
   // embed's edge and took New with it (measured 45px outside).
