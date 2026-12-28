@@ -9,6 +9,7 @@ import { KeyboardBar } from '../ui/KeyboardBar';
 import { useKeepCaretClear } from './keepCaretClear';
 import { useSelectionNow } from './selectionNow';
 import { PageInfoProvider } from './blocks/pageContext';
+import { shortcutsInTextOnly } from './blocks/embedEvents';
 import { editorPlugins, forgetLeaving, markLeaving, setMenuOpen } from './kit';
 import { Paragraph } from './nodes';
 import { newId } from './ids';
@@ -151,6 +152,7 @@ function Live({ provider, seedBlocks, storedBlocks, hadContent, me, canEdit, pho
       // The value comes from the shared document, not from here.
       skipInitialization: true,
     });
+    shortcutsInTextOnly(e);
     // A new document is seeded from the stored body; one with nothing
     // stored gets an empty paragraph, so the caret has a block to be in.
     // seed() does nothing to a document that already has content.

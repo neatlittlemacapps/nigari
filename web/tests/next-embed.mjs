@@ -129,7 +129,12 @@ await withNextFixture(async ({ browser, base, owner }) => {
 
   // ---- The table's keys are not the text's ----
   const same = ['Above the table', '[db]', 'Below the table'];
-  await page.getByText('Above the table').click();
+  // With a word of the text selected: its formatting counts too.
+  const text0 = async () => (await blocks()).filter((b) => b.type !== 'database');
+  const written = await text0();
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.evaluate(() => navigator.clipboard.writeText('PASTED'));
+  await page.getByText('Above the table').dblclick();
   await cell('Brochure', '__name').focus();
   for (const key of ['Backspace', 'Delete', 'x', 'ControlOrMeta+b', 'ControlOrMeta+a', 'ControlOrMeta+x', 'ControlOrMeta+v', 'ControlOrMeta+z', 'ArrowDown', 'ArrowRight']) await page.keyboard.press(key);
   assert.equal(await page.evaluate(() => !!document.activeElement?.closest('[role=grid]')), true, 'the keys took the focus out of the table');
@@ -148,8 +153,9 @@ await withNextFixture(async ({ browser, base, owner }) => {
   await page.getByRole('combobox').fill('web');
   await page.keyboard.press('Backspace');
   await page.keyboard.press('Escape');
-  await page.waitForTimeout(1500);
-  assert.deepEqual(await words(), same, 'a key pressed in the table changed the text');
+  // Longer than the text waits to be stored.
+  await page.waitForTimeout(2300);
+  assert.deepEqual(await text0(), written, 'a key pressed in the table changed the text');
 
   // ---- And the text's are not the table's; undo is the text's ----
   await page.getByText('Below the table').click();
@@ -211,6 +217,7 @@ await withNextFixture(async ({ browser, base, owner }) => {
   await ask.getByRole('button', { name: 'Cancel' }).click();
   await eventuallyIs(() => name.inputValue(), 'Hours', 'what was typed stays after a No, unsaved');
   await eventuallyIs(() => page.evaluate(() => document.activeElement?.getAttribute('aria-label')), 'Property name', 'the focus left the panel');
+  assert.equal(await ask.count(), 0, 'a No is asked again');
   assert.equal(await nameNow(), 'Hours');
   await name.fill('Time');
   await page.keyboard.press('Enter');

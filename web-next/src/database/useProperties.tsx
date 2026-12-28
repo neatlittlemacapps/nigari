@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { applyPropertyChange, addPropertyNamed, duplicateProperty, retypeProperty } from '../../../web/src/propertyRules';
 import type { PropDef, PropType } from '../../../web/src/types';
 import { propertyMenu, type PropertyAction, type PropertyPlace } from '../actions/property';
@@ -97,15 +97,9 @@ export function useProperties({ id, name, schema, names, changeSchema, place, ma
   const asking = useRef<Promise<boolean> | null>(null);
   // Drawn anew after a No, with what is stored.
   const [turn, setTurn] = useState(0);
-  // A field that goes saves what was typed in it: not what was just said No to.
-  const dropping = useRef(false);
-  useEffect(() => {
-    dropping.current = false;
-  }, [turn]);
   const refused = useRef(false);
   const inner = useRef<HTMLDivElement>(null);
   const allow = (): Promise<boolean> => {
-    if (dropping.current) return Promise.resolve(false);
     if (!confirmFirst || agreed.current) return Promise.resolve(true);
     asking.current ??= new Promise<boolean>((answer) =>
       setQuestion({
@@ -114,9 +108,11 @@ export function useProperties({ id, name, schema, names, changeSchema, place, ma
         confirm: t('Change properties'),
         destructive: false,
         run: () => answer(true),
-        // Together with the question's closing, which then finds the new field.
+        // Together with the question's closing, which then finds the new field;
+        // and before the answer, so that the old field, which saves what was
+        // typed in it as it goes, still gets this same No.
         no: () => {
-          dropping.current = refused.current = true;
+          refused.current = true;
           setTurn((n) => n + 1);
           answer(false);
         },

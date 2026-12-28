@@ -1,5 +1,5 @@
-import type { SyntheticEvent } from 'react';
-import { createPlatePlugin } from 'platejs/react';
+import type { FocusEvent, SyntheticEvent } from 'react';
+import { createPlatePlugin, type PlateEditor } from 'platejs/react';
 
 // What happens inside a database in a document is the database's (spec 035,
 // T052). It stands in the editor's React tree, so every key pressed in it, and
@@ -24,10 +24,32 @@ const EVENTS = [
   ...(['onDragStart', 'onDragEnter', 'onDragOver', 'onDragLeave', 'onDragEnd', 'onDrop'] as const),
 ] as const;
 
+/** The focus moving to a cell leaves the selection in the text, and the
+ *  browser cuts and pastes where that is: Mod+X on a cell cut the text that
+ *  was selected. So it ends when the focus comes in. */
+const leaveText = (e: FocusEvent) => {
+  mark(e);
+  const selection = getSelection();
+  const at = selection?.anchorNode;
+  if (at && !e.currentTarget.contains(at) && e.currentTarget.closest('[data-slate-editor]')?.contains(at)) selection.removeAllRanges();
+};
+
 /** Spread over the element around a database. */
-export const ownEvents = Object.fromEntries(EVENTS.map((name) => [name, mark])) as Record<(typeof EVENTS)[number], (e: SyntheticEvent) => void>;
+export const ownEvents = {
+  ...(Object.fromEntries(EVENTS.map((name) => [name, mark])) as Record<(typeof EVENTS)[number], (e: SyntheticEvent) => void>),
+  onFocus: leaveText,
+};
 
 export const EmbedEventsPlugin = createPlatePlugin({
   key: 'embed_events',
   handlers: Object.fromEntries(EVENTS.map((name) => [name, ({ event }: { event: SyntheticEvent }) => theirs.has(event.nativeEvent)])),
 });
+
+/** Plate's shortcuts (Mod+B and the like) listen on the text's own element, so
+ *  they come before any mark: Mod+B on a cell made the text that was selected
+ *  bold. They are the text's only: not those of a block's own controls. */
+export function shortcutsInTextOnly(editor: PlateEditor) {
+  for (const shortcut of Object.values(editor.meta.shortcuts)) {
+    if (shortcut) shortcut.ignoreEventWhen = (e) => e.target instanceof Element && e.target.closest('[contenteditable]')?.getAttribute('contenteditable') === 'false';
+  }
+}
