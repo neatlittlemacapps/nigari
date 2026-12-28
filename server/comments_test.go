@@ -414,3 +414,87 @@ func TestAFileLinkedFromAnEarlierCommentTextIsKept(t *testing.T) {
 		t.Errorf("the file an earlier comment text links to was removed: %v", err)
 	}
 }
+
+// #740: what an agent does to a comment is logged with the comment's own page,
+// not the page_id the call names, which may be any page it can write on.
+// delete_comment names no page, so its entry stood in no workspace's log.
+func TestAnAgentsCommentActIsLoggedWithTheCommentsPage(t *testing.T) {
+	w := newCommentWorld(t)
+	other := makeNamedWorkspace(t, w.s, w.author, "Elsewhere")
+	named := w.s.makePage(t, other, w.author, "", "The page the call names", `{}`)
+	id := w.comment(t, "Look at this")
+	last := func(action string) (page, ws string) {
+		t.Helper()
+		var p, q *string
+		if err := w.s.db.QueryRow(`SELECT page_id, workspace_id FROM audit_log WHERE action = ? ORDER BY id DESC LIMIT 1`, action).Scan(&p, &q); err != nil {
+			t.Fatalf("no %s entry: %v", action, err)
+		}
+		if p != nil {
+			page = *p
+		}
+		if q != nil {
+			ws = *q
+		}
+		return page, ws
+	}
+	for _, action := range []string{"resolve", "reopen"} {
+		if _, err := w.mcp(t, w.author, "write", map[string]string{"page_id": named, "action": action, "comment_id": id}); err != nil {
+			t.Fatalf("%s: %v", action, err)
+		}
+		if page, ws := last("comments"); page != w.page || ws != w.ws {
+			t.Errorf("%s is logged on page %q in workspace %q, want the comment's: %q in %q", action, page, ws, w.page, w.ws)
+		}
+	}
+	// A new comment is on the page the call names, whatever comment it mentions.
+	if _, err := w.mcp(t, w.author, "write", map[string]string{"page_id": named, "action": "add", "body": "Another", "comment_id": id}); err != nil {
+		t.Fatal(err)
+	}
+	if page, ws := last("comments"); page != named || ws != other {
+		t.Errorf("add is logged on page %q in workspace %q, want %q in %q", page, ws, named, other)
+	}
+	u := &user{ID: w.author, Name: "Agent", TokenScope: "write", TokenKind: tokenKindAPI}
+	if _, err := callTool(t, w.s, u, "delete_comment", `{"comment_id":"`+id+`"}`); err != nil {
+		t.Fatal(err)
+	}
+	if page, ws := last("delete_comment"); page != w.page || ws != w.ws {
+		t.Errorf("delete_comment is logged on page %q in workspace %q, want %q in %q", page, ws, w.page, w.ws)
+	}
+}
+
+// A comment is not a change of its page: its entries say neither who last
+// changed a row nor whether a person or an agent saved a version (#740).
+func TestACommentActIsNoChangeOfItsPage(t *testing.T) {
+	w := newCommentWorld(t)
+	col := w.s.makeCollection(t, w.ws, w.admin, "Tasks", `[{"id":"seen","name":"Last activity","type":"lastActivity"}]`)
+	w.page = w.s.makeRow(t, w.ws, w.admin, col, "A row", `{}`)
+	w.s.audit("human", w.writer, "Who changed it", "set_properties", w.page, w.ws, "")
+	if _, err := w.s.db.Exec(`INSERT INTO page_revisions (id, page_id, created_at, author_id, author_name, title, content) VALUES (?, ?, ?, ?, 'Author', 'A row', '[]')`,
+		newID(), w.page, now(), w.author); err != nil {
+		t.Fatal(err)
+	}
+	id := w.comment(t, "Look at this")
+	for _, args := range []map[string]string{
+		{"action": "add", "body": "Me too"},
+		{"action": "edit", "body": "Look at that", "comment_id": id},
+		{"action": "resolve", "comment_id": id},
+	} {
+		if _, err := w.mcp(t, w.author, "write", args); err != nil {
+			t.Fatalf("%s: %v", args["action"], err)
+		}
+	}
+	u := &user{ID: w.author, Name: "Agent", TokenScope: "write", TokenKind: tokenKindAPI}
+	if _, err := callTool(t, w.s, u, "delete_comment", `{"comment_id":"`+id+`"}`); err != nil {
+		t.Fatal(err)
+	}
+	if n := w.count(t, `SELECT COUNT(*) FROM audit_log WHERE page_id = ? AND actor_type = 'agent'`, w.page); n != 4 {
+		t.Fatalf("%d entries for four comment acts: the checks below check nothing", n)
+	}
+	rows := []map[string]any{{"id": w.page, "props": map[string]any{}}}
+	w.s.fillLastActivity([]propDef{{ID: "seen"}}, rows)
+	if seen := rows[0]["props"].(map[string]any)["seen"].(map[string]any); seen["by"] != "Who changed it" {
+		t.Errorf("last changed by %q, want who changed the row", seen["by"])
+	}
+	if out, err := w.s.mcpPageHistory(w.page, 5); err != nil || !strings.Contains(out, `"by":"unknown"`) {
+		t.Errorf("a version nobody logged is attributed by a comment: %v %s", err, out)
+	}
+}

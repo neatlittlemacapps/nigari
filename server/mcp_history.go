@@ -59,7 +59,7 @@ func (s *Server) mcpPageHistory(pageID string, limit int) (string, error) {
 		// everything would stay "unknown".
 		var actorType string
 		err := s.db.QueryRow(`SELECT actor_type FROM audit_log
-			WHERE page_id = ? AND actor_id = ? AND created_at >= ?
+			WHERE page_id = ? AND actor_id = ? AND created_at >= ? AND `+notACommentAct+`
 			ORDER BY created_at ASC LIMIT 1`, pageID, it.authorID, r.CreatedAt).Scan(&actorType)
 		if err != nil || actorType == "" {
 			r.By = "unknown" // from before the audit trail, or not attributable
@@ -162,9 +162,8 @@ func (s *Server) mcpDeleteComment(commentID string) (string, error) {
 	return fmt.Sprintf("Deleted comment %s", commentID), nil
 }
 
-// commentPage works out which page a comment belongs to, so the permission
-// check can bite — otherwise an agent could write into somebody else's
-// workspace through a comment id.
+// commentPage works out which page a comment belongs to, for the log entry of
+// what an agent did to it. The permission check is the gates' in comments.go.
 func (s *Server) commentPage(commentID string) (string, bool) {
 	var pageID string
 	if err := s.db.QueryRow(`SELECT page_id FROM comments WHERE id = ?`, commentID).Scan(&pageID); err != nil {
