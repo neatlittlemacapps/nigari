@@ -98,6 +98,16 @@ await withNextFixture(async ({ browser, base, owner }) => {
   await axe(page, 'the embed');
   await tab('Ours').focus();
   await eventuallyIs(() => add.isVisible(), true, 'the focus does not show the toolbar');
+  // Into it with the Tab key, and back: a button must not go as it gets the focus.
+  const has = () => page.evaluate(() => document.activeElement?.getAttribute('aria-label') ?? document.activeElement?.textContent);
+  const way = [];
+  for (let i = 0; i < 8 && way.at(-1) !== 'New'; i++) {
+    await page.keyboard.press('Tab');
+    way.push(await has());
+  }
+  assert.deepEqual(way, ['New view', 'Filter bar', 'Sort', 'Group', 'Properties', 'New'], 'the Tab key along the toolbar');
+  await page.keyboard.press('Shift+Tab');
+  assert.equal(await has(), 'Properties', 'Shift+Tab along the toolbar');
   await quietly();
   await eventuallyIs(() => add.isVisible(), false);
   await grid.hover();
@@ -400,6 +410,7 @@ await withNextFixture(async ({ browser, base, owner }) => {
   assert.deepEqual(measured, { wide: 390, text: 16, name: 16, row: 16 }, 'the left edges on a phone');
   const small = await held.getByRole('button').evaluateAll((all) => all.filter((b) => b.getClientRects().length && b.getBoundingClientRect().height < 43.5).map((b) => b.getAttribute('aria-label') ?? b.textContent));
   assert.deepEqual(small.filter((s) => !/^Edit |^(Website|App|Print|Next|Doing|Shipped)$/.test(s)), [], 'too small for a finger');
+  assert((await held.getByRole('link', { name: 'Tasks', exact: true }).boundingBox()).height >= 43.5, "the database's name is too small for a finger");
   await held.getByRole('button', { name: 'New', exact: true }).tap();
   await held.getByRole('textbox', { name: 'Name', exact: true }).fill('By thumb');
   await phone.keyboard.press('Enter');

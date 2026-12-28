@@ -354,9 +354,10 @@ func mergeViewState(view map[string]any, personal map[string]json.RawMessage) (f
 
 // forgetViewStatesOfMissingViews removes every person's state for a view
 // that is no longer among the database's views, given as they were before and
-// after a save. Called after each views save (REST and MCP): a deleted view's filters must not come back on a new view
-// that happens to get the same id. An embed's own view is looked for in its
-// document. Uses the index on collection_id.
+// after a save. Called after each views save (REST and MCP): a deleted view's
+// filters must not come back on a new view that happens to get the same id.
+// An embed's own view is looked for in its document. Uses the index on
+// collection_id.
 func (s *Server) forgetViewStatesOfMissingViews(colID string, before, views []map[string]any) {
 	idsOf := func(views []map[string]any) map[string]bool {
 		ids := map[string]bool{}

@@ -1,4 +1,5 @@
 import { useRef } from 'react';
+import { cva } from 'class-variance-authority';
 import { viewScope } from '../../../web/src/viewState';
 import { t } from '../i18n';
 import { follow, pagePath } from '../router';
@@ -30,6 +31,11 @@ export type EmbeddedDatabaseProps = {
   /** May change the document, and with it these views. */
   canEditViews: boolean;
 };
+
+const heading = cva(
+  'inline-flex min-w-0 items-center gap-100 rounded-sm text-md text-text-default hover:underline focus-visible:outline-(length:--focus-width) focus-visible:outline-solid focus-visible:outline-focus',
+  { variants: { finger: { true: 'min-h-button-height-finger', false: '' } } },
+);
 
 export default function EmbeddedDatabase({ id, title, icon, page, block, local, onLocal, canEditViews }: EmbeddedDatabaseProps) {
   const host = useDatabaseHost();
@@ -76,7 +82,7 @@ export default function EmbeddedDatabase({ id, title, icon, page, block, local, 
         <a
           href={pagePath(id)}
           onClick={follow}
-          className="inline-flex min-w-0 items-center gap-100 rounded-sm text-md text-text-default hover:underline focus-visible:outline-(length:--focus-width) focus-visible:outline-solid focus-visible:outline-focus"
+          className={heading({ finger: phone })}
         >
           {icon && (
             <span aria-hidden="true" className="flex text-text-muted">

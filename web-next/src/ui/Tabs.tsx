@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type FocusEvent, type ReactNode } from 'react';
 import { Tabs as BaseTabs } from '@base-ui/react/tabs';
 import { cva } from 'class-variance-authority';
 import { Button } from './Button';
@@ -90,7 +90,9 @@ export function Tabs({ label, items, value, onValueChange, menu, add, after, end
         // React's: what a menu or a panel opened from in here does counts,
         // wherever on the page it is drawn.
         onFocus: () => setFocused(true),
-        onBlur: () => setFocused(false),
+        // On its way to something else in here it has not left. Hiding in
+        // between takes the button away as it gets the focus, and that is lost.
+        onBlur: (e: FocusEvent<HTMLElement>) => !e.currentTarget.contains(e.relatedTarget) && setFocused(false),
       })}
     >
       <div className="flex items-center justify-between gap-200">
