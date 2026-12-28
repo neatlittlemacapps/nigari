@@ -26,6 +26,10 @@ await withFixture(async ({ page, api, base, path }) => {
       // below must leave it on the view.
       { id: 'table', name: 'Table', type: 'table', calcs: { effort: 'avg', due: 'latest' } },
       { id: 'second', name: 'Second', type: 'table' },
+      // Nor the order of a board's columns, the ones it hides, or a
+      // timeline's scale (spec 036).
+      { id: 'board', name: 'Board', type: 'board', groupBy: 'status', groupOrder: ['todo'], hiddenGroups: [''] },
+      { id: 'plan', name: 'Plan', type: 'timeline', dateProp: 'due', timelineScale: 'week' },
     ],
   });
   await page.reload();
@@ -113,6 +117,9 @@ await withFixture(async ({ page, api, base, path }) => {
   await eventually(async () => ((await view('table')).colWidths?.effort ?? 0) > effort.width + 30);
   assert.equal((await headers()).join(), 'Name,Owner,Effort,Status,Due', 'a resize moves nothing');
   assert.deepEqual((await view('table')).calcs, { effort: 'avg', due: 'latest' }, 'saving a width or an order keeps the calculations');
+  const { groupOrder, hiddenGroups } = await view('board');
+  assert.deepEqual({ groupOrder, hiddenGroups }, { groupOrder: ['todo'], hiddenGroups: [''] }, 'a save keeps the order of a board and its hidden columns');
+  assert.equal((await view('plan')).timelineScale, 'week', "a save keeps a timeline's scale");
 
   // ---- The title stays first ----
   const title = await page.locator('.db-table thead th.db-title-col').boundingBox();

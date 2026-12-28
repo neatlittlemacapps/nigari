@@ -1407,6 +1407,85 @@
     "grouped": true
    },
    "needsDate": false
+  },
+  {
+   "name": "a board's order of columns and hidden ones stay when it becomes a table grouped the same (spec 036)",
+   "schema": "full",
+   "view": {
+    "id": "v1",
+    "name": "Work",
+    "type": "board",
+    "groupBy": "status",
+    "groupOrder": [
+     "b",
+     "a"
+    ],
+    "hiddenGroups": [
+     "c"
+    ]
+   },
+   "type": "table",
+   "want": {
+    "id": "v1",
+    "name": "Work",
+    "type": "table",
+    "groupBy": "status",
+    "groupOrder": [
+     "b",
+     "a"
+    ],
+    "hiddenGroups": [
+     "c"
+    ],
+    "grouped": true
+   },
+   "needsDate": false
+  },
+  {
+   "name": "a grouping a board replaces takes its order and hidden groups with it (spec 036)",
+   "schema": "full",
+   "view": {
+    "id": "v1",
+    "name": "Work",
+    "type": "table",
+    "groupBy": "owner",
+    "grouped": true,
+    "groupOrder": [
+     "u1"
+    ],
+    "hiddenGroups": [
+     "u2"
+    ]
+   },
+   "type": "board",
+   "want": {
+    "id": "v1",
+    "name": "Work",
+    "type": "board",
+    "groupBy": "status",
+    "grouped": true
+   },
+   "needsDate": false
+  },
+  {
+   "name": "a timeline's scale waits for it to be a timeline again (spec 036)",
+   "schema": "full",
+   "view": {
+    "id": "v1",
+    "name": "Work",
+    "type": "timeline",
+    "dateProp": "due",
+    "timelineScale": "week"
+   },
+   "type": "gallery",
+   "want": {
+    "id": "v1",
+    "name": "Work",
+    "type": "gallery",
+    "dateProp": "due",
+    "timelineScale": "week"
+   },
+   "needsDate": false
   }
  ]
 }

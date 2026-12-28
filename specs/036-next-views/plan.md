@@ -80,7 +80,7 @@ A kind joins Add view and Layout in the slice that draws it.
 - **R2. Rules first for dates.** Two modules in `web/src/`, without interface: a month's days and their rows; a timeline's range, scale and bars, and what a drag of either writes. Only the new frontend uses them until the switch. Turned down: moving `web/`'s calendar and timeline onto them, which touches `CollectionView.tsx` for screens that go away.
 - **R3. The order of the groups is `groupOrder` on the view**, a list of group keys as `hiddenGroups` holds them.
   - It is for a board, and for a table or list grouped by an option, person, relation, formula or rollup. Refused for a date (time has an order) and a checkbox. A chart keeps its own sort.
-  - Keys not in it follow in the property's order; No value stays last. A key whose option was deleted is ignored and dropped at the next save.
+  - Keys not in it follow in the property's order; No value stays last. A key whose option was deleted is ignored, and dropped when the order is next set (not at any save: the activity log would show a change nobody made).
   - It is cleared, like hidden groups, when the view is grouped by another property. Reverse order applies on top; ordering by hand writes what is on the screen and turns Reverse off, so that a drag never lands elsewhere.
   - `hiddenGroups` now counts on a board too. A stored table with hidden groups that became a board starts hiding them in the new frontend, which is what the view says; the board counts them at its end. Lanes keep their property's order.
   - It is in the activity log. Turned down: ordering the property's options (changes every view, and an editor of one board seldom means that); a board-only key, since a board turned into a table would lose its order.

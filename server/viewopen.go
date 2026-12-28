@@ -161,6 +161,7 @@ func normalizeViews(raw []byte, schema []map[string]any, stored []map[string]any
 			// The calculation per column (spec 035): it compares entry by
 			// entry with the stored view itself.
 			{"calcs", func() error { return checkViewCalcs(view, schema, storedByID[vid]["calcs"]) }, func(m string) error { return errViewCalcs{m} }},
+			{"timelineScale", func() error { return checkTimelineScale(view, storedByID[vid]["timelineScale"], false) }, func(m string) error { return errViewScale{m} }},
 		} {
 			moved, err := normalizeKey(view, k.key, k.check)
 			if err != nil {
@@ -192,6 +193,15 @@ func normalizeViews(raw []byte, schema []map[string]any, stored []map[string]any
 			return nil, errViewGroup{fmt.Sprintf("%s: %s", name, err.Error())}
 		}
 		if groupingSignature(view) != groupNow {
+			changed = true
+		}
+		// The order of the groups and a board's hidden columns (spec 036),
+		// which a new grouping clears.
+		orderWas, _ := json.Marshal(view)
+		if err := checkGroupOrder(view, schema, storedByID[vid], false, false); err != nil {
+			return nil, errViewGroup{fmt.Sprintf("%s: %s", name, err.Error())}
+		}
+		if orderNow, _ := json.Marshal(view); string(orderNow) != string(orderWas) {
 			changed = true
 		}
 		id, _ := view["id"].(string)
@@ -470,19 +480,9 @@ func checkViewSubGroup(view map[string]any, schema []map[string]any, subChanged,
 		}
 		return errViewSubGroup{fmt.Sprintf("%q is a %s property; a board's lanes are a select, multi-select, relation, person, formula or rollup", name, pt)}
 	}
-	// The board's columns: its groupBy, or, for a board saved without one,
-	// the first select or status property, which is what the interface draws
-	// then (BoardView). Without that the lanes could be the columns again.
-	g, _ := view["groupBy"].(string)
-	if g == "" {
-		for _, p := range schema {
-			if pt, _ := p["type"].(string); pt == "select" || pt == "status" {
-				g, _ = p["id"].(string)
-				break
-			}
-		}
-	}
-	if g == id {
+	// Without the default for a board saved with no groupBy, the lanes could
+	// be the columns again.
+	if boardColumnsBy(view, schema) == id {
 		if !strict {
 			delete(view, "subGroupBy")
 			return nil

@@ -26,6 +26,9 @@ export function serverMessage(code: string, status: number, fallback: string, da
     // A table's calculation per column (spec 035).
     case 'invalid_view_calculation':
       return t('This calculation cannot be used: a table can sum, average or show the minimum or maximum of a number, formula or rollup, and show the earliest or latest of a date, so the view was not saved.');
+    // A timeline's scale (spec 036).
+    case 'invalid_view_scale':
+      return t('This scale cannot be used: a timeline shows days, weeks or months, so the view was not saved.');
     // A database's screen (spec 035): a value, a row or an option refused.
     case 'views_locked':
       return t("This database's views are locked. Unlock them to change a view.");

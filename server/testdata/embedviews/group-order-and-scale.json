@@ -1,0 +1,30 @@
+{
+  "databaseViews": [
+    {
+      "id": "all",
+      "name": "All",
+      "type": "table"
+    }
+  ],
+  "local": "{\"v\": 2, \"viewId\": \"mine\", \"views\": [{\"id\": \"mine\", \"name\": \"Mine\", \"type\": \"board\", \"groupBy\": \"status\", \"groupOrder\": [\"done\"], \"hiddenGroups\": [\"\"]}, {\"id\": \"plan\", \"name\": \"Plan\", \"type\": \"timeline\", \"dateProp\": \"due\", \"timelineScale\": \"week\"}]}",
+  "expect": {
+    "viewId": "mine",
+    "views": [
+      {
+        "id": "mine",
+        "name": "Mine",
+        "type": "board",
+        "groupBy": "status",
+        "groupOrder": ["done"],
+        "hiddenGroups": [""]
+      },
+      {
+        "id": "plan",
+        "name": "Plan",
+        "type": "timeline",
+        "dateProp": "due",
+        "timelineScale": "week"
+      }
+    ]
+  }
+}

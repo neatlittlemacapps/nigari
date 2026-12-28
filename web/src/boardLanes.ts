@@ -67,6 +67,19 @@ export function lanesFor(prop: LaneProp, values: unknown[]): Lane[] {
   return [...seen.values(), { id: NO_VALUE, name: '' }];
 }
 
+/** Group keys in the order a view keeps for them (groupOrder, spec 036 R3), for
+ *  a board's columns as for a table's or list's groups: the ones it names
+ *  first, the rest after them as they came. So an option added since stands
+ *  after the ordered ones, and a key whose option is gone names nothing. The
+ *  caller keeps No value out, and last. */
+export function inGroupOrder(keys: string[], order: readonly string[] | undefined): string[] {
+  if (!order?.length) return keys;
+  const there = new Set(keys);
+  const first = [...new Set(order)].filter((k) => there.has(k));
+  const named = new Set(first);
+  return [...first, ...keys.filter((k) => !named.has(k))];
+}
+
 /** The value a lane stands for, in the shape the property stores: an id for
  *  a select or one person, a list for a multi-select, a relation or several
  *  people; empty for the No value lane. Null for a property no drag can

@@ -317,7 +317,7 @@ var mcpTools = []map[string]any{
 	},
 	{
 		"name":        "get_collection",
-		"description": "Return a database's full configuration: its property schema AND its views (table, board, gallery, calendar, timeline, list, form, chart) with their ids. A chart view carries chartKind, groupBy, groupPeriod, agg, aggProp, showEmpty, showZero, chartSort, hiddenGroups and chartStyle; query_rows with its view_id returns the numbers it shows. A view's openIn says how a click on its rows opens them for people (side_peek or center_peek; no key means full_page). views_locked is {by, at} when a person has locked the database's views (set_view and delete_view are then refused), or null. With embed_id (page_id is then the document) it answers for a database embedded there: the database's schema with the embed's own views and open_view. Read-only.",
+		"description": "Return a database's full configuration: its property schema AND its views (table, board, gallery, calendar, timeline, list, form, chart) with their ids. A chart view carries chartKind, groupBy, groupPeriod, agg, aggProp, showEmpty, showZero, chartSort, hiddenGroups and chartStyle; query_rows with its view_id returns the numbers it shows. A view's groupOrder is the order of its groups, and a timeline's timelineScale its scale; no key means the property's order, and automatic. A view's openIn says how a click on its rows opens them for people (side_peek or center_peek; no key means full_page). views_locked is {by, at} when a person has locked the database's views (set_view and delete_view are then refused), or null. With embed_id (page_id is then the document) it answers for a database embedded there: the database's schema with the embed's own views and open_view. Read-only.",
 		"inputSchema": map[string]any{"type": "object",
 			"properties": map[string]any{
 				"page_id":  map[string]any{"type": "string"},
@@ -478,7 +478,9 @@ var mcpTools = []map[string]any{
 				"aggregate":          map[string]any{"type": "string", "enum": chartAggs, "description": "chart: count (default) of rows, or sum, avg, min or max of aggregate_property."},
 				"aggregate_property": map[string]any{"type": "string", "description": "chart: the number, formula or rollup property sum, avg, min and max read."},
 				"chart_sort":         map[string]any{"type": "string", "enum": chartSorts, "description": "chart: auto (the property's own order; time for dates), label_asc, label_desc, value_asc or value_desc."},
-				"hidden_groups":      map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "chart, or grouped table or list: group keys not drawn (\"\" is No value; an option, person or page id; true or false for a checkbox; for a date the period's key: YYYY-MM-DD for a day, YYYY-Www for an ISO week, YYYY-MM for a month, YYYY for a year; todo, in_progress or complete with status_groups). Hidden groups are left out of the drawing and its total, not out of query_rows. Pass [] to show all."},
+				"hidden_groups":      map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "chart, board, or grouped table or list: group keys not drawn (a board leaves out those columns; \"\" is No value; an option, person or page id; true or false for a checkbox; for a date the period's key: YYYY-MM-DD for a day, YYYY-Www for an ISO week, YYYY-MM for a month, YYYY for a year; todo, in_progress or complete with status_groups). Hidden groups are left out of the drawing and its total, not out of query_rows. Pass [] to show all."},
+				"group_order":        map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "board, or grouped table or list: group keys (option, person or page ids; todo, in_progress or complete with status_groups) in the order this view shows them, for everyone. Groups you leave out follow in the property's order, and No value always stays last. Not for groups of a date or a checkbox. Another group_by clears it. Pass [] to go back to the property's order."},
+				"timeline_scale":     map[string]any{"type": "string", "enum": append([]string{""}, timelineScales...), "description": "timeline: how wide a day is drawn: day, week or month. \"\" goes back to the scale that suits the dates."},
 				"show_empty":         map[string]any{"type": "boolean", "description": "chart: whether the No value group is drawn (default true)."},
 				"show_zero":          map[string]any{"type": "boolean", "description": "chart (bar, hbar, line): draw select and checkbox options that have no rows, at zero."},
 				"status_groups":      map[string]any{"type": "boolean", "description": "chart or table or list grouped by a status: true groups by its status groups (todo, in_progress, complete) instead of its options."},
@@ -856,6 +858,9 @@ func (s *Server) mcpCallAsk(u *user, name string, rawArgs json.RawMessage, publi
 		CardImage *string `json:"card_image"`
 		// A table's calculation per column (spec 035): set_view.
 		Calculations *map[string]string `json:"calculations"`
+		// The order of a view's groups and a timeline's scale (spec 036): set_view.
+		GroupOrder    *[]string `json:"group_order"`
+		TimelineScale *string   `json:"timeline_scale"`
 
 		Rows    json.RawMessage `json:"rows"`
 		Updates json.RawMessage `json:"updates"`
@@ -1352,7 +1357,7 @@ func (s *Server) mcpCallAsk(u *user, name string, rawArgs json.RawMessage, publi
 				AggregateProperty: args.AggregateProperty, ShowEmpty: args.ShowEmpty, ShowZero: args.ShowZero,
 				ChartSort: args.ChartSort, HiddenGroups: args.HiddenGroups, ChartStyle: args.ChartStyle,
 				StatusGroups: args.StatusGroups, GroupReverse: args.GroupReverse, ShowEmptyGroups: args.ShowEmptyGroups, CardImage: args.CardImage,
-				Calculations: args.Calculations}
+				Calculations: args.Calculations, GroupOrder: args.GroupOrder, TimelineScale: args.TimelineScale}
 			// embed_id: the views of an embed in the document page_id
 			// (spec 014). page_id passed canWrite above; the database is
 			// gated inside (embedViewOf).
