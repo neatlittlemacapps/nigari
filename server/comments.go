@@ -18,6 +18,11 @@ import (
 // workspace admin (FR-009), and an agent's comment skipped the length limit
 // (#645).
 
+// notACommentAct leaves the acts on comments out of a query on audit_log that
+// asks who changed a page. They are logged with their page, but a comment
+// changes nothing on it, updated_at included (#740).
+const notACommentAct = `action NOT IN ('comments', 'delete_comment', 'comment.edit')`
+
 // ---- Gates ----
 
 // errCommentNotFound is the answer to a caller who may not see the comment's

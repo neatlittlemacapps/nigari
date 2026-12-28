@@ -59,7 +59,7 @@ func (s *Server) mcpPageHistory(pageID string, limit int) (string, error) {
 		// everything would stay "unknown".
 		var actorType string
 		err := s.db.QueryRow(`SELECT actor_type FROM audit_log
-			WHERE page_id = ? AND actor_id = ? AND created_at >= ?
+			WHERE page_id = ? AND actor_id = ? AND created_at >= ? AND `+notACommentAct+`
 			ORDER BY created_at ASC LIMIT 1`, pageID, it.authorID, r.CreatedAt).Scan(&actorType)
 		if err != nil || actorType == "" {
 			r.By = "unknown" // from before the audit trail, or not attributable
