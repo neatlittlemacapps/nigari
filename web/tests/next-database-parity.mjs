@@ -331,9 +331,8 @@ await withNextFixture(
     await page.goto(`${base}/p/${tree}`);
     for (const v of TREES) {
       await page.locator('.collection-toolbar').getByText(v.name, { exact: true }).first().click();
-      // Drawn anew: it leaves a ghost of the row under two rows when the
-      // order changes on the screen (#1558).
-      await page.reload();
+      // Not reloaded in between: a new order left a ghost of the row under
+      // two rows (#1558).
       await page.locator('tr[data-row-id]').first().waitFor();
       let last = '';
       let still = 0;
