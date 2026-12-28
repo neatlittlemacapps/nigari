@@ -96,7 +96,11 @@ try {
   check('down, when it says nothing', parseGradient('linear-gradient(#111,#222)', 16, 9), parseGradient('linear-gradient(to bottom, #111, #222)', 16, 9));
   check('corner to corner', (({ x1, y1, x2, y2 }) => [x1, y1, x2, y2])(parseGradient('linear-gradient(135deg,#111,#222)', 10, 10)), [0, 0, 10, 10]);
   check('three tones, one without its place', parseGradient('linear-gradient(120deg, #111 10%, rgba(1, 2, 3, 0.5), #333 90%)', 16, 9).stops, [{ offset: 0.1, color: '#111' }, { offset: 0.5, color: 'rgba(1, 2, 3, 0.5)' }, { offset: 0.9, color: '#333' }]);
-  check('what it cannot draw', ['radial-gradient(#111,#222)', 'linear-gradient(#111)', 'linear-gradient(to nowhere, #111, #222)', 'linear-gradient(var(--x), #222)', ''].map((css) => parseGradient(css, 16, 9)), [null, null, null, null, null]);
+  check('an angle in another unit', parseGradient('linear-gradient(0.25turn, #111, #222)', 16, 9), parseGradient('linear-gradient(90deg, #111, #222)', 16, 9));
+  // An agent can store any gradient; without this a cover read as none (code review).
+  const down = parseGradient('linear-gradient(#111, rgb(1, 2, 3))', 16, 9);
+  check('the colours of one it cannot draw', ['radial-gradient(circle at top, #111, rgb(1, 2, 3))', 'linear-gradient(to nowhere, #111, rgb(1, 2, 3))', 'linear-gradient(90deg, #111 4px, rgb(1, 2, 3) 50% 60%)'].map((css) => parseGradient(css, 16, 9)), [down, down, down]);
+  check('what has no two colours', ['linear-gradient(#111)', 'linear-gradient(var(--x), #222)', '#111 #222', ''].map((css) => parseGradient(css, 16, 9)), [null, null, null, null]);
 
   // Dates, in the account's time zone and clock.
   globalThis.document = { documentElement: { lang: 'en' } };

@@ -67,10 +67,12 @@ const LANED = [
   { groupBy: 'tags', subGroupBy: 'step', filters: [{ property: 'hours', op: 'gt', value: '1' }] },
 ].map((v, i) => ({ id: `l${i}`, name: `Lanes ${i}`, type: 'board', ...v }));
 const theirLanes = {};
-// The rows a list and a gallery show, in order (T028), and a gallery's
-// pictures. A hidden property can hold one.
+// The rows a list and a gallery show, in order (T028), with a list's values
+// and a gallery's pictures. A hidden property can hold one.
 const FLAT = [
   { type: 'list' },
+  // The order its columns had as a table is not a list's (code review).
+  { type: 'list', colOrder: ['step', 'tags', 'kind', 'hours', 'note', 'check'], hidden: ['note'] },
   { type: 'list', sort: { property: 'hours', dir: 'desc' }, filters: [{ property: 'kind', op: 'is', value: 'web' }] },
   { type: 'list', grouped: true, groupBy: 'kind', groupReverse: true },
   { type: 'gallery', sort: { property: 'due', dir: 'asc' } },
@@ -258,7 +260,7 @@ await withNextFixture(
       await box.waitFor();
       const read = () =>
         box.evaluate((el, type) => {
-          if (type === 'list') return [...el.querySelectorAll('tr[data-row] a[href^="/p/"]')].map((a) => a.lastElementChild.textContent);
+          if (type === 'list') return [...el.querySelectorAll('tr[data-row]')].map((tr) => `${tr.querySelector('a[href^="/p/"]').lastElementChild.textContent}: ${[...tr.querySelectorAll('td[title]')].map((td) => td.textContent.trim()).join(' | ')}`);
           return [...el.querySelectorAll('[role=listitem]')].map((c) => {
             const over = c.querySelector('a').closest('div').previousElementSibling;
             const kind = !over ? 'none' : over.querySelector('img') ? 'image' : over.querySelector('linearGradient') ? 'gradient' : over.textContent.trim() || 'placeholder';
@@ -462,11 +464,13 @@ await withNextFixture(
     await api('PATCH', `/api/pages/${pictured.rows.Brochure.id}`, { icon: '📦', cover: 'gradient:linear-gradient(120deg,#4fa872,#2f7d4f)' });
     await api('PATCH', `/api/pages/${pictured.rows.Bare.id}`, { icon: '📮' });
     for (let i = 0; i < 8; i++) await api('POST', '/api/pages', { parentId: flat, title: `Row ${i}`, props: { hours: (i * 7) % 11, kind: kinds[i % 3] } });
-    // The property one gallery took its pictures from is deleted after that:
-    // the server refuses a view that names one that never was.
-    await api('PUT', `/api/collections/${flat}`, { schema: [...pictured.schema, { id: 'gone', name: 'Gone', type: 'files' }], views: FLAT });
-    await api('PUT', `/api/collections/${flat}`, { schema: pictured.schema });
-    assert.equal((await api('GET', `/api/collections/${flat}`)).views.find((v) => v.id === 'f6').cardImage, 'prop:gone', 'the view no longer names the property that went');
+    // The property one gallery took its pictures from is deleted after that, and
+    // the list with an order of columns was a table: the server refuses a view
+    // that names a property that never was, and an order for a new list.
+    await api('PUT', `/api/collections/${flat}`, { schema: [...pictured.schema, { id: 'gone', name: 'Gone', type: 'files' }], views: FLAT.map((v) => (v.colOrder ? { ...v, type: 'table' } : v)) });
+    await api('PUT', `/api/collections/${flat}`, { schema: pictured.schema, views: FLAT });
+    assert.deepEqual((await api('GET', `/api/collections/${flat}`)).views[1].colOrder, FLAT[1].colOrder, 'the list no longer has the order it had as a table');
+    assert.equal((await api('GET', `/api/collections/${flat}`)).views.find((v) => v.id === 'f7').cardImage, 'prop:gone', 'the view no longer names the property that went');
     await page.goto(`${base}/p/${flat}`);
     for (const v of FLAT) {
       await page.locator('.collection-toolbar').getByText(v.name, { exact: true }).first().click();
@@ -475,7 +479,7 @@ await withNextFixture(
       await eventually(async () => {
         theirFlat[v.name] = await page.evaluate((type) =>
           type === 'list'
-            ? [...document.querySelectorAll('.list-row-title')].map((a) => a.textContent.trim())
+            ? [...document.querySelectorAll('.list-row')].map((r) => `${r.querySelector('.list-row-title').textContent.trim()}: ${[...r.querySelectorAll('.list-row-prop')].map((p) => (p.querySelector('input')?.value ?? p.textContent.trim()).replace(/^—$/, '')).join(' | ')}`) // a number stands in a field, — for no option
             : [...document.querySelectorAll('.gallery-card')].map((c) => {
                 const over = c.querySelector('.gallery-cover');
                 const kind = !over ? 'none' : over.querySelector('img') ? 'image' : /gradient/.test(over.getAttribute('style') ?? '') ? 'gradient' : over.textContent.trim().replace('📄', 'placeholder') || 'placeholder';

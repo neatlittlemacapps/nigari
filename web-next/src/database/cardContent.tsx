@@ -20,10 +20,11 @@ import { hasValue, Value } from './Value';
 // and not by its place in the schema (web/'s cardLayout.ts). All of it is
 // drawn to be read, a link or a file by its name: the card is the link.
 
-/** `whole`: nothing is left for "+2 more", as in a gallery, and what points
- *  at the row shows too. */
+/** `whole`: all of it is there to be read, as in a gallery. Nothing is left
+ *  for "+2 more", nothing passes for filler ("none"), a contact is its words
+ *  and not a sign, and what points at the row shows too. */
 export function contentOf(row: Row, shown: readonly PropDef[], names: LoadedNames, { comments = 0, whole = false }: { comments?: number; whole?: boolean } = {}): CardContent {
-  const filled = shown.filter((p) => !isBlank(row.props[p.id]) && hasValue(p, row.props[p.id]));
+  const filled = shown.filter((p) => (whole || !isBlank(row.props[p.id])) && hasValue(p, row.props[p.id]));
   const plan = planCard(filled, (p) => ({ def: p, value: row.props[p.id] }));
   const value = (p: PropDef, named: boolean): CardValue => ({ key: p.id, label: p.name, value: read(p, row.props[p.id], names), named });
   const overflow = plan.overflow.map((p) => value(p, true));
@@ -32,7 +33,7 @@ export function contentOf(row: Row, shown: readonly PropDef[], names: LoadedName
     ...plan.notes.map((p) => value(p, false)),
     ...(whole ? overflow : []),
     ...plan.people.map((p) => value(p, false)),
-    ...plan.contacts.map((p) => contact(p, row.props[p.id])),
+    ...plan.contacts.map((p) => (whole ? value(p, false) : contact(p, row.props[p.id]))),
   ];
   if (comments > 0) {
     const label = plural(comments, '{n} open comment', '{n} open comments');
@@ -55,7 +56,7 @@ export const tagsOf = (row: Row): CardValue[] => (row.tags ?? []).map((tag) => (
 /** One for each option or row, so that they wrap on the card. */
 function chipsOf(p: PropDef, value: unknown, names: LoadedNames): CardValue[] {
   const one = (part: unknown, id: string): CardValue => ({ key: `${p.id} ${id}`, label: p.name, value: <Value prop={p} value={part} names={names} line /> });
-  if (p.type !== 'multiselect' && p.type !== 'relation') return [one(value, '')];
+  if (p.type !== 'multiselect' && p.type !== 'relation' && p.type !== 'backrelation') return [one(value, '')];
   return [...new Set(idList(value))].map((id) => one([id], id));
 }
 
@@ -88,10 +89,14 @@ function read(p: PropDef, value: unknown, names: LoadedNames): ReactNode {
     case 'formula':
       if (p.numberDisplay === 'bar' || p.numberDisplay === 'ring') return <Value prop={p} value={value} names={names} line />;
       return typeof value === 'number' ? formatNumber(value) : String(value);
+    case 'url':
+      return linkWords(value);
     default:
       return String(value);
   }
 }
+
+const linkWords = (value: unknown) => linkTarget(String(value).trim()).label || String(value);
 
 const BUBBLE = 'M4 5h16v11H10l-4 4v-4H4z';
 const CONTACTS: Record<ContactKind, string> = {
@@ -112,7 +117,7 @@ const Sign = ({ d, label, text }: { d: string; label: string; text?: string }) =
 );
 
 function contact(p: PropDef, value: unknown): CardValue {
-  const words = p.type === 'url' ? linkTarget(String(value).trim()).label || String(value) : String(value);
+  const words = p.type === 'url' ? linkWords(value) : String(value);
   const label = `${p.name}: ${words}`;
   return { key: p.id, label, value: <Sign d={CONTACTS[contactKind(p, value)]} label={label} /> };
 }

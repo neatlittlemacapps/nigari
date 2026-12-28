@@ -51,10 +51,12 @@ export function inOrder(rows: readonly Row[], sort: Sort | null, schema: PropDef
 }
 
 /** A table's columns: the first checkbox leads the row, before its name
- *  (FR-005); the others follow in the view's own order, hidden ones left out. */
+ *  (FR-005); the others follow in the view's own order, hidden ones left out.
+ *  Another kind of view keeps that order for when it is a table again, and
+ *  shows the database's, as in web/. */
 export function tableColumns(view: ViewDef, schema: PropDef[]): { lead?: PropDef; columns: PropDef[] } {
   const byId = new Map(schema.map((p) => [p.id, p]));
-  const shown = orderedColumns([...byId.keys()], view.colOrder, view.hidden ?? []).map((id) => byId.get(id)!);
+  const shown = orderedColumns([...byId.keys()], view.type === 'table' ? view.colOrder : undefined, view.hidden ?? []).map((id) => byId.get(id)!);
   const lead = leadCheckbox(shown);
   return { lead, columns: movableColumns(shown.map((p) => p.id), lead?.id).map((id) => byId.get(id)!) };
 }

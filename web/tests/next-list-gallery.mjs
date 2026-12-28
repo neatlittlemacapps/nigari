@@ -35,7 +35,7 @@ await withNextFixture(async ({ browser, base, owner }) => {
   };
   const me = (await api('GET', '/api/me')).user;
   const ws = (await api('GET', '/api/workspaces'))[0];
-  const { tasks, rows } = await seedDatabase(api, { workspaceId: ws.id, person: me.id, views: VIEWS });
+  const { tasks, rows, schema } = await seedDatabase(api, { workspaceId: ws.id, person: me.id, views: VIEWS });
   const upload = await context.request.post(`${base}/api/upload`, { multipart: { file: { name: 'dot.png', mimeType: 'image/png', buffer: PNG } } });
   const { url } = await upload.json();
   // A picture of every kind: a file's, a cover's, the row's symbol, none.
@@ -171,6 +171,30 @@ await withNextFixture(async ({ browser, base, owner }) => {
   assert.equal(new Set(boxes.map((b) => String(b))).size, 1, `the cards of a line differ: ${JSON.stringify(boxes)}`);
   await axe(page, 'a gallery');
   await shot(page, 'gallery');
+
+  // All of a row is there to be read, not a board card's choice of it: a link
+  // by its words, "none", every option of many (code review, 2026-12-28).
+  assert((await card(gallery, 'Launch').innerText()).includes('example.com'), 'a link on a card is a sign without words');
+  const MANY = ['Red', 'Blue', 'Green', 'Black', 'White'].map((name) => ({ id: name.toLowerCase(), name, color: '#337ea9' }));
+  await api('PUT', `/api/collections/${tasks.id}`, { schema: [...schema, { id: 'colours', name: 'Colours', type: 'multiselect', options: MANY }] });
+  await api('PATCH', `/api/pages/${rows.Bare.id}`, { propsPatch: { note: 'none', colours: MANY.map((o) => o.id) } });
+  await page.reload();
+  await eventually(async () => (await card(gallery, 'Bare').innerText()).includes('White'));
+  const bare = await card(gallery, 'Bare').innerText();
+  for (const word of ['none', ...MANY.map((o) => o.name)]) assert(bare.includes(word), `the card does not show ${word}: ${bare}`);
+  // What a value opened is drawn elsewhere: a right click in it is the
+  // browser's, not the card's menu.
+  await card(gallery, 'Bare').getByRole('button', { name: 'Red' }).click();
+  const search = page.getByRole('dialog', { name: 'Colours' }).getByRole('combobox');
+  await search.click({ button: 'right' });
+  await page.keyboard.press('Shift+F10');
+  assert.equal(await page.getByRole('menuitem').count(), 0, "a right click in the options opens the card's menu");
+  await page.keyboard.press('Escape');
+  await page.getByRole('dialog', { name: 'Colours' }).waitFor({ state: 'detached' });
+  await api('PUT', `/api/collections/${tasks.id}`, { schema });
+  await api('PATCH', `/api/pages/${rows.Bare.id}`, { propsPatch: { note: null } });
+  await page.reload();
+  await is(async () => (await names(gallery)()).length, 4);
 
   // A status set on a card.
   await card(gallery, 'Contact page').getByRole('button', { name: 'Shipped' }).click();

@@ -4,6 +4,7 @@ import { Button } from './Button';
 import { parseGradient } from './gradient';
 import { parseSymbol } from './symbol';
 import { SymbolGlyph } from './SymbolGlyph';
+import { useOver } from './useOver';
 import { LineEditor } from './ValueEditor';
 
 // A row of a database as a card (spec 036, T007): on a board, and in a gallery.
@@ -151,7 +152,8 @@ function Picture({ of }: { of: CardPicture }) {
 }
 
 export function Card({ name, href, icon, picture, fields = [], chips = [], facts = [], rest, onOpen, menu, open = false, onToggle, finger = false, naming, current, tab, drag }: CardProps) {
-  const [over, setOver] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  const over = useOver(root, { touchStays: true });
   const small = open && rest ? [...facts, ...rest.values] : facts;
   // At the name, which can take the focus back when the menu closes: ⋯ is gone
   // by then.
@@ -164,18 +166,17 @@ export function Card({ name, href, icon, picture, fields = [], chips = [], facts
     link.current?.focus();
   }, [naming]);
   const showMenu = (e: SyntheticEvent<HTMLElement>) => {
-    // A right click in the field is the browser's.
-    if (!menu || naming) return;
+    // A right click in the field is the browser's, and so is one in what a
+    // value opened: drawn elsewhere on the page, it is in here for React.
+    if (!menu || naming || !e.currentTarget.contains(e.target as Node)) return;
     e.preventDefault();
     menu.open(link.current!);
   };
   return (
     <div
+      ref={root}
       className={box({ finger, above: !finger && picture === undefined, look: drag ?? (current ? 'current' : 'plain') })}
       aria-current={current || undefined}
-      onPointerEnter={() => setOver(true)}
-      // A finger leaves when it is lifted, before it could press ⋯.
-      onPointerLeave={(e) => e.pointerType === 'mouse' && setOver(false)}
       onContextMenu={showMenu}
       onKeyDown={(e) => {
         if (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) showMenu(e);

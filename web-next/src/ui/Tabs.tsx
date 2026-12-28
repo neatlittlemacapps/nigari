@@ -1,7 +1,8 @@
-import { useEffect, useLayoutEffect, useRef, useState, type FocusEvent, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type FocusEvent, type ReactNode } from 'react';
 import { Tabs as BaseTabs } from '@base-ui/react/tabs';
 import { cva } from 'class-variance-authority';
 import { Button } from './Button';
+import { useOver } from './useOver';
 
 // A row of tabs over one panel (spec 033, T050), from Base UI's tabs: the
 // views of a database embed. Base UI gives the roles, the arrow keys along
@@ -66,7 +67,8 @@ const quietly = cva('flex shrink-0', { variants: { shown: { true: '', false: 'in
 export const tabOf = (value: string, within: ParentNode = document) => [...within.querySelectorAll<HTMLElement>('[data-tab]')].find((t) => t.dataset.tab === value) ?? null;
 
 export function Tabs({ label, items, value, onValueChange, menu, add, after, end, quiet = false, resting, children }: TabsProps) {
-  const [hovered, setHovered] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  const hovered = useOver(root, { on: quiet });
   const [focused, setFocused] = useState(false);
   const shown = !quiet || hovered || focused;
   const list = useRef<HTMLDivElement>(null);
@@ -80,23 +82,6 @@ export function Tabs({ label, items, value, onValueChange, menu, add, after, end
     if (o.left < r.left) row.scrollLeft -= r.left - o.left;
     else if (o.right > r.right) row.scrollLeft += o.right - r.right;
   }, [value, items.length]);
-  // The page's own enter and leave, not React's: for React the pointer on a
-  // menu opened from in here is still in here, and a menu that closes under it
-  // says nothing, so the toolbar stayed until the pointer had come and gone.
-  const root = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const el = root.current;
-    if (!quiet || !el) return;
-    const enter = () => setHovered(true);
-    const leave = () => setHovered(false);
-    el.addEventListener('pointerenter', enter);
-    el.addEventListener('pointerleave', leave);
-    return () => {
-      el.removeEventListener('pointerenter', enter);
-      el.removeEventListener('pointerleave', leave);
-      leave();
-    };
-  }, [quiet]);
   return (
     <BaseTabs.Root
       ref={root}

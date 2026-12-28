@@ -72,7 +72,6 @@ export default function GalleryView({ name, view, schema, names, rows, phone, fl
               onAmend={(next) => amend(row.id, p.id, next)}
               onNewOption={addOption}
               onError={onSay}
-              line
               finger={phone}
               empty={p.name}
               onEditing={(open) => groupsNow.current?.onEditing(row, p.id, open)}
