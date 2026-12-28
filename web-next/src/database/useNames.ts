@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { PropDef } from '../../../web/src/types';
-import { api, type Row } from '../api';
+import { api, ApiError, type Row } from '../api';
 import { onRows } from '../live';
 import type { Names, Person } from './Value';
 
@@ -12,6 +12,9 @@ import type { Names, Person } from './Value';
 export type LoadedNames = Names & {
   /** Reads a related database again: its picker is opening. */
   refresh: (collectionId: string) => void;
+  /** Why a related database's rows are not here: this person may not read it,
+   *  or it is gone; or it was not reached. Undefined while it is being read. */
+  failed: (collectionId: string) => 'refused' | 'unreached' | undefined;
 };
 
 const targetOf = (p: PropDef) => (p.type === 'relation' ? p.relationCollection : p.type === 'backrelation' ? p.backrelationCollection : undefined);
@@ -29,7 +32,8 @@ async function everyRow(id: string): Promise<Map<string, Row>> {
 export function useNames(schema: readonly PropDef[]): LoadedNames {
   const [people, setPeople] = useState<readonly Person[]>([]);
   const [rows, setRows] = useState<ReadonlyMap<string, ReadonlyMap<string, Row>>>(new Map());
-  const wantsPeople = schema.some((p) => p.type === 'person');
+  const [failures, setFailures] = useState<ReadonlyMap<string, 'refused' | 'unreached'>>(new Map());
+  const wantsPeople =schema.some((p) => p.type === 'person');
   const targets = [...new Set(schema.map(targetOf).filter((x): x is string => !!x))].sort().join(' ');
 
   useEffect(() => {
@@ -63,9 +67,8 @@ export function useNames(schema: readonly PropDef[]): LoadedNames {
         shown.current.set(id, n);
         setRows((cur) => new Map(cur).set(id, found));
       },
-      () => {
-        /* not reached: "…" stays, and the next change asks again */
-      },
+      // "…" stays, and the next change asks again.
+      (err) => setFailures((cur) => new Map(cur).set(id, err instanceof ApiError && (err.status === 403 || err.status === 404) ? 'refused' : 'unreached')),
     );
   }, []);
   useEffect(() => {
@@ -86,5 +89,8 @@ export function useNames(schema: readonly PropDef[]): LoadedNames {
     return () => stops.forEach((stop) => stop());
   }, [targets, refresh]);
 
-  return useMemo(() => ({ people, rows: (id: string) => rows.get(id) ?? null, refresh }), [people, rows, refresh]);
+  return useMemo(
+    () => ({ people, rows: (id: string) => rows.get(id) ?? null, refresh, failed: (id: string) => (rows.has(id) ? undefined : failures.get(id)) }),
+    [people, rows, failures, refresh],
+  );
 }

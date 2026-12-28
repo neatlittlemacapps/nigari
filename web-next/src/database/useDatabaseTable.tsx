@@ -56,6 +56,7 @@ import type { RowNaming } from '../ui/Table';
 // say that they come later, and nothing of theirs is changed (FR-014).
 
 const LOAD = { table: () => import('./TableView'), board: () => import('./BoardView') } satisfies Record<DrawnKind, () => Promise<unknown>>;
+const NO_RELATED: ReadonlyMap<string, Row> = new Map();
 const TableView = lazy(LOAD.table);
 const BoardView = lazy(LOAD.board);
 
@@ -161,7 +162,10 @@ export function useDatabaseTable({ id, name, source, chosen, onPick, scopeOf, ca
   const { lead: leading, columns: props } = useMemo(() => (view && schema ? tableColumns(view, schema) : { lead: undefined, columns: [] as PropDef[] }), [view, schema]);
   // A board's columns, and what they come from.
   const by = useMemo(() => (kind === 'board' && view && schema ? boardProp(view, schema) : undefined), [kind, view, schema]);
-  const related = by?.type === 'relation' ? names.rows(by.relationCollection ?? '') : null;
+  // A relation to a database this person may not read, or to none, has no rows
+  // to make columns from: every card stands under "No …", as in web/.
+  const target = by?.type === 'relation' ? by.relationCollection ?? '' : undefined;
+  const related = target === undefined ? null : names.rows(target) ?? (!target || names.failed(target) === 'refused' ? NO_RELATED : null);
   const columnsOf = useMemo(() => (by ? columnKeys(by, related) : null), [by, related]);
 
   // The properties as they are now, for an editor that outlived its own.

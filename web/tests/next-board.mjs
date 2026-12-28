@@ -16,6 +16,7 @@ const VIEWS = [
   { id: 'goals', name: 'By goal', type: 'board', groupBy: 'goal' },
   { id: 'sorted', name: 'By hours', type: 'board', groupBy: 'step', sort: { property: 'hours', dir: 'desc' } },
   { id: 'web', name: 'Web only', type: 'board', groupBy: 'step', filters: [{ property: 'kind', op: 'is', value: 'web' }] },
+  { id: 'app', name: 'With app', type: 'board', groupBy: 'tags', filters: [{ property: 'tags', op: 'is', value: 'app' }] },
   { id: 'none', name: 'Nothing', type: 'board', groupBy: 'step', filters: [{ property: 'note', op: 'is', value: 'never' }] },
   { id: 'all', name: 'All', type: 'table' },
 ];
@@ -167,6 +168,8 @@ await withNextFixture(async ({ browser, base, owner }) => {
   await focusIn(page, `a[href="/p/${rows.Launch.id}"]`);
 
   // ---- A new card: its column's value, its name ready to type ----
+  // None for "No Step": the server gives a new row its first status.
+  assert.deepEqual(await board.getByRole('button', { name: /^New in/ }).evaluateAll((all) => all.map((b) => b.getAttribute('aria-label'))), ['New in Next', 'New in Doing', 'New in Shipped']);
   await board.getByRole('button', { name: 'New in Shipped' }).click();
   await board.getByRole('textbox', { name: 'Name' }).waitFor();
   await focusIn(page, 'input, textarea');
@@ -218,6 +221,14 @@ await withNextFixture(async ({ browser, base, owner }) => {
     return r?.props.kind === 'web' && r.props.step === 'todo';
   });
   await api('DELETE', `/api/pages/${(await made('For the web')).id}`);
+  // The columns' own property filtered: the card has the column's tag and the
+  // one asked for, which the server leaves alone once a value is given.
+  const app = await open('With app');
+  await app.getByRole('button', { name: 'New in Print' }).click();
+  await app.getByRole('textbox', { name: 'Name' }).fill('Two tags');
+  await page.keyboard.press('Enter');
+  await eventually(async () => JSON.stringify((await made('Two tags'))?.props.tags?.slice().sort()) === '["app","print"]');
+  await api('DELETE', `/api/pages/${(await made('Two tags')).id}`);
   // Nothing that matches: said, the columns stay.
   const none = await open('Nothing');
   await page.getByText('No rows match').waitFor();
@@ -327,6 +338,21 @@ await withNextFixture(async ({ browser, base, owner }) => {
   assert.equal((await api('GET', `/api/collections/${tasks.id}`)).views.length, VIEWS.length, "a document's board is one of the database's views");
   const kept = async () => JSON.parse((await api('GET', `/api/pages/${doc.id}`)).content.blocks.find((b) => b.type === 'database').local).views.find((v) => v.name === 'Copy of Steps');
   await eventually(async () => (await kept())?.type === 'board' && (await kept()).groupBy === 'step');
+
+  // ---- A relation whose rows are not to be had ----
+  // It said "Loading…" for good, without a card (code review, 2026-12-28).
+  const related = `**/api/collections/${schema.find((p) => p.id === 'goal').relationCollection}/rows?*`;
+  const answer = (status) => page.route(related, (r) => r.fulfill({ status, contentType: 'application/json', body: '{"error":"no"}' }));
+  await page.goto(`${base}/p/${tasks.id}`);
+  await answer(403);
+  await page.reload();
+  const unread = await open('By goal');
+  await is(async () => (await drawn(unread)()).map((c) => c.split(':')[0]), ['No Goal 4']);
+  await page.unroute(related);
+  await answer(500);
+  await page.reload();
+  await page.getByText('This view could not be loaded.').waitFor();
+  await page.unroute(related);
 
   // ---- Nothing to make columns from ----
   await api('PUT', `/api/collections/${tasks.id}`, { schema: [{ id: 'note', name: 'Note', type: 'text' }], views: [{ id: 'bare', name: 'Bare board', type: 'board' }] });

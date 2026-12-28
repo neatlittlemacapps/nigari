@@ -94,6 +94,7 @@ export default function BoardView({ name, view, schema, by, missing, keys, names
     </p>
   );
   if (!by) return said(missing);
+  if (!keys && names.failed(by.relationCollection ?? '')) return said(t('This view could not be loaded. Reload the page and try again.'), true);
   if (!keys) return said(t('Loading…'), true);
   return (
     <div className={box({ inset: phone && !flush })}>

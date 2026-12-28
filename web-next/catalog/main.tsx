@@ -515,7 +515,7 @@ function PropertiesDemo({ finger, menu }: { finger?: boolean; menu?: (what: stri
 }
 
 // Every type with its editor, in a cell's form and a phone's.
-const EDIT_NAMES = { ...NAMES, refresh: () => {} };
+const EDIT_NAMES = { ...NAMES, refresh: () => {}, failed: () => undefined };
 function EditDemo({ finger }: { finger?: boolean }) {
   const [values, setValues] = useState<Record<string, unknown>>(SAMPLE);
   const [empty, setEmpty] = useState<Record<string, unknown>>({});
