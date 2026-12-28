@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { applyPropertyChange, addPropertyNamed, duplicateProperty, retypeProperty } from '../../../web/src/propertyRules';
 import type { PropDef, PropType } from '../../../web/src/types';
 import { propertyMenu, type PropertyAction, type PropertyPlace } from '../actions/property';
@@ -44,6 +44,9 @@ export type PropertiesOptions = {
   calculations?: (p: PropDef, close: () => void) => ReactNode;
   /** Its column's place in the view, for its heading's menu. */
   arrange?: { can: (prop: string, by: -1 | 1) => boolean; move: (prop: string, by: -1 | 1) => void; hide: (prop: string) => void };
+  /** From inside a document (FR-015a): changing anything asks first, once each
+   *  time the panel or a menu opens. */
+  confirmFirst?: boolean;
   /** On a phone: a sheet, every line 44px high. */
   finger: boolean;
   /** What went wrong while the panel is closed. */
@@ -53,7 +56,7 @@ export type PropertiesOptions = {
 };
 
 type Step = { at: 'all' } | { at: 'new' } | { at: 'property'; id: string } | { at: 'rename'; id: string } | { at: 'option'; id: string; option: string };
-type Question = { title: string; body: string; confirm: string; destructive: boolean; run: () => void };
+type Question = { title: string; body: string; confirm: string; destructive: boolean; run: () => void; /** Answered Cancel. */ no?: () => void };
 
 /** What a property's id is made from: rows keep a deleted one's values, so an
  *  id must not come back. */
@@ -68,10 +71,13 @@ export type Properties = {
   menu: { hint: string; open: (prop: string, at: HTMLElement) => void };
   /** A new property, from a + somewhere. */
   add: (at: HTMLElement) => void;
+  /** For another change to the properties, made elsewhere: asks where that is
+   *  due, and answers whether to go on. */
+  askFirst: () => Promise<boolean>;
   boxes: ReactNode;
 };
 
-export function useProperties({ id, name, schema, names, changeSchema, place, maySave, calculations, arrange, finger, onSay, onDeleted }: PropertiesOptions): Properties {
+export function useProperties({ id, name, schema, names, changeSchema, place, maySave, confirmFirst = false, calculations, arrange, finger, onSay, onDeleted }: PropertiesOptions): Properties {
   const from = useRef<HTMLElement | null>(null);
   const button = useRef<HTMLButtonElement>(null);
   const [path, setPath] = useState<Step[]>([]);
@@ -85,7 +91,47 @@ export function useProperties({ id, name, schema, names, changeSchema, place, ma
   const now = useRef({ open });
   now.current = { open };
 
+  // ---- Asked first, from inside a document ----
+  const agreed = useRef(false);
+  // A field left by a press on another control is two changes: one question.
+  const asking = useRef<Promise<boolean> | null>(null);
+  // Drawn anew after a No, with what is stored.
+  const [turn, setTurn] = useState(0);
+  // A field that goes saves what was typed in it: not what was just said No to.
+  const dropping = useRef(false);
+  useEffect(() => {
+    dropping.current = false;
+  }, [turn]);
+  const refused = useRef(false);
+  const inner = useRef<HTMLDivElement>(null);
+  const allow = (): Promise<boolean> => {
+    if (dropping.current) return Promise.resolve(false);
+    if (!confirmFirst || agreed.current) return Promise.resolve(true);
+    asking.current ??= new Promise<boolean>((answer) =>
+      setQuestion({
+        title: t('Change the properties of {database}?', { database: name }),
+        body: everywhere(),
+        confirm: t('Change properties'),
+        destructive: false,
+        run: () => answer(true),
+        // Together with the question's closing, which then finds the new field.
+        no: () => {
+          dropping.current = refused.current = true;
+          setTurn((n) => n + 1);
+          answer(false);
+        },
+      }),
+    ).then((yes) => {
+      asking.current = null;
+      return yes;
+    });
+    return asking.current;
+  };
+  /** Its own question says it too, and is the only one. */
+  const saidIn = (body: string) => (confirmFirst && !agreed.current ? `${body} ${everywhere()}` : body);
+
   const show = (at: HTMLElement, ...steps: Step[]) => {
+    agreed.current = false;
     from.current = at;
     setSaid('');
     setLeft(undefined);
@@ -109,6 +155,7 @@ export function useProperties({ id, name, schema, names, changeSchema, place, ma
   /** Saves; false when it was refused, which is said. */
   const save = async (change: (schema: PropDef[]) => PropDef[], atOnce = false): Promise<boolean> => {
     setSaid('');
+    if (confirmFirst && !(await allow())) return false;
     try {
       await changeSchema(change, atOnce);
       return true;
@@ -169,7 +216,7 @@ export function useProperties({ id, name, schema, names, changeSchema, place, ma
     }
     setQuestion({
       title: t('Delete “{property}” from “{database}”?', { property: p.name, database: name }),
-      body,
+      body: saidIn(body),
       confirm: t('Delete property'),
       destructive: true,
       run: async () => {
@@ -193,7 +240,7 @@ export function useProperties({ id, name, schema, names, changeSchema, place, ma
     const kept = t('The values are kept, and show again when you change the type back.');
     setQuestion({
       title: t('Change “{property}” in “{database}” to {type}?', { property: p.name, database: name, type: typeName(type) }),
-      body: `${rows === null ? t('Values it has now may no longer show.') : plural(rows, '{n} row has a value that may no longer show.', '{n} rows have a value that may no longer show.')} ${kept}`,
+      body: saidIn(`${rows === null ? t('Values it has now may no longer show.') : plural(rows, '{n} row has a value that may no longer show.', '{n} rows have a value that may no longer show.')} ${kept}`),
       confirm: t('Change type'),
       destructive: false,
       run: change,
@@ -204,7 +251,7 @@ export function useProperties({ id, name, schema, names, changeSchema, place, ma
     if (why) return setSaid(why);
     setQuestion({
       title: t('Delete option “{name}”?', { name: p.options?.find((o) => o.id === option)?.name ?? '' }),
-      body: t('Existing selections are not cleared.'),
+      body: saidIn(t('Existing selections are not cleared.')),
       confirm: t('Delete option'),
       destructive: true,
       run: () => {
@@ -349,9 +396,22 @@ export function useProperties({ id, name, schema, names, changeSchema, place, ma
       cancelLabel={t('Cancel')}
       destructive={question?.destructive}
       touch={finger}
-      onCancel={() => setQuestion(null)}
+      onCancel={() => {
+        setQuestion(null);
+        question?.no?.();
+      }}
+      // After a No the field that had the focus is another. Left to itself the
+      // focus went into the text around, and the next key with it.
+      returnTo={() => {
+        const anew = refused.current;
+        refused.current = false;
+        return (anew && inner.current?.querySelector<HTMLElement>('input, button')) || null;
+      }}
       onConfirm={() => {
         setQuestion(null);
+        // Every question here says what it reaches: not asked again for what
+        // it is about, nor while the panel stays open.
+        agreed.current = true;
         question?.run();
       }}
     />
@@ -373,7 +433,9 @@ export function useProperties({ id, name, schema, names, changeSchema, place, ma
           <Alert>{said}</Alert>
         </div>
       )}
-      {body}
+      <div key={turn} ref={inner} className="contents">
+        {body}
+      </div>
       {/* Inside the panel, so a press in the question is not one outside it. */}
       {ask}
     </EditorPanel>
@@ -460,11 +522,16 @@ export function useProperties({ id, name, schema, names, changeSchema, place, ma
     menu: {
       hint: t('Property actions'),
       open: (prop, el) => {
+        agreed.current = false;
         at.current = el;
         menu.show(prop, el);
       },
     },
     add: (el) => show(el, { at: 'new' }),
+    askFirst: () => {
+      agreed.current = false;
+      return allow();
+    },
     boxes: (
       <>
         {menuBox}
@@ -474,6 +541,8 @@ export function useProperties({ id, name, schema, names, changeSchema, place, ma
     ),
   };
 }
+
+const everywhere = () => t('This changes the database and every view of it, everywhere.');
 
 const LABELS: Record<PropertyAction['id'], () => string> = {
   rename: () => t('Rename'),

@@ -37,6 +37,7 @@ import { Mermaid } from './blocks/Mermaid';
 import { ColumnElement, ColumnGroup } from './blocks/Columns';
 import { Bookmark } from './blocks/Bookmark';
 import { DatabaseEmbed } from './blocks/Database';
+import { EmbedEventsPlugin } from './blocks/embedEvents';
 
 // The default blocks of the new editor (spec 033, T034; data-model.md names
 // each type and its fields), each drawn by nodes.tsx, with the Markdown
@@ -127,6 +128,8 @@ const LeaveOnShiftTab = createPlatePlugin({ key: 'leaveOnShiftTab', priority: 1 
 }));
 
 export const editorPlugins = [
+  // First: what happens inside a database is not the text's.
+  EmbedEventsPlugin,
   // Text blocks. A paragraph is Plate's default element: drawn by the
   // `components` below (Editor.tsx), not by a plugin of its own.
   H1Plugin.configure({ inputRules: [HeadingRules.markdown()] }).withComponent(N.H1),

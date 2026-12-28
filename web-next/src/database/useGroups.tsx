@@ -3,7 +3,7 @@ import { groupAcceptsDrops, groupDropPatch, groupRows, NO_VALUE, ROW_GROUP_TYPES
 import { STATUS_GROUPS } from '../../../web/src/statusPick';
 import { guessStatusGroup } from '../../../web/src/statusRules';
 import type { PropDef, StatusGroup, ViewDef } from '../../../web/src/types';
-import { viewScope, withFoldedGroups } from '../../../web/src/viewState';
+import { withFoldedGroups } from '../../../web/src/viewState';
 import { groupMenu, type GroupAction } from '../actions/group';
 import type { Row } from '../api';
 import { MenuIcon } from '../editor/menuIcons';
@@ -32,6 +32,8 @@ import type { ViewQuery } from './viewQuery';
 
 export type GroupsOptions = {
   view: ViewDef | undefined;
+  /** Under what this person's own changes to the view are kept. */
+  scope: string;
   schema: PropDef[];
   query: ViewQuery | null;
   /** In the view's order; null until they are here. */
@@ -45,6 +47,10 @@ export type GroupsOptions = {
   canEdit: boolean;
   /** May change the view for everyone: writes here, and it is not locked. */
   maySave: boolean;
+  /** May change the database's properties: + New group adds an option. */
+  mayChange: boolean;
+  /** Asked before + New group opens, where that is due (a document). */
+  askFirst?: () => Promise<boolean>;
   /** The figures under a group's rows. */
   foot: (rows: readonly DrawnRow[], groupedBy: PropDef) => TableFoot | undefined;
   addRow: (props: Record<string, unknown>) => void;
@@ -66,6 +72,8 @@ export type Groups = {
   table?: Pick<TableProps<DrawnRow>, 'groups' | 'onToggleGroup' | 'addToGroup' | 'groupMenu' | 'newGroup'>;
   /** There are rows, and every group they are in is hidden. */
   allHidden: boolean;
+  /** An empty group this person just added. */
+  isNew: (key: string) => boolean;
   /** A value's editor opened or closed: until it closes, its row stays in the
    *  groups it was in, and the editor with it. */
   onEditing: (row: Row, prop: string, open: boolean) => void;
@@ -81,9 +89,8 @@ export type Groups = {
 
 const NO_KEYS: readonly string[] = [];
 
-export function useGroups({ view, schema, query, rows, trees, names, personal, phone, canEdit, maySave, foot, addRow, addOption, changeView, onSay }: GroupsOptions): Groups {
+export function useGroups({ view, scope, schema, query, rows, trees, names, personal, phone, canEdit, maySave, mayChange, askFirst, foot, addRow, addOption, changeView, onSay }: GroupsOptions): Groups {
   const prop = view?.grouped ? schema.find((p) => p.id === view.groupBy && ROW_GROUP_TYPES.includes(p.type)) : undefined;
-  const scope = view ? viewScope(view.id) : '';
   const folded = personal.states[scope]?.foldedGroups ?? NO_KEYS;
   const settings = useMemo<GroupSettings>(
     () => ({ period: view?.groupPeriod, statusGroups: view?.statusGroups, reverse: view?.groupReverse, showEmpty: view?.showEmptyGroups, hidden: view?.hiddenGroups }),
@@ -190,7 +197,7 @@ export function useGroups({ view, schema, query, rows, trees, names, personal, p
 
   const words = (key: string) => (prop ? groupLabel(key, prop, settings, names, numbers).words : key);
   const hidden = view?.hiddenGroups ?? [];
-  const offers = canEdit && prop && (prop.type === 'select' || prop.type === 'multiselect' || (prop.type === 'status' && !settings.statusGroups));
+  const offers = mayChange && prop && (prop.type === 'select' || prop.type === 'multiselect' || (prop.type === 'status' && !settings.statusGroups));
 
   const table: Groups['table'] = prop && {
     groups,
@@ -208,7 +215,8 @@ export function useGroups({ view, schema, query, rows, trees, names, personal, p
           text: t('New group'),
           open: (at) => {
             newButton.current = at;
-            setAdding(true);
+            if (!askFirst) setAdding(true);
+            else void askFirst().then((yes) => yes && setAdding(true));
           },
         }
       : undefined,
@@ -342,6 +350,7 @@ export function useGroups({ view, schema, query, rows, trees, names, personal, p
     boxes,
     table,
     allHidden: !!prop && !!rows?.length && found?.length === 0,
+    isNew: (key) => !!prop && added.has(`${prop.id} ${key}`),
     reveal: (row) => {
       if (!prop) return true;
       const keys = groupRows([row], (r) => r.props[prop.id], prop as GroupProp, settings).filter((g) => g.rows.length > 0).map((g) => g.key);

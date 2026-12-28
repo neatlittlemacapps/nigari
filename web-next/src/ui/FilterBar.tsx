@@ -33,6 +33,8 @@ export type FilterBarProps = {
   /** Only while something here differs from what everyone sees. */
   own?: OwnChanges;
   finger?: boolean;
+  /** With `finger`, where the page around it already leaves the margins. */
+  flush?: boolean;
 };
 
 export type OwnChanges = {
@@ -47,16 +49,18 @@ export type OwnChanges = {
 const bar = cva('flex items-center gap-100', {
   variants: {
     // Room for a focus ring, which the scroller would cut.
-    finger: { true: 'overflow-x-auto px-400 py-50', false: 'flex-wrap' },
+    finger: { true: 'overflow-x-auto py-50', false: 'flex-wrap' },
+    flush: { true: '', false: '' },
   },
+  compoundVariants: [{ finger: true, flush: false, class: 'px-400' }],
 });
 
-export function FilterBar({ label, sort, children, add, own, finger = false }: FilterBarProps) {
+export function FilterBar({ label, sort, children, add, own, finger = false, flush = false }: FilterBarProps) {
   const [adding, setAdding] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   const picked = useRef<string | null>(null);
   return (
-    <div role="group" aria-label={label} className={bar({ finger })}>
+    <div role="group" aria-label={label} className={bar({ finger, flush })}>
       {sort}
       {sort && <span aria-hidden="true" className="h-button-icon-size-md w-(--border-width-hairline) shrink-0 bg-border-default" />}
       {children}

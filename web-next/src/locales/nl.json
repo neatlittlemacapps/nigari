@@ -130,23 +130,10 @@
     "other": "{n} blokken"
   },
   "{left} / {right}": "{left} / {right}",
-  "Yes": "Ja",
-  "{n} filters": {
-    "one": "{n} filter",
-    "other": "{n} filters"
-  },
   "No database chosen yet.": "Nog geen database gekozen.",
-  "Only choice properties can be filtered here for now.": "Hier kun je voorlopig alleen op keuze-eigenschappen filteren.",
-  "The rows could not be read: {reason}": "De rijen konden niet worden gelezen: {reason}",
-  "This database could not be read: {reason}": "Deze database kon niet worden gelezen: {reason}",
-  "This kind of view comes to the new editor with the database screens. Open the database to see it.": "Dit soort weergave komt met de databaseschermen naar de nieuwe editor. Open de database om hem te zien.",
   "Views of {name}": "Weergaven van {name}",
-  "{filter} · only for you": "{filter} · alleen voor jou",
-  "{property} is not {value}": "{property} is niet {value}",
-  "{property} is {value}": "{property} is {value}",
   "Choose a database": "Database kiezen",
   "Databases": "Databases",
-  "Clear filters": "Filters wissen",
   "Database": "Database",
   "Filter": "Filteren",
   "Name": "Naam",
@@ -559,5 +546,13 @@
   "{n} of {total}": "{n} van {total}",
   "“{name}” is in the trash.": "“{name}” staat in de prullenbak.",
   "Undo": "Ongedaan maken",
-  "The link could not be copied.": "De link kon niet worden gekopieerd."
+  "The link could not be copied.": "De link kon niet worden gekopieerd.",
+  "Change properties": "Eigenschappen wijzigen",
+  "Change the properties of {database}?": "De eigenschappen van “{database}” wijzigen?",
+  "Filtered": "Gefilterd",
+  "Show more": "Meer tonen",
+  "Sorted": "Gesorteerd",
+  "This changes the database and every view of it, everywhere.": "Dit wijzigt de database en elke weergave ervan, overal.",
+  "The row could not be opened. Reload the page and try again.": "De rij kon niet worden geopend. Laad de pagina opnieuw en probeer het nog eens.",
+  "It goes from this document, with its settings. The database and its rows stay.": "Hij verdwijnt uit dit document, met de instellingen. De database en de rijen blijven."
 }

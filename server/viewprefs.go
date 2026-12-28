@@ -55,29 +55,60 @@ func scopeViewID(scope string) (viewID, pageID string, ok bool) {
 		return scope, "", true
 	}
 	parts := strings.Split(scope[len(embedScopePrefix):], ":")
-	if len(parts) != 3 || parts[0] == "" || parts[1] == "" || parts[2] == "" || len(parts[1]) > 64 {
+	if len(parts) != 3 || parts[0] == "" || parts[1] == "" || parts[2] == "" || len(parts[1]) > 64 || len(parts[2]) > 64 {
 		return "", "", false
 	}
 	return parts[2], parts[0], true
 }
 
-// checkViewScope answers the view a scope names, if the scope is one of this
-// database for this caller: the view exists, and for an embed the caller can
-// read the page that holds it.
-func (s *Server) checkViewScope(r *http.Request, views []map[string]any, scope string) (map[string]any, error) {
+// checkViewScope refuses a scope that is none of this database for this
+// caller: the view exists, and for an embed the caller can read the page that
+// holds it.
+//
+// An embed's views are its own (spec 014): they stand in the document, not
+// among the database's, and looking for them there refused every personal
+// filter in a document (#1563). They are not looked up in the document either:
+// its text is stored a few seconds after it is written, so a view just added
+// would be refused and the filter lost. What is stored is the caller's own and
+// capped (maxViewStatesPerDatabase), and goes once the document no longer has
+// the view (forgetViewStatesOfMissingViews).
+func (s *Server) checkViewScope(r *http.Request, views []map[string]any, scope string) error {
 	viewID, pageID, ok := scopeViewID(scope)
 	if !ok {
-		return nil, errNoSuchScope
+		return errNoSuchScope
 	}
-	if pageID != "" && !s.canReadReq(r, pageID) {
-		return nil, errNoSuchScope
+	if pageID != "" {
+		if !s.canReadReq(r, pageID) {
+			return errNoSuchScope
+		}
+		return nil
 	}
 	for _, v := range views {
 		if id, _ := v["id"].(string); id == viewID {
-			return v, nil
+			return nil
 		}
 	}
-	return nil, errNoSuchScope
+	return errNoSuchScope
+}
+
+// embedHasView reports whether the document of an embed scope still has that
+// embed, of this database, with that view.
+func (s *Server) embedHasView(colID string, views []map[string]any, scope string) bool {
+	parts := strings.Split(strings.TrimPrefix(scope, embedScopePrefix), ":")
+	if len(parts) != 3 {
+		return false
+	}
+	shown, local, err := s.embedOf(parts[0], parts[1])
+	if err != nil || shown != colID {
+		return false
+	}
+	_, own := readEmbedLocal(local, views)
+	for _, v := range own {
+		if id, _ := v["id"].(string); id == parts[2] {
+			return true
+		}
+	}
+	return false
 }
 
 // viewerOf is the person behind a request that makes a row in a view, and
@@ -314,7 +345,8 @@ func mergeViewState(view map[string]any, personal map[string]json.RawMessage) (f
 // forgetViewStatesOfMissingViews removes every person's state for a view
 // that is no longer among the database's views. Called after each views save
 // (REST and MCP): a deleted view's filters must not come back on a new view
-// that happens to get the same id. Uses the index on collection_id.
+// that happens to get the same id. An embed's own view is looked for in its
+// document. Uses the index on collection_id.
 func (s *Server) forgetViewStatesOfMissingViews(colID string, views []map[string]any) {
 	keep := map[string]bool{}
 	for _, v := range views {
@@ -338,6 +370,9 @@ func (s *Server) forgetViewStatesOfMissingViews(colID string, views []map[string
 	}
 	rows.Close()
 	for _, scope := range gone {
+		if strings.HasPrefix(scope, embedScopePrefix) && s.embedHasView(colID, views, scope) {
+			continue
+		}
 		s.db.Exec(`DELETE FROM view_prefs WHERE collection_id = ? AND scope = ?`, colID, scope)
 	}
 }
@@ -381,7 +416,7 @@ func (s *Server) handlePutViewState(w http.ResponseWriter, r *http.Request) {
 		httpError(w, 404, "not a collection")
 		return
 	}
-	if _, err := s.checkViewScope(r, views, scope); err != nil {
+	if err := s.checkViewScope(r, views, scope); err != nil {
 		httpError(w, 404, err.Error())
 		return
 	}

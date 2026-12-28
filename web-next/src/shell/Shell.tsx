@@ -1,7 +1,8 @@
 import { lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Me } from '../api';
 import { t } from '../i18n';
-import { navigate, pagePath, useNarrow, useNarrowForNotes, useRoute, useTouch } from '../router';
+import { closePeek, navigate, openPeek, pagePath, useNarrow, useNarrowForNotes, usePeek, useRoute, useTouch } from '../router';
+import { DatabaseHostProvider, type DatabaseHost } from '../database/host';
 import { settings } from '../settings';
 import { Alert } from '../ui/Alert';
 import { Button } from '../ui/Button';
@@ -48,6 +49,8 @@ const Search = lazy(() => import('./Search'));
 const DatabaseScreen = lazy(() => import('../pages/DatabaseScreen'));
 // The properties of a database's row on its page: a document never loads them.
 const RowPage = lazy(() => import('../database/RowPage'));
+// A row opened from a database in a document: only then.
+const RowPeek = lazy(() => import('../pages/RowPeek'));
 
 /** Ctrl+K, and ⌘K: the search box. Both on a Mac, as web/ takes both (⌃K
  *  has always opened it there). Not with Shift or Alt, which other chords
@@ -102,6 +105,7 @@ export function Shell({
   notice?: string;
 }) {
   const route = useRoute();
+  const peeking = !!usePeek();
   const touch = useTouch();
   // The drawer on a phone, and in any window too narrow for the sidebar
   // beside the page, whatever points at it (code review: a desktop window
@@ -447,6 +451,36 @@ export function Shell({
       <Alert>{said}</Alert>
     </div>
   ) : null;
+  // What a database asks of the app, on a page of its own or in a document.
+  const [commenting, setCommenting] = useState<string | null>(null);
+  const mayWrite = (workspaceId: string | undefined) => !!workspaces.length && workspaces.find((w) => w.id === workspaceId)?.role !== 'viewer';
+  const host: DatabaseHost = {
+    me,
+    rowsInNewTab,
+    onOpenInNewTab: openInNewTab,
+    favorites,
+    onFavorite: (id) => void commands.run('favourite', id),
+    openPeek: (row, comment) => {
+      if (route.name !== 'page') return;
+      if (comment) setCommenting(row.id);
+      openPeek(route.id, row);
+    },
+    commenting,
+    onCommenting: () => setCommenting(null),
+    // A viewer is offered no change the server would refuse.
+    mayWrite: (id) => mayWrite(byId.get(id)?.workspaceId),
+    // Only a database's row has any. The page list knows what a page is in,
+    // but for a few (RowPage's `listed`).
+    properties: (page, canEdit, onTitle) => {
+      const above = byId.get(page.parentId ?? '');
+      if (!page.parentId || (above ? above.type !== 'collection' : !pages && !failed)) return null;
+      return (
+        <OnDemand failed={<Alert>{t('The properties could not be loaded. Reload the page and try again.')}</Alert>}>
+          <RowPage page={page} canEdit={canEdit} onTitle={onTitle} listed={!!above} databaseTitle={above?.title} />
+        </OnDemand>
+      );
+    },
+  };
   const database = (id: string, title: string, canEdit: boolean) => (
     <OnDemand
       key={id}
@@ -459,7 +493,7 @@ export function Shell({
         </>
       }
     >
-      <DatabaseScreen id={id} title={title} me={me} rowsInNewTab={rowsInNewTab} canEdit={canEdit} lead={lead} onOpenInNewTab={openInNewTab} favorites={favorites} onFavorite={(id) => commands.run('favourite', id)}
+      <DatabaseScreen id={id} title={title} canEdit={canEdit} lead={lead}
         // Once the page list holds it: the screen is drawn anew then, and a
         // field open before that would close on half a name.
         naming={naming === id && (byId.has(id) || failed)}
@@ -473,8 +507,7 @@ export function Shell({
   const screen =
     route.name === 'page' ? (
       meta?.type === 'collection' ? (
-        // A viewer is offered no change the server would refuse.
-        database(meta.id, meta.title, !!workspaces.length && workspaces.find((w) => w.id === meta.workspaceId)?.role !== 'viewer')
+        database(meta.id, meta.title, mayWrite(meta.workspaceId))
       ) : (
         <PageScreen
           key={route.id}
@@ -484,17 +517,19 @@ export function Shell({
           // Once the sidebar has its pages it names the database itself, above:
           // drawn here before that, it would be loaded twice.
           database={(page, canEdit) => (pages || failed ? database(page.id, page.title, canEdit) : null)}
-          // Only a database's row has any. The page list knows what a page is
-          // in, but for a few (RowPage's `listed`).
-          properties={(page, canEdit, onTitle) => {
-            const above = byId.get(page.parentId ?? '');
-            if (!page.parentId || (above ? above.type !== 'collection' : !pages && !failed)) return null;
-            return (
-              <OnDemand failed={<Alert>{t('The properties could not be loaded. Reload the page and try again.')}</Alert>}>
-                <RowPage page={page} canEdit={canEdit} onTitle={onTitle} listed={!!above} databaseTitle={above?.title} />
+          properties={host.properties}
+          rowPeek={
+            peeking && (
+              <OnDemand
+                onFailed={() => {
+                  closePeek();
+                  setError(t('The row could not be opened. Reload the page and try again.'));
+                }}
+              >
+                <RowPeek page={route.id} />
               </OnDemand>
-            );
-          }}
+            )
+          }
         />
       )
     ) : (
@@ -571,7 +606,7 @@ export function Shell({
           </nav>
         )}
         {alert}
-        {screen}
+        <DatabaseHostProvider value={host}>{screen}</DatabaseHostProvider>
         </div>
       </div>
     </>

@@ -236,9 +236,10 @@ export const api = {
   /** One value of a row, the others left alone. */
   setValue: (rowId: string, prop: string, value: unknown) => send<unknown>('PATCH', `/api/pages/${encodeURIComponent(rowId)}`, { propsPatch: { [prop]: value } }),
   /** A row made in a view: the server gives it the values the view's filters
-   *  ask for, under `props`, and says whether the view shows it. */
-  addRow: (collectionId: string, viewId: string, props: Record<string, unknown> = {}, after?: string) =>
-    send<Row & { matchesView?: boolean }>('POST', '/api/pages', { parentId: collectionId, title: '', type: 'doc', props, viewId, after }),
+   *  ask for, under `props`, and says whether the view shows it. A document's
+   *  own view is not the server's to look up: its filters go along instead. */
+  addRow: (collectionId: string, view: { viewId: string } | { viewFilters: RowFilter[] }, props: Record<string, unknown> = {}, after?: string) =>
+    send<Row & { matchesView?: boolean }>('POST', '/api/pages', { parentId: collectionId, title: '', type: 'doc', props, ...view, after }),
   /** A row put beside another in the database's own order. */
   /** With `propsPatch`, values that go with the move (another group's), or not
    *  at all when it is refused. */
