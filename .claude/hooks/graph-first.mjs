@@ -35,12 +35,15 @@ import { fileURLToPath } from 'node:url';
 const CODE = /\.(go|tsx?|[mc]?js)$/;
 const PATH = '[\\w@.+/-]+\\.(?:go|tsx?|[mc]?js)';
 const ASKS = /(?:^|[\s;&|(])codegraph\s+(?:explore|callers|callees|impact|node)\s+([^|;&\n]*)/g;
-const COMMITS = /(?:^|[\s;&|(])git\s+(?:-\S+\s+(?:[^\s-]\S*\s+)?)*commit\b/;
+// An option's value may be quoted, with spaces in it.
+const WORD = `(?:"[^"]*"|'[^']*'|[^\\s"'])+`;
+const COMMITS = new RegExp(`(?:^|[\\s;&|(])git(?:\\s+(?:-[cC]|--git-dir|--work-tree|--namespace)\\s+${WORD}|\\s+-${WORD})*\\s+commit\\b`);
 
 /** The files a graph's answer is about, by the shapes only it prints. */
 export function shownIn(answer) {
-  // Below this line it lists names it did not show.
-  const text = answer.split('**Not shown above')[0];
+  // Up to its closing line this lists names it did not show; another answer
+  // may follow.
+  const text = answer.replace(/^\*\*Not shown above[\s\S]*?(?:^---$|(?![\s\S]))/gm, '');
   const found = new Set();
   for (const shape of [
     `\\*\\*\`(${PATH})\`\\*\\*`, // explore: a source block
@@ -69,8 +72,11 @@ function session(root, id) {
   // Lines are only ever added: tools run side by side, and so do their hooks.
   const log = join(process.env.TMPDIR || tmpdir(), `nigari-graph-${String(id).replace(/[^\w-]/g, '')}.jsonl`);
   const add = (event) => appendFileSync(log, `${JSON.stringify(event)}\n`);
+  const isAsked = (s, file) => s.asked.has(file) || [...s.named].some((n) => file === n || file.endsWith(`/${n}`)) || (s.any && s.made.has(file));
   const state = () => {
-    const s = { asked: new Set(), any: false, named: new Set(), made: new Set(), owed: new Set(), seen: new Map(), moves: null, tries: 0 };
+    // `owed`: file → what it held before, and whose command changed it (a
+    // subagent's id, or '' for the session's own).
+    const s = { asked: new Set(), any: false, named: new Set(), made: new Set(), owed: new Map(), last: null, tries: {} };
     if (!existsSync(log)) return s;
     for (const line of readFileSync(log, 'utf8').split('\n').filter(Boolean)) {
       const e = JSON.parse(line);
@@ -79,20 +85,20 @@ function session(root, id) {
         s.named.clear();
         s.any = false;
       }
+      for (const f of e.made ?? []) s.made.add(f);
+      for (const [f, o] of Object.entries(e.owed ?? {})) if (!s.owed.has(f)) s.owed.set(f, o);
       if (e.asked) {
         s.any = true;
         for (const f of e.asked) s.asked.add(f);
         for (const n of e.named) s.named.add(n);
+        // Settled for good: a compaction forgets the answer, not that.
+        for (const f of s.owed.keys()) if (isAsked(s, f)) s.owed.delete(f);
       }
-      for (const f of e.made ?? []) s.made.add(f);
-      for (const f of e.owed ?? []) s.owed.add(f);
-      for (const [f, hash] of Object.entries(e.seen ?? {})) s.seen.set(f, hash);
-      if (e.moves !== undefined) s.moves = e.moves;
-      if (e.tries !== undefined) s.tries = e.tries;
+      if (e.last) s.last = e.last;
+      if (e.tries) Object.assign(s.tries, e.tries);
     }
     return s;
   };
-  const isAsked = (s, file) => s.asked.has(file) || [...s.named].some((n) => file === n || file.endsWith(`/${n}`)) || (s.any && s.made.has(file));
 
   let index;
   /** Whether the graph can answer for it. */
@@ -108,30 +114,40 @@ function session(root, id) {
     return index ? !!index.get(file) : true;
   };
 
-  /** The code files as they are now, where they differ from the last commit,
-   *  and those of commits made here since the last look: file → hash of its
-   *  content. HEAD's own log says which: a pull, a merge or another branch
-   *  brings other people's. Counted by its lines, `moves` at the last look; by
-   *  the clock, a commit in the same second would be on both sides. */
-  const changed = (before) => {
-    const now = new Map();
-    const made = new Set();
-    const moves = git('log', '-g', '--format=%H %gs', 'HEAD').split('\n').filter(Boolean);
-    for (const line of moves.slice(0, Math.max(0, moves.length - (before ?? moves.length)))) {
+  const lines = (...args) => git(...args).split('\n').filter(Boolean);
+  const blob = (commit, file) => git('rev-parse', '--verify', '--quiet', `${commit}:${file}`).trim();
+  const hashes = (files) => {
+    const here = files.filter((f) => existsSync(join(root, f)));
+    const got = here.length ? lines('hash-object', '--no-filters', ...here.map((f) => join(root, f))) : [];
+    return new Map(here.map((f, i) => [f, got[i]]));
+  };
+  /** The checkout: its commit, how often HEAD has moved, and the content of
+   *  each code file that differs from the commit. */
+  const checkout = () => ({
+    head: git('rev-parse', '--verify', '--quiet', 'HEAD').trim(),
+    moves: lines('log', '-g', '--format=%H', 'HEAD').length,
+    dirty: Object.fromEntries(hashes([...new Set([...lines('diff', '--name-only', '--no-renames', '--diff-filter=d', 'HEAD'), ...lines('ls-files', '--others', '--exclude-standard')])].filter((f) => CODE.test(f)))),
+  });
+  /** What was changed here between two looks: file → what it held before ('' for
+   *  a new one). Only files that differ from their commit, and those of commits
+   *  made here, by HEAD's own log: a pull, a merge or another branch brings
+   *  other people's. And only where the content is another than it was: a
+   *  reworded commit or a soft reset changes none. */
+  const changes = (was, is) => {
+    const files = new Set(Object.keys(is.dirty));
+    for (const line of lines('log', '-g', '--format=%H %gs', 'HEAD').slice(0, Math.max(0, is.moves - was.moves))) {
       const commit = line.match(/^(\w+) commit(?: \((?:amend|initial)\))?:/)?.[1];
-      if (!commit) continue;
-      for (const f of git('diff-tree', '-r', '--root', '--no-commit-id', '--no-renames', commit).split('\n')) {
-        const [, hash, how, file] = f.match(/^:\S+ \S+ \S+ (\S+) (\w)\t(.*)$/) ?? [];
-        if (!file || !CODE.test(file) || how === 'D' || now.has(file)) continue;
-        now.set(file, hash);
-        if (how === 'A') made.add(file);
-      }
+      if (commit) for (const f of lines('diff-tree', '-r', '--root', '--no-commit-id', '--no-renames', '--diff-filter=d', '--name-only', commit)) if (CODE.test(f)) files.add(f);
     }
-    const fresh = git('ls-files', '--others', '--exclude-standard').split('\n').concat(git('diff', '--name-only', '--no-renames', '--diff-filter=A', 'HEAD').split('\n'));
-    for (const f of fresh) if (CODE.test(f)) made.add(f);
-    const dirty = [...new Set([...git('diff', '--name-only', '--no-renames', '--diff-filter=d', 'HEAD').split('\n'), ...fresh])].filter((f) => CODE.test(f) && existsSync(join(root, f)));
-    if (dirty.length) git('hash-object', '--no-filters', ...dirty.map((f) => join(root, f))).trim().split('\n').forEach((hash, i) => now.set(dirty[i], hash));
-    return { now, made, moves: moves.length };
+    // A merge that stopped halfway leaves the other side's files in the checkout.
+    const theirs = ['MERGE_HEAD', 'CHERRY_PICK_HEAD', 'REBASE_HEAD'].filter((h) => git('rev-parse', '--verify', '--quiet', h));
+    const now = hashes([...files]);
+    const found = new Map();
+    for (const f of files) {
+      const before = was.dirty[f] ?? blob(was.head, f);
+      if (now.has(f) && now.get(f) !== before && !theirs.some((h) => blob(h, f) === now.get(f))) found.set(f, before);
+    }
+    return found;
   };
 
   return {
@@ -139,23 +155,27 @@ function session(root, id) {
     known,
     reset: () => add({ reset: true }),
     ask: (query, answer) => add({ asked: shownIn(answer), named: namedIn(query).filter((n) => answer.includes(basename(n))) }),
-    /** Looks at the files again; `owe`: a change nobody asked about is owed. */
-    async look(owe) {
-      const before = state();
-      const { now, made, moves } = changed(before.moves);
-      const seen = [...now].filter(([f, hash]) => before.seen.get(f) !== hash);
-      const event = { moves, seen: Object.fromEntries(seen), made: [...made].filter((f) => !before.made.has(f)), owed: [] };
-      if (owe && before.moves !== null) {
-        const s = { ...before, made: new Set([...before.made, ...made]) };
-        for (const [f] of seen) if (!isAsked(s, f) && (made.has(f) || (await known(f)))) event.owed.push(f);
-      }
-      add(event);
-      return event.owed;
-    },
-    started: () => state().moves !== null,
-    owed: () => {
+    /** Looks at the files again; `by`: who owes a question for what changed
+     *  since the last look, or null for nobody. Not since the command began: a
+     *  command in the background writes between two others. So a person's own
+     *  edit in the same checkout is asked about too, which costs one query. */
+    async look(by) {
       const s = state();
-      return [...s.owed].filter((f) => existsSync(join(root, f)) && !isAsked(s, f));
+      const last = checkout();
+      const found = s.last ? changes(s.last, last) : new Map();
+      const made = [...found].filter(([, before]) => !before).map(([f]) => f);
+      for (const f of made) s.made.add(f);
+      const owed = {};
+      if (by !== null) for (const [f, was] of found) if (!isAsked(s, f) && (!was || (await known(f)))) owed[f] = { was, by };
+      if (found.size || JSON.stringify(last) !== JSON.stringify(s.last)) add({ last, made, owed });
+      return Object.keys(owed);
+    },
+    started: () => state().last !== null,
+    /** What is still owed, by one or by all: not a change that was undone. */
+    owed: (by) => {
+      const mine = [...state().owed].filter(([, o]) => by === undefined || o.by === by);
+      const now = hashes(mine.map(([f]) => f));
+      return mine.filter(([f, o]) => now.has(f) && now.get(f) !== o.was).map(([f]) => f);
     },
     async mayEdit(file) {
       const s = state();
@@ -163,7 +183,7 @@ function session(root, id) {
       if (!existsSync(join(root, file))) return s.any;
       return !(await known(file));
     },
-    tries: (n) => (n === undefined ? state().tries : add({ tries: n })),
+    tries: (by, n) => (n === undefined ? (state().tries[by] ?? 0) : add({ tries: { [by]: n } })),
   };
 }
 
@@ -177,17 +197,18 @@ export async function answer(event, root) {
   // this), and what was changed before the session is noted all the same.
   if (name !== 'SessionStart' && !existsSync(join(root, '.codegraph/codegraph.db'))) return null;
   const s = session(root, event.session_id ?? 'none');
+  const by = event.agent_id ?? '';
 
   if (name === 'SessionStart') {
     if (event.source === 'compact') s.reset();
-    await s.look(false);
+    await s.look(null);
     return null;
   }
   if (name === 'PreToolUse' && tool === 'Bash') {
     // A session older than this hook: from here on.
-    if (!s.started()) await s.look(false);
+    if (!s.started()) await s.look(null);
     if (!COMMITS.test(input.command ?? '')) return null;
-    await s.look(true);
+    await s.look(by);
     const owed = s.owed();
     return owed.length ? `Not committed: the code graph was not asked about ${owed.join(', ')}, changed in this session. Run first: ${query(owed)}. ${HOW}` : null;
   }
@@ -205,26 +226,28 @@ export async function answer(event, root) {
       : `Not made: the code graph was not asked anything in this session, and ${file} is new. Ask it about the area the file belongs to: codegraph explore "<symbols or question>". ${HOW}`;
   }
   if (name === 'PostToolUse' || name === 'PostToolUseFailure') {
-    const said = strings(event.tool_response).join('\n');
+    // A command that failed gives what it printed as its error.
+    const said = strings([event.tool_response, event.error]).join('\n');
     if (tool.startsWith('mcp__codegraph__')) s.ask(strings(input).join(' '), said);
     if (tool === 'Bash') {
       const asked = [...(input.command ?? '').matchAll(ASKS)].map((m) => m[1]);
       if (asked.length && said.trim()) s.ask(asked.join(' '), said);
     }
-    const owed = await s.look(true);
-    return owed.length ? `The code graph was not asked about ${owed.join(', ')} before this changed it. Ask now, and check the change against the answer: ${query(owed)}. Until then nothing can be committed and the work cannot be finished. ${HOW}` : null;
+    const owed = await s.look(by);
+    return owed.length ? `Changed without asking the code graph: ${owed.join(', ')}. Ask now, and check the change against the answer: ${query(owed)}. Until then nothing can be committed and the work cannot be finished. ${HOW}` : null;
   }
   if (name === 'Stop' || name === 'SubagentStop') {
-    await s.look(true);
-    const owed = s.owed();
-    if (!owed.length) return s.tries() ? (s.tries(0), null) : null;
+    await s.look(by);
+    // A subagent answers for its own changes, the session for everybody's.
+    const owed = s.owed(name === 'SubagentStop' ? by : undefined);
+    if (!owed.length) return s.tries(by) ? (s.tries(by, 0), null) : null;
     const why = `The code graph was not asked about ${owed.join(', ')}, changed in this session. Run: ${query(owed)}. ${HOW}`;
     // As stop-gate.sh: three times, then the person is told instead.
-    if (s.tries() >= 3) {
-      s.tries(0);
+    if (s.tries(by) >= 3) {
+      s.tries(by, 0);
       return { person: why };
     }
-    s.tries(s.tries() + 1);
+    s.tries(by, s.tries(by) + 1);
     return why;
   }
   return null;
@@ -324,6 +347,58 @@ async function selfTest() {
     put('web/b.tsx', '3\n');
     check('a session older than the hook, from its first command on', await shell('sed'), true);
     git('checkout', 'web/b.tsx');
+
+    // What the review of the first version found (#1561).
+    id = 's4';
+    const ask = (file) => shell(`codegraph explore "${file}"`, `**\`${file}\`** — x(function)`);
+    await send({ hook_event_name: 'SessionStart', source: 'startup' });
+    put('a.go', '5\n');
+    check('a shell edit', await shell('sed'), true);
+    git('checkout', 'a.go');
+    check('undone, it is no longer owed', await commit(), false);
+    put('a.go', '5\n');
+    await shell('sed');
+    await ask('a.go');
+    git('commit', '-qam', 'five');
+    await shell('git commit');
+    await send({ hook_event_name: 'SessionStart', source: 'compact' });
+    check('settled before a compaction, settled after it', await commit(), false);
+    git('commit', '-q', '--amend', '-m', 'reworded');
+    check('a reworded commit', await shell('git commit --amend'), false);
+    git('reset', '-q', '--soft', 'HEAD~1');
+    check('a soft reset', await shell('git reset --soft HEAD~1'), false);
+    git('commit', '-qm', 'five again');
+    await shell('git commit');
+    git('checkout', '-q', '-b', 'theirs', 'HEAD~1');
+    put('a.go', '6\n');
+    put('web/c.ts', '6\n');
+    put('web/theirs.ts', '6\n');
+    git('add', '.');
+    git('commit', '-qm', 'theirs');
+    git('checkout', '-q', '-');
+    id = 's5';
+    await send({ hook_event_name: 'SessionStart', source: 'startup' });
+    try {
+      git('merge', 'theirs');
+    } catch {
+      /* the conflict in a.go */
+    }
+    const conflict = await shell('git merge theirs');
+    check('a merge that stops: the file in conflict', conflict?.includes('a.go'), true);
+    check('and none that came with it', /c\.ts|theirs\.ts/.test(conflict), false);
+    git('merge', '--abort');
+    check('given up, nothing is owed', await commit(), false);
+    const two = '**`a.go`** — x\n\n**Not shown above — explore**\n- (web/d.ts:3)\n\n---\n> note\n**`web/b.tsx`** — y\n';
+    check('two answers in one', shownIn(two).join() === 'a.go,web/b.tsx', true);
+    put('web/c.ts', '8\n');
+    await shell('sed');
+    check('an option in quotes', await commit('git -c user.name="Claude Code" commit -m x'), true);
+    check('and a folder in quotes', await commit("git -C '/a b' commit"), true);
+    check('a subagent does not answer for it', await send({ hook_event_name: 'SubagentStop', agent_id: 'helper' }), false);
+    check('the session does', await stop(), true);
+    await send({ hook_event_name: 'PostToolUseFailure', tool_name: 'Bash', tool_input: { command: 'codegraph explore "web/c.ts"; false' }, error: 'Exit code 1\n**`web/c.ts`** — c' });
+    check('asked in a command that failed', await stop(), false);
+    git('checkout', '.');
 
     // Changes found at the start are somebody else's.
     id = 's2';
