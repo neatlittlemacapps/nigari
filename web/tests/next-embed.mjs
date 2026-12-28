@@ -13,6 +13,7 @@ const VIEWS = [
   { id: 'own', name: 'Ours', type: 'table', hidden: HIDDEN },
   { id: 'peeks', name: 'Beside', type: 'table', openIn: 'side_peek', hidden: HIDDEN, filters: [{ property: 'kind', op: 'is', value: 'web' }] },
   { id: 'kinds', name: 'By kind', type: 'table', hidden: HIDDEN, grouped: true, groupBy: 'kind' },
+  { id: 'steps', name: 'By step', type: 'table', hidden: HIDDEN, grouped: true, groupBy: 'step', groupOrder: ['shipped'], hiddenGroups: [''] },
 ];
 
 await withNextFixture(async ({ browser, base, owner }) => {
@@ -206,6 +207,16 @@ await withNextFixture(async ({ browser, base, owner }) => {
   }, TABLE_VIEWS[1].filters, 'the copy is stored and open');
   await quietly();
   await embed.getByText('Filtered').waitFor();
+
+  // Grouped otherwise, it forgets the old groups' order and hidden ones: no
+  // server clears them in a document (spec 036, code review).
+  await tab('By step').click();
+  const groups = async () => (({ groupBy, statusGroups, groupOrder, hiddenGroups }) => [groupBy, !!statusGroups, groupOrder ?? null, hiddenGroups ?? null])(await viewOf('steps'));
+  await eventuallyIs(groups, ['step', false, ['shipped'], ['']]);
+  await embed.getByRole('button', { name: 'Group: Step' }).click();
+  await page.getByRole('menuitemcheckbox', { name: 'Use status groups' }).click();
+  await eventuallyIs(groups, ['step', true, null, null], 'by status groups');
+  await page.keyboard.press('Escape');
 
   // ---- A filter is one's own until it is saved for everyone ----
   await tab('Ours').click();

@@ -47,6 +47,12 @@ export interface GroupSettings {
  *  check-rowgroups.mjs compares. */
 export const GROUP_ORDER_TYPES: readonly string[] = ['select', 'multiselect', 'status', 'relation', 'person', 'formula', 'rollup'];
 
+/** What a view forgets when it is grouped by another property (spec 036): the
+ *  order of the groups and the ones it hides were the old property's. The
+ *  server clears them on a database's own view (checkGroupOrder); a document's
+ *  views are written by the browser, so there only this does. */
+export const FORGET_GROUPS = { hiddenGroups: undefined, groupOrder: undefined } as const;
+
 /** The property types a table or list groups by: the server's rowGroupTypes
  *  (server/viewgroup.go), which check-rowgroups.mjs compares. web/'s
  *  ViewGroupMenu.tsx still has its own list: two wiki screenshots are held to

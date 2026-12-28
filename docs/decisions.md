@@ -17,6 +17,9 @@ Built for spec 036, slice 1 (plan R3, R4).
 - **The server clears it, and a board's hidden columns, when the view is grouped
   by another property**, and does not leave that to the interface: `web/` knows
   neither and sends them back with the new grouping.
+  A document's own views never pass that check, because the browser writes
+  them, so there both interfaces forget them too (`FORGET_GROUPS`,
+  `web/src/rowGroups.ts`).
 - **A key whose option is gone stays stored, unread, until the order is set
   again.** Turned down: dropping it at any save, which puts a change of order
   nobody made in the activity log.

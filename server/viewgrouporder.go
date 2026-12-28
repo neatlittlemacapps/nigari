@@ -108,6 +108,21 @@ func groupKeyList(raw any, what string) ([]string, error) {
 	return out, nil
 }
 
+// otherGroups says whether a view makes other groups than prev did: by another
+// property, or a status by its groups instead of its options. By the property
+// a board draws, not only the one it names: a board saved without a groupBy
+// that now names its default is grouped as it was.
+func otherGroups(prev, view map[string]any, schema []map[string]any) bool {
+	by := func(v map[string]any) string {
+		if v["type"] == "board" {
+			return boardColumnsBy(v, schema)
+		}
+		g, _ := v["groupBy"].(string)
+		return g
+	}
+	return by(prev) != by(view) || (prev["statusGroups"] == true) != (view["statusGroups"] == true)
+}
+
 // checkGroupOrder validates groupOrder, and hiddenGroups on a board, in place.
 // It runs after checkViewGrouping, which settles whether a table is grouped
 // and judges a table's hidden groups. prev is the view before this save (nil
@@ -131,16 +146,7 @@ func checkGroupOrder(view map[string]any, schema []map[string]any, prev map[stri
 	}
 	orderSet, hiddenSet := setNow("groupOrder", orderNamed), board && setNow("hiddenGroups", hiddenNamed)
 
-	// By the property a board draws, not only the one it names: a board saved
-	// without a groupBy that now names its default is grouped as it was.
-	by := func(v map[string]any) string {
-		if v["type"] == "board" {
-			return boardColumnsBy(v, schema)
-		}
-		g, _ := v["groupBy"].(string)
-		return g
-	}
-	regrouped := prev != nil && (by(prev) != by(view) || (prev["statusGroups"] == true) != (view["statusGroups"] == true))
+	regrouped := prev != nil && otherGroups(prev, view, schema)
 	// A status table grouped by its three status groups keeps their keys when
 	// it becomes a board, where a key is an option. The interface does not read
 	// them there; the first order or hidden column set on the board ends them.
@@ -212,15 +218,18 @@ func checkGroupOrder(view map[string]any, schema []map[string]any, prev map[stri
 // board, over a view, and refuses a key that names no group: an agent that
 // passes an option's name for its id would otherwise hear that it worked,
 // since checkGroupOrder drops such keys. A key that is already stored, for an
-// option deleted since, may be sent back.
+// option deleted since, may be sent back, but only while the view makes the same
+// groups: the old property's keys are not the new one's (code review). A board
+// with statusGroups holds a table's keys, which are not its own either.
 func applyGroupOrderSpec(view map[string]any, spec viewSpec, schema []map[string]any, prev map[string]any) error {
+	same := !otherGroups(prev, view, schema) && !(view["type"] == "board" && view["statusGroups"] == true)
 	put := func(arg, key string, keys []string) error {
 		if prop := groupedBy(view, schema); prop != nil {
 			if known := optionGroupKeys(view, prop); known != nil {
 				stored := map[any]bool{}
 				was, _ := prev[key].([]any)
 				for _, k := range was {
-					stored[k] = true
+					stored[k] = same
 				}
 				for _, k := range keys {
 					if k != "" && !known[k] && !stored[k] {

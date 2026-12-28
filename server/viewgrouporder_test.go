@@ -126,6 +126,18 @@ func TestRegroupingClearsTheOrderAndHiddenColumns(t *testing.T) {
 	if o, h := f.stored(t, "b", "groupOrder"), f.stored(t, "b", "hiddenGroups"); o != `["shut"]` || h != `["new"]` {
 		t.Errorf("regrouped and ordered at once: %s, %s", o, h)
 	}
+	// The old property's keys, passed with the new one: refused, not stored and
+	// not answered as done, though they were stored a moment ago.
+	f.mustPut(t, boardWith(kept))
+	for _, set := range []string{`"group_order":["done"]`, `"hidden_groups":["open"]`} {
+		if err := f.setView(t, `"view_id":"b","group_by":"stage",`+set); err == nil || !strings.Contains(err.Error(), "is not an option of") {
+			t.Errorf("regrouped with the old property's %s: %v, want a refusal", set, err)
+		}
+	}
+	f.mustPut(t, groupedTable(`,"groupBy":"stage","statusGroups":true,"groupOrder":["todo"]`))
+	if err := f.setView(t, `"view_id":"t","type":"board","group_order":["todo"]`); err == nil {
+		t.Error("a board took the status groups a table was ordered by")
+	}
 	// A status grouped by its groups has other keys than by its options.
 	f.mustPut(t, groupedTable(`,"groupBy":"stage","groupOrder":["shut"]`))
 	f.mustSet(t, `"view_id":"t","status_groups":true`)

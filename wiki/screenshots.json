@@ -411,7 +411,7 @@
         }
       ],
       "takenAt": {
-        "web/src/components/ViewGroupMenu.tsx": "89df992ae572",
+        "web/src/components/ViewGroupMenu.tsx": "ff252c78860d",
         "web/src/tokens.css": "3acafa4a945a",
         "web/src/theme.css": "3feaedbcede5"
       }
