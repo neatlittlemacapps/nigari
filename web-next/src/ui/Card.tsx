@@ -1,6 +1,7 @@
-import { useRef, useState, type MouseEvent, type ReactNode, type SyntheticEvent } from 'react';
+import { useEffect, useRef, useState, type MouseEvent, type ReactNode, type SyntheticEvent } from 'react';
 import { cva } from 'class-variance-authority';
 import { Button } from './Button';
+import { LineEditor } from './ValueEditor';
 
 // A row of a database as a card (spec 036, T007): on a board, and in a gallery.
 // Its name opens it, wherever on the card it is pressed; under the name what
@@ -31,6 +32,9 @@ export type CardContent = {
   rest?: { more: string; less: string; values: readonly CardValue[] };
 };
 
+/** `label` names the field: "Name". */
+export type CardNaming = { label: string; value: string; onSave: (name: string) => void; onClose: () => void };
+
 export type CardProps = CardContent & {
   onOpen?: (e: MouseEvent<HTMLAnchorElement>) => void;
   /** ⋯ under the pointer (always there for a finger), a right click, or
@@ -41,6 +45,8 @@ export type CardProps = CardContent & {
   onToggle?: () => void;
   /** On a phone: controls of 44px, larger text. */
   finger?: boolean;
+  /** Its name is a field: a new card, or Rename. */
+  naming?: CardNaming;
   /** Its page is open beside it. */
   current?: boolean;
   /** Which of its two controls is in the tab order, where the cards together
@@ -90,14 +96,22 @@ const values = (list: readonly CardValue[]) =>
     </span>
   ));
 
-export function Card({ name, href, icon, picture, chips = [], facts = [], rest, onOpen, menu, open = false, onToggle, finger = false, current, tab, drag }: CardProps) {
+export function Card({ name, href, icon, picture, chips = [], facts = [], rest, onOpen, menu, open = false, onToggle, finger = false, naming, current, tab, drag }: CardProps) {
   const [over, setOver] = useState(false);
   const small = open && rest ? [...facts, ...rest.values] : facts;
   // At the name, which can take the focus back when the menu closes: ⋯ is gone
   // by then.
   const link = useRef<HTMLAnchorElement>(null);
+  // Enter or Escape in the field: the focus goes back to the name.
+  const back = useRef(false);
+  useEffect(() => {
+    if (naming || !back.current) return;
+    back.current = false;
+    link.current?.focus();
+  }, [naming]);
   const showMenu = (e: SyntheticEvent<HTMLElement>) => {
-    if (!menu) return;
+    // A right click in the field is the browser's.
+    if (!menu || naming) return;
     e.preventDefault();
     menu.open(link.current!);
   };
@@ -121,15 +135,29 @@ export function Card({ name, href, icon, picture, chips = [], facts = [], rest, 
         </div>
       )}
       <div className={head({ finger })}>
-        <a ref={link} href={href} draggable={false} data-holds="" tabIndex={tab && (tab === 'name' ? 0 : -1)} onClick={onOpen} className={nameLook({ finger })}>
-          {icon && (
-            <span aria-hidden="true" className="flex shrink-0">
-              {icon}
-            </span>
-          )}
-          <span className="min-w-0 break-words">{name}</span>
-        </a>
-        {menu && finger && (
+        {naming ? (
+          <LineEditor
+            kind="name"
+            label={naming.label}
+            value={naming.value}
+            finger={finger}
+            onSave={naming.onSave}
+            onClose={(key) => {
+              back.current = key;
+              naming.onClose();
+            }}
+          />
+        ) : (
+          <a ref={link} href={href} draggable={false} data-holds="" tabIndex={tab && (tab === 'name' ? 0 : -1)} onClick={onOpen} className={nameLook({ finger })}>
+            {icon && (
+              <span aria-hidden="true" className="flex shrink-0">
+                {icon}
+              </span>
+            )}
+            <span className="min-w-0 break-words">{name}</span>
+          </a>
+        )}
+        {menu && finger && !naming && (
           <span className="relative flex shrink-0">
             <Button emphasis="low" size="finger" icon={<Dots />} label={menu.label} tabIndex={tab && -1} onClick={(e) => menu.open(e.currentTarget)} />
           </span>
@@ -148,7 +176,7 @@ export function Card({ name, href, icon, picture, chips = [], facts = [], rest, 
       )}
       {/* The mouse's alone, as a table's row has it: the keyboard and a screen
           reader have Shift+F10. */}
-      {menu && !finger && (
+      {menu && !finger && !naming && (
         <span className={tools({ on: over })}>
           <Button aria-hidden="true" tabIndex={-1} emphasis="low" size="xs" icon={<Dots />} label={menu.label} onClick={showMenu} />
         </span>

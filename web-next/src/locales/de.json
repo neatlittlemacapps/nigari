@@ -555,5 +555,20 @@
   "Sorted": "Sortiert",
   "This changes the database and every view of it, everywhere.": "Das ändert die Datenbank und jede ihrer Ansichten, überall.",
   "The row could not be opened. Reload the page and try again.": "Die Zeile konnte nicht geöffnet werden. Lade die Seite neu und versuche es noch einmal.",
-  "It goes from this document, with its settings. The database and its rows stay.": "Sie verschwindet aus diesem Dokument, samt ihren Einstellungen. Die Datenbank und ihre Zeilen bleiben."
+  "It goes from this document, with its settings. The database and its rows stay.": "Sie verschwindet aus diesem Dokument, samt ihren Einstellungen. Die Datenbank und ihre Zeilen bleiben.",
+  "Board": "Board",
+  "Move to": "Verschieben nach",
+  "+{n} more": "+{n} weitere",
+  "less": "weniger",
+  "{n} cards": {
+    "one": "{n} Karte",
+    "other": "{n} Karten"
+  },
+  "{n} open comments": {
+    "one": "{n} offener Kommentar",
+    "other": "{n} offene Kommentare"
+  },
+  "This view could not be loaded. Reload the page and try again.": "Diese Ansicht konnte nicht geladen werden. Lade die Seite neu und versuche es noch einmal.",
+  "This board has no property to make columns from.": "Dieses Board hat keine Eigenschaft, aus der Spalten werden können.",
+  "Choose one with Group, or add a select under Properties.": "Wähle eine über Gruppieren oder lege unter Eigenschaften eine Auswahl an."
 }

@@ -398,6 +398,12 @@ export const MoveRowIcon = () => (
     <path d="M12 3v18M9 6l3-3 3 3M9 18l3 3 3-3M5 12h14" />
   </Icon>
 );
+/** A card to another column of its board. */
+export const MoveToColumnIcon = () => (
+  <Icon>
+    <path d="M4 20v-7a4 4 0 0 1 4-4h12M15 4l5 5-5 5" />
+  </Icon>
+);
 export const MoveLeftIcon = () => (
   <Icon>
     <path d="M19 12H5M11 6l-6 6 6 6" />
@@ -431,6 +437,12 @@ export const UnlockIcon = () => (
 export const NewViewIcon = () => (
   <Icon>
     <path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM17 14v6M14 17h6" />
+  </Icon>
+);
+/** A view's layout: what kind of view it is. */
+export const ViewLayoutIcon = () => (
+  <Icon>
+    <path d="M4 4h7v9H4zM15 4h5v5h-5zM15 13h5v7h-5zM4 17h7v3H4z" />
   </Icon>
 );
 export const ViewSettingsIcon = () => (

@@ -781,6 +781,26 @@ try {
       await page.mouse.up();
       assert.equal(await readers.getByRole('button', { name: /^New in/ }).count(), 0, 'Board: a reader is offered a new card');
 
+      // A card's name as a field (T012): the arrows are the field's, Enter
+      // saves, Escape does not, and both give the focus back to the name.
+      const named = page.getByRole('group', { name: 'Named on a board' });
+      const nameIt = async () => {
+        await page.getByRole('button', { name: 'Name a card', exact: true }).click();
+        await at('Rename puts the focus in the field', 'Named on a board: name');
+      };
+      await nameIt();
+      await press('End');
+      await page.keyboard.type(' soon');
+      await press('ArrowLeft', 'ArrowUp', 'Control+Shift+ArrowRight');
+      await at('an arrow in the field stays there', 'Named on a board: name');
+      await press('Enter');
+      await at('Enter gives the focus back', 'Launch the website soon');
+      await nameIt();
+      await page.keyboard.type('Never saved');
+      await press('Escape');
+      await at('Escape too, and the name stays', 'Launch the website soon');
+      assert.equal(await named.getByRole('textbox').count(), 0, 'Board: the field is still there');
+
       // Lanes: a heading is a stop and folds; a drop between lanes sets both.
       const laned = page.getByRole('group', { name: 'Jobs in lanes' });
       await laned.getByRole('button', { name: 'Cards of Site' }).focus();

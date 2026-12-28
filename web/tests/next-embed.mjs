@@ -196,7 +196,7 @@ await withNextFixture(async ({ browser, base, owner }) => {
   assert.equal(await page.getByRole('menuitem', { name: 'Lock views' }).count(), 0, "a document's own views offer the database's lock");
   await page.keyboard.press('Escape');
   await embed.getByRole('button', { name: 'New view' }).click();
-  assert.deepEqual(await page.getByRole('menuitem').allTextContents(), ['Table', 'Copy of All', 'Copy of Web only', 'Copy of By hours'], 'what a new view can start from');
+  assert.deepEqual(await page.getByRole('menuitem').allTextContents(), ['Table', 'Board', 'Copy of All', 'Copy of Web only', 'Copy of By hours', 'Copy of Board'],'what a new view can start from');
   await page.getByRole('menuitem', { name: 'Copy of Web only' }).click();
   await page.keyboard.press('Escape');
   await tab('Copy of Web only').waitFor();

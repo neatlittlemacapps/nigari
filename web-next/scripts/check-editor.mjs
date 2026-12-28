@@ -237,16 +237,19 @@ export const menu = Object.fromEntries(Object.entries(MENU_ICONS).map(([k, C]) =
   check('every row action of the current frontend is here or left out', theirRow.filter((id) => ![...ROW_ACTIONS, ...ROW_LEFT_OUT].some((a) => a.id === id)), []);
   check('a reader of a row: nothing that changes it', ids(rowMenu(false, true)), [['open', 'openIn'], ['favorite', 'copyLink']]);
   check('no sub-item offered where none are drawn', rowMenu(true, false).flat().filter((a) => a.tree).length, 0);
-  check('no row group of more than 3 without a submenu (Content actions)', rowMenu(true, true).filter((s) => s.length > 3).length, 0);
+  check('a card’s menu: to another column, and no place to choose', ids(rowMenu(true, false, 'board')), [['open', 'openIn'], ['rename', 'comment'], ['moveToColumn'], ['favorite', 'copyLink', 'duplicate'], ['moveToTrash']]);
+  check('a reader of a card: nothing that changes it', ids(rowMenu(false, false, 'board')), [['open', 'openIn'], ['favorite', 'copyLink']]);
+  check('no row group of more than 3 without a submenu (Content actions)', ['table', 'board'].flatMap((kind) => rowMenu(true, true, kind)).filter((s) => s.length > 3).length, 0);
 
   // ---- A view's actions (spec 035, T045).
-  const { VIEW_ACTIONS, VIEW_LEFT_OUT, viewMenu } = await load('src/actions/view.ts');
+  const { DRAWN_KINDS, VIEW_ACTIONS, VIEW_LEFT_OUT, viewMenu } = await load('src/actions/view.ts');
   check('every view action has its icon', VIEW_ACTIONS.filter((a) => !menu[a.fn]).map((a) => a.id), []);
   check('every view action left out names its reason', VIEW_LEFT_OUT.filter((a) => !a.reason?.trim()).map((a) => a.id), []);
   check('no view action is both in the menu and left out', VIEW_LEFT_OUT.filter((l) => VIEW_ACTIONS.some((a) => a.id === l.id)).map((l) => l.id), []);
-  check('a view not drawn yet: its settings are not touched (FR-014)', ids(viewMenu(false)), [['rename'], ['moveLeft', 'moveRight', 'lockViews'], ['remove']]);
-  check('a document’s own views have no lock', viewMenu(true, true).flat().some((a) => a.id === 'lockViews'), false);
-  check('no view group of more than 3 but the settings, each a submenu', viewMenu(true).filter((s) => s.length > 3 && !s.every((a) => a.choice)).length, 0);
+  check('a view not drawn yet: its settings are not touched (FR-014)', ids(viewMenu(undefined)), [['rename'], ['moveLeft', 'moveRight', 'lockViews'], ['remove']]);
+  check('sub-items are a table’s', DRAWN_KINDS.filter((kind) => viewMenu(kind).flat().some((a) => a.id === 'subItems')), ['table']);
+  check('a document’s own views have no lock', DRAWN_KINDS.flatMap((kind) => viewMenu(kind, true)).flat().some((a) => a.id === 'lockViews'), false);
+  check('no view group of more than 3 but the settings, each a submenu', DRAWN_KINDS.flatMap((kind) => viewMenu(kind)).filter((s) => s.length > 3 && !s.every((a) => a.choice)).length, 0);
 
   // ---- A property's actions (spec 035, T039): web/'s own list beside it, so
   // one added there is offered here or says why not.

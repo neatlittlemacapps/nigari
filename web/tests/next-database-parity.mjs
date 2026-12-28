@@ -46,6 +46,17 @@ const GROUPED = [
   // Kept, and switched off.
   { groupBy: 'step', grouped: false },
 ].map((v, i) => ({ id: `g${i}`, name: `Group ${i}`, type: 'table', grouped: true, ...v }));
+// Every property a board makes columns from, sorted and filtered (spec 036,
+// T017); without one named it takes the first.
+const BOARDS = [
+  { groupBy: 'step' },
+  {},
+  { groupBy: 'kind', sort: { property: 'hours', dir: 'desc' }, hidden: ['due'] },
+  { groupBy: 'tags' },
+  { groupBy: 'goal' },
+  { groupBy: 'step', filters: [{ property: 'hours', op: 'gt', value: '4' }], sort: { property: 'due', dir: 'asc' } },
+].map((v, i) => ({ id: `b${i}`, name: `Columns ${i}`, type: 'board', ...v }));
+const theirBoards = {};
 let grouped;
 const theirGroups = {};
 const days = new Set(['2020-03-14', '2031-01-02']);
@@ -200,6 +211,21 @@ await withNextFixture(
       const want = tidy(theirGroups[v.name]);
       await eventually(async () => JSON.stringify(tidy(await read())) === JSON.stringify(want)).catch(async () => assert.deepEqual(tidy(await read()), want, `${v.name} (${JSON.stringify(v)})`));
     }
+    for (const v of BOARDS) {
+      await page.getByRole('tab', { name: v.name, exact: true }).click();
+      const board = page.getByRole('group', { name: `Tasks: ${v.name}`, exact: true });
+      await board.waitFor();
+      const read = () =>
+        board.evaluate((el) =>
+          [...el.querySelectorAll('[role=img][aria-label$=" card"], [role=img][aria-label$=" cards"]')].map((c) => {
+            const name = c.parentElement.textContent.slice(0, -c.textContent.length).trim();
+            const list = [...el.querySelectorAll('[role=list]')].find((l) => l.getAttribute('aria-label') === name);
+            return { name, count: c.textContent, cards: [...(list?.querySelectorAll('a') ?? [])].map((a) => a.textContent.trim()) };
+          }),
+        );
+      const want = theirBoards[v.name];
+      await eventually(async () => JSON.stringify(await read()) === JSON.stringify(want)).catch(async () => assert.deepEqual(await read(), want, `${v.name} (${JSON.stringify(v)})`));
+    }
     // As somebody who did not lock the views: a member, who may edit the rows.
     const colleagues = await browser.newContext({ viewport: { width: 1600, height: 1000 }, locale: 'en-US' });
     const bob = await signIn(colleagues, base, colleague);
@@ -282,7 +308,7 @@ await withNextFixture(
     assert.equal(theirs['Half a filter'].rows.length, 234, 'an unfinished condition filtered');
 
     // Fewer rows, so that all of them are drawn at once.
-    const inGroups = await seedDatabase(api, { workspaceId: ws.id, person: me.id, views: GROUPED });
+    const inGroups = await seedDatabase(api, { workspaceId: ws.id, person: me.id, views: [...GROUPED, ...BOARDS] });
     grouped = inGroups.tasks.id;
     for (let i = 0; i < 40; i++) {
       const props = { hours: (i * 7) % 11, step: steps[i % 3] };
@@ -319,6 +345,27 @@ await withNextFixture(
       });
     }
     assert(theirGroups['Group 0'].length === 3 && theirGroups['Group 13'][0].key === null, 'the current frontend did not group as asked');
+
+    for (const v of BOARDS) {
+      await page.locator('.collection-toolbar').getByText(v.name, { exact: true }).first().click();
+      let last = '';
+      let still = 0;
+      await eventually(async () => {
+        theirBoards[v.name] = await page.locator('.board').first().evaluate((el) =>
+          [...el.querySelectorAll('.board-col')].map((c) => ({
+            name: c.querySelector('.board-chip').textContent.trim(),
+            count: c.querySelector('.board-count').textContent,
+            cards: [...c.querySelectorAll('.board-card-title')].map((t) => t.textContent.trim()),
+          })),
+        );
+        const now = JSON.stringify([v.name, theirBoards[v.name]]);
+        still = now === last ? still + 1 : 0;
+        last = now;
+        return still >= 5 && theirBoards[v.name].some((c) => c.cards.length > 0);
+      });
+    }
+    // Each a board of its own, or the comparison compares nothing.
+    assert(new Set(BOARDS.map((v) => JSON.stringify(theirBoards[v.name]))).size >= BOARDS.length - 1, 'the current frontend drew the same board twice');
 
     const treed = await seedDatabase(api, { workspaceId: ws.id, person: me.id, views: [] });
     tree = treed.tasks.id;
@@ -358,4 +405,4 @@ await withNextFixture(
     assert(theirAnswers.some((a) => a.length === 0) && theirAnswers.some((a) => a.length === 4) && new Set(theirAnswers.map(String)).size > 5, 'the conditions all give the same rows');
   },
 );
-console.log(`ok — ${VIEWS.length} views: the same columns, rows, order and totals in both frontends; ${GROUPED.length} groupings: the same groups and figures; ${TREES.length} trees: the same rows, and the lock; ${theirAnswers.length} conditions: the same rows`);
+console.log(`ok — ${VIEWS.length} views: the same columns, rows, order and totals in both frontends; ${GROUPED.length} groupings: the same groups and figures; ${BOARDS.length} boards: the same columns and cards; ${TREES.length} trees: the same rows, and the lock; ${theirAnswers.length} conditions: the same rows`);

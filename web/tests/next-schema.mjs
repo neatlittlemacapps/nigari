@@ -51,9 +51,12 @@ await withNextFixture(async ({ browser, base, owner }) => {
   await eventually(async () => (await named('Steps'))?.parentId === plans.id);
 
   // ---- The panel: one property of each type (T039 to T041) ----
-  // A new database's first view is a board, not drawn here yet: it opens on
-  // its table.
+  // A new database opens on its first view, a board (spec 036, FR-008); its
+  // columns' headings are the table's.
   await nav.getByRole('treeitem', { name: 'Errands' }).click();
+  await page.getByRole('tab', { name: 'Board', selected: true }).waitFor();
+  await page.getByRole('button', { name: /^New in / }).first().waitFor();
+  await page.getByRole('tab', { name: 'Table', exact: true }).click();
   await page.getByRole('tab', { name: 'Table', selected: true }).waitFor();
   const panel = page.getByRole('dialog').first();
   const properties = page.getByRole('button', { name: 'Properties', exact: true });

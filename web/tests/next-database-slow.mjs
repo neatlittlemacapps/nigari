@@ -177,6 +177,8 @@ await withNextFixture(async ({ browser, base, owner }) => {
 
   // ---- A change while a long database is being read ----
   for (let n = 0; n < 750; n += 25) await Promise.all(Array.from({ length: 25 }, (_, i) => api('POST', '/api/pages', { parentId: goals.id, title: `Goal ${n + i}` })));
+  // A table alone: the board a new database opens on would ask for rows too.
+  await api('PUT', `/api/collections/${goals.id}`, { views: [{ id: 'table', name: 'Table', type: 'table' }] });
   let release;
   const second = new Promise((r) => (release = r));
   let batches = 0;

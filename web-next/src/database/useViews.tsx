@@ -3,7 +3,8 @@ import { fullOrder } from '../../../web/src/columnOrder';
 import { copyDatabaseView, moveView, newEmbedViewId, removeView } from '../../../web/src/embedViews';
 import { MAX_QUICK_FILTERS, quickFilterProps } from '../../../web/src/quickFilters';
 import type { PropDef, ViewDef, ViewsLock } from '../../../web/src/types';
-import { viewMenu, type ViewAction } from '../actions/view';
+import { switchLayout } from '../../../web/src/viewLayout';
+import { DRAWN_KINDS, isDrawn, viewMenu, type DrawnKind, type ViewAction } from '../actions/view';
 import { MenuIcon } from '../editor/menuIcons';
 import { formatMoment, formatNumber } from '../format';
 import { t } from '../i18n';
@@ -19,7 +20,7 @@ import type { Config } from './useDatabase';
 import { useMenu } from './useMenu';
 
 // A database's views and what can be changed in them (spec 035, T045; mockup
-// approved 2026-12-27): each tab has its menu, a + makes another table, and
+// approved 2026-12-27): each tab has its menu, a + makes another view, and
 // after the tabs stands who locked them. On a phone one button opens a sheet
 // with all of that. Everything here changes a view for everyone, so it is
 // offered to whoever may do that, and to nobody while the views are locked:
@@ -76,17 +77,20 @@ export function useViews({ id, views, view, schema, lock, canEdit, document: ins
   /** Once its tab is drawn. */
   const soon = (then: () => void) => requestAnimationFrame(then);
 
-  const add = (from?: ViewDef) => {
+  const add = (from: ViewDef | DrawnKind) => {
     const taken = new Set(views.map((v) => v.id));
-    const first = from ? t('Copy of {name}', { name: from.name }) : t('Table');
-    const made: ViewDef = from ? copyDatabaseView(from, taken, first) : { id: newEmbedViewId(taken), name: first, type: 'table' };
+    const copy = typeof from !== 'string';
+    const first = copy ? t('Copy of {name}', { name: from.name }) : KINDS[from]();
+    const made: ViewDef = copy ? copyDatabaseView(from, taken, first) : { ...switchLayout({ id: newEmbedViewId(taken), name: '', type: 'table' }, from, [...schema]).view, name: first };
+    // Not a table that became a board: it has no groups to give back.
+    if (!copy) delete made.grouped;
     for (let n = 2; views.some((v) => v.name === made.name); n++) made.name = `${first} ${formatNumber(n)}`;
     void changeViews((all) => (all.some((v) => v.id === made.id) ? all : [...all, made]), true).catch(refused);
     onPick(made.id);
     soon(() => rename(made.id));
   };
-  /** Another view: at once, or first which, where there are some to copy. */
-  const start = (at: HTMLElement | null) => (inside?.copies.length && at ? more.show(true, at) : add());
+  /** Another view: first which kind, or which one to copy. */
+  const start = (at: HTMLElement | null) => at && more.show(true, at);
   const remove = (gone: ViewDef) => {
     const index = views.findIndex((v) => v.id === gone.id);
     const next = gone.id === view?.id ? views[index + 1] ?? views[index - 1] : view;
@@ -127,6 +131,24 @@ export function useViews({ id, views, view, schema, lock, canEdit, document: ins
     const tick = (p: PropDef, checked: boolean, change: (now: ViewDef) => Partial<ViewDef>, disabled?: boolean) => (
       <MenuItem key={p.id} icon={<TypeIcon type={p.type} />} label={p.name} multiple checked={checked} disabled={disabled} keepOpen onClick={() => save(v.id, change)} />
     );
+    if (a.id === 'layout') {
+      // It keeps every setting it has, for when it is turned back (spec 018).
+      const turn = (kind: DrawnKind) => () => {
+        menu.close();
+        if (kind === v.type) return;
+        void changeView(
+          v.id,
+          (now, all) => {
+            const { view: next } = switchLayout(now, kind, all, (type) => (isDrawn(type) ? KINDS[type]() : ''));
+            // What it let go of is told so, or it would be kept.
+            const gone = Object.fromEntries(Object.keys(now).filter((key) => !(key in next)).map((key) => [key, undefined]));
+            return { ...gone, ...next };
+          },
+          true,
+        ).catch(refused);
+      };
+      return sub(isDrawn(v.type) ? KINDS[v.type]() : '', DRAWN_KINDS.map((kind) => <MenuItem key={kind} icon={null} label={KINDS[kind]()} checked={kind === v.type} onClick={turn(kind)} />));
+    }
     if (a.id === 'propertyVisibility') {
       if (!schema.length) return null;
       const hidden = new Set(v.hidden);
@@ -187,7 +209,7 @@ export function useViews({ id, views, view, schema, lock, canEdit, document: ins
       onBack={() => menu.close(() => button.current && list.show(true, button.current))}
     >
       {picked &&
-        viewMenu(picked.type === 'table', !!inside)
+        viewMenu(isDrawn(picked.type) ? picked.type : undefined, !!inside)
           // The last view stays: there is always one.
           .map((section) => section.filter((a) => a.id !== 'remove' || views.length > 1))
           .filter((section) => section.length > 0)
@@ -286,15 +308,21 @@ export function useViews({ id, views, view, schema, lock, canEdit, document: ins
         {maySave && view && <MenuItem icon={<MenuIcon fn="viewSettings" />} label={t('Settings of “{name}”', { name: view.name })} onClick={() => list.close(() => button.current && menu.show(view.id, button.current))} />}
         {lock && <MenuItem icon={<MenuIcon fn="lockViews" />} label={t('The views are locked')} onClick={() => list.close(() => showLock(button.current))} />}
       </Menu>
-      {inside && (
-        <Menu {...more.menu} sheet={phone} label={t('New view')} title={phone ? t('New view') : undefined} backLabel={t('Back')}>
-          <MenuItem icon={<MenuIcon fn="addView" />} label={t('Table')} onClick={() => more.close(() => add())} />
-          <MenuSeparator />
-          {inside.copies.map((v) => (
-            <MenuItem key={v.id} icon={null} label={t('Copy of {name}', { name: v.name })} onClick={() => more.close(() => add(v))} />
-          ))}
-        </Menu>
-      )}
+      <Menu
+        {...more.menu}
+        // Locked by somebody else while it was open.
+        open={more.menu.open && maySave}
+        sheet={phone}
+        label={t('New view')}
+        title={phone ? t('New view') : undefined}
+        backLabel={t('Back')}
+      >
+        {DRAWN_KINDS.map((kind) => (
+          <MenuItem key={kind} icon={null} label={KINDS[kind]()} onClick={() => more.close(() => add(kind))} />
+        ))}
+        {!!inside?.copies.length && <MenuSeparator />}
+        {inside?.copies.map((v) => <MenuItem key={v.id} icon={null} label={t('Copy of {name}', { name: v.name })} onClick={() => more.close(() => add(v))} />)}
+      </Menu>
     </>
   );
 
@@ -321,8 +349,12 @@ export function useViews({ id, views, view, schema, lock, canEdit, document: ins
  *  itself. */
 export const subItemProps = (id: string, schema: readonly PropDef[]) => schema.filter((p) => p.type === 'relation' && p.relationCollection === id);
 
+/** A kind of view, as it is offered and as a new one is named. */
+const KINDS: Record<DrawnKind, () => string> = { table: () => t('Table'), board: () => t('Board') };
+
 const LABELS: Record<ViewAction['id'], () => string> = {
   rename: () => t('Rename'),
+  layout: () => t('Layout'),
   propertyVisibility: () => t('Properties'),
   openRowsIn: () => t('Open rows in'),
   quickFilters: () => t('Quick filters'),

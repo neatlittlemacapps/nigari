@@ -3,6 +3,11 @@
 // browser. A line is anything the table draws across its width: a group's
 // header, the headings, a row, a foot.
 
+/** The keys of the name's column and the leading checkbox's. Here, so that who
+ *  works out a table's figures does not load the table itself. */
+export const NAME = '__name';
+export const LEAD = '__lead';
+
 export type Line = { id: string; cells: number };
 export type At = { line: string; cell: number };
 

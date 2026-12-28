@@ -48,6 +48,14 @@ export function isEditable(f: Filter, prop: PropDef | undefined): prop is PropDe
   return opsFor(prop.type).includes(op) && (valuesOf(f).length <= 1 || takesSeveral(prop, op));
 }
 
+/** The value a new row is given for a property, a list with the one value a
+ *  filter asks for: the server leaves that alone once a value is given. */
+export function withAsked(prop: string, value: unknown, filters: readonly Filter[] = []): unknown {
+  if (!Array.isArray(value)) return value;
+  const asked = filters.filter((f) => f.property === prop && opOf(f) === 'is' && valuesOf(f).length === 1).map((f) => valuesOf(f)[0]);
+  return [...new Set([...asked, ...value])];
+}
+
 /** Without any value yet: it narrows nothing, and Save for everyone makes it a
  *  quick filter where it can. */
 export const isBlank = (f: Filter) => takesValue(opOf(f)) && valuesOf(f).length === 0 && !f.value2;

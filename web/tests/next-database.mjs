@@ -230,7 +230,7 @@ await withNextFixture(async ({ browser, base, owner }) => {
   await eventually(async () => (await page.getByRole('tab', { name: 'Web only' }).getAttribute('aria-selected')) === 'true');
 
   // One that the view cannot show is said, with the way to it.
-  const views = [...TABLE_VIEWS, { id: 'old', name: 'Old', type: 'table', filters: [{ property: 'due', op: 'lt', value: '2021-01-01' }] }];
+  const views = [...TABLE_VIEWS, { id: 'later', name: 'Later', type: 'calendar', dateProp: 'due' }, { id: 'old', name: 'Old', type: 'table', filters: [{ property: 'due', op: 'lt', value: '2021-01-01' }] }];
   await api('PUT', `/api/collections/${tasks.id}`, { views });
   await page.getByRole('tab', { name: 'Old' }).click();
   await grid.getByRole('link', { name: 'Launch' }).waitFor();
@@ -240,10 +240,10 @@ await withNextFixture(async ({ browser, base, owner }) => {
   await page.getByRole('button', { name: 'Dismiss' }).click();
 
   // A view of a later kind says so, and is left as it was.
-  await page.getByRole('tab', { name: 'Board' }).click();
+  await page.getByRole('tab', { name: 'Later' }).click();
   await page.getByText('This view opens in a later version').waitFor();
   assert.equal(await page.getByRole('button', { name: 'New', exact: true }).count(), 0);
-  assert.equal((await api('GET', `/api/collections/${tasks.id}`)).views.find((v) => v.id === 'board').groupBy, 'step');
+  assert.equal((await api('GET', `/api/collections/${tasks.id}`)).views.find((v) => v.id === 'later').dateProp, 'due');
 
   // ---- The keyboard alone ----
   await page.getByRole('tab', { name: 'All' }).click();

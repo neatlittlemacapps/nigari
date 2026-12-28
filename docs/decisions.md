@@ -7,6 +7,26 @@ entries are not edited away.
 
 ---
 
+## 2026-12-28 — A card on the new board is read, not edited
+
+Built for spec 036, slice 3 (plan R1, R2).
+
+- **Nothing on a card changes in place.** All of it is the link to its row, so a
+  select is changed on the row, by a drag or with Move to. `web/` has editors on
+  its cards; there a press meant for the card often landed in one.
+- **A drop replaces the value**, also in a column of a multi-select or a
+  relation: the card leaves the other columns it stood in. That is `web/`'s rule,
+  kept so that both write the same while they exist side by side.
+- **A status' "No …" column has no +.** The server gives every new row the first
+  status, so the card would appear in another column than the one pressed.
+- **A board in a document shows every card.** A table there shows its first 25
+  rows; on a board that limit would empty the last columns without a word.
+- **A new database opens on its board**, its first view. The preselected table
+  was there only while the board could not be drawn.
+- **5,000 rows, measured** (headless, production build): the first cards in
+  0.28 to 0.87 s, a drag at 17 ms a frame and 23 ms at worst, with a column of
+  500 and with forty columns.
+
 ## 2026-12-28 — A finger holds a card before it drags it
 
 Built for spec 036, slice 2 (plan R5, R10).

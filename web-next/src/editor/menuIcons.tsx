@@ -57,7 +57,9 @@ export const MENU_ICONS = {
   addRowBelow: I.RowBelowIcon,
   addSubItem: I.SubItemIcon,
   moveRow: I.MoveRowIcon,
+  moveToColumn: I.MoveToColumnIcon,
   // Its views (actions/view.ts): Rename is `edit`, Remove is `delete`.
+  viewLayout: I.ViewLayoutIcon,
   propertyVisibility: I.ShowIcon,
   openRowsIn: I.OpenRowsInIcon,
   quickFilters: I.QuickFiltersIcon,

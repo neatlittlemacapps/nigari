@@ -555,5 +555,20 @@
   "Sorted": "Gesorteerd",
   "This changes the database and every view of it, everywhere.": "Dit wijzigt de database en elke weergave ervan, overal.",
   "The row could not be opened. Reload the page and try again.": "De rij kon niet worden geopend. Laad de pagina opnieuw en probeer het nog eens.",
-  "It goes from this document, with its settings. The database and its rows stay.": "Hij verdwijnt uit dit document, met de instellingen. De database en de rijen blijven."
+  "It goes from this document, with its settings. The database and its rows stay.": "Hij verdwijnt uit dit document, met de instellingen. De database en de rijen blijven.",
+  "Board": "Bord",
+  "Move to": "Verplaatsen naar",
+  "+{n} more": "+{n} meer",
+  "less": "minder",
+  "{n} cards": {
+    "one": "{n} kaart",
+    "other": "{n} kaarten"
+  },
+  "{n} open comments": {
+    "one": "{n} openstaande opmerking",
+    "other": "{n} openstaande opmerkingen"
+  },
+  "This view could not be loaded. Reload the page and try again.": "Deze weergave kon niet worden geladen. Laad de pagina opnieuw en probeer het nog eens.",
+  "This board has no property to make columns from.": "Dit bord heeft geen eigenschap om kolommen van te maken.",
+  "Choose one with Group, or add a select under Properties.": "Kies er een met Groeperen, of voeg onder Eigenschappen een selectie toe."
 }

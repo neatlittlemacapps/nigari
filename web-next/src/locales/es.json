@@ -555,5 +555,20 @@
   "Sorted": "Ordenada",
   "This changes the database and every view of it, everywhere.": "Esto cambia la base de datos y todas sus vistas, en todas partes.",
   "The row could not be opened. Reload the page and try again.": "No se pudo abrir la fila. Recarga la página e inténtalo de nuevo.",
-  "It goes from this document, with its settings. The database and its rows stay.": "Desaparece de este documento, con su configuración. La base de datos y sus filas se quedan."
+  "It goes from this document, with its settings. The database and its rows stay.": "Desaparece de este documento, con su configuración. La base de datos y sus filas se quedan.",
+  "Board": "Tablero",
+  "Move to": "Mover a",
+  "+{n} more": "+{n} más",
+  "less": "menos",
+  "{n} cards": {
+    "one": "{n} tarjeta",
+    "other": "{n} tarjetas"
+  },
+  "{n} open comments": {
+    "one": "{n} comentario abierto",
+    "other": "{n} comentarios abiertos"
+  },
+  "This view could not be loaded. Reload the page and try again.": "No se pudo cargar esta vista. Recarga la página e inténtalo de nuevo.",
+  "This board has no property to make columns from.": "Este tablero no tiene ninguna propiedad de la que hacer columnas.",
+  "Choose one with Group, or add a select under Properties.": "Elige una con Agrupar o añade una selección en Propiedades."
 }
