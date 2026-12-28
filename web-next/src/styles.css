@@ -32,6 +32,11 @@
   [data-slate-placeholder][data-webkit-editable] {
     -webkit-user-modify: inherit;
   }
+  /* A card's link (ui/Card): a finger that holds it picks the card up, where
+     an iPhone would show the page behind the link. */
+  [data-holds] {
+    -webkit-touch-callout: none;
+  }
   body {
     @apply bg-surface-default font-sans text-md text-text-default antialiased;
   }

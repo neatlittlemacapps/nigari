@@ -1,12 +1,12 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from 'react';
 import { cva } from 'class-variance-authority';
 import { gapIndex } from '../../../web/src/columnOrder';
-import { scrollParent } from '../../../web/src/dragScroll';
 import { Button } from './Button';
 import { Checkbox } from './Checkbox';
 import { DropLine } from './DropLine';
 import { dragFrom } from './tableDrag';
 import { LineEditor } from './ValueEditor';
+import { useNear } from './near';
 import { blocks, cellOn, pairs, step, type At, type Block, type Line } from './tableGrid';
 
 // The table of a database (spec 035, T007 and T008; plan R2, R4): headings,
@@ -278,31 +278,6 @@ function namingPart<R>({ parts, naming, rowKey }: FormProps<R>): string | undefi
 }
 
 // ---- What is out of sight is not drawn (R4) ----
-
-/** Whether a block of rows is near the screen, and the height it takes while
- *  it is not drawn. `held` keeps it drawn wherever the screen is. */
-function useNear(windowed: boolean, held: boolean, count: number, guess: number, first: boolean) {
-  const [el, setEl] = useState<HTMLElement | null>(null);
-  // Windowing can start under someone's eyes, when the 201st row arrives: a
-  // block that is drawn stays until the observer has said where it is.
-  const [near, setNear] = useState(first || !windowed);
-  const perRow = useRef(guess);
-  const drawn = !windowed || near || held;
-  useEffect(() => {
-    if (!windowed || !el) {
-      setNear((was) => was || !windowed);
-      return;
-    }
-    // The block is watched against what scrolls it, one screen ahead.
-    const io = new IntersectionObserver((entries) => setNear(entries[entries.length - 1].isIntersecting), { root: scrollParent(el), rootMargin: '100% 0px' });
-    io.observe(el);
-    return () => io.disconnect();
-  }, [windowed, el]);
-  useLayoutEffect(() => {
-    if (drawn && el && count) perRow.current = el.getBoundingClientRect().height / count;
-  });
-  return { ref: setEl, drawn, height: Math.round(perRow.current * count) };
-}
 
 /** A whole group that is not near: nothing of it is drawn, not even its
  *  header, until it comes near; from then on its rows come and go by

@@ -37,10 +37,10 @@ checkpoint. Each ends with the gate, `/code-review`, CodeGraph `sync` and
 
 ## Phase 2: Foundational (blocking): design-system pieces for cards and columns (FR-015, R5)
 
-- [ ] T007 [P] [ui] **`ui/Card`.** `web-next/src/ui/Card.tsx`: name, picture, properties, "+N more" that opens in place, ⋯; long values end in "…" within the card, chips included (#1178); 44 px controls by touch; catalogue and README.
-- [ ] T008 [P] [ui] **`ui/Board`.** `web-next/src/ui/Board.tsx`: columns with heading, count and +, lanes that fold, the place a drop lands, the line that counts hidden columns; on a phone columns side by side with the next one at the edge (E1); one Tab stop, arrows between cards and columns; cards out of sight not drawn, per column, never the one with focus or being dragged (R10).
-- [ ] T009 [ui] **A drag a finger can start.** `web-next/src/ui/tableDrag.ts`: starts after a hold (`web/`'s waiting time) where the caller asks for it, scrolls near an edge both ways, and ends on Escape; tables unchanged.
-- [ ] T010 [test] **Catalogue and keyboard checks.** Sections with long text, 500 cards, forty columns and lanes, at 1000 and 390 px; a hold drags, a swipe scrolls; the tables' drag specs pass unchanged.
+- [x] T007 [P] [ui] **`ui/Card`.** `web-next/src/ui/Card.tsx`: name, picture, properties, "+N more" that opens in place, ⋯; long values end in "…" within the card, chips included (#1178); 44 px controls by touch; catalogue and README.
+- [x] T008 [P] [ui] **`ui/Board`.** `web-next/src/ui/Board.tsx`: columns with heading, count and +, lanes that fold, the place a drop lands, the line that counts hidden columns; on a phone columns side by side with the next one at the edge (E1); one Tab stop, arrows between cards and columns; cards out of sight not drawn, per column, never the one with focus or being dragged (R10).
+- [x] T009 [ui] **A drag a finger can start.** `web-next/src/ui/tableDrag.ts`: starts after a hold (`web/`'s waiting time) where the caller asks for it, scrolls near an edge both ways, and ends on Escape; tables unchanged.
+- [x] T010 [test] **Catalogue and keyboard checks.** Sections with long text, 500 cards, forty columns and lanes, at 1000 and 390 px; a hold drags, a swipe scrolls; the tables' drag specs pass unchanged.
 
 **Checkpoint**: slice 2 pull request.
 

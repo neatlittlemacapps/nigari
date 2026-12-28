@@ -7,6 +7,24 @@ entries are not edited away.
 
 ---
 
+## 2026-12-28 — A finger holds a card before it drags it
+
+Built for spec 036, slice 2 (plan R5, R10).
+
+- **One gesture for the mouse and a finger** (`web-next/src/ui/tableDrag.ts`). A
+  finger drags only where the caller asks for it, after `web/`'s 320 ms; one
+  that moves sooner scrolls. Tables do not ask, and stay as they were.
+- **The card under the pointer is placed by Base UI**, from a point that moves,
+  and a column's width is a table column's `width`. Both are numbers no class
+  can hold. Turned down: more exceptions to the rule that nothing sets `style`,
+  and tokens of their own, which make `web/`'s wiki pictures stale.
+- **It is not tilted as the mockup has it**: an angle is a literal, for which
+  there is no token.
+- **Between lanes the landing place is a line**, elsewhere an empty card, as in
+  `web/`: an empty card pushes the lanes below away from under the pointer.
+- **A card in several columns is not moved to one it stands in**, by the pointer
+  or by keyboard: it would only lose the column it came from.
+
 ## 2026-12-28 — The order of a view's groups is the view's own
 
 Built for spec 036, slice 1 (plan R3, R4).

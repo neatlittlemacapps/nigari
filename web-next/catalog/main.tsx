@@ -1,4 +1,4 @@
-import { lazy, StrictMode, useRef, useState, type ReactNode } from 'react';
+import { lazy, StrictMode, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import '@fontsource-variable/inter';
 import '@fontsource-variable/jetbrains-mono';
@@ -10,6 +10,8 @@ import { CodeField } from '../src/ui/CodeField';
 import { ColumnRow, Column } from '../src/ui/ColumnRow';
 import { Page } from '../src/ui/Page';
 import { Checkbox } from '../src/ui/Checkbox';
+import { Board, type BoardCell, type BoardColumn, type BoardLane } from '../src/ui/Board';
+import { Card, type CardContent } from '../src/ui/Card';
 import { Toolbar, ToolbarSeparator, ToolbarSpacer } from '../src/ui/Toolbar';
 import { KeyboardBar } from '../src/ui/KeyboardBar';
 import { Floating } from '../src/ui/Floating';
@@ -671,6 +673,100 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
       <span className="text-xs text-text-muted">{label}</span>
       <div className="flex flex-wrap items-center gap-200">{children}</div>
     </div>
+  );
+}
+
+// A picture for a card, with no file to fetch.
+const PICTURE = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 9"><path fill="#7aa" d="M0 0h16v9H0z"/><path fill="#355" d="M0 9l5-5 3 3 3-4 5 6z"/></svg>')}`;
+const chip = (label: string, hue: Hue, key = label) => ({ key, label: 'Tags', value: <OptionChip kind="option" hue={hue} label={label} /> });
+const LONG_CARD: CardContent = {
+  name: `Write the release notes. ${LONG}`,
+  href: '#long',
+  chips: [chip('Site', 'teal'), chip(LONG, 'orange')],
+  facts: [
+    { key: 'owner', label: 'Owner', value: <OptionChip kind="person" id="u1" label={`Ann. ${LONG}`} /> },
+    { key: 'due', label: 'Due', value: 'Whenever the last change is in and somebody has read it' },
+    { key: 'estimate', label: 'Estimate', value: '5', named: true },
+  ],
+  rest: { more: '+2 more', less: 'Show less', values: [{ key: 'where', label: 'Where', value: 'Ghent', named: true }, { key: 'note', label: 'Note', value: LONG, named: true }] },
+};
+function CardsDemo({ finger, onLast }: { finger?: boolean; onLast: (what: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const menu = (of: string) => ({ label: `Actions for ${of}`, open: () => onLast(`card menu ${of}`) });
+  return (
+    <div className="flex w-popover-width max-w-full flex-col gap-200">
+      <Card name="Only a name" href="#only" finger={finger} />
+      <Card {...LONG_CARD} finger={finger} open={open} onToggle={() => setOpen(!open)} menu={menu('the long one')} />
+      <Card name="With a picture" href="#picture" picture={PICTURE} icon="🌐" facts={[{ key: 'due', label: 'Due', value: '23 Dec' }]} finger={finger} menu={menu('the picture')} />
+      <Card name="Its page is open beside it" href="#current" current finger={finger} />
+      <Card name="Held by a finger" href="#held" drag="held" finger={finger} />
+      <Card name="On its way from here" href="#lifted" drag="lifted" finger={finger} />
+    </div>
+  );
+}
+
+type Job = { id: string; title: string; column: string; lane: string; /** A second column it stands in. */ also?: string; tags?: string[]; owner?: string; due?: string; long?: boolean };
+const COLUMN_HUES: [string, Hue][] = [['Doing', 'blue'], ['Next', 'yellow'], ['Review', 'purple'], ['Done', 'green']];
+const JOBS: Job[] = [
+  { id: 'launch', title: 'Launch the website', column: 'Doing', lane: 'Site', tags: ['Site'], owner: 'Mila', due: '23 Dec' },
+  { id: 'notes', title: '', column: 'Doing', lane: 'Site', long: true },
+  { id: 'backups', title: 'Check the backups', column: 'Doing', lane: 'Office', tags: ['Ops'], owner: 'Sam', due: '28 Dec' },
+  { id: 'spring', title: 'Plan the spring release', column: 'Next', lane: 'Site', owner: 'Frank', due: '5 Jan' },
+  { id: 'links', title: 'Check the links', column: 'Next', also: 'Doing', lane: 'Site' },
+  { id: 'handbook', title: 'Tidy the handbook', column: 'Next', lane: 'Office', owner: 'Mila', due: '8 Jan' },
+  { id: 'mail', title: 'Move the mail server', column: 'Done', lane: 'Office', tags: ['Ops'], owner: 'Sam', due: '18 Dec' },
+];
+const jobKey = (j: Job) => j.id;
+const jobCard = (j: Job): CardContent =>
+  j.long
+    ? LONG_CARD
+    : {
+        name: j.title,
+        href: `#${j.id}`,
+        chips: j.tags?.map((x) => chip(x, x === 'Site' ? 'teal' : 'orange')),
+        facts: [...(j.owner ? [{ key: 'owner', label: 'Owner', value: <OptionChip kind="person" id={j.owner} label={j.owner} /> }] : []), ...(j.due ? [{ key: 'due', label: 'Due', value: j.due }] : [])],
+      };
+/** Five hundred cards in the first of forty columns, two in each other. */
+const FORTY_COLUMNS = Array.from({ length: 40 }, (_, i): [string, Hue] => [`Column ${i + 1}`, COLUMN_HUES[i % 4][1]]);
+const MANY_JOBS: Job[] = Array.from({ length: 578 }, (_, i) => ({ id: `j${i + 1}`, title: `Job ${i + 1}`, column: `Column ${i < 500 ? 1 : 2 + ((i - 500) % 39)}`, lane: i % 2 ? 'Site' : 'Office' }));
+
+function BoardDemo({ label, finger, reader, laned, many, onLast }: { label: string; finger?: boolean; reader?: boolean; laned?: boolean; many?: boolean; onLast: (what: string) => void }) {
+  const [jobs, setJobs] = useState(many ? MANY_JOBS : JOBS);
+  const [folded, setFolded] = useState<string[]>([]);
+  const count = (n: number) => ({ count: String(n), countLabel: n === 1 ? '1 card' : `${n} cards` });
+  const { columns, lanes, cards } = useMemo(() => {
+    const cells = new Map<string, Job[]>();
+    for (const j of [...jobs, ...jobs.flatMap((x) => (x.also ? [{ ...x, column: x.also }] : []))]) for (const at of [j.column, `${j.lane}/${j.column}`]) cells.set(at, [...(cells.get(at) ?? []), j]);
+    const none: Job[] = [];
+    return {
+      columns: (many ? FORTY_COLUMNS : COLUMN_HUES).map(([key, hue]): BoardColumn => ({ key, label: key, heading: <OptionChip kind="option" hue={hue} label={key} />, ...count(cells.get(key)?.length ?? 0) })),
+      lanes: ['Site', 'Office', LONG].map((key): BoardLane => ({ key, label: key, heading: <OptionChip kind="option" hue="gray" label={key} />, ...count(jobs.filter((j) => j.lane === key).length), open: !folded.includes(key), toggleLabel: `Cards of ${key}` })),
+      cards: ({ column, lane }: BoardCell) => cells.get(lane === undefined ? column : `${lane}/${column}`) ?? none,
+    };
+  }, [jobs, folded, many]);
+  const stable = useMemo(() => ({ open: (j: Job, e: MouseEvent) => (e.preventDefault(), onLast(`card open ${j.id}`)), menu: { label: (j: Job) => `Actions for ${j.title || 'the notes'}`, open: (j: Job) => onLast(`card menu ${j.id}`) } }), [onLast]);
+  return (
+    <Board<Job>
+      label={label}
+      finger={finger}
+      columns={columns}
+      lanes={laned ? lanes : undefined}
+      onToggleLane={(key) => setFolded(folded.includes(key) ? folded.filter((x) => x !== key) : [...folded, key])}
+      cards={cards}
+      cardKey={jobKey}
+      card={jobCard}
+      onOpen={stable.open}
+      menu={stable.menu}
+      current={many ? undefined : 'handbook'}
+      add={reader ? undefined : { label: (c, l) => `New in ${c.label}${l ? `, ${l.label}` : ''}`, add: (at) => onLast(`card new ${at.lane ?? ''} ${at.column}`) }}
+      // Done takes no card here, as a refusal; elsewhere a card lands on top.
+      move={reader ? undefined : { place: (_, _from, to) => (to.column === 'Done' ? null : 0), move: (j, from, to) => {
+        onLast(`card move ${j.id} ${from.column} ${to.column}${to.lane ? ` ${to.lane}` : ''}`);
+        const was = jobs.find((x) => x.id === j.id)!;
+        setJobs([{ ...was, ...(was.also === from.column ? { also: to.column } : { column: to.column }), lane: to.lane ?? was.lane }, ...jobs.filter((x) => x !== was)]);
+      } }}
+      hidden={many ? undefined : { text: '1 column is hidden: Dropped, 2 cards.', show: { text: 'Show', onClick: () => onLast('show hidden') } }}
+    />
   );
 }
 
@@ -1506,6 +1602,52 @@ function Catalog() {
             The main action
           </Button>
         </Page>
+      </Section>
+
+      <Section id="card" title="Card">
+        <Row label="a name alone, long values, a picture, open beside it, held, on its way">
+          <CardsDemo onLast={setLast} />
+        </Row>
+      </Section>
+      <Section id="card-finger" title="Card, on a phone">
+        <Row label="the same with controls of 44px">
+          <CardsDemo finger onLast={setLast} />
+        </Row>
+      </Section>
+
+      <Section id="board" title="Board">
+        <Row label="cards that can be dragged; one column takes none; a hidden column">
+          <div className="w-full min-w-0">
+            <BoardDemo label="Jobs" onLast={setLast} />
+          </div>
+        </Row>
+        <Row label="lanes that fold">
+          <div className="w-full min-w-0">
+            <BoardDemo label="Jobs in lanes" laned onLast={setLast} />
+          </div>
+        </Row>
+        <Row label="for somebody who may only read">
+          <div className="w-full min-w-0">
+            <BoardDemo label="Jobs to read" reader onLast={setLast} />
+          </div>
+        </Row>
+        <Row label="forty columns, five hundred cards in the first, drawn near the screen only">
+          <div role="group" aria-label="Many jobs scroll" className="h-embed-height w-full min-w-0 overflow-y-auto">
+            <BoardDemo label="Many jobs" many onLast={setLast} />
+          </div>
+        </Row>
+      </Section>
+      <Section id="board-finger" title="Board, on a phone">
+        <Row label="the next column at the edge; a finger holds a card to drag it">
+          <div className="w-dialog-width-sm max-w-full">
+            <BoardDemo label="Jobs on a phone" finger onLast={setLast} />
+          </div>
+        </Row>
+        <Row label="lanes">
+          <div className="w-dialog-width-sm max-w-full">
+            <BoardDemo label="Lanes on a phone" finger laned onLast={setLast} />
+          </div>
+        </Row>
       </Section>
     </div>
   );
