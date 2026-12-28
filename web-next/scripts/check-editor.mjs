@@ -229,15 +229,15 @@ export const menu = Object.fromEntries(Object.entries(MENU_ICONS).map(([k, C]) =
   check('every row action left out names its reason', ROW_LEFT_OUT.filter((a) => !a.reason?.trim()).map((a) => a.id), []);
   check('no row action is both in the menu and left out', ROW_LEFT_OUT.filter((l) => ROW_ACTIONS.some((a) => a.id === l.id)).map((l) => l.id), []);
   // ---- A group's actions (spec 035, T032), web/'s own list beside it.
-  const { GROUP_ACTIONS, groupMenu } = await load('src/actions/group.ts');
-  check('every group action has its icon', GROUP_ACTIONS.filter((a) => !menu[a.fn]).map((a) => a.id), []);
+  const { COLUMN_ACTIONS, GROUP_ACTIONS, groupMenu } = await load('src/actions/group.ts');
+  check('every group and column action has its icon', [...GROUP_ACTIONS, ...COLUMN_ACTIONS].filter((a) => !menu[a.fn]).map((a) => a.id), []);
   check('a group’s menu has what the current frontend’s has', GROUP_ACTIONS.map((a) => a.id).sort(), (await load('../web/src/actions/groupActions.ts')).GROUP_ACTIONS.map((a) => a.id).sort());
   check('views locked: a group is not hidden, folding still works', groupMenu(false).flat().map((a) => a.id), ['collapseAll', 'expandAll']);
   const theirRow = (await load('../web/src/actions/rowActions.ts')).ROW_ACTIONS.map((a) => a.id);
   check('every row action of the current frontend is here or left out', theirRow.filter((id) => ![...ROW_ACTIONS, ...ROW_LEFT_OUT].some((a) => a.id === id)), []);
   check('a reader of a row: nothing that changes it', ids(rowMenu(false, true)), [['open', 'openIn'], ['favorite', 'copyLink']]);
   check('no sub-item offered where none are drawn', rowMenu(true, false).flat().filter((a) => a.tree).length, 0);
-  check('a card’s menu: to another column, and no place to choose', ids(rowMenu(true, false, 'board')), [['open', 'openIn'], ['rename', 'comment'], ['moveToColumn'], ['favorite', 'copyLink', 'duplicate'], ['moveToTrash']]);
+  check('a card’s menu: to another column or lane, and no place to choose', ids(rowMenu(true, false, 'board')), [['open', 'openIn'], ['rename', 'comment'], ['moveToColumn', 'moveToLane'], ['favorite', 'copyLink', 'duplicate'], ['moveToTrash']]);
   check('a reader of a card: nothing that changes it', ids(rowMenu(false, false, 'board')), [['open', 'openIn'], ['favorite', 'copyLink']]);
   check('no row group of more than 3 without a submenu (Content actions)', ['table', 'board'].flatMap((kind) => rowMenu(true, true, kind)).filter((s) => s.length > 3).length, 0);
 

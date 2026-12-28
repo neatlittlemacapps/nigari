@@ -26,6 +26,8 @@ export type RowMenuOptions = {
   kind: DrawnKind;
   /** A board's columns that a card is not in. */
   columns: (row: DrawnRow) => { key: string; name: string }[];
+  /** Its lanes that a card is not in; none where a drop could not set one. */
+  lanes: (row: DrawnRow) => { key: string; name: string }[];
   /** The view draws sub-items. */
   tree: boolean;
   phone: boolean;
@@ -46,6 +48,8 @@ export type RowMenuOptions = {
     addSubItem: (row: DrawnRow) => void;
     move: (row: DrawnRow, group: string, by: -1 | 1) => void;
     moveToColumn: (row: DrawnRow, column: string) => void;
+    /** `from`: the lane of the card the menu was opened on. */
+    moveToLane: (row: DrawnRow, from: string, lane: string) => void;
     favorite: (row: DrawnRow) => void;
     /** The browser would not take the link. */
     copyFailed: () => void;
@@ -55,7 +59,7 @@ export type RowMenuOptions = {
 };
 
 export function useRowMenu(options: RowMenuOptions): { menu: TableProps<DrawnRow>['menu']; box: ReactNode } {
-  const { canEdit, kind, columns, tree, phone, narrow, props, favorites, canMove, do: act } = options;
+  const { canEdit, kind, columns, lanes, tree, phone, narrow, props, favorites, canMove, do: act } = options;
   const target = useMenu<{ row: DrawnRow; at: HTMLElement }>();
   const show = useRef(target.show);
   show.current = target.show;
@@ -116,6 +120,7 @@ export function useRowMenu(options: RowMenuOptions): { menu: TableProps<DrawnRow
           />
         )),
       moveToColumn: () => columns(row).map((c) => <MenuItem key={c.key} icon={null} label={c.name} onClick={() => target.close(() => act.moveToColumn(row, c.key))} />),
+      moveToLane: () => lanes(row).map((l) => <MenuItem key={l.key} icon={null} label={l.name} onClick={() => target.close(() => act.moveToLane(row, group, l.key))} />),
     };
     return rowMenu(canEdit, tree, kind).map((section, i) => [
       i > 0 && <MenuSeparator key={`line ${i}`} />,
@@ -124,7 +129,7 @@ export function useRowMenu(options: RowMenuOptions): { menu: TableProps<DrawnRow
         if (!list) return <MenuItem key={a.id} icon={<MenuIcon fn={a.fn} />} label={label(a)} danger={a.id === 'moveToTrash'} onClick={run[a.id]!} />;
         // Nothing to choose from (no property yet): not shown dead.
         return list.length ? (
-          <MenuSubmenu key={a.id} id={a.id} icon={<MenuIcon fn={a.fn} />} label={label(a)} long={a.id === 'editProperty' || a.id === 'moveToColumn'}>
+          <MenuSubmenu key={a.id} id={a.id} icon={<MenuIcon fn={a.fn} />} label={label(a)} long={a.id === 'editProperty' || a.id === 'moveToColumn' || a.id === 'moveToLane'}>
             {list}
           </MenuSubmenu>
         ) : null;
@@ -157,6 +162,7 @@ const LABELS: Record<(typeof ROW_ACTIONS)[number]['id'], () => string> = {
   addSubItem: () => t('Add sub-item'),
   move: () => t('Move'),
   moveToColumn: () => t('Move to'),
+  moveToLane: () => t('Move to lane'),
   favorite: () => t('Add to favourites'),
   copyLink: () => t('Copy link'),
   duplicate: () => t('Duplicate'),

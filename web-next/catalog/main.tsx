@@ -42,7 +42,7 @@ import { Tree, type TreeNode } from '../src/ui/Tree';
 import { Drawer } from '../src/ui/Drawer';
 import { Peek } from '../src/ui/Peek';
 import { PropertyList } from '../src/ui/PropertyList';
-import { AddLine, ColourList, PanelAction, PanelSection, PLUS, SelectSetting, Setting } from '../src/ui/PanelParts';
+import { AddLine, ColourList, PanelAction, PanelSection, PanelStep, PLUS, SelectSetting, Setting } from '../src/ui/PanelParts';
 import { SortList } from '../src/ui/SortList';
 import { NavRow } from '../src/ui/NavRow';
 import { SearchBox, type SearchRow } from '../src/ui/SearchBox';
@@ -402,6 +402,9 @@ function SortDemo({ finger = false, onLast }: { finger?: boolean; onLast: (what:
   const at = finger ? ' on a phone' : '';
   const [plain, setPlain] = useState(['Status', 'Due', LONG]);
   const [groups, setGroups] = useState({ todo: ['Next', LONG], done: ['Done'] });
+  const [shown, setShown] = useState(['Next', LONG, 'Done']);
+  const [off, setOff] = useState([LONG]);
+  const eye = (name: string) => ({ on: !off.includes(name), label: `${off.includes(name) ? 'Show' : 'Hide'} ${name}` });
   const chip = (name: string) => ({ key: name, name, content: <OptionChip kind="option" hue={name === 'Done' ? 'green' : 'blue'} label={name} /> });
   const move = (key: string, group: string, index: number) => {
     const rest = { todo: groups.todo.filter((x) => x !== key), done: groups.done.filter((x) => x !== key) };
@@ -432,6 +435,23 @@ function SortDemo({ finger = false, onLast }: { finger?: boolean; onLast: (what:
           onMove={move}
         />
       </div>
+      <div className="w-popover-width max-w-full">
+        <SortList
+          label={`Groups to show${at}`}
+          finger={finger}
+          groups={[{ key: 'all', label: `Order, for everyone${at}`, entries: [...shown.map((name) => ({ ...chip(name), eye: eye(name) })), { key: 'none', name: 'No Status', content: <span className="truncate">No Status</span>, fixed: true, eye: eye('No Status') }] }]}
+          labels={SORT_LABELS}
+          onEye={(k) => {
+            const name = k === 'none' ? 'No Status' : k;
+            onLast(`sort eye ${name}`);
+            setOff(off.includes(name) ? off.filter((x) => x !== name) : [...off, name]);
+          }}
+          onMove={(key, _, index) => {
+            const rest = shown.filter((x) => x !== key);
+            setShown([...rest.slice(0, index), key, ...rest.slice(index)]);
+          }}
+        />
+      </div>
     </div>
   );
 }
@@ -459,6 +479,8 @@ function PartsDemo({ finger = false, onLast }: { finger?: boolean; onLast: (what
             <SelectSetting {...common} label={`Off${at}`} disabled choices={[]} value={[]} placeholder="Choose a property" onPick={() => {}} />
           </Setting>
           <ColourList label={`Colour${at}`} hues={[{ hue: 'gray', name: 'Gray' }, { hue: 'orange', name: 'Orange' }, { hue: 'blue', name: 'Blue' }]} value={hue} finger={finger} onPick={(h) => setHue(h as 'gray')} />
+          <PanelStep label="Columns" value={`Status${at}`} finger={finger} onClick={() => onLast('step columns')} />
+          <PanelStep label="Sub-group" value={LONG} finger={finger} onClick={() => onLast('step lanes')} />
           <PanelAction icon={DOT} label="Duplicate property" finger={finger} onClick={() => onLast('duplicate')} />
           <PanelAction icon={DOT} label="Delete property" tone="danger" finger={finger} onClick={() => onLast('delete')} />
         </PanelSection>
@@ -730,20 +752,21 @@ const jobCard = (j: Job): CardContent =>
 const FORTY_COLUMNS = Array.from({ length: 40 }, (_, i): [string, Hue] => [`Column ${i + 1}`, COLUMN_HUES[i % 4][1]]);
 const MANY_JOBS: Job[] = Array.from({ length: 578 }, (_, i) => ({ id: `j${i + 1}`, title: `Job ${i + 1}`, column: `Column ${i < 500 ? 1 : 2 + ((i - 500) % 39)}`, lane: i % 2 ? 'Site' : 'Office' }));
 
-function BoardDemo({ label, finger, reader, laned, many, onLast }: { label: string; finger?: boolean; reader?: boolean; laned?: boolean; many?: boolean; onLast: (what: string) => void }) {
+function BoardDemo({ label, finger, reader, laned, many, arranged, onLast }: { label: string; finger?: boolean; reader?: boolean; laned?: boolean; many?: boolean; /** Its headings are buttons, and all but the last can be moved. */ arranged?: boolean; onLast: (what: string) => void }) {
   const [jobs, setJobs] = useState(many ? MANY_JOBS : JOBS);
   const [folded, setFolded] = useState<string[]>([]);
+  const [order, setOrder] = useState(() => COLUMN_HUES.map(([key]) => key));
   const count = (n: number) => ({ count: String(n), countLabel: n === 1 ? '1 card' : `${n} cards` });
   const { columns, lanes, cards } = useMemo(() => {
     const cells = new Map<string, Job[]>();
     for (const j of [...jobs, ...jobs.flatMap((x) => (x.also ? [{ ...x, column: x.also }] : []))]) for (const at of [j.column, `${j.lane}/${j.column}`]) cells.set(at, [...(cells.get(at) ?? []), j]);
     const none: Job[] = [];
     return {
-      columns: (many ? FORTY_COLUMNS : COLUMN_HUES).map(([key, hue]): BoardColumn => ({ key, label: key, heading: <OptionChip kind="option" hue={hue} label={key} />, ...count(cells.get(key)?.length ?? 0) })),
+      columns: (many ? FORTY_COLUMNS : order.map((key) => COLUMN_HUES.find((c) => c[0] === key)!)).map(([key, hue]): BoardColumn => ({ key, label: key, fixed: key === order[order.length - 1], heading: <OptionChip kind="option" hue={hue} label={key} />, ...count(cells.get(key)?.length ?? 0) })),
       lanes: ['Site', 'Office', LONG].map((key): BoardLane => ({ key, label: key, heading: <OptionChip kind="option" hue="gray" label={key} />, ...count(jobs.filter((j) => j.lane === key).length), open: !folded.includes(key), toggleLabel: `Cards of ${key}` })),
       cards: ({ column, lane }: BoardCell) => cells.get(lane === undefined ? column : `${lane}/${column}`) ?? none,
     };
-  }, [jobs, folded, many]);
+  }, [jobs, folded, many, order]);
   const stable = useMemo(() => ({ open: (j: Job, e: MouseEvent) => (e.preventDefault(), onLast(`card open ${j.id}`)), menu: { label: (j: Job) => `Actions for ${j.title || 'the notes'}`, open: (j: Job) => onLast(`card menu ${j.id}`) } }), [onLast]);
   return (
     <Board<Job>
@@ -752,6 +775,18 @@ function BoardDemo({ label, finger, reader, laned, many, onLast }: { label: stri
       columns={columns}
       lanes={laned ? lanes : undefined}
       onToggleLane={(key) => setFolded(folded.includes(key) ? folded.filter((x) => x !== key) : [...folded, key])}
+      columnMenu={arranged ? { label: (c) => `Column actions: ${c.label}`, open: (key) => onLast(`column menu ${key}`) } : undefined}
+      moveColumn={
+        arranged
+          ? (key, gap) => {
+              onLast(`column move ${key} ${gap}`);
+              const rest = order.filter((k) => k !== key);
+              const next = order.slice(gap).find((k) => k !== key);
+              const at = next === undefined ? rest.length : rest.indexOf(next);
+              setOrder([...rest.slice(0, at), key, ...rest.slice(at)]);
+            }
+          : undefined
+      }
       cards={cards}
       cardKey={jobKey}
       card={jobCard}
@@ -1649,6 +1684,11 @@ function Catalog() {
             <BoardDemo label="Jobs in lanes" laned onLast={setLast} />
           </div>
         </Row>
+        <Row label="columns to put in order, by their headings, which open a menu; the last stays last">
+          <div className="w-full min-w-0">
+            <BoardDemo label="Jobs to arrange" laned arranged onLast={setLast} />
+          </div>
+        </Row>
         <Row label="for somebody who may only read">
           <div className="w-full min-w-0">
             <BoardDemo label="Jobs to read" reader onLast={setLast} />
@@ -1671,7 +1711,7 @@ function Catalog() {
         </Row>
         <Row label="lanes">
           <div className="w-dialog-width-sm max-w-full">
-            <BoardDemo label="Lanes on a phone" finger laned onLast={setLast} />
+            <BoardDemo label="Lanes on a phone" finger laned arranged onLast={setLast} />
           </div>
         </Row>
         <Row label="a card whose name is a field">

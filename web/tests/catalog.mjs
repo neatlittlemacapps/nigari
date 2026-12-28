@@ -849,6 +849,49 @@ try {
       await press('Escape');
       await page.mouse.up();
 
+      // Columns put in order (T019): a heading is the first stop of its column,
+      // opens a menu, and moves with Ctrl+Shift and an arrow or by dragging;
+      // the last one stays.
+      const arranged = page.getByRole('group', { name: 'Jobs to arrange' });
+      const headings = () => arranged.locator('tr').first().getByRole('button').allTextContents();
+      const heading = (name) => arranged.getByRole('button', { name, exact: true });
+      const order = async (what, want) => eventually(async () => (await headings()).join() === want).catch(async () => assert.fail(`Board: ${what}: the columns are ${await headings()}`));
+      const [one, two, three, fixed] = await headings();
+      await heading(one).focus();
+      await press('ArrowRight');
+      await at('→ from a heading to the next', two);
+      await press('Enter');
+      await did('Enter on a heading opens its menu', `column menu ${two}`);
+      await press('Control+Shift+ArrowLeft');
+      await order('Ctrl+Shift+←', [two, one, three, fixed].join());
+      await at('the focus goes with the column', two);
+      await press('Control+Shift+ArrowRight', 'Control+Shift+ArrowRight', 'Control+Shift+ArrowRight');
+      await order('Ctrl+Shift+→ stops before the last', [one, three, two, fixed].join());
+      await arranged.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+      const pull = async (name, to) => {
+        const b = await heading(to).boundingBox();
+        await page.mouse.move(...(await mid(heading(name))));
+        await page.mouse.down();
+        await page.mouse.move(b.x - 4, b.y + 8, { steps: 6 });
+      };
+      await pull(two, one);
+      await arranged.locator('[data-drop-line]').waitFor();
+      await press('Escape');
+      await page.mouse.up();
+      await order('Escape leaves the columns', [one, three, two, fixed].join());
+      await pull(two, one);
+      await page.mouse.up();
+      await order('a column is dragged', [two, one, three, fixed].join());
+      await pull(fixed, one);
+      assert.equal(await arranged.locator('[data-drop-line]').count(), 0, 'Board: the last column can be dragged');
+      await page.mouse.up();
+      // SortList: an eye says what it does, and the last has no grip.
+      const shownList = page.getByRole('region', { name: 'SortList' }).or(page.locator('#sort-list'));
+      await shownList.getByRole('button', { name: 'Hide No Status' }).first().click();
+      await did('an eye', 'sort eye No Status');
+      await shownList.getByRole('button', { name: 'Show No Status' }).first().waitFor();
+      assert.equal(await shownList.getByRole('button', { name: 'Move No Status' }).count(), 0, 'SortList: a fixed entry has a grip');
+
       // A finger (T009): a swipe scrolls the board, a hold picks the card up.
       const touching = await browser.newContext({ viewport: PHONE, hasTouch: true, isMobile: true, reducedMotion: 'reduce' });
       const hand = await touching.newPage();

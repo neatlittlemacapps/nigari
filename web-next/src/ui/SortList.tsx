@@ -1,5 +1,6 @@
 import { useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
 import { cva } from 'class-variance-authority';
+import { Button } from './Button';
 import { DropLine } from './DropLine';
 import { Menu, MenuItem } from './Menu';
 
@@ -12,17 +13,24 @@ import { Menu, MenuItem } from './Menu';
 // another. Pressed, it has a menu with Move up and Move down; the arrow keys
 // do the same, for the keyboard. Focus stays on the grip of what moved.
 //
+// A list whose entries do not open but are shown or hidden has an eye in the
+// place of the arrow (spec 036, T019 and T020; its mockup, frame 1b): a view's
+// groups. An entry that is `fixed` has no grip, and stands after the others.
+//
 // Owns its look: no className or style from where it is used. Every string is
 // the caller's, already translated.
 
-export type SortEntry = { key: string; /** Its name, for its grip. */ name: string; content: ReactNode; detail?: string };
+export type SortEntry = { key: string; /** Its name, for its grip. */ name: string; content: ReactNode; detail?: string; /** Keeps its place, after those that move. */ fixed?: boolean; /** Is it shown? `label` says what a press does: "Hide Doing". */ eye?: { on: boolean; label: string } };
 export type SortGroup = { key: string; label?: string; entries: readonly SortEntry[]; /** After its entries: a way to add one. */ end?: ReactNode };
 
 export type SortListProps = {
   label: string;
   groups: readonly SortGroup[];
   finger?: boolean;
-  onOpen: (key: string) => void;
+  /** Absent for a list whose entries do not open. */
+  onOpen?: (key: string) => void;
+  /** An entry's eye was pressed. */
+  onEye?: (key: string) => void;
   /** To this place among the group's other entries. */
   onMove: (key: string, group: string, index: number) => void;
   /** The entry whose step was just left: it takes the focus. */
@@ -36,6 +44,12 @@ const grip = cva('flex shrink-0 cursor-grab touch-none items-center justify-cent
 const entry = cva('flex w-full min-w-0 cursor-pointer items-center gap-200 rounded-sm px-100 text-left text-text-default hover:bg-hover focus-visible:outline-(length:--focus-width) focus-visible:outline-solid focus-visible:outline-focus', {
   variants: { finger: { true: 'min-h-button-height-finger text-md', false: 'min-h-button-height-md text-sm' } },
 });
+/** What an entry is, where pressing it does nothing. */
+const still = cva('flex w-full min-w-0 items-center gap-200 px-100 text-text-default', {
+  variants: { finger: { true: 'min-h-button-height-finger text-md', false: 'min-h-button-height-md text-sm' } },
+});
+/** In line with the entries that have a grip. */
+const noGrip = cva('shrink-0', { variants: { finger: { true: 'size-button-height-finger', false: 'size-button-height-xs' } } });
 const line = cva('relative flex items-center', { variants: { dragged: { true: 'opacity-(--button-disabled-opacity)', false: '' } } });
 
 /** Further than this and a press on the grip is a drag. */
@@ -45,7 +59,7 @@ const EDGE = 24;
 
 type Place = { group: string; index: number };
 
-export function SortList({ label, groups, finger = false, onOpen, onMove, returnTo, labels }: SortListProps) {
+export function SortList({ label, groups, finger = false, onOpen, onEye, onMove, returnTo, labels }: SortListProps) {
   const box = useRef<HTMLDivElement>(null);
   const press = useRef<{ x: number; y: number; moved: boolean } | null>(null);
   const swallow = useRef(false);
@@ -72,9 +86,14 @@ export function SortList({ label, groups, finger = false, onOpen, onMove, return
     });
     return { group: part.dataset.sortGroup!, index: at < 0 ? others.length : at };
   };
+  /** What it would change places with. */
+  const next = (at: ReturnType<typeof find>, by: -1 | 1) => {
+    const other = at?.group.entries[at.index + by];
+    return other?.fixed ? undefined : other;
+  };
   const step = (key: string, by: -1 | 1) => {
     const at = find(key);
-    if (at && at.entry && at.group.entries[at.index + by]) onMove(key, at.group.key, at.index + by);
+    if (at && next(at, by)) onMove(key, at.group.key, at.index + by);
   };
 
   const handlers = (key: string) => ({
@@ -125,6 +144,7 @@ export function SortList({ label, groups, finger = false, onOpen, onMove, return
     },
   });
 
+  const grips = groups.some((g) => g.entries.some((e) => !e.fixed));
   const picked = menu && find(menu.key);
   const move = (by: -1 | 1) => {
     setOpen(false);
@@ -133,7 +153,7 @@ export function SortList({ label, groups, finger = false, onOpen, onMove, return
   return (
     <div ref={box} role="group" aria-label={label} className="flex flex-col gap-100">
       {groups.map((g) => {
-        const others = g.entries.filter((e) => e.key !== drag?.key);
+        const others = g.entries.filter((e) => e.key !== drag?.key && !e.fixed);
         const to = drag?.to?.group === g.key ? drag.to.index : -1;
         return (
           <div key={g.key} data-sort-group={g.key} className="flex flex-col">
@@ -143,18 +163,31 @@ export function SortList({ label, groups, finger = false, onOpen, onMove, return
                 {g.entries.map((e) => {
                   const at = others.indexOf(e);
                   return (
-                    <li key={e.key} data-sort-entry={e.key} className={line({ dragged: e.key === drag?.key })}>
+                    <li key={e.key} data-sort-entry={e.fixed ? undefined : e.key} className={line({ dragged: e.key === drag?.key })}>
                       {at >= 0 && at === to && <DropLine edge="top" />}
                       {at >= 0 && to === others.length && at === others.length - 1 && <DropLine edge="bottom" />}
-                      <button type="button" aria-label={labels.move(e.name)} aria-haspopup="menu" className={grip({ finger })} {...handlers(e.key)}>
-                        {GRIP}
-                      </button>
-                      <button type="button" data-return={returnTo === e.key ? '' : undefined} className={entry({ finger })} onClick={() => onOpen(e.key)}>
-                        <span className="flex min-w-0 items-center gap-200">{e.content}</span>
-                        {/* A space, so a screen reader does not run the two together. */}{' '}
-                        {e.detail && <span className="ml-auto shrink-0 text-xs text-text-muted">{e.detail}</span>}
-                        <span className={e.detail ? 'flex shrink-0 text-text-muted' : 'ml-auto flex shrink-0 text-text-muted'}>{ARROW}</span>
-                      </button>
+                      {e.fixed ? (
+                        grips && <span className={noGrip({ finger })} />
+                      ) : (
+                        <button type="button" aria-label={labels.move(e.name)} aria-haspopup="menu" className={grip({ finger })} {...handlers(e.key)}>
+                          {GRIP}
+                        </button>
+                      )}
+                      {onOpen ? (
+                        <button type="button" data-return={returnTo === e.key ? '' : undefined} className={entry({ finger })} onClick={() => onOpen(e.key)}>
+                          <span className="flex min-w-0 items-center gap-200">{e.content}</span>
+                          {/* A space, so a screen reader does not run the two together. */}{' '}
+                          {e.detail && <span className="ml-auto shrink-0 text-xs text-text-muted">{e.detail}</span>}
+                          <span className={e.detail ? 'flex shrink-0 text-text-muted' : 'ml-auto flex shrink-0 text-text-muted'}>{ARROW}</span>
+                        </button>
+                      ) : (
+                        <span className={still({ finger })}>{e.content}</span>
+                      )}
+                      {e.eye && (
+                        <span className="flex shrink-0">
+                          <Button emphasis="low" size={finger ? 'finger' : 'xs'} icon={e.eye.on ? EYE : NO_EYE} label={e.eye.label} onClick={() => onEye?.(e.key)} />
+                        </span>
+                      )}
                     </li>
                   );
                 })}
@@ -174,8 +207,8 @@ export function SortList({ label, groups, finger = false, onOpen, onMove, return
         onClose={() => setOpen(false)}
         onClosed={() => menu?.at.focus()}
       >
-        {picked && picked.index > 0 && <MenuItem icon={UP} label={labels.up} onClick={() => move(-1)} />}
-        {picked && picked.index < picked.group.entries.length - 1 && <MenuItem icon={DOWN} label={labels.down} onClick={() => move(1)} />}
+        {picked && next(picked, -1) && <MenuItem icon={UP} label={labels.up} onClick={() => move(-1)} />}
+        {picked && next(picked, 1) && <MenuItem icon={DOWN} label={labels.down} onClick={() => move(1)} />}
       </Menu>
     </div>
   );
@@ -194,6 +227,8 @@ const Glyph = ({ d }: { d: string }) => (
   </svg>
 );
 const ARROW = <Glyph d="M9 6l6 6-6 6" />;
+const EYE = <Glyph d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7-10-7-10-7M12 9a3 3 0 1 1 0 6 3 3 0 0 1 0-6" />;
+const NO_EYE = <Glyph d="M10 5.2A9.6 9.6 0 0 1 12 5c6 0 10 7 10 7a17 17 0 0 1-3 3.6M6.5 6.6A17 17 0 0 0 2 12s4 7 10 7a9.7 9.7 0 0 0 5-1.4M10 10a3 3 0 0 0 4.2 4.2M3 3l18 18" />;
 const UP = <Glyph d="M12 19V5M6 11l6-6 6 6" />;
 const DOWN = <Glyph d="M12 5v14M6 13l6 6 6-6" />;
 const GRIP = <Glyph d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01" />;

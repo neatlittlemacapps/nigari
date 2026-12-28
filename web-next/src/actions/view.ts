@@ -45,7 +45,7 @@ export const VIEW_ACTIONS: readonly ViewAction[] = [
 export const VIEW_LEFT_OUT: readonly { id: string; reason: string }[] = [
   { id: 'cardImage', reason: 'A gallery’s, which is not drawn yet.' },
   { id: 'timelineDates', reason: 'A calendar’s and a timeline’s, which are not drawn yet.' },
-  { id: 'subGroupBy', reason: 'A board’s lanes, which are not drawn yet (spec 036, slice 4).' },
+  { id: 'subGroupBy', reason: 'In a board’s Group panel, beside its columns (spec 036, T021).' },
 ];
 
 /** The menu in its sections, for a view of this kind; undefined: one that is

@@ -249,8 +249,9 @@ export type Rows = {
    *  it. Nothing happens once another query is shown. */
   add: (row: Row, key: string | null) => void;
   /** Puts a row beside another, shown at once; refused, it goes back.
-   *  `values` go with it, in the same request. */
-  place: (row: string, spot: RowSpot, values?: Readonly<Record<string, unknown>>) => void;
+   *  `values` go with it, in the same request. Without a spot they are all
+   *  that changes. */
+  place: (row: string, spot: RowSpot | null, values?: Readonly<Record<string, unknown>>) => void;
 };
 
 /** The rows of one query of the view `scope`; null asks nothing (the views are
@@ -337,17 +338,17 @@ export function useRows(id: string, scope: string | undefined, query: ViewQuery 
   );
 
   // Rows on their way to another place, laid over every answer as values are.
-  const [moves, setMoves] = useState<readonly { row: string; spot: RowSpot; values: Readonly<Record<string, unknown>> }[]>([]);
+  const [moves, setMoves] = useState<readonly { row: string; spot: RowSpot | null; values: Readonly<Record<string, unknown>> }[]>([]);
   const lastMove = useRef<Promise<unknown>>(Promise.resolve());
-  const place = useCallback((row: string, spot: RowSpot, values: Readonly<Record<string, unknown>> = {}) => {
+  const place = useCallback((row: string, spot: RowSpot | null, values: Readonly<Record<string, unknown>> = {}) => {
     const move = { row, spot, values };
     setMoves((cur) => [...cur, move]);
     // One after another: a place is said by a neighbour, which may be moving.
     lastMove.current = lastMove.current
-      .then(() => api.placeRow(row, spot, values))
+      .then(async () => (spot ? { ...values, [POSITION]: (await api.placeRow(row, spot, values)).position } : (await api.setValues(row, values), values)))
       .then(
-        ({ position }) => {
-          const edits = Object.entries({ ...values, [POSITION]: position }).map(([field, value]) => ({ row, field, value }));
+        (saved) => {
+          const edits = Object.entries(saved).map(([field, value]) => ({ row, field, value }));
           setAnswer((cur) => cur && { ...cur, rows: cur.rows.map((r) => (r.id === row ? edits.reduce((x, e) => patched(x, e.field, e.value), r) : r)) });
           if (loading.current) late.current.push(...edits);
           soon();
@@ -360,7 +361,7 @@ export function useRows(id: string, scope: string | undefined, query: ViewQuery 
   now.current = onRefused;
 
   const shown = answer && key && answer.scope === scope ? answer : null;
-  const placed = useMemo(() => shown && moves.reduce<readonly Row[]>((rows, m) => withPlace(rows, m.row, m.spot).map((r) => (r.id === m.row ? { ...r, props: { ...r.props, ...m.values } } : r)), shown.rows), [shown, moves]);
+  const placed = useMemo(() => shown && moves.reduce<readonly Row[]>((rows, m) => (m.spot ? withPlace(rows, m.row, m.spot) : rows).map((r) => (r.id === m.row ? { ...r, props: { ...r.props, ...m.values } } : r)), shown.rows), [shown, moves]);
   const rows = useMemo(() => {
     if (!placed || unsent.edits.size === 0) return placed;
     const by = new Map<string, Edit[]>();

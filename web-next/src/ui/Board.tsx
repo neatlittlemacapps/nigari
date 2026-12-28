@@ -1,5 +1,6 @@
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode, type RefObject } from 'react';
 import { cva } from 'class-variance-authority';
+import { gapIndex } from '../../../web/src/columnOrder';
 import { scrollParent } from '../../../web/src/dragScroll';
 import { Tooltip } from '@base-ui/react/tooltip';
 import { Button } from './Button';
@@ -25,7 +26,7 @@ import { blocks, type Block } from './tableGrid';
 // Owns its look: no className or style from where it is used. Every string is
 // the caller's, already translated.
 
-export type BoardColumn = { key: string; label: string; heading: ReactNode; count: string; /** The count read out: "3 cards". */ countLabel: string };
+export type BoardColumn = { key: string; label: string; heading: ReactNode; count: string; /** The count read out: "3 cards". */ countLabel: string; /** Keeps its place, after those that move. */ fixed?: boolean };
 export type BoardLane = BoardColumn & { open: boolean; /** Names the arrow: "Fold Website". */ toggleLabel: string };
 /** Where a card stands. `lane` is absent on a board without lanes. */
 export type BoardCell = { column: string; lane?: string };
@@ -55,6 +56,12 @@ export type BoardProps<R> = {
    *  cards it would stand (their number for the end); null where it cannot
    *  go. Absent for who may only read. */
   move?: { place: (row: R, from: BoardCell, to: BoardCell) => number | null; move: (row: R, from: BoardCell, to: BoardCell) => void };
+  /** Makes a column's heading a button with a menu. */
+  columnMenu?: { label: (column: BoardColumn) => string; open: (column: string, anchor: HTMLElement) => void };
+  /** Lets a column be dragged by its heading, by a finger too once it has held
+   *  it, and moved with Ctrl/⌘+Shift and ← or →: to `gap`, before which of the
+   *  columns drawn (their number for the end). A `fixed` one stays last. */
+  moveColumn?: (column: string, gap: number) => void;
   /** Under the board: "1 column is hidden: Dropped, 2 cards." */
   hidden?: { text: string; show?: { text: string; onClick: () => void } };
   /** On a phone. */
@@ -74,7 +81,7 @@ const CARD_GUESS = { wide: 88, finger: 120 };
 const FIRST = 8;
 
 /** What the arrow keys stop at. `more` is a card's button for the rest of it. */
-type Stop = { kind: 'add' | 'card' | 'more' | 'lane'; column: string; lane?: string; card?: string };
+type Stop = { kind: 'head' | 'add' | 'card' | 'more' | 'lane'; column: string; lane?: string; card?: string };
 const stopId = (s: Stop) => JSON.stringify([s.kind === 'more' ? 'card' : s.kind, s.lane ?? null, s.kind === 'lane' ? null : s.column, s.card ?? null]);
 const cellId = (c: BoardCell) => JSON.stringify([c.lane ?? null, c.column]);
 const sameCell = (a: BoardCell, b: BoardCell) => a.column === b.column && a.lane === b.lane;
@@ -83,6 +90,8 @@ type Cell<R> = BoardCell & { id: string; rows: readonly R[]; blocks: Block<R>[];
 /** A card a finger holds (`held`), or one on its way (`carried`). */
 type Taken = { card: string; from: BoardCell; state: 'held' | 'carried' };
 type Landing = { cell: string; gap: number };
+/** A column a finger holds, or one on its way, and where to. */
+type Shift = { column: string; gap: number | null };
 
 const Plus = () => (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true" className="size-button-icon-size-sm">
@@ -102,9 +111,14 @@ const Count = ({ of }: { of: { count: string; countLabel: string } }) => (
 );
 
 const columnLook = cva('flex min-w-0 flex-col gap-200 rounded-xl border-(length:--border-width-hairline) bg-surface-sidebar p-200', {
-  variants: { over: { true: 'border-focus', false: 'border-transparent' } },
+  variants: { over: { true: 'border-focus', false: 'border-transparent' }, lifted: { true: 'opacity-(--button-disabled-opacity)', false: '' } },
 });
-const headLook = cva('flex min-w-0 items-center gap-200 pl-100', { variants: { finger: { true: 'min-h-button-height-finger', false: 'min-h-button-height-sm' } } });
+const headLook = cva('flex min-w-0 items-center gap-200 pl-100', {
+  variants: { finger: { true: 'min-h-button-height-finger', false: 'min-h-button-height-sm' }, moves: { true: 'cursor-grab select-none', false: '' } },
+});
+const headButton = cva('flex min-w-0 items-center rounded-sm text-left hover:bg-hover focus-visible:outline-(length:--focus-width) focus-visible:outline-solid focus-visible:outline-focus', {
+  variants: { finger: { true: 'min-h-button-height-finger', false: 'min-h-button-height-xs' }, moves: { true: 'cursor-grab', false: 'cursor-pointer' } },
+});
 
 /** Each cell with its cards in blocks; a card keeps its block (tableGrid). */
 function useCells<R>({ columns, lanes, cards, cardKey }: BoardProps<R>, inUse: RefObject<string | undefined>): Cell<R>[] {
@@ -130,7 +144,7 @@ function useCells<R>({ columns, lanes, cards, cardKey }: BoardProps<R>, inUse: R
 }
 
 export function Board<R>(props: BoardProps<R>) {
-  const { label, columns, lanes, onToggleLane, cardKey, add, move, hidden, finger = false } = props;
+  const { label, columns, lanes, onToggleLane, cardKey, add, move, columnMenu, moveColumn, hidden, finger = false } = props;
   const table = useRef<HTMLTableElement>(null);
   const inUse = useRef<string>();
   const cells = useCells(props, inUse);
@@ -154,6 +168,8 @@ export function Board<R>(props: BoardProps<R>) {
     }),
   ).current;
 
+  const movable = columns.filter((c) => !c.fixed);
+
   // ---- one Tab stop ----
 
   const addLabel = (column: string, lane?: string) => {
@@ -164,8 +180,9 @@ export function Board<R>(props: BoardProps<R>) {
   const down = (column: string): Stop[] => {
     const cardsOf = (lane?: string): Stop[] => (cellAt({ column, lane })?.rows ?? []).map((r) => ({ kind: 'card', column, lane, card: cardKey(r) }));
     const plus = (lane?: string): Stop[] => (addLabel(column, lane) === null ? [] : [{ kind: 'add', column, lane }]);
-    if (!lanes) return [...plus(), ...cardsOf()];
-    return lanes.flatMap((l) => [...(onToggleLane ? [{ kind: 'lane', column, lane: l.key } as Stop] : []), ...(l.open ? [...cardsOf(l.key), ...plus(l.key)] : [])]);
+    const head: Stop[] = columnMenu ? [{ kind: 'head', column }] : [];
+    if (!lanes) return [...head, ...plus(), ...cardsOf()];
+    return [...head, ...lanes.flatMap((l) => [...(onToggleLane ? [{ kind: 'lane', column, lane: l.key } as Stop] : []), ...(l.open ? [...cardsOf(l.key), ...plus(l.key)] : [])])];
   };
   const first = (): Stop | null => {
     const filled = cells.find((c) => c.rows.length);
@@ -178,6 +195,7 @@ export function Board<R>(props: BoardProps<R>) {
   };
   const stands = (s: Stop): boolean => {
     if (s.kind === 'lane') return !!onToggleLane && !!lanes?.some((l) => l.key === s.lane);
+    if (s.kind === 'head') return !!columnMenu && columns.some((c) => c.key === s.column);
     if (s.kind === 'add') return !!cellAt(s) && addLabel(s.column, s.lane) !== null;
     const row = rowOf(s, s.card!);
     return row !== undefined && (s.kind !== 'more' || !!props.card(row).rest);
@@ -246,6 +264,10 @@ export function Board<R>(props: BoardProps<R>) {
   /** The same place in the next column that has one, that way. */
   const beside = (from: Stop, by: -1 | 1): Stop | null => {
     if (from.kind === 'lane') return null;
+    if (from.kind === 'head') {
+      const next = columns[columns.findIndex((c) => c.key === from.column) + by];
+      return next ? { kind: 'head', column: next.key } : null;
+    }
     const index = cellAt(from)?.index.get(from.card ?? '') ?? 0;
     for (let i = columns.findIndex((c) => c.key === from.column) + by; columns[i]; i += by) {
       const cell = { column: columns[i].key, lane: from.lane };
@@ -268,6 +290,15 @@ export function Board<R>(props: BoardProps<R>) {
     const turn = e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 1;
     const sideways = e.key === 'ArrowLeft' || e.key === 'ArrowRight';
     const upright = e.key === 'ArrowUp' || e.key === 'ArrowDown';
+    if (e.shiftKey && from.kind === 'head') {
+      if (!moveColumn || !mod || !sideways) return;
+      e.preventDefault();
+      const i = movable.findIndex((c) => c.key === from.column);
+      if (i < 0 || !movable[i + turn]) return;
+      go(from);
+      moveColumn(from.column, turn < 0 ? i - 1 : i + 2);
+      return;
+    }
     if (e.shiftKey) {
       if (!move || !mod || from.card === undefined || !(sideways || upright)) return;
       e.preventDefault();
@@ -323,7 +354,7 @@ export function Board<R>(props: BoardProps<R>) {
   // Drawn again under a pointer that holds still: it is over another place.
   const redrawn = useRef<(() => void) | null>(null);
   useLayoutEffect(() => redrawn.current?.(), [cells]);
-  const lets = !!move;
+  const lets = !!move || !!moveColumn;
   useEffect(() => (lets && table.current ? letHold(table.current) : undefined), [lets]);
 
   /** The cell under a point: anywhere in the column's strip, below its last
@@ -348,8 +379,41 @@ export function Board<R>(props: BoardProps<R>) {
     return row ? { column, lane: row.dataset.lane } : null;
   };
 
+  // ---- a column on its way ----
+
+  const [shift, setShift] = useState<Shift | null>(null);
+  const moveNow = useRef(moveColumn);
+  moveNow.current = moveColumn;
+  const dragColumn = (e: PointerEvent<HTMLTableElement>, column: string) => {
+    let gap: number | null = null;
+    dragFrom(e.nativeEvent, table.current!, {
+      axis: 'x',
+      held: (on) => setShift(on ? { column, gap } : null),
+      start: () => setShift({ column, gap }),
+      move: (x) => {
+        // As they stand now: somebody else may have moved one meanwhile.
+        const heads = [...table.current!.querySelectorAll<HTMLElement>('td[data-moves]')];
+        const now = gapIndex(heads.map((h) => h.getBoundingClientRect()), x);
+        const from = heads.findIndex((h) => h.dataset.moves === column);
+        gap = from < 0 || now === from || now === from + 1 ? null : now;
+        setShift((was) => (was?.column === column && was.gap === gap ? was : { column, gap }));
+      },
+      end: (dropped) => {
+        setShift(null);
+        if (dropped && gap !== null) moveNow.current?.(column, gap);
+      },
+    });
+  };
+
   const onPointerDown = (e: PointerEvent<HTMLTableElement>) => {
     const target = e.target as HTMLElement;
+    // The heading with what is beside it, but not its +.
+    const head = moveColumn && target.closest<HTMLElement>('[data-head]');
+    if (head && table.current?.contains(head)) {
+      const button = target.closest('button');
+      if (!button || button.dataset.stop === stopId({ kind: 'head', column: head.dataset.head! })) dragColumn(e, head.dataset.head!);
+      return;
+    }
     const from = move && stopOf(target);
     if (!from || from.card === undefined || target.closest('button, input')) return;
     const card = from.card;
@@ -445,15 +509,25 @@ export function Board<R>(props: BoardProps<R>) {
       </div>
     );
   };
-  const headOf = (c: BoardColumn) => (
-    <div className={headLook({ finger })}>
-      <span title={c.label} className="flex min-w-0">
-        {c.heading}
-      </span>
-      <Count of={c} />
-      {!lanes && <span className="ml-auto flex shrink-0">{plus(c)}</span>}
-    </div>
-  );
+  const headOf = (c: BoardColumn) => {
+    const moves = !!moveColumn && !c.fixed;
+    const id = stopId({ kind: 'head', column: c.key });
+    return (
+      <div data-head={moves ? c.key : undefined} className={headLook({ finger, moves })}>
+        {columnMenu ? (
+          <button type="button" data-stop={id} tabIndex={atId === id ? 0 : -1} title={c.label} aria-haspopup="menu" aria-description={columnMenu.label(c)} className={headButton({ finger, moves })} onClick={(e) => columnMenu.open(c.key, e.currentTarget)}>
+            {c.heading}
+          </button>
+        ) : (
+          <span title={c.label} className="flex min-w-0">
+            {c.heading}
+          </span>
+        )}
+        <Count of={c} />
+        {!lanes && <span className="ml-auto flex shrink-0">{plus(c)}</span>}
+      </div>
+    );
+  };
   const carriedRow = taken?.state === 'carried' ? rowOf(taken.from, taken.card) : undefined;
   return (
     <div className="flex min-w-0 flex-col gap-300">
@@ -484,8 +558,11 @@ export function Board<R>(props: BoardProps<R>) {
           <tbody>
             <tr>
               {columns.map((c, i) => (
-                <td key={c.key} className="p-0 pr-300 align-top">
-                  <div className={columnLook({ over: landing?.cell === cellId({ column: c.key }) })}>
+                <td key={c.key} data-moves={moveColumn && !c.fixed ? c.key : undefined} className="relative p-0 pr-300 align-top">
+                  {shift && shift.gap === i && <DropLine edge="left" />}
+                  {/* After the last, with nothing behind it to stand before. */}
+                  {shift && shift.gap === columns.length && i === columns.length - 1 && <DropLine edge="right" />}
+                  <div className={columnLook({ over: landing?.cell === cellId({ column: c.key }), lifted: shift?.column === c.key })}>
                     {headOf(c)}
                     {!lanes && list(c, i)}
                   </div>
@@ -497,7 +574,7 @@ export function Board<R>(props: BoardProps<R>) {
                 {l.open &&
                   columns.map((c, i) => (
                     <td key={c.key} className="p-0 pr-300 align-top">
-                      <div className={columnLook({ over: landing?.cell === cellId({ column: c.key, lane: l.key }) })}>
+                      <div className={columnLook({ over: landing?.cell === cellId({ column: c.key, lane: l.key }), lifted: shift?.column === c.key })}>
                         {list(c, i, l)}
                         <span className="flex min-h-button-height-xs">{plus(c, l)}</span>
                       </div>
@@ -610,7 +687,7 @@ function CardBlockOf<R>({ rows, column, lane, start, total, shared, windowed, fi
         return (
           <div key={key} className="contents">
             {gap === i && room > 0 && <Place room={room} />}
-            <div className="relative" role="listitem" aria-setsize={total} aria-posinset={start + i + 1} data-stop={stopId({ kind: 'card', column, lane, card: key })}>
+            <div className="relative" role="listitem" aria-setsize={total} aria-posinset={start + i + 1} data-stop={stopId({ kind: 'card', column, lane, card: key })} data-in={lane}>
               <Card
                 {...card(r)}
                 finger={finger}

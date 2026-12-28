@@ -404,6 +404,12 @@ export const MoveToColumnIcon = () => (
     <path d="M4 20v-7a4 4 0 0 1 4-4h12M15 4l5 5-5 5" />
   </Icon>
 );
+/** A card to another lane of its board. */
+export const MoveToLaneIcon = () => (
+  <Icon>
+    <path d="M4 4h7a4 4 0 0 1 4 4v12M10 15l5 5 5-5" />
+  </Icon>
+);
 export const MoveLeftIcon = () => (
   <Icon>
     <path d="M19 12H5M11 6l-6 6 6 6" />
