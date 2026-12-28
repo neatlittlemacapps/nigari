@@ -49,6 +49,9 @@ export function serverMessage(code: string, status: number, fallback: string, da
       return t('This property could not be saved: it can be shown, hidden while empty, or always hidden on a row’s page.');
     case 'invalid_group_filter':
       return t('A group condition works only on a status property.');
+    case 'invalid_view_group':
+    case 'invalid_view_sub_group':
+      return t('The groups of this view could not be saved: the property they come from may have changed. Reload the page and try again.');
     case 'invalid_files_value':
       return t('These files could not be saved: a file is no longer there, or it belongs to another workspace.');
     case 'view_not_in_database':

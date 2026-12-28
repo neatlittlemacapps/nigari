@@ -190,8 +190,14 @@ Home and End to a column's ends, with Ctrl/⌘ to the board's. `move` lets a car
 be dragged, by a finger once it has held it (`tableDrag.ts`), or moved with
 Ctrl/⌘+Shift and an arrow; `place` says where it would stand, null for a
 refusal. The place is drawn as an empty card, between lanes as a line. Without
-`move` nothing can be picked up. Above 200 cards only those near the screen are
-drawn, never leaving out the one in focus or on its way.
+`move` nothing can be picked up.
+
+`columnMenu` makes each heading a button that opens a menu, and the first stop
+of its column. `moveColumn` lets a column be dragged by its heading, or moved
+with Ctrl/⌘+Shift and ← or →; a column that is `fixed` stays last.
+
+Above 200 cards only those near the screen are drawn, never leaving out the one
+in focus or on its way.
 
 ## ValueEditor
 
@@ -324,13 +330,18 @@ into another group; pressed, it has a menu with Move up and Move down, and the
 arrow keys do the same. `returnTo` names the entry the focus goes back to when
 its step of an `EditorPanel` is left.
 
+Without `onOpen` the entries do not open: a view's groups, each with an `eye`
+that says whether it is shown (`onEye`). An entry that is `fixed` has no grip
+and comes last ("No Status").
+
 ## PanelParts
 
 What a panel of settings is made of, inside an `EditorPanel`: `PanelSection`
 around them, `Setting` (a name with its control beside it), `SelectSetting` (one
 of a few from a menu; found by typing where there are many or `multiple`),
 `ColourList` (one of the hues, by name), `PanelAction` (a line that does
-something, `tone="danger"` for Delete) and `AddLine` ("+ Option", a button that
+something, `tone="danger"` for Delete), `PanelStep` (a setting with a step of
+its own: its name, its value, an arrow) and `AddLine` ("+ Option", a button that
 becomes the field for the name). `finger` makes every line 44px high.
 
 ## Checkbox

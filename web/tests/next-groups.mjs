@@ -86,6 +86,14 @@ await withNextFixture(async ({ browser, base, owner }) => {
 
   const page = await newPage();
   await page.locator('tr[data-row]').first().waitFor();
+  /** The one hidden group, shown by its eye in the list of groups. */
+  const showHidden = async (name) => {
+    await fromMain(page, 'Groups (1 hidden)');
+    await page.getByRole('dialog', { name: 'Groups' }).getByRole('button', { name: `Show ${name}`, exact: true }).click();
+    await page.getByRole('button', { name: `Hide ${name}`, exact: true }).waitFor();
+    await page.keyboard.press('Escape');
+    await page.getByRole('dialog').waitFor({ state: 'detached' });
+  };
 
   // ---- Grouping ----
   await groupButton(page).click();
@@ -131,8 +139,7 @@ await withNextFixture(async ({ browser, base, owner }) => {
   await page.getByRole('menuitem', { name: 'Hide group' }).click();
   await eventuallyIs(names(page), ['Next', 'Shipped']);
   assert.deepEqual((await viewNow('all')).hiddenGroups, ['doing']);
-  await fromMain(page, 'Hidden groups (1)');
-  await page.getByRole('option', { name: 'Doing' }).click();
+  await showHidden('Doing');
   await eventuallyIs(names(page), ['Next', 'Doing', 'Shipped'], 'shown again');
   // The toolbar's + New: its group unfolds, and a hidden one is said.
   const plusNew = page.getByRole('button', { name: 'New', exact: true });
@@ -148,8 +155,7 @@ await withNextFixture(async ({ browser, base, owner }) => {
   await plusNew.click();
   await page.getByText('The new row is in a hidden group').waitFor();
   assert.equal(await page.getByRole('textbox', { name: /Name/ }).count(), 0);
-  await fromMain(page, 'Hidden groups (1)');
-  await page.getByRole('option', { name: 'Next' }).click();
+  await showHidden('Next');
   await eventuallyIs(async () => (await drawn(page)())[0], 'Next 4: Brochure, Bare, Extra, Untitled');
   for (const t of ['Extra', 'Untitled']) {
     const at = await page.locator('tr[data-row]', { hasText: t }).getAttribute('data-row');

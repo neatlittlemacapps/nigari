@@ -63,11 +63,11 @@ checkpoint. Each ends with the gate, `/code-review`, CodeGraph `sync` and
 
 **Independent Test**: order the columns by dragging one and in the Group panel, hide one, find both as another person; drop a card in another lane and see both values change at once.
 
-- [ ] T019 [US1] [ui] **The columns' own order.** Dragging a column by its heading, by keyboard, and as a list in the Group panel (E2); new options after the ordered ones, "No …" last; ordering by hand turns Reverse off (R3); tables and lists with groups follow and offer it too.
-- [ ] T020 [US1] [ui] **Hidden columns.** Shown and hidden in the same list; the line under the board names them, counts their cards and shows them again (E3, FR-009b).
-- [ ] T021 [US1] [ui] **Lanes.** Sub-group from the Group panel, folding per person, a drop that sets both values in one change, scrolling to a lane out of sight while dragging.
-- [ ] T022 [P] [US1] [i18n] **Strings of a board's groups** in `web-next/src/locales/{de,es,nl}.json`.
-- [ ] T023 [US1] [test] **Browser tests of a board's groups.** `web/tests/next-board-groups.mjs`: the independent test, a new option, a locked view, a table with hidden groups turned into a board, keyboard, 390 px; lanes join the parity file.
+- [x] T019 [US1] [ui] **The columns' own order.** Dragging a column by its heading, by keyboard, and as a list in the Group panel (E2); new options after the ordered ones, "No …" last; ordering by hand turns Reverse off (R3); tables and lists with groups follow and offer it too.
+- [x] T020 [US1] [ui] **Hidden columns.** Shown and hidden in the same list; the line under the board names them, counts their cards and shows them again (E3, FR-009b).
+- [x] T021 [US1] [ui] **Lanes.** Sub-group from the Group panel, folding per person, a drop that sets both values in one change, scrolling to a lane out of sight while dragging.
+- [x] T022 [P] [US1] [i18n] **Strings of a board's groups** in `web-next/src/locales/{de,es,nl}.json`.
+- [x] T023 [US1] [test] **Browser tests of a board's groups.** `web/tests/next-board-groups.mjs`: the independent test, a new option, a locked view, a table with hidden groups turned into a board, keyboard, 390 px; lanes join the parity file.
 
 **Checkpoint**: slice 4 pull request (closes #1179).
 

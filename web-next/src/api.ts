@@ -235,6 +235,8 @@ export const api = {
   putViews: (id: string, views: ViewDef[]) => send<unknown>('PUT', `/api/collections/${encodeURIComponent(id)}`, { views }),
   /** One value of a row, the others left alone. */
   setValue: (rowId: string, prop: string, value: unknown) => send<unknown>('PATCH', `/api/pages/${encodeURIComponent(rowId)}`, { propsPatch: { [prop]: value } }),
+  /** Several values of a row, saved together or not at all. */
+  setValues: (rowId: string, propsPatch: Readonly<Record<string, unknown>>) => send<unknown>('PATCH', `/api/pages/${encodeURIComponent(rowId)}`, { propsPatch }),
   /** A row made in a view: the server gives it the values the view's filters
    *  ask for, under `props`, and says whether the view shows it. A document's
    *  own view is not the server's to look up: its filters go along instead. */

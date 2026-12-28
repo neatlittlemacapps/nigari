@@ -3,6 +3,7 @@ import { findPerson } from '../../../web/src/cellValue';
 import { dayOf, NO_VALUE, periodKey, type GroupSettings } from '../../../web/src/rowGroups';
 import { STATUS_GROUPS } from '../../../web/src/statusPick';
 import type { PropDef } from '../../../web/src/types';
+import type { Row } from '../api';
 import { formatDay, formatMonth, formatNumber } from '../format';
 import { t } from '../i18n';
 import { groupName } from './EditableValue';
@@ -49,6 +50,12 @@ export function groupLabel(key: string, prop: PropDef, settings: GroupSettings, 
   // What a formula or rollup came to: a number is worded as in its cells, and
   // text of digits, a year or a code, stays as it is.
   return plain(numbers?.has(key) ? formatNumber(Number(key)) : key);
+}
+
+/** Which keys of a formula's or rollup's groups are numbers. */
+export function numberKeys(prop: PropDef, rows: readonly Row[] | null): ReadonlySet<string> | undefined {
+  if (prop.type !== 'formula' && prop.type !== 'rollup') return undefined;
+  return new Set(rows?.map((r) => r.props[prop.id]).filter((v) => typeof v === 'number').map(String));
 }
 
 function periodWords(key: string, period: string | undefined): string {

@@ -15,6 +15,7 @@ import { ChoiceEditor, EditorPanel, LineEditor } from './ValueEditor';
 //   many, or where several can hold at once;
 // - ColourList: one of the nine hues, each with its name;
 // - PanelAction: a line that does something: Duplicate, Delete, New;
+// - PanelStep: a setting with a step of its own: its name, its value, an arrow;
 // - AddLine: "+ Option", a button that becomes the field for its name.
 //
 // `finger` makes every line 44px high. They own their look: no className or
@@ -181,6 +182,21 @@ export function PanelAction({ icon, label, name, tone = 'default', finger = fals
   );
 }
 
+export type PanelStepProps = { label: string; /** What is chosen there now. */ value: string; finger?: boolean; returned?: boolean; onClick: () => void };
+
+/** A setting chosen in a step of its own: its name, what it is, an arrow. */
+export function PanelStep({ label, value, finger = false, returned, onClick }: PanelStepProps) {
+  return (
+    <button type="button" data-return={returned ? '' : undefined} className={action({ finger, tone: 'default' })} onClick={onClick}>
+      <span className="shrink-0">{label}</span>{' '}
+      <span title={value} className="ml-auto truncate text-text-muted">
+        {value}
+      </span>
+      {NEXT}
+    </button>
+  );
+}
+
 export type AddLineProps = { label: string; /** The field's and the button's name read out: "New option in Complete". */ name: string; finger?: boolean; onAdd: (text: string) => void };
 
 /** Enter adds and goes back to the button, where Enter opens the next. */
@@ -226,5 +242,6 @@ const Glyph = ({ d }: { d: string }) => (
   </svg>
 );
 const DOWN = <Glyph d="M6 9l6 6 6-6" />;
+const NEXT = <Glyph d="M9 6l6 6-6 6" />;
 const TICK = <Glyph d="M5 12l5 5 9-10" />;
 export const PLUS = <Glyph d="M12 5v14M5 12h14" />;

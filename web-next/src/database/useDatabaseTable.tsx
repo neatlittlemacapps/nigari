@@ -9,9 +9,10 @@ import { withLead } from '../../../web/src/tableLead';
 import { withPersonalEdit } from '../../../web/src/viewState';
 import { isDrawn, type DrawnKind } from '../actions/view';
 import { api, type Row } from '../api';
-import { boardProp, columnKeys, columnsIn, columnValue } from './board';
+import type { BoardCell } from '../ui/Board';
+import { boardProp, columnsIn, columnsOf, columnValue, laneKeys, laneProp, lanesIn, movePatch, NO_LANE } from './board';
 import { withAsked } from './filters';
-import { groupLabel } from './groupLabel';
+import { groupLabel, numberKeys } from './groupLabel';
 import type { Editing } from './TableView';
 import { amend, reason, TITLE } from './unsent';
 import { limitGroups, limitTrees } from './embedLimit';
@@ -166,7 +167,9 @@ export function useDatabaseTable({ id, name, source, chosen, onPick, scopeOf, ca
   // to make columns from: every card stands under "No …", as in web/.
   const target = by?.type === 'relation' ? by.relationCollection ?? '' : undefined;
   const related = target === undefined ? null : names.rows(target) ?? (!target || names.failed(target) === 'refused' ? NO_RELATED : null);
-  const columnsOf = useMemo(() => (by ? columnKeys(by, related) : null), [by, related]);
+  const columns = useMemo(() => (by && view ? columnsOf(view, by, related) : null), [view, by, related]);
+  const lane = useMemo(() => (by && view && schema ? laneProp(view, schema, by) : undefined), [by, view, schema]);
+  const lanes = useMemo(() => (lane && rows ? laneKeys(rows, lane) : undefined), [lane, rows]);
 
   // The properties as they are now, for an editor that outlived its own.
   const known = useRef(schema);
@@ -316,6 +319,8 @@ export function useDatabaseTable({ id, name, source, chosen, onPick, scopeOf, ca
   const groups = useGroups({
     view: kind ? view : undefined,
     boardBy: by,
+    columns,
+    lane,
     scope,
     schema: schema ?? NONE,
     query,
@@ -363,18 +368,45 @@ export function useDatabaseTable({ id, name, source, chosen, onPick, scopeOf, ca
     change,
     place: data.place,
   });
-  // A drop puts the column's value in the place of what was there (web/).
-  const moveCard = (row: string, column: string) => by && change(row, by.id, columnValue(by, column));
-  /** The columns a card is not in, for its menu. */
-  const otherColumns = (row: Row) => {
-    if (!by || !columnsOf) return [];
-    const own = columnsIn(row.props[by.id], new Set(columnsOf.filter((k) => k !== NO_VALUE)));
-    return columnsOf.filter((k) => !own.includes(k)).map((key) => ({ key, name: groupLabel(key, by, {}, names).words }));
+  // A drop puts the column's value in the place of what was there (web/), and
+  // with another lane that one's too, in one request: the card is never half
+  // moved, and the row's history has one entry for it.
+  const moveCard = (id: string, from: BoardCell, to: BoardCell) => {
+    const row = rows?.find((r) => r.id === id);
+    const patch = row && by && movePatch(row, by, lane, from, to);
+    if (patch) giveCard(id, patch);
   };
+  const giveCard = (id: string, values: Record<string, unknown>) => {
+    if (Object.keys(values).every((prop) => known.current?.some((p) => p.id === prop))) data.give(id, values);
+    else refuse(t('This property is no longer there.'));
+  };
+  /** The columns a card is not in, for its menu: those that are shown, or it
+   *  would vanish. */
+  const otherColumns = (row: Row) => {
+    if (!by || !columns) return [];
+    const own = columnsIn(row.props[by.id], new Set(columns.all.filter((k) => k !== NO_VALUE)));
+    return columns.shown.filter((k) => !own.includes(k)).map((key) => ({ key, name: groupLabel(key, by, {}, names).words }));
+  };
+  const laneName = (key: string) => groupLabel(key === NO_LANE ? NO_VALUE : key, lane!, {}, names, numberKeys(lane!, rows)).words;
+  /** And the lanes; what a formula or rollup comes to is nobody's to choose. */
+  const otherLanes = (row: Row) => {
+    if (!lane || !lanes || lane.type === 'formula' || lane.type === 'rollup') return [];
+    const own = lanesIn(row, lane, lanes);
+    return lanes.filter((k) => !own.includes(k)).map((key) => ({ key, name: laneName(key) }));
+  };
+  /** After a card was moved from its menu: the one that was used is gone from
+   *  there, and the focus follows it. */
+  const followCard = (id: string) =>
+    requestAnimationFrame(() => {
+      if (document.activeElement && document.activeElement !== document.body) return;
+      const card = [...(inside?.root.current ?? document).querySelectorAll<HTMLElement>('[data-stop]')].find((el) => el.dataset.stop!.endsWith(`,${JSON.stringify(id)}]`));
+      card?.querySelector('a')?.focus();
+    });
   const rowMenu = useRowMenu({
     canEdit,
     kind: kind ?? 'table',
     columns: otherColumns,
+    lanes: otherLanes,
     tree: !!subProp,
     phone,
     narrow,
@@ -412,14 +444,14 @@ export function useDatabaseTable({ id, name, source, chosen, onPick, scopeOf, ca
       addSubItem: (row) => void addRow(undefined, { under: { path: keyOf(row), row } }),
       move: moves.step,
       moveToColumn: (row, column) => {
-        moveCard(row.id, column);
-        // The card the menu was opened from is gone from there: the focus
-        // follows it to its new column.
-        requestAnimationFrame(() => {
-          if (document.activeElement && document.activeElement !== document.body) return;
-          const card = [...(inside?.root.current ?? document).querySelectorAll<HTMLElement>('[data-stop]')].find((el) => el.dataset.stop!.endsWith(`,${JSON.stringify(row.id)}]`));
-          card?.querySelector('a')?.focus();
-        });
+        if (by) giveCard(row.id, { [by.id]: columnValue(by, column) });
+        followCard(row.id);
+      },
+      moveToLane: (row, from, to) => {
+        moveCard(row.id, { column: '', lane: from }, { column: '', lane: to });
+        // A folded lane would hide it, and the focus with it.
+        groups.foldLane(to, false);
+        followCard(row.id);
       },
       favorite: (row) => host.onFavorite(row.id),
       copyFailed: () => refuse(t('The link could not be copied.')),
@@ -514,9 +546,19 @@ export function useDatabaseTable({ id, name, source, chosen, onPick, scopeOf, ca
       : schema?.length
         ? t('No rows yet. Press New to add the first one.')
         : t('No rows and no properties yet. Press New to add a row; its text is written on its own page.');
-  /** What a new card in a column is given. Several values: also the one a
+  /** What a new card in a cell is given. Several values: also the one a
    *  filter asks for, which the server leaves alone once a value is given. */
-  const addCard = (column: string) => void addRow(by && column !== NO_VALUE ? { [by.id]: withAsked(by.id, columnValue(by, column), query?.filters) } : undefined);
+  const addCard = ({ column, lane: to = NO_LANE }: BoardCell) => {
+    const values: Record<string, unknown> = {};
+    if (by && column !== NO_VALUE) values[by.id] = withAsked(by.id, columnValue(by, column), query?.filters);
+    // Null: what a formula or rollup comes to.
+    const own = lane && to !== NO_LANE ? columnValue(lane, to) : null;
+    if (lane && own !== null) values[lane.id] = withAsked(lane.id, own, query?.filters);
+    void addRow(Object.keys(values).length ? values : undefined);
+  };
+  /** The server gives a new row its first status, so one without cannot be
+   *  made (server/status.go, fillStatusDefaults). */
+  const mayAdd = ({ column, lane: to }: BoardCell) => !(by?.type === 'status' && column === NO_VALUE) && !(lane?.type === 'status' && to === NO_LANE);
   const body = !view ? null : !kind ? (
     <p className={note({ flush: !!inside })}>{t('This view opens in a later version of the new frontend. Its settings are kept.')}</p>
   ) : !drawnRows ? (
@@ -570,7 +612,12 @@ export function useDatabaseTable({ id, name, source, chosen, onPick, scopeOf, ca
           schema={schema ?? NONE}
           by={by}
           missing={maySave && maySchema ? `${t('This board has no property to make columns from.')} ${t('Choose one with Group, or add a select under Properties.')}` : t('This board has no property to make columns from.')}
-          keys={columnsOf}
+          columns={columns}
+          lane={lane}
+          lanes={lanes}
+          foldedLanes={personal.states[scope]?.foldedLanes}
+          foldLane={groups.foldLane}
+          arrange={groups.board}
           names={names}
           rows={drawnRows}
           sort={query?.sort ?? null}
@@ -582,9 +629,7 @@ export function useDatabaseTable({ id, name, source, chosen, onPick, scopeOf, ca
           menu={rowMenu.menu}
           naming={naming}
           current={peeked}
-          // The server gives a new row its first status, so one without cannot
-          // be made (server/status.go, fillStatusDefaults).
-          mayAdd={(column) => !(by?.type === 'status' && column === NO_VALUE)}
+          mayAdd={mayAdd}
           onAdd={canEdit ? addCard : undefined}
           onMove={canEdit ? moveCard : undefined}
           empty={empty}

@@ -260,11 +260,13 @@ await withNextFixture(async ({ browser, base, owner }) => {
   await page.getByRole('menuitem').first().waitFor({ state: 'detached' });
   // Its Group button chooses the columns.
   await page.getByRole('button', { name: /^Group/ }).click();
-  if (await page.getByRole('menuitem', { name: /^Group by/ }).count()) await page.getByRole('menuitem', { name: /^Group by/ }).click();
-  const by = page.getByRole('dialog', { name: 'Group by' });
+  await page.getByRole('dialog', { name: 'Group' }).getByRole('button', { name: /^Columns/ }).click();
+  const by = page.getByRole('dialog', { name: 'Columns' });
   await by.getByRole('option', { name: 'Kind', exact: true }).waitFor();
   assert.equal(await by.getByRole('option', { name: 'Due', exact: true }).count(), 0, 'a date is offered for columns');
   await by.getByRole('option', { name: 'Kind', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Group' }).getByRole('button', { name: 'Columns Kind' }).waitFor();
+  await page.keyboard.press('Escape');
   await is(async () => (await drawn(board)()).map((c) => c.replace(/ \d+:.*/, '')), ['Website', 'App', 'Print', 'No Kind']);
   await eventually(async () => (await viewNow('Steps')).groupBy === 'kind');
   await api('PUT', `/api/collections/${tasks.id}`, { views: VIEWS });

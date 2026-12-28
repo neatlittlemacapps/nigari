@@ -78,6 +78,16 @@ try {
   check('a folded group takes one line', groups([group('X', 'abcdef', false), group('Y', '', true), group('Z', 'gh')], 3), 'X:- Y: Z:g…');
   check('all of them: the same list', limitGroups(three, 6, () => false, () => false).groups === three, true);
 
+  // ---- The order of a view's groups (src/database/board.ts, spec 036 T019) ----
+  await build({ entryPoints: [join(root, 'src/database/board.ts')], bundle: true, format: 'esm', outfile: join(tmp, 'board.mjs'), logLevel: 'error' });
+  const { columnsMoved, withStored } = await import(join(tmp, 'board.mjs'));
+  const kept = (keys, stored) => withStored([...keys], stored === undefined ? undefined : [...stored]).join('');
+  check('groups not on this screen keep their places', [kept('db', 'abcd'), kept('ca', 'abc'), kept('ab', 'xyab')], ['adbc', 'cab', 'xyab']);
+  check('no room for all: the ones not here go first', [withStored(['a', 'b'], ['x', 'y', 'a', 'b'], 3), withStored(['a', 'b'], ['x', 'y'], 1)].map((k) => k.join('')), ['xab', 'ab']);
+  check('all of them here, or none stored', [kept('ba', 'ab'), kept('ba', ''), kept('ba')], ['ba', 'ba', 'ba']);
+  const drawn = { all: ['a', 'h', 'b', 'c', ''], shown: ['a', 'b', 'c', ''], hidden: ['h'] };
+  check('a column passes a hidden one, which stays', [columnsMoved(drawn, 'c', 0), columnsMoved(drawn, 'a', 3), columnsMoved(drawn, 'c', 1)].map((k) => k.join('')), ['cahb', 'hbca', 'ahcb']);
+
   check('beside one that is gone: as it was', reordered(['a', 'b'], 'a', { anchor: 'z', side: 'after' }), ['a', 'b']);
 } finally {
   rmSync(tmp, { recursive: true, force: true });

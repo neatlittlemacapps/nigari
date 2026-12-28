@@ -8,8 +8,9 @@ export type MenuState<T> = {
   /** What it was opened for; kept while it closes, for its title. */
   for: T | null;
   show: (what: T, at: HTMLElement) => void;
-  /** Closes it; `then` runs once it is gone: until then it holds the focus. */
-  close: (then?: () => void) => void;
+  /** Closes it; `then` runs once it is gone: until then it holds the focus. It
+   *  is given what the menu was opened from. */
+  close: (then?: (at: HTMLElement) => void) => void;
   /** Spread over ui/Menu. */
   menu: { open: boolean; anchor: () => DOMRect | null; onClose: (by: 'escape' | 'outside' | 'other') => void; onClosed: () => void };
 };
@@ -26,7 +27,7 @@ export function useMenu<T>(): MenuState<T> {
       setOpen(true);
     },
     close: (then) => {
-      after.current = then ?? back;
+      after.current = then && target ? () => then(target.at) : back;
       setOpen(false);
     },
     menu: {
