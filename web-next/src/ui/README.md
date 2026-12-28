@@ -165,6 +165,32 @@ the focus stays, and so do the rows named in `keep`. The browser's own find
 does not see the others. Give it stable `cell` and `name` functions there, or
 every block is drawn again whenever its parent is.
 
+## Card
+
+A row as a card, on a `Board` and in a gallery: `picture`, `name`, `chips`
+(coloured values), `facts` (the small ones; `named` puts the property's name in
+front), and `rest`, a button ("+2 more") that shows what was left out in place.
+The whole card is the name's link. A value too long ends in "…"; the name wraps.
+`menu` opens from ⋯, a right click or Shift+F10. `finger` makes its controls
+44px. `tab` and `drag` are for the parent that arranges the cards.
+
+## Board
+
+Columns of `Card`s side by side in a box that scrolls sideways, on a phone
+(`finger`) with the next column at the screen's edge. `lanes` adds a row of
+them for each lane, which folds. The caller gives the cards of each cell,
+always the same list while nothing changed, and what a card shows; `add` puts a
++ in each column (in each cell with lanes), `hidden` a line under the board.
+
+One Tab stop: ↑ and ↓ go through a column (its +, its cards, a card's "+2
+more", the lanes' headings), ← and → to the next column that has something,
+Home and End to a column's ends, with Ctrl/⌘ to the board's. `move` lets a card
+be dragged, by a finger once it has held it (`tableDrag.ts`), or moved with
+Ctrl/⌘+Shift and an arrow; `place` says where it would stand, null for a
+refusal. The place is drawn as an empty card, between lanes as a line. Without
+`move` nothing can be picked up. Above 200 cards only those near the screen are
+drawn, never leaving out the one in focus or on its way.
+
 ## ValueEditor
 
 The parts a database's values are edited with, the same in a table's cell, on a

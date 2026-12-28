@@ -216,6 +216,27 @@ try {
     // The long value stands alone, at the full width; two short ones share it.
     const wide = async (row, name) => (await row.locator('dl > div', { has: page.getByText(name, { exact: true }) }).boundingBox()).width;
     if ((await wide(long, 'Due')) < 1.8 * (await wide(part, 'Status'))) failures.push('Table, stacked: a long value does not get the full width');
+    // A card's and a board's (spec 036, T010).
+    for (const id of ['card-finger', 'board-finger']) {
+      for (const el of await page.locator(`[data-section="${id}"]`).locator('button, a').all()) {
+        const { height, width } = await el.boundingBox();
+        if (height < 44 || width < 44) failures.push(`${id} (${theme}): "${(await el.getAttribute('aria-label')) || (await el.textContent())}" is ${width}×${height} px, below 44`);
+      }
+    }
+    // A name too long for a card ends in "…" within it, a chip too (#1178).
+    for (const card of await page.locator('[data-section="card"], [data-section="card-finger"]').locator('div:has(> div > a)').all()) {
+      const out = await card.evaluate((el) => [...el.querySelectorAll('span')].filter((s) => s.getBoundingClientRect().right > el.getBoundingClientRect().right).length);
+      if (out) failures.push(`Card (${theme}): ${out} values reach past its edge`);
+    }
+    // A lane's heading stays within what is seen of the board, its count too.
+    const lanesBox = await page.getByRole('group', { name: 'Lanes on a phone' }).boundingBox();
+    for (const count of await page.getByRole('group', { name: 'Lanes on a phone' }).locator('td[colspan]').getByRole('img').all()) {
+      const { x, width } = await count.boundingBox();
+      if (x + width > lanesBox.x + lanesBox.width) failures.push(`Board, on a phone (${theme}): a lane's count is out of sight`);
+    }
+    // The next column stands at the screen's edge, to be swiped to.
+    const nextColumn = await page.getByRole('group', { name: 'Jobs on a phone' }).locator('td').nth(1).boundingBox();
+    if (nextColumn.x > PHONE.width - 24) failures.push(`Board, on a phone (${theme}): the next column does not show at the edge`);
     // The phone form of the search box: a finger's 44 px on every row and
     // button, and each row's time whole beside a long title or name.
     for (const [opener, name] of [['Open search on a phone', 'Search pages on a phone'], ['Open the trash on a phone', 'Trash on a phone']]) {
@@ -660,6 +681,202 @@ try {
     await page.mouse.click(5, 5);
     await page.getByRole('dialog', { name: 'Page preview' }).waitFor({ state: 'hidden' });
 
+    {
+      // Board (spec 036, T008, T010): one Tab stop; ↑ and ↓ through a column, ←
+      // and → to the next column that has something.
+      const board = page.getByRole('group', { name: 'Jobs', exact: true });
+      const cardIn = (group, name) => group.getByRole('listitem').filter({ hasText: name });
+      const active = () => page.evaluate(() => document.activeElement?.getAttribute('aria-label') || document.activeElement?.textContent || '');
+      const at = async (what, want) => eventually(async () => (await active()).startsWith(want)).catch(async () => assert.fail(`Board: ${what}: focus is on "${await active()}", not "${want}"`));
+      const did = async (what, want) => eventually(async () => (await last.textContent()) === want).catch(async () => assert.fail(`Board: ${what}: "${await last.textContent()}", not "${want}"`));
+      assert.equal(await board.locator('a:not([tabindex="-1"]), button:not([tabindex="-1"])').count(), 1, 'Board: not exactly one Tab stop');
+      await board.locator('[tabindex="0"]').focus();
+      await at('the first card', 'Launch the website');
+      await press('Enter');
+      await did('Enter opens a card', 'card open launch');
+      await press('Shift+F10');
+      await did("Shift+F10 opens a card's menu", 'card menu launch');
+      await press('ArrowDown', 'ArrowDown');
+      await at("a card's second button is a stop", '+2 more');
+      await press('Enter');
+      await at('and it opens in place', 'Show less');
+      await press('ArrowDown');
+      await at('down to the next card', 'Check the backups');
+      await press('ArrowRight');
+      await at('right to the last card of a shorter column', 'Tidy the handbook');
+      await press('ArrowRight');
+      await at('an empty column offers its +', 'New in Review');
+      await press('Enter');
+      await did('+ says where', 'card new  Review');
+      await press('ArrowLeft', 'ArrowUp');
+      await at('+ to +, and no further up', 'New in Next');
+      await press('ArrowDown', 'End');
+      await at('End goes to the last card', 'Tidy the handbook');
+      await press('Control+Home');
+      await at("Ctrl+Home to the board's first", 'Launch the website');
+      await press('Control+Shift+ArrowRight');
+      await did('Ctrl+Shift+right moves a card', 'card move launch Doing Next');
+      await at('and the focus goes with it', 'Launch the website');
+      await press('Control+Shift+ArrowRight');
+      await did('and further', 'card move launch Next Review');
+      await press('Control+Shift+ArrowRight');
+      await page.waitForTimeout(100);
+      await did('a column that takes none stays without', 'card move launch Next Review');
+      // A card in two columns: it is not moved to where it stands already, and
+      // the focus follows the copy that was moved.
+      await cardIn(board, 'Check the links').last().locator('a').focus();
+      await press('Control+Shift+ArrowLeft');
+      await page.waitForTimeout(100);
+      await did('not into its own other column', 'card move launch Next Review');
+      await press('Control+Shift+ArrowRight');
+      await did('one copy moves', 'card move links Next Review');
+      await press('Control+Shift+ArrowLeft');
+      await did('the focus is on that copy', 'card move links Review Next');
+      await press('Tab');
+      assert(!(await board.evaluate((el) => el.contains(document.activeElement))), 'Board: Tab does not leave the board in one press');
+
+      // The pointer: where a card lands is shown, Escape and a refusal leave it.
+      const place = page.locator('[data-landing]');
+      const mid = async (el) => {
+        const r = await el.boundingBox();
+        return [r.x + 40, r.y + 14];
+      };
+      const carry = async (group, name, to) => {
+        // Whole on the screen: held near an edge, a card scrolls the page.
+        await group.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+        await page.mouse.move(...(await mid(cardIn(group, name))));
+        await page.mouse.down();
+        await page.mouse.move(...(Array.isArray(to) ? to : await mid(to)), { steps: 5 });
+      };
+      await carry(board, 'Check the backups', cardIn(board, 'Plan the spring release'));
+      await place.waitFor();
+      assert.equal(await page.locator('[data-carried]').count(), 1, 'Board: no card under the pointer');
+      await press('Escape');
+      await page.mouse.up();
+      await page.waitForTimeout(50);
+      await did('Escape calls a drag off', 'card move links Review Next');
+      assert.equal((await place.count()) + (await page.locator('[data-carried]').count()), 0, 'Board: something of the drag stays after Escape');
+      await carry(board, 'Check the backups', cardIn(board, 'Plan the spring release'));
+      await place.waitFor();
+      await page.mouse.up();
+      await did('a drop moves the card', 'card move backups Doing Next');
+      // Let go under the board, over what follows it: given up.
+      await carry(board, 'Tidy the handbook', cardIn(board, 'Launch the website'));
+      await place.waitFor();
+      const under = await board.boundingBox();
+      await page.mouse.move(under.x + 500, under.y + under.height + 40, { steps: 3 });
+      await place.waitFor({ state: 'detached' });
+      await page.mouse.up();
+      await did('a drop below the board does nothing', 'card move backups Doing Next');
+      // A card on its way is as wide as it was, however long its values.
+      const wide = (await cardIn(board, 'release notes').boundingBox()).width;
+      await carry(board, 'release notes', cardIn(board, 'Tidy the handbook'));
+      await place.waitFor();
+      assert(Math.abs((await page.locator('[data-carried]').boundingBox()).width - wide) < 1, 'Board: a card on its way is not as wide as it was');
+      await press('Escape');
+      await page.mouse.up();
+      const readers = page.getByRole('group', { name: 'Jobs to read' });
+      await carry(readers, 'Launch the website', cardIn(readers, 'Plan the spring release'));
+      assert.equal(await page.locator('[data-carried]').count(), 0, 'Board: a reader can pick a card up');
+      await page.mouse.up();
+      assert.equal(await readers.getByRole('button', { name: /^New in/ }).count(), 0, 'Board: a reader is offered a new card');
+
+      // Lanes: a heading is a stop and folds; a drop between lanes sets both.
+      const laned = page.getByRole('group', { name: 'Jobs in lanes' });
+      await laned.getByRole('button', { name: 'Cards of Site' }).focus();
+      await press('Enter');
+      await eventually(async () => (await cardIn(laned, 'Launch the website').count()) === 0).catch(() => assert.fail('Board: a lane does not fold'));
+      await press('ArrowDown');
+      await at('down from a folded lane to the next', 'Cards of Office');
+      await press('ArrowUp', 'Enter', 'ArrowDown');
+      await at('unfolded, down into it', 'Launch the website');
+      await press('Control+Shift+ArrowDown');
+      await did('Ctrl+Shift+down moves it to the next lane', 'card move launch Doing Doing Office');
+      await laned.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+      const before = (await cardIn(laned, 'Check the backups').boundingBox()).y;
+      await carry(laned, 'Tidy the handbook', cardIn(laned, 'Check the backups'));
+      await laned.locator('[data-drop-line]').waitFor();
+      assert(Math.abs((await cardIn(laned, 'Check the backups').boundingBox()).y - before) < 1, 'Board: between lanes the place pushes the cards');
+      await page.mouse.up();
+      await did('a drop in a lane', 'card move handbook Next Doing Office');
+
+      // Forty columns and five hundred cards: only what is near is drawn, and
+      // the card in focus and one on its way stay.
+      const jobs = page.getByRole('group', { name: 'Many jobs', exact: true });
+      const jobsBox = page.getByRole('group', { name: 'Many jobs scroll' });
+      await jobsBox.scrollIntoViewIfNeeded();
+      const cardsDrawn = () => jobs.getByRole('listitem').count();
+      assert((await cardsDrawn()) <= 120, `Board: ${await cardsDrawn()} of 578 cards are drawn`);
+      await jobs.locator('[tabindex="0"]').focus();
+      await press('End');
+      await at('End reaches a card that was not drawn', 'Job 500');
+      await jobsBox.evaluate((el) => (el.scrollTop = 0));
+      await cardIn(jobs, /^Job 1$/).waitFor();
+      await at('scrolled away, the focus stays', 'Job 500');
+      assert((await cardsDrawn()) <= 120, `Board: ${await cardsDrawn()} of 578 cards are drawn once scrolled`);
+      await press('Control+End');
+      await at("Ctrl+End reaches the last column's", 'Job 578');
+      await jobs.evaluate((el) => (el.scrollLeft = 0));
+      await jobsBox.evaluate((el) => (el.scrollTop = 0));
+      await cardIn(jobs, /^Job 1$/).waitFor();
+      await jobsBox.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+      const area = await jobsBox.boundingBox();
+      await page.mouse.move(...(await mid(cardIn(jobs, /^Job 1$/))));
+      await page.mouse.down();
+      await page.mouse.move(area.x + 60, area.y + area.height - 4, { steps: 5 });
+      await eventually(async () => (await jobsBox.evaluate((el) => el.scrollTop)) > 2500).catch(() => assert.fail('Board: a card held at the edge does not scroll'));
+      assert.equal(await page.locator('[data-carried]').textContent(), 'Job 1', 'Board: the card on its way was let go of when its column scrolled');
+      await press('Escape');
+      await page.mouse.up();
+
+      // A finger (T009): a swipe scrolls the board, a hold picks the card up.
+      const touching = await browser.newContext({ viewport: PHONE, hasTouch: true, isMobile: true, reducedMotion: 'reduce' });
+      const hand = await touching.newPage();
+      hand.setDefaultTimeout(15000);
+      hand.on('pageerror', (e) => failures.push(`page error: ${e.message}`));
+      await hand.goto(base);
+      const small = hand.getByRole('group', { name: 'Jobs on a phone' });
+      const heldCard = cardIn(small, 'Check the backups');
+      await heldCard.scrollIntoViewIfNeeded();
+      const finger = await touching.newCDPSession(hand);
+      const touch = (type, ...points) => finger.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y]) => ({ x, y })) });
+      const slide = async (from, to, y) => {
+        for (let i = 1; i <= 10; i++) {
+          await touch('touchMove', [from + ((to - from) * i) / 10, y]);
+          await hand.waitForTimeout(16);
+        }
+      };
+      const along = () => small.evaluate((el) => el.scrollLeft);
+      const seen = hand.getByTestId('last');
+      const [hx, hy] = [260, (await heldCard.boundingBox()).y + 40];
+      await touch('touchStart', [hx, hy]);
+      await slide(hx, 60, hy);
+      assert.equal(await hand.locator('[data-carried]').count(), 0, 'Board: a swipe picks a card up');
+      await touch('touchEnd');
+      assert((await along()) > 80, 'Board: a swipe does not scroll the board');
+      await hand.waitForTimeout(500);
+      assert.equal(await seen.textContent(), '', 'Board: a swipe did something to a card');
+      await small.evaluate((el) => (el.scrollLeft = 0));
+      await hand.waitForTimeout(100);
+      await touch('touchStart', [100, hy]);
+      await hand.waitForTimeout(450);
+      await touch('touchEnd');
+      await hand.waitForTimeout(500);
+      assert.equal(await seen.textContent(), '', 'Board: a card held and let go of opens');
+      await hand.touchscreen.tap(100, hy);
+      await eventually(async () => (await seen.textContent()) === 'card open backups').catch(() => assert.fail('Board: a tap does not open a card'));
+      await touch('touchStart', [100, hy]);
+      await hand.waitForTimeout(450);
+      await slide(100, 180, hy);
+      assert.equal(await along(), 0, 'Board: the board scrolls under a card a finger holds');
+      assert.equal(await hand.locator('[data-carried]').count(), 1, 'Board: a finger that held a card does not pick it up');
+      await slide(180, 386, hy);
+      await hand.locator('[data-landing]').waitFor();
+      assert((await along()) > 0, 'Board: a card held at the screen\'s edge does not scroll the board');
+      await touch('touchEnd');
+      await eventually(async () => /^card move backups Doing (Next|Review)$/.test(await seen.textContent())).catch(async () => assert.fail(`Board: a finger's drop: "${await seen.textContent()}"`));
+      await touching.close();
+    }
     throw 'done';
   }
 
