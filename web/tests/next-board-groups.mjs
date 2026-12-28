@@ -17,6 +17,7 @@ const VIEWS = [
   { id: 'sums', name: 'Twice', type: 'board', groupBy: 'step', subGroupBy: 'twice' },
   { id: 'table', name: 'Grouped', type: 'table', grouped: true, groupBy: 'step', hiddenGroups: ['todo'] },
   { id: 'bare', name: 'Bare', type: 'board', groupOrder: ['app', 'web'] },
+  { id: 'part', name: 'Part', type: 'table', grouped: true, groupBy: 'twice', groupOrder: ['16', '5', '6', '0'], filters: [{ property: 'hours', op: 'gt', value: '2.9' }] },
   { id: 'dates', name: 'Dates', type: 'table', grouped: true, groupBy: 'due', groupPeriod: 'year' },
 ];
 
@@ -254,6 +255,16 @@ await withNextFixture(async ({ browser, base, owner }) => {
   await is(async () => (await viewNow('table')).groupReverse, undefined, 'Reverse is still on');
   await is(async () => (await groups()).slice(0, 2), ['Shipped', 'Doing'], 'moved in the reversed list');
   await closed(page);
+  // Groups whose rows are filtered away keep a place in the order.
+  await page.getByRole('tab', { name: 'Part', exact: true }).click();
+  await is(groups, ['16', '6']);
+  await groupButton(page).click();
+  await page.getByRole('menuitem', { name: 'Groups', exact: true }).click();
+  await panel(page, 'Groups').getByRole('button', { name: 'Move 6', exact: true }).focus();
+  await page.keyboard.press('ArrowUp');
+  await is(groups, ['6', '16']);
+  await is(async () => (await viewNow('part')).groupOrder, ['6', '0', '16', '5'], 'the order of groups that are not on the screen');
+  await closed(page);
   // Of dates nothing is put in order; shown and hidden they are.
   await page.getByRole('tab', { name: 'Dates', exact: true }).click();
   await is(groups, ['2020', '2031', 'No Due']);
@@ -329,6 +340,23 @@ await withNextFixture(async ({ browser, base, owner }) => {
   assert.equal(await cardIn(laned, 'Website, Shipped', 'Launch').count(), 0);
   await page.unroute(`**/api/pages/${rows.Launch.id}`, refused);
   assert.deepEqual(await values('Launch'), ['todo', 'print']);
+
+  // A move that did not get through is not drawn over, or sent after, the next.
+  const lost = (r) => (r.request().method() === 'PATCH' ? r.abort() : r.fallback());
+  await page.route(`**/api/pages/${rows.Launch.id}`, lost);
+  const aborted = page.waitForEvent('requestfailed');
+  await cardIn(laned, 'Print, Next', 'Launch').locator('a').focus();
+  await page.keyboard.press('Control+Shift+ArrowRight');
+  await aborted;
+  await page.unroute(`**/api/pages/${rows.Launch.id}`, lost);
+  await carry(cardIn(laned, 'Print, Doing', 'Launch'), await mid(cardIn(laned, 'Website, Shipped', 'Contact page')));
+  await page.mouse.up();
+  await cardIn(laned, 'Website, Shipped', 'Launch').waitFor();
+  await is(() => values('Launch'), ['done', 'web'], 'the last move');
+  await page.waitForTimeout(5500);
+  assert.deepEqual(await values('Launch'), ['done', 'web'], 'an older move was sent after the last one');
+  await api('PATCH', `/api/pages/${rows.Launch.id}`, { propsPatch: { step: 'todo', kind: 'print' } });
+  await cardIn(laned, 'Print, Next', 'Launch').waitFor();
 
   // By keyboard to the next lane, and by its menu to any; the focus follows.
   await cardIn(laned, 'Print, Next', 'Launch').locator('a').focus();
@@ -413,6 +441,21 @@ await withNextFixture(async ({ browser, base, owner }) => {
   await is(async () => (await values('Launch'))[0], 'done', 'a card moves in a locked view');
   await api('PATCH', `/api/pages/${rows.Launch.id}`, { propsPatch: { step: 'doing' } });
   await api('DELETE', `/api/collections/${tasks.id}/lock`);
+
+  // ---- More columns than an order holds: said, not silently undone ----
+  const many = { id: 'many', name: 'Many', type: 'select', options: Array.from({ length: 502 }, (_, i) => ({ id: `m${i}`, name: `M${i}`, color: '#448361' })) };
+  const { views: before } = await api('GET', `/api/collections/${tasks.id}`);
+  await api('PUT', `/api/collections/${tasks.id}`, { schema: [...schema, many], views: [...before, { id: 'many', name: 'Many', type: 'board', groupBy: 'many' }] });
+  await page.reload();
+  const wide = await openTab(page, 'Many');
+  await head(wide, 'M501').focus();
+  await page.keyboard.press('Control+Shift+ArrowLeft');
+  await page.getByText('Only the first 500 groups can be put in an order.').first().waitFor();
+  assert.equal((await viewNow('many')).groupOrder, undefined);
+  await head(wide, 'M1').focus();
+  await page.keyboard.press('Control+Shift+ArrowLeft');
+  await is(async () => (await viewNow('many')).groupOrder?.slice(0, 3), ['m1', 'm0', 'm2'], 'one of the first 500');
+  await api('PUT', `/api/collections/${tasks.id}`, { schema, views: before });
 
   // ---- A phone ----
   const phones = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'en-US', hasTouch: true, isMobile: true, deviceScaleFactor: scale, storageState: await context.storageState() });

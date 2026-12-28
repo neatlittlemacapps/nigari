@@ -60,6 +60,25 @@ export function columnsMoved({ all, shown }: Columns, key: string, gap: number):
   return [...rest.slice(0, at), key, ...rest.slice(at)];
 }
 
+/** `keys` in their order, and among them what `stored` has besides: each behind
+ *  the one it stood behind. Not every group is on every screen (its rows are
+ *  filtered away, or a related row is not this person's to see), and an order
+ *  saved from one must not lose the others' places. No more of those than
+ *  there is room for among `most`: values nobody has any more would fill the
+ *  order for good, and leave none for what is on the screen. */
+export function withStored(keys: readonly string[], stored: readonly string[] | undefined, most = Infinity): string[] {
+  const here = new Set(keys);
+  const out = [...keys];
+  const there = new Set(keys);
+  stored?.forEach((k, i) => {
+    if (there.has(k)) return;
+    there.add(k);
+    out.splice(i ? out.indexOf(stored[i - 1]) + 1 : 0, 0, k);
+  });
+  for (let i = out.length - 1; i >= 0 && out.length > most; i--) if (!here.has(out[i])) out.splice(i, 1);
+  return out;
+}
+
 /** The columns a card stands in: several, for a value that is a list. */
 export const columnsIn = (value: unknown, known: Set<string>): string[] => laneIdsOf(value, known).map((k) => (k === NO_LANE ? NO_VALUE : k));
 

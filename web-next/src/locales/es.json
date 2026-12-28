@@ -585,5 +585,6 @@
     "one": "{n} columna está oculta: {names}, {cards}.",
     "other": "{n} columnas están ocultas: {names}, {cards}."
   },
+  "Only the first {n} groups can be put in an order.": "Solo se pueden ordenar los primeros {n} grupos.",
   "{n} more are not in this list. Each has a menu at its own heading.": "Hay {n} más que no están en esta lista. Cada uno tiene un menú en su propio encabezado."
 }

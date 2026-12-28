@@ -374,10 +374,10 @@ export function useDatabaseTable({ id, name, source, chosen, onPick, scopeOf, ca
   const moveCard = (id: string, from: BoardCell, to: BoardCell) => {
     const row = rows?.find((r) => r.id === id);
     const patch = row && by && movePatch(row, by, lane, from, to);
-    if (!patch) return;
-    const values = Object.entries(patch);
-    if (values.length === 1) change(id, values[0][0], values[0][1]);
-    else if (values.every(([prop]) => known.current?.some((p) => p.id === prop))) data.place(id, null, patch);
+    if (patch) giveCard(id, patch);
+  };
+  const giveCard = (id: string, values: Record<string, unknown>) => {
+    if (Object.keys(values).every((prop) => known.current?.some((p) => p.id === prop))) data.give(id, values);
     else refuse(t('This property is no longer there.'));
   };
   /** The columns a card is not in, for its menu: those that are shown, or it
@@ -444,7 +444,7 @@ export function useDatabaseTable({ id, name, source, chosen, onPick, scopeOf, ca
       addSubItem: (row) => void addRow(undefined, { under: { path: keyOf(row), row } }),
       move: moves.step,
       moveToColumn: (row, column) => {
-        if (by) change(row.id, by.id, columnValue(by, column));
+        if (by) giveCard(row.id, { [by.id]: columnValue(by, column) });
         followCard(row.id);
       },
       moveToLane: (row, from, to) => {

@@ -249,9 +249,11 @@ export type Rows = {
    *  it. Nothing happens once another query is shown. */
   add: (row: Row, key: string | null) => void;
   /** Puts a row beside another, shown at once; refused, it goes back.
-   *  `values` go with it, in the same request. Without a spot they are all
-   *  that changes. */
-  place: (row: string, spot: RowSpot | null, values?: Readonly<Record<string, unknown>>) => void;
+   *  `values` go with it, in the same request. */
+  place: (row: string, spot: RowSpot, values?: Readonly<Record<string, unknown>>) => void;
+  /** Gives a row these values, shown at once: several in one request. After
+   *  whatever of the row is still on its way, so that the last move wins. */
+  give: (row: string, values: Readonly<Record<string, unknown>>) => void;
 };
 
 /** The rows of one query of the view `scope`; null asks nothing (the views are
@@ -340,8 +342,10 @@ export function useRows(id: string, scope: string | undefined, query: ViewQuery 
   // Rows on their way to another place, laid over every answer as values are.
   const [moves, setMoves] = useState<readonly { row: string; spot: RowSpot | null; values: Readonly<Record<string, unknown>> }[]>([]);
   const lastMove = useRef<Promise<unknown>>(Promise.resolve());
+  const moving = useRef(new Set<{ row: string }>());
   const place = useCallback((row: string, spot: RowSpot | null, values: Readonly<Record<string, unknown>> = {}) => {
     const move = { row, spot, values };
+    moving.current.add(move);
     setMoves((cur) => [...cur, move]);
     // One after another: a place is said by a neighbour, which may be moving.
     lastMove.current = lastMove.current
@@ -355,8 +359,24 @@ export function useRows(id: string, scope: string | undefined, query: ViewQuery 
         },
         (err) => now.current(reason(err)),
       )
-      .then(() => setMoves((cur) => cur.filter((m) => m !== move)));
+      .then(() => {
+        moving.current.delete(move);
+        setMoves((cur) => cur.filter((m) => m !== move));
+      });
   }, [soon]);
+  const give = useCallback(
+    (row: string, values: Readonly<Record<string, unknown>>) => {
+      const fields = Object.keys(values);
+      // An older value of one of these that has not got through is drawn over a
+      // move, and sent again after it: this one takes its place in that queue,
+      // each value on its own.
+      const waiting = [...unsent.edits.values()].some((e) => e.row === row && fields.includes(e.field));
+      const onItsWay = [...moving.current].some((m) => m.row === row);
+      if (waiting || (fields.length === 1 && !onItsWay)) fields.forEach((f) => set(row, f, values[f]));
+      else place(row, null, values);
+    },
+    [unsent, set, place],
+  );
   const now = useRef(onRefused);
   now.current = onRefused;
 
@@ -371,7 +391,7 @@ export function useRows(id: string, scope: string | undefined, query: ViewQuery 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [placed, unsent, version]);
 
-  return { rows, complete: !!shown?.complete, failed: !!key && failed === key, unsaved, key, reload, set, add, place };
+  return { rows, complete: !!shown?.complete, failed: !!key && failed === key, unsaved, key, reload, set, add, place, give };
 }
 
 /** What a screen shows of the values not yet confirmed: `version` changes with

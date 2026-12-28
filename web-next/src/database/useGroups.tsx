@@ -19,7 +19,7 @@ import { SortList } from '../ui/SortList';
 import type { TableFoot, TableGroup, TableProps } from '../ui/Table';
 import { ChoiceEditor, EditorPanel } from '../ui/ValueEditor';
 import { groupName } from './EditableValue';
-import { BOARD_TYPES, columnsIn, columnsMoved, laneKeys, lanesIn, type Columns } from './board';
+import { BOARD_TYPES, columnsIn, columnsMoved, laneKeys, lanesIn, withStored, type Columns } from './board';
 import { withAsked } from './filters';
 import { groupLabel, numberKeys } from './groupLabel';
 import { selectLabels, sortLabels } from './PropertySettings';
@@ -205,7 +205,11 @@ export function useGroups({ view, boardBy, columns, lane, scope, schema, query, 
     }, atOnce);
   /** The order as it is on the screen, with one moved: so Reverse, which
    *  turned the old one round, is off (plan R3). */
-  const order = (keys: readonly string[]) => save((now) => ({ ...(own(now) ? {} : FORGET_STATUS), groupOrder: keys.filter((k) => k !== NO_VALUE).slice(0, MOST), groupReverse: undefined }), true);
+  const order = (keys: readonly string[], moved: string) => {
+    const next = (now: ViewDef) => withStored(keys.filter((k) => k !== NO_VALUE), own(now) ? asDrawn(now.groupOrder, !board && !!now.groupReverse) : undefined, MOST);
+    if (view && next(view).indexOf(moved) >= MOST) return onSay(t('Only the first {n} groups can be put in an order.', { n: formatNumber(MOST) }));
+    void save((now) => ({ ...(own(now) ? {} : FORGET_STATUS), groupOrder: next(now).slice(0, MOST), groupReverse: undefined }), true);
+  };
   const group = (id: string) =>
     // Another property's groups are not this one's: what was hidden, the
     // period and status groups mean nothing there, as in web/.
@@ -251,7 +255,9 @@ export function useGroups({ view, boardBy, columns, lane, scope, schema, query, 
     // One hidden while its rows are filtered away can still be shown again; of
     // an option that is gone nothing is left to show.
     const away = isOptionType(prop.type) || prop.type === 'checkbox' ? [] : (settings.hidden ?? []).filter((k) => !keys.includes(k));
-    return [...keys.filter((k) => k !== NO_VALUE), ...away, ...keys.filter((k) => k === NO_VALUE)];
+    const listing = new Set([...keys, ...away]);
+    const placed = withStored(keys.filter((k) => k !== NO_VALUE), asDrawn(settings.order, !!settings.reverse)).filter((k) => listing.has(k));
+    return [...placed, ...away.filter((k) => !placed.includes(k)), ...keys.filter((k) => k === NO_VALUE)];
   }, [listed, board, prop, rows, settings, columns]);
   const hidden = new Set(board ? columns?.hidden : settings.hidden);
   const moves = !!by && GROUP_ORDER_TYPES.includes(by.type);
@@ -278,7 +284,7 @@ export function useGroups({ view, boardBy, columns, lane, scope, schema, query, 
         onMove={(key, _group, index) => {
           const next = all.filter((k) => k !== key);
           next.splice(index, 0, key);
-          void order(next);
+          order(next, key);
         }}
       />
       {entries.length < all.length && <p className="m-0 px-150 text-xs text-text-muted">{t('{n} more are not in this list. Each has a menu at its own heading.', { n: formatNumber(all.length - entries.length) })}</p>}
@@ -287,7 +293,7 @@ export function useGroups({ view, boardBy, columns, lane, scope, schema, query, 
 
   // ---- A board's columns ----
   const shown = columns?.shown.filter((k) => k !== NO_VALUE) ?? [];
-  const moveColumn = (key: string, gap: number) => columns && void order(columnsMoved(columns, key, gap));
+  const moveColumn = (key: string, gap: number) => columns && order(columnsMoved(columns, key, gap), key);
   const runColumn: Record<ColumnAction['id'], (key: string) => void> = {
     moveLeft: (key) => moveColumn(key, shown.indexOf(key) - 1),
     moveRight: (key) => moveColumn(key, shown.indexOf(key) + 2),
@@ -537,6 +543,9 @@ export function useGroups({ view, boardBy, columns, lane, scope, schema, query, 
     },
   };
 }
+
+/** A stored order the way round it is drawn. */
+const asDrawn = (order: readonly string[] | undefined, reversed: boolean) => (reversed && order ? [...order].reverse() : order);
 
 type Step = 'main' | 'columns' | 'lanes';
 const FORGET_STATUS = { ...FORGET_GROUPS, statusGroups: undefined } as const;
