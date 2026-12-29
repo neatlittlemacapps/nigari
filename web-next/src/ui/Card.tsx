@@ -213,7 +213,7 @@ export function Card({ name, href, icon, picture, fields = [], chips = [], facts
         )}
       </div>
       {fields.length > 0 && (
-        <div className="flex min-w-0 flex-wrap gap-x-150 px-300">
+        <div className="flex min-w-0 flex-wrap gap-x-150 gap-y-100 px-300">
           {fields.map((f) => (
             // As wide as its value: beside it a press opens the card.
             <span key={f.key} title={f.label} className="relative flex max-w-full min-w-0">

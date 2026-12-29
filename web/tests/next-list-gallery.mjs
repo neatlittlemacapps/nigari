@@ -169,6 +169,11 @@ await withNextFixture(async ({ browser, base, owner }) => {
   // As wide and, in a line, as high as each other.
   const boxes = await gallery.getByRole('listitem').evaluateAll((all) => all.map((c) => c.firstElementChild.nextElementSibling.firstElementChild.getBoundingClientRect()).map((b) => [Math.round(b.width), Math.round(b.height), Math.round(b.y)]));
   assert.equal(new Set(boxes.map((b) => String(b))).size, 1, `the cards of a line differ: ${JSON.stringify(boxes)}`);
+  // Options that go on over a second line stood against the first one.
+  const spots = await card(gallery, 'Launch').locator('[title="Kind"], [title="Tags"], [title="Step"]').evaluateAll((all) => all.map((f) => f.getBoundingClientRect()).map((b) => [b.top, b.bottom]));
+  const [first] = spots, second = spots.find(([top]) => top >= first[1] - 1);
+  assert(second, `the options of a card fit on one line, so this checks nothing: ${JSON.stringify(spots)}`);
+  assert(second[0] - first[1] >= 4, `the lines of a card's options touch: ${JSON.stringify(spots)}`);
   await axe(page, 'a gallery');
   await shot(page, 'gallery');
 
