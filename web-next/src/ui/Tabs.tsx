@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState, type FocusEvent, type ReactNode } fr
 import { Tabs as BaseTabs } from '@base-ui/react/tabs';
 import { cva } from 'class-variance-authority';
 import { Button } from './Button';
+import { useOver } from './useOver';
 
 // A row of tabs over one panel (spec 033, T050), from Base UI's tabs: the
 // views of a database embed. Base UI gives the roles, the arrow keys along
@@ -66,7 +67,8 @@ const quietly = cva('flex shrink-0', { variants: { shown: { true: '', false: 'in
 export const tabOf = (value: string, within: ParentNode = document) => [...within.querySelectorAll<HTMLElement>('[data-tab]')].find((t) => t.dataset.tab === value) ?? null;
 
 export function Tabs({ label, items, value, onValueChange, menu, add, after, end, quiet = false, resting, children }: TabsProps) {
-  const [hovered, setHovered] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  const hovered = useOver(root, { on: quiet });
   const [focused, setFocused] = useState(false);
   const shown = !quiet || hovered || focused;
   const list = useRef<HTMLDivElement>(null);
@@ -82,11 +84,10 @@ export function Tabs({ label, items, value, onValueChange, menu, add, after, end
   }, [value, items.length]);
   return (
     <BaseTabs.Root
+      ref={root}
       value={value}
       onValueChange={(v) => onValueChange(String(v))}
       {...(quiet && {
-        onPointerEnter: () => setHovered(true),
-        onPointerLeave: () => setHovered(false),
         // React's: what a menu or a panel opened from in here does counts,
         // wherever on the page it is drawn.
         onFocus: () => setFocused(true),

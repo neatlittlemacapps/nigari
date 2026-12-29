@@ -17,22 +17,23 @@ export type RowAction = {
   changes?: true;
   /** Only in a view that draws sub-items. */
   tree?: true;
-  /** Only in this kind of view. A card edits nothing in place, and its order
-   *  in a column is the view's: no property to edit, no place to choose. */
-  only?: DrawnKind;
+  /** Only in these kinds of view. A board's card edits nothing in place, and
+   *  its order in a column is the view's: no property to edit, no place to
+   *  choose. A gallery's edits its options, and is not dragged. */
+  only?: readonly DrawnKind[];
 };
 
 export const ROW_ACTIONS: readonly RowAction[] = [
   { id: 'open', fn: 'open', group: 'open' },
   { id: 'openIn', fn: 'openIn', group: 'open', choice: true },
   { id: 'rename', fn: 'edit', group: 'edit', changes: true },
-  { id: 'editProperty', fn: 'editProperty', group: 'edit', choice: true, changes: true, only: 'table' },
+  { id: 'editProperty', fn: 'editProperty', group: 'edit', choice: true, changes: true, only: ['table', 'list', 'gallery'] },
   { id: 'comment', fn: 'comment', group: 'edit', changes: true },
-  { id: 'addRowBelow', fn: 'addRowBelow', group: 'place', changes: true, only: 'table' },
-  { id: 'addSubItem', fn: 'addSubItem', group: 'place', changes: true, tree: true, only: 'table' },
-  { id: 'move', fn: 'moveRow', group: 'place', choice: true, changes: true, only: 'table' },
-  { id: 'moveToColumn', fn: 'moveToColumn', group: 'place', choice: true, changes: true, only: 'board' },
-  { id: 'moveToLane', fn: 'moveToLane', group: 'place', choice: true, changes: true, only: 'board' },
+  { id: 'addRowBelow', fn: 'addRowBelow', group: 'place', changes: true, only: ['table', 'list'] },
+  { id: 'addSubItem', fn: 'addSubItem', group: 'place', changes: true, tree: true, only: ['table'] },
+  { id: 'move', fn: 'moveRow', group: 'place', choice: true, changes: true, only: ['table', 'list'] },
+  { id: 'moveToColumn', fn: 'moveToColumn', group: 'place', choice: true, changes: true, only: ['board'] },
+  { id: 'moveToLane', fn: 'moveToLane', group: 'place', choice: true, changes: true, only: ['board'] },
   { id: 'favorite', fn: 'favourite', group: 'copy' },
   { id: 'copyLink', fn: 'copyLink', group: 'copy' },
   { id: 'duplicate', fn: 'duplicate', group: 'copy', changes: true },
@@ -50,4 +51,4 @@ export const ROW_LEFT_OUT: readonly { id: string; reason: string }[] = [
 
 /** The menu in its sections. */
 export const rowMenu = (canWrite: boolean, tree: boolean, kind: DrawnKind = 'table'): RowAction[][] =>
-  (['open', 'edit', 'place', 'copy', 'danger'] as const).map((g) => ROW_ACTIONS.filter((a) => a.group === g && (canWrite || !a.changes) && (tree || !a.tree) && (!a.only || a.only === kind))).filter((s) => s.length > 0);
+  (['open', 'edit', 'place', 'copy', 'danger'] as const).map((g) => ROW_ACTIONS.filter((a) => a.group === g && (canWrite || !a.changes) && (tree || !a.tree) && (!a.only || a.only.includes(kind)))).filter((s) => s.length > 0);

@@ -67,6 +67,23 @@ const LANED = [
   { groupBy: 'tags', subGroupBy: 'step', filters: [{ property: 'hours', op: 'gt', value: '1' }] },
 ].map((v, i) => ({ id: `l${i}`, name: `Lanes ${i}`, type: 'board', ...v }));
 const theirLanes = {};
+// The rows a list and a gallery show, in order (T028), with a list's values
+// and a gallery's pictures. A hidden property can hold one.
+const FLAT = [
+  { type: 'list' },
+  // The order its columns had as a table is not a list's (code review).
+  { type: 'list', colOrder: ['step', 'tags', 'kind', 'hours', 'note', 'check'], hidden: ['note'] },
+  { type: 'list', sort: { property: 'hours', dir: 'desc' }, filters: [{ property: 'kind', op: 'is', value: 'web' }] },
+  { type: 'list', grouped: true, groupBy: 'kind', groupReverse: true },
+  { type: 'gallery', sort: { property: 'due', dir: 'asc' } },
+  { type: 'gallery', cardImage: 'cover', filters: [{ property: 'hours', op: 'gt', value: '4' }] },
+  { type: 'gallery', cardImage: 'prop:files', hidden: ['files'] },
+  // One that is gone reads as Automatic.
+  { type: 'gallery', cardImage: 'prop:gone' },
+  { type: 'gallery', cardImage: 'none' },
+].map((v, i) => ({ id: `f${i}`, name: `Flat ${i}`, ...v }));
+const theirFlat = {};
+let flat;
 let grouped;
 const theirGroups = {};
 const days = new Set(['2020-03-14', '2031-01-02']);
@@ -236,6 +253,24 @@ await withNextFixture(
       const want = theirBoards[v.name];
       await eventually(async () => JSON.stringify(await read()) === JSON.stringify(want)).catch(async () => assert.deepEqual(await read(), want, `${v.name} (${JSON.stringify(v)})`));
     }
+    await page.goto(`${base}/p/${flat}`);
+    for (const v of FLAT) {
+      await page.getByRole('tab', { name: v.name, exact: true }).click();
+      const box = page.getByRole(v.type === 'list' ? 'grid' : 'list', { name: `Tasks: ${v.name}`, exact: true });
+      await box.waitFor();
+      const read = () =>
+        box.evaluate((el, type) => {
+          if (type === 'list') return [...el.querySelectorAll('tr[data-row]')].map((tr) => `${tr.querySelector('a[href^="/p/"]').lastElementChild.textContent}: ${[...tr.querySelectorAll('td[title]')].map((td) => td.textContent.trim()).join(' | ')}`);
+          return [...el.querySelectorAll('[role=listitem]')].map((c) => {
+            const over = c.querySelector('a').closest('div').previousElementSibling;
+            const kind = !over ? 'none' : over.querySelector('img') ? 'image' : over.querySelector('linearGradient') ? 'gradient' : over.textContent.trim() || 'placeholder';
+            return `${c.querySelector('a').lastElementChild.textContent}: ${kind}`;
+          });
+        }, v.type);
+      const want = theirFlat[v.name];
+      await eventually(async () => JSON.stringify(await read()) === JSON.stringify(want)).catch(async () => assert.deepEqual(await read(), want, `${v.name} (${JSON.stringify(v)})`));
+    }
+    await page.goto(`${base}/p/${grouped}`);
     for (const v of LANED) {
       await page.getByRole('tab', { name: v.name, exact: true }).click();
       const board = page.getByRole('group', { name: `Tasks: ${v.name}`, exact: true });
@@ -420,6 +455,45 @@ await withNextFixture(
     // Each a board of its own, or the comparison compares nothing.
     assert(new Set(BOARDS.map((v) => JSON.stringify(theirBoards[v.name]))).size >= BOARDS.length - 1, 'the current frontend drew the same board twice');
 
+    // Rows with a picture of each kind.
+    const pictured = await seedDatabase(api, { workspaceId: ws.id, person: me.id, views: [] });
+    flat = pictured.tasks.id;
+    const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+    const { url } = await (await context.request.post(`${base}/api/upload`, { multipart: { file: { name: 'dot.png', mimeType: 'image/png', buffer: png } } })).json();
+    await api('PATCH', `/api/pages/${pictured.rows.Launch.id}`, { cover: 'gradient:linear-gradient(120deg,#4fa872,#2f7d4f)', propsPatch: { files: [{ url, name: 'dot.png' }] } });
+    await api('PATCH', `/api/pages/${pictured.rows.Brochure.id}`, { icon: '📦', cover: 'gradient:linear-gradient(120deg,#4fa872,#2f7d4f)' });
+    await api('PATCH', `/api/pages/${pictured.rows.Bare.id}`, { icon: '📮' });
+    for (let i = 0; i < 8; i++) await api('POST', '/api/pages', { parentId: flat, title: `Row ${i}`, props: { hours: (i * 7) % 11, kind: kinds[i % 3] } });
+    // The property one gallery took its pictures from is deleted after that, and
+    // the list with an order of columns was a table: the server refuses a view
+    // that names a property that never was, and an order for a new list.
+    await api('PUT', `/api/collections/${flat}`, { schema: [...pictured.schema, { id: 'gone', name: 'Gone', type: 'files' }], views: FLAT.map((v) => (v.colOrder ? { ...v, type: 'table' } : v)) });
+    await api('PUT', `/api/collections/${flat}`, { schema: pictured.schema, views: FLAT });
+    assert.deepEqual((await api('GET', `/api/collections/${flat}`)).views[1].colOrder, FLAT[1].colOrder, 'the list no longer has the order it had as a table');
+    assert.equal((await api('GET', `/api/collections/${flat}`)).views.find((v) => v.id === 'f7').cardImage, 'prop:gone', 'the view no longer names the property that went');
+    await page.goto(`${base}/p/${flat}`);
+    for (const v of FLAT) {
+      await page.locator('.collection-toolbar').getByText(v.name, { exact: true }).first().click();
+      let last = '';
+      let still = 0;
+      await eventually(async () => {
+        theirFlat[v.name] = await page.evaluate((type) =>
+          type === 'list'
+            ? [...document.querySelectorAll('.list-row')].map((r) => `${r.querySelector('.list-row-title').textContent.trim()}: ${[...r.querySelectorAll('.list-row-prop')].map((p) => (p.querySelector('input')?.value ?? p.textContent.trim()).replace(/^—$/, '')).join(' | ')}`) // a number stands in a field, — for no option
+            : [...document.querySelectorAll('.gallery-card')].map((c) => {
+                const over = c.querySelector('.gallery-cover');
+                const kind = !over ? 'none' : over.querySelector('img') ? 'image' : /gradient/.test(over.getAttribute('style') ?? '') ? 'gradient' : over.textContent.trim().replace('📄', 'placeholder') || 'placeholder';
+                return `${c.querySelector('.gallery-title-link').textContent.trim()}: ${kind}`;
+              }), v.type);
+        const now = JSON.stringify([v.name, theirFlat[v.name]]);
+        still = now === last ? still + 1 : 0;
+        last = now;
+        return still >= 5 && theirFlat[v.name].length > 0;
+      });
+    }
+    assert.equal(new Set(FLAT.map((v) => JSON.stringify(theirFlat[v.name]))).size, FLAT.length, 'the current frontend drew the same list twice');
+    for (const kind of ['image', 'gradient', 'placeholder', 'none', '📮']) assert(Object.values(theirFlat).flat().some((c) => c.endsWith(`: ${kind}`)), `no card of the current frontend has the picture ${kind}`);
+
     const treed = await seedDatabase(api, { workspaceId: ws.id, person: me.id, views: [] });
     tree = treed.tasks.id;
     await api('PUT', `/api/collections/${tree}`, { schema: [...treed.schema, { id: 'parts', name: 'Parts', type: 'relation', relationCollection: tree }], views: TREES });
@@ -458,4 +532,4 @@ await withNextFixture(
     assert(theirAnswers.some((a) => a.length === 0) && theirAnswers.some((a) => a.length === 4) && new Set(theirAnswers.map(String)).size > 5, 'the conditions all give the same rows');
   },
 );
-console.log(`ok — ${VIEWS.length} views: the same columns, rows, order and totals in both frontends; ${GROUPED.length} groupings: the same groups and figures; ${BOARDS.length} boards: the same columns and cards; ${LANED.length} with lanes: the same in each cell; ${TREES.length} trees: the same rows, and the lock; ${theirAnswers.length} conditions: the same rows`);
+console.log(`ok — ${VIEWS.length} views: the same columns, rows, order and totals in both frontends; ${GROUPED.length} groupings: the same groups and figures; ${BOARDS.length} boards: the same columns and cards; ${LANED.length} with lanes: the same in each cell; ${FLAT.length} lists and galleries: the same rows and pictures; ${TREES.length} trees: the same rows, and the lock; ${theirAnswers.length} conditions: the same rows`);

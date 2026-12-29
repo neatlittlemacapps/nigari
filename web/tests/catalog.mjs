@@ -216,8 +216,8 @@ try {
     // The long value stands alone, at the full width; two short ones share it.
     const wide = async (row, name) => (await row.locator('dl > div', { has: page.getByText(name, { exact: true }) }).boundingBox()).width;
     if ((await wide(long, 'Due')) < 1.8 * (await wide(part, 'Status'))) failures.push('Table, stacked: a long value does not get the full width');
-    // A card's and a board's (spec 036, T010).
-    for (const id of ['card-finger', 'board-finger']) {
+    // A card's, a board's and a gallery's (spec 036, T010, T025).
+    for (const id of ['card-finger', 'board-finger', 'gallery-finger']) {
       for (const el of await page.locator(`[data-section="${id}"]`).locator('button, a').all()) {
         const { height, width } = await el.boundingBox();
         if (height < 44 || width < 44) failures.push(`${id} (${theme}): "${(await el.getAttribute('aria-label')) || (await el.textContent())}" is ${width}×${height} px, below 44`);

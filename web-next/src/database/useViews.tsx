@@ -1,4 +1,5 @@
 import { useRef, useState, type ReactNode, type RefObject } from 'react';
+import { cardImageChoice, cardImageProps, cardImagePropValue } from '../../../web/src/cardImage';
 import { fullOrder } from '../../../web/src/columnOrder';
 import { copyDatabaseView, moveView, newEmbedViewId, removeView } from '../../../web/src/embedViews';
 import { MAX_QUICK_FILTERS, quickFilterProps } from '../../../web/src/quickFilters';
@@ -186,6 +187,22 @@ export function useViews({ id, views, view, schema, lock, canEdit, document: ins
         true,
       );
     }
+    if (a.id === 'cardImage') {
+      // One that names a property that is gone reads as Automatic, as the cards
+      // draw it (web/'s cardImage.ts).
+      const now = cardImageChoice(v.cardImage, [...schema]);
+      const ways = [
+        { value: 'auto', text: t('Automatic') },
+        { value: 'cover', text: t('Page cover') },
+        { value: 'content', text: t('Page content') },
+        ...cardImageProps([...schema]).map((p) => ({ value: cardImagePropValue(p.id), text: p.name, type: p.type })),
+        { value: 'none', text: t('No image') },
+      ];
+      return sub(
+        ways.find((w) => w.value === now)!.text,
+        ways.map((w) => <MenuItem key={w.value} icon={'type' in w ? <TypeIcon type={w.type} /> : null} label={w.text} checked={w.value === now} onClick={pick(() => ({ cardImage: w.value === 'auto' ? undefined : w.value }))} />),
+      );
+    }
     // Sub-items hang in a relation of the database to itself.
     const fit = subItemProps(id, schema);
     if (!fit.length) return null;
@@ -350,13 +367,14 @@ export function useViews({ id, views, view, schema, lock, canEdit, document: ins
 export const subItemProps = (id: string, schema: readonly PropDef[]) => schema.filter((p) => p.type === 'relation' && p.relationCollection === id);
 
 /** A kind of view, as it is offered and as a new one is named. */
-const KINDS: Record<DrawnKind, () => string> = { table: () => t('Table'), board: () => t('Board') };
+const KINDS: Record<DrawnKind, () => string> = { table: () => t('Table'), board: () => t('Board'), list: () => t('List'), gallery: () => t('Gallery') };
 
 const LABELS: Record<ViewAction['id'], () => string> = {
   rename: () => t('Rename'),
   layout: () => t('Layout'),
   propertyVisibility: () => t('Properties'),
   openRowsIn: () => t('Open rows in'),
+  cardImage: () => t('Card image'),
   quickFilters: () => t('Quick filters'),
   subItems: () => t('Sub-items'),
   moveLeft: () => t('Move left'),

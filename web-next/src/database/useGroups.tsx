@@ -114,7 +114,10 @@ const MOST = 500;
 
 export function useGroups({ view, boardBy, columns, lane, scope, schema, query, rows, trees, names, personal, phone, canEdit, maySave, mayChange, askFirst, foot, addRow, addOption, changeView, onSay }: GroupsOptions): Groups {
   const board = view?.type === 'board';
-  const prop = view?.grouped && !board ? schema.find((p) => p.id === view.groupBy && ROW_GROUP_TYPES.includes(p.type)) : undefined;
+  // A gallery is one run of cards, as in web/; its groups are kept for when it
+  // is a table or a list again.
+  const gallery = view?.type === 'gallery';
+  const prop = view?.grouped && !board && !gallery ? schema.find((p) => p.id === view.groupBy && ROW_GROUP_TYPES.includes(p.type)) : undefined;
   const folded = personal.states[scope]?.foldedGroups ?? NO_KEYS;
   const settings = useMemo<GroupSettings>(
     () => ({ period: view?.groupPeriod, statusGroups: view?.statusGroups, reverse: view?.groupReverse, showEmpty: view?.showEmptyGroups, hidden: view?.hiddenGroups, order: view?.groupOrder }),
@@ -339,7 +342,7 @@ export function useGroups({ view, boardBy, columns, lane, scope, schema, query, 
     setLeft('main');
     setPanel(board ? 'board' : 'property');
   };
-  const toggle = view && (maySave || prop) && (
+  const toggle = view && !gallery && (maySave || prop) && (
     <Button
       ref={button}
       emphasis="low"

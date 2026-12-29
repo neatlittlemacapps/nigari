@@ -196,7 +196,7 @@ await withNextFixture(async ({ browser, base, owner }) => {
   assert.equal(await page.getByRole('menuitem', { name: 'Lock views' }).count(), 0, "a document's own views offer the database's lock");
   await page.keyboard.press('Escape');
   await embed.getByRole('button', { name: 'New view' }).click();
-  assert.deepEqual(await page.getByRole('menuitem').allTextContents(), ['Table', 'Board', 'Copy of All', 'Copy of Web only', 'Copy of By hours', 'Copy of Board'],'what a new view can start from');
+  assert.deepEqual(await page.getByRole('menuitem').allTextContents(), ['Table', 'Board', 'List', 'Gallery', 'Copy of All', 'Copy of Web only', 'Copy of By hours', 'Copy of Board'],'what a new view can start from');
   await page.getByRole('menuitem', { name: 'Copy of Web only' }).click();
   await page.keyboard.press('Escape');
   await tab('Copy of Web only').waitFor();
@@ -205,6 +205,8 @@ await withNextFixture(async ({ browser, base, owner }) => {
     const v = views.find((x) => x.name === 'Copy of Web only');
     return v && viewId === v.id && v.id !== 'web' && v.filters;
   }, TABLE_VIEWS[1].filters, 'the copy is stored and open');
+  // The menu closed under the pointer: the toolbar stayed, as if the pointer
+  // were on the database still (found with spec 036, slice 5).
   await quietly();
   await embed.getByText('Filtered').waitFor();
 

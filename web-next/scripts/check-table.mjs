@@ -22,8 +22,9 @@ const check = (name, got, want) => {
   console.error(`FAIL ${name}\n  got  ${g}\n  want ${w}`);
 };
 try {
-  await build({ entryPoints: [join(root, 'src/ui/tableGrid.ts'), join(root, 'src/database/optionHue.ts'), join(root, 'src/format.ts')], bundle: true, format: 'esm', outdir: tmp, outbase: join(root, 'src'), outExtension: { '.js': '.mjs' }, logLevel: 'error' });
-  const { step, blocks, pairs } = await import(join(tmp, 'ui/tableGrid.mjs'));
+  await build({ entryPoints: [join(root, 'src/ui/tableGrid.ts'), join(root, 'src/ui/gradient.ts'),join(root, 'src/database/optionHue.ts'), join(root, 'src/format.ts')], bundle: true, format: 'esm', outdir: tmp, outbase: join(root, 'src'), outExtension: { '.js': '.mjs' }, logLevel: 'error' });
+  const { step, blocks, pairs, besideIn } = await import(join(tmp, 'ui/tableGrid.mjs'));
+  const { parseGradient } = await import(join(tmp, 'ui/gradient.mjs'));
   const { optionHue } = await import(join(tmp, 'database/optionHue.mjs'));
 
   const lines = [{ id: 'head', cells: 4 }, { id: 'a', cells: 4 }, { id: 'group', cells: 1 }, { id: 'b', cells: 4 }];
@@ -80,6 +81,26 @@ try {
   check('every row once when the order is another', cut('gfedcba', first).flatMap((b) => b.rows).join(''), 'gfedcba');
   check('and no block twice', new Set(cut('gfedcba', first).map((b) => b.id)).size, cut('gfedcba', first).length);
   check('pairs, a long one alone', pairs(['a', 'b', 'LONG', 'c', 'LONG2', 'd', 'e'], (c) => c.length > 1), [['a', 'b'], ['LONG'], ['c'], ['LONG2'], ['d', 'e']]);
+
+  // A gallery's keys: eight cards in lines of three, the last one of two.
+  const goes = (at, key, mod = false) => besideIn(at, 3, 8, key, mod);
+  check('a card on, and back over the end of a line', [goes(2, 'ArrowRight'), goes(3, 'ArrowLeft')], [3, 2]);
+  check('a line down and up', [goes(1, 'ArrowDown'), goes(4, 'ArrowUp')], [4, 1]);
+  check('down to a line that is not full', goes(5, 'ArrowDown'), 7);
+  check('the edges stay', [goes(0, 'ArrowLeft'), goes(1, 'ArrowUp'), goes(7, 'ArrowRight'), goes(6, 'ArrowDown')], [0, 1, 7, 6]);
+  check('a line\'s ends, and the gallery\'s', [goes(4, 'Home'), goes(4, 'End'), goes(6, 'End'), goes(4, 'Home', true), goes(4, 'End', true)], [3, 5, 7, 0, 7]);
+  check('any other key', [goes(4, 'a'), goes(4, 'ArrowDown', true)], [null, null]);
+
+  // A cover's gradient, as CSS lays it over a box of 16 by 9.
+  check('to the right', parseGradient('linear-gradient(90deg, #111, #222)', 16, 9), { x1: 0, y1: 4.5, x2: 16, y2: 4.5, stops: [{ offset: 0, color: '#111' }, { offset: 1, color: '#222' }] });
+  check('down, when it says nothing', parseGradient('linear-gradient(#111,#222)', 16, 9), parseGradient('linear-gradient(to bottom, #111, #222)', 16, 9));
+  check('corner to corner', (({ x1, y1, x2, y2 }) => [x1, y1, x2, y2])(parseGradient('linear-gradient(135deg,#111,#222)', 10, 10)), [0, 0, 10, 10]);
+  check('three tones, one without its place', parseGradient('linear-gradient(120deg, #111 10%, rgba(1, 2, 3, 0.5), #333 90%)', 16, 9).stops, [{ offset: 0.1, color: '#111' }, { offset: 0.5, color: 'rgba(1, 2, 3, 0.5)' }, { offset: 0.9, color: '#333' }]);
+  check('an angle in another unit', parseGradient('linear-gradient(0.25turn, #111, #222)', 16, 9), parseGradient('linear-gradient(90deg, #111, #222)', 16, 9));
+  // An agent can store any gradient; without this a cover read as none (code review).
+  const down = parseGradient('linear-gradient(#111, rgb(1, 2, 3))', 16, 9);
+  check('the colours of one it cannot draw', ['radial-gradient(circle at top, #111, rgb(1, 2, 3))', 'linear-gradient(to nowhere, #111, rgb(1, 2, 3))', 'linear-gradient(90deg, #111 4px, rgb(1, 2, 3) 50% 60%)'].map((css) => parseGradient(css, 16, 9)), [down, down, down]);
+  check('what has no two colours', ['linear-gradient(#111)', 'linear-gradient(var(--x), #222)', '#111 #222', ''].map((css) => parseGradient(css, 16, 9)), [null, null, null, null]);
 
   // Dates, in the account's time zone and clock.
   globalThis.document = { documentElement: { lang: 'en' } };

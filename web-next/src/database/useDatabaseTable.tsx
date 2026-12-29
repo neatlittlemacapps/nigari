@@ -3,7 +3,7 @@ import { cva } from 'class-variance-authority';
 import { EMBED_ROW_STEP, nextLimit } from '../../../web/src/embedRows';
 import { rowOpenAction } from '../../../web/src/peek';
 import { NO_VALUE } from '../../../web/src/rowGroups';
-import type { PropDef, ViewDef } from '../../../web/src/types';
+import { isOptionType, type PropDef, type ViewDef } from '../../../web/src/types';
 import { moveColumn, orderedColumns, storedOrder } from '../../../web/src/columnOrder';
 import { withLead } from '../../../web/src/tableLead';
 import { withPersonalEdit } from '../../../web/src/viewState';
@@ -45,8 +45,9 @@ import type { RowNaming } from '../ui/Table';
 // theirs.
 //
 // What every kind of view needs is here, and each kind is drawn by a component
-// of its own (TableView.tsx, BoardView.tsx), loaded once such a view is open:
-// a table never loads what draws a board, nor the other way round (SC-005).
+// of its own (TableView.tsx, BoardView.tsx, ListView.tsx, GalleryView.tsx),
+// loaded once such a view is open: a table never loads what draws a board, nor
+// the other way round (SC-005).
 //
 // The view is drawn as this person sees it: their own filters and sort laid
 // over the shared ones, changed in the filter bar (useFilterBar.tsx), in its
@@ -56,10 +57,14 @@ import type { RowNaming } from '../ui/Table';
 // (useRowMenu.tsx) or by dragging them (useRowMoves.ts). Other types of view
 // say that they come later, and nothing of theirs is changed (FR-014).
 
-const LOAD = { table: () => import('./TableView'), board: () => import('./BoardView') } satisfies Record<DrawnKind, () => Promise<unknown>>;
+const LOAD = { table: () => import('./TableView'), board: () => import('./BoardView'), list: () => import('./ListView'), gallery: () => import('./GalleryView') } satisfies Record<DrawnKind, () => Promise<unknown>>;
 const NO_RELATED: ReadonlyMap<string, Row> = new Map();
 const TableView = lazy(LOAD.table);
 const BoardView = lazy(LOAD.board);
+const ListView = lazy(LOAD.list);
+const GalleryView = lazy(LOAD.gallery);
+/** What a list shows of a row beside its name and tags; web/'s. */
+const LIST_PROPS = 3;
 
 const Plus = () => (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true" className="size-button-icon-size-sm">
@@ -161,6 +166,8 @@ export function useDatabaseTable({ id, name, source, chosen, onPick, scopeOf, ca
   }, [rows, subProp, folded]);
   const drawnRows = useMemo<readonly DrawnRow[] | null>(() => (trees ? trees.flatMap((x) => x.drawn) : rows), [trees, rows]);
   const { lead: leading, columns: props } = useMemo(() => (view && schema ? tableColumns(view, schema) : { lead: undefined, columns: [] as PropDef[] }), [view, schema]);
+  const listed = useMemo(() => props.slice(0, LIST_PROPS), [props]);
+  const tagged = useMemo(() => kind === 'list' && !!rows?.some((r) => r.tags?.length), [kind, rows]);
   // A board's columns, and what they come from.
   const by = useMemo(() => (kind === 'board' && view && schema ? boardProp(view, schema) : undefined), [kind, view, schema]);
   // A relation to a database this person may not read, or to none, has no rows
@@ -278,7 +285,7 @@ export function useDatabaseTable({ id, name, source, chosen, onPick, scopeOf, ca
       const action = { label: t('Open'), run: () => navigate(pagePath(row.id)) };
       if (row.matchesView === false) setSaid({ text: t("The new row doesn't match this view's filters, so it isn't shown here."), action });
       else {
-        const made = { id: row.id, title: row.title ?? '', icon: row.icon ?? '', props: row.props ?? {}, position: row.position };
+        const made = { id: row.id, title: row.title ?? '', icon: row.icon ?? '', props: row.props ?? {}, position: row.position, cover: row.cover };
         data.add(made, to);
         // Another view may be open by now, where the row need not belong.
         if (current.current !== to) return setAdding(false);
@@ -313,8 +320,9 @@ export function useDatabaseTable({ id, name, source, chosen, onPick, scopeOf, ca
   const properties = useProperties({ id, name, schema: schema ?? NONE, names, changeSchema, place: 'heading', maySave, confirmFirst: !!inside, calculations: calculations.choices, arrange, finger: phone, onSay: refuse });
   const { complete } = data;
   const { foot: figures } = calculations;
-  // Until every row is here a figure would be a wrong one.
-  const footOf = useCallback((of: readonly Row[], groupedBy?: PropDef) => (complete && of.length ? figures(of, groupedBy) : undefined), [complete, figures]);
+  // Until every row is here a figure would be a wrong one. Only a table has
+  // them.
+  const footOf = useCallback((of: readonly Row[], groupedBy?: PropDef) => (isTable && complete && of.length ? figures(of, groupedBy) : undefined), [isTable, complete, figures]);
   const foot = useMemo(() => (rows ? footOf(rows) : undefined), [rows, footOf]);
   const groups = useGroups({
     view: kind ? view : undefined,
@@ -348,12 +356,12 @@ export function useDatabaseTable({ id, name, source, chosen, onPick, scopeOf, ca
   const part = useMemo(() => {
     // A board stands whole: its columns scroll sideways, and a limit would
     // hide cards of the last ones (FR-006).
-    if (!inside || !isTable) return null;
+    if (!inside || !kind || kind === 'board') return null;
     const isRevealed = (r: DrawnRow) => revealed.has(r.id);
     return allGroups ? { rows: drawnRows, ...limitGroups(allGroups, limit, isRevealed, isNew) } : { groups: undefined, ...limitTrees(drawnRows, limit, isRevealed) };
     // `inside` is written anew each time; whether there is one does not change.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [!inside, isTable, allGroups, drawnRows, limit, revealed, isNew]);
+  }, [!inside, kind, allGroups, drawnRows, limit, revealed, isNew]);
 
   // ---- Moving a row, and its menu ----
   const moves = useRowMoves({
@@ -410,7 +418,8 @@ export function useDatabaseTable({ id, name, source, chosen, onPick, scopeOf, ca
     tree: !!subProp,
     phone,
     narrow,
-    props,
+    // Those that are changed in the row itself.
+    props: kind === 'list' ? listed : kind === 'gallery' ? props.filter((p) => isOptionType(p.type)) : props,
     favorites,
     canMove: moves.can,
     do: {
@@ -431,7 +440,7 @@ export function useDatabaseTable({ id, name, source, chosen, onPick, scopeOf, ca
           control?.focus();
           control?.click();
         };
-        if (!phone || hasValue(prop, row.props[prop.id])) return press();
+        if (!isTable || !phone || hasValue(prop, row.props[prop.id])) return press();
         // A phone's row leaves an empty value out: it is drawn first.
         const shown = new Set(props.filter((p) => p.id === prop.id || hasValue(p, row.props[p.id])).map((p) => p.id));
         setEditing({ row: row.id, key: prop.id, shown, long: new Set(props.filter((p) => isLong(p, row.props[p.id])).map((p) => p.id)) });
@@ -604,6 +613,53 @@ export function useDatabaseTable({ id, name, source, chosen, onPick, scopeOf, ca
           save={saveView}
           empty={empty}
           peeked={peekedAt}
+        />
+      ) : kind === 'list' ? (
+        <ListView
+          name={name}
+          view={view}
+          leading={leading}
+          props={listed}
+          names={names}
+          rows={part ? part.rows ?? [] : drawnRows}
+          groups={groups}
+          shownGroups={part?.groups}
+          tagged={tagged}
+          phone={phone}
+          flush={!!inside}
+          canEdit={canEdit}
+          groupsNow={groupsNow}
+          change={change}
+          amend={amendValue}
+          addOption={addOption}
+          onSay={refuse}
+          onOpen={onOpen}
+          menu={rowMenu.menu}
+          moveRow={canEdit && !phone ? moves.table : undefined}
+          naming={naming}
+          empty={empty}
+          peeked={peekedAt}
+        />
+      ) : kind === 'gallery' ? (
+        <GalleryView
+          name={name}
+          view={view}
+          schema={schema ?? NONE}
+          names={names}
+          rows={part ? part.rows ?? [] : drawnRows}
+          phone={phone}
+          flush={!!inside}
+          canEdit={canEdit}
+          groupsNow={groupsNow}
+          change={change}
+          amend={amendValue}
+          addOption={addOption}
+          onSay={refuse}
+          onOpen={onOpen}
+          menu={rowMenu.menu}
+          naming={naming}
+          current={peeked}
+          empty={empty}
         />
       ) : (
         <BoardView

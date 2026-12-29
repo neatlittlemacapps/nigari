@@ -78,7 +78,7 @@ await withNextFixture(async ({ browser, base, owner }) => {
   // ---- A new view, named as it opens ----
   await page.getByRole('button', { name: 'New view' }).click();
   await item('Table').waitFor();
-  assert.deepEqual(await page.getByRole('menuitem').allInnerTexts(), ['Table', 'Board'], 'the kinds a new view can be');
+  assert.deepEqual(await page.getByRole('menuitem').allInnerTexts(), ['Table', 'Board', 'List', 'Gallery'], 'the kinds a new view can be');
   await item('Table').click();
   await tab('Table').waitFor();
   await focusIn(page, '[role=dialog] input');

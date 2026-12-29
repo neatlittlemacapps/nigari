@@ -63,6 +63,7 @@ export const MENU_ICONS = {
   viewLayout: I.ViewLayoutIcon,
   propertyVisibility: I.ShowIcon,
   openRowsIn: I.OpenRowsInIcon,
+  cardImage: I.CardImageIcon,
   quickFilters: I.QuickFiltersIcon,
   subItems: I.SubItemsIcon,
   lockViews: I.LockIcon,

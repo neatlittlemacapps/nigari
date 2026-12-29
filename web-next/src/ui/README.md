@@ -144,6 +144,11 @@ one row's name a field, for a new row and for Rename.
 ⋯, the properties under it two side by side with the label above the value. A
 value of `null` is left out; one that is `long` gets the full width.
 
+`quiet` is the grid as a list: no headings and no foot, the values behind
+the names, each said by its property's name under the pointer. With `finger` it
+is a phone's: a row stays one line, with ⋯ on it, and the rows scroll sideways
+together.
+
 `groups` in place of `rows` gives each its header (fold, heading, count, + New
 from `addToGroup`, ⋯ from `groupMenu`) and its own foot; `newGroup` ends them
 with a button for another. With `calculate` every figure of a foot is a button
@@ -167,13 +172,25 @@ every block is drawn again whenever its parent is.
 
 ## Card
 
-A row as a card, on a `Board` and in a gallery: `picture`, `name`, `chips`
+A row as a card, on a `Board` and in a `Gallery`: `picture` (an address, a
+gradient or a symbol; the sign of a picture where there is none or it does not
+load), `name`, `fields` (controls that change a value on the card), `chips`
 (coloured values), `facts` (the small ones; `named` puts the property's name in
 front), and `rest`, a button ("+2 more") that shows what was left out in place.
 The whole card is the name's link. A value too long ends in "…"; the name wraps.
 `menu` opens from ⋯, a right click or Shift+F10. `finger` makes its controls
 44px. With `naming` its name is a field instead of the link: a new card, or
 Rename. `tab` and `drag` are for the parent that arranges the cards.
+
+## Gallery
+
+`Card`s in lines, as many beside each other as fit and all as wide; one on a
+phone. The caller says what a card shows. One Tab stop: the arrow keys go from
+card to card, Home and End to a line's ends, with Ctrl/⌘ to the gallery's; Tab
+goes on through what the card in use has besides its name, Escape back to it.
+Above 200 cards only those near the screen are drawn, never leaving out the one
+in use, the one that is named or the one whose page is open (`current`). Give it
+the same `rows` and `card` while nothing changed.
 
 ## Board
 

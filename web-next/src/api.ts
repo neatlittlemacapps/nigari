@@ -75,7 +75,7 @@ export type Page = PageMeta & {
 /** A database's properties and views (GET /api/collections/{id}), in the
  *  stored shape both frontends read. */
 export type { CollectionConfig, PropDef };
-export type Row = { id: string; title: string; icon: string; props: Record<string, unknown>; tags?: string[]; /** Its place in the database's own order. */ position?: number };
+export type Row = { id: string; title: string; icon: string; props: Record<string, unknown>; tags?: string[]; /** Its place in the database's own order. */ position?: number; /** Its page's cover: an address, or "gradient:…". */ cover?: string; /** The first picture in its text. */ firstImage?: string };
 /** Beside which row, and on which side of it. */
 export type RowSpot = { anchor: string; side: 'after' | 'before' };
 export type RowFilter = { property: string; op?: string; value: string; values?: string[]; value2?: string };
