@@ -618,6 +618,8 @@ export function ChecklistEditor({ items, labels, finger = false, onTick, onRenam
 
 export type SavedFieldProps = {
   label: string;
+  /** Text, unless it says a date ("2026-12-24"). */
+  kind?: 'text' | 'date';
   hint?: string;
   value: string;
   finger?: boolean;
@@ -634,7 +636,7 @@ export type SavedFieldProps = {
 
 /** One line in a panel. Saved on Enter, on leaving it and when the panel
  *  closes; Escape gives the old text back first, and closes the panel next. */
-export function SavedField({ label, hint, value, finger = false, adds, first, onSave, onEnter, refuse }: SavedFieldProps) {
+export function SavedField({ label, kind = 'text', hint, value, finger = false, adds, first, onSave, onEnter, refuse }: SavedFieldProps) {
   const id = useId();
   const [text, setText] = useState(value);
   const now = useRef({ text, value, onSave });
@@ -669,6 +671,7 @@ export function SavedField({ label, hint, value, finger = false, adds, first, on
   useEffect(() => () => void leave.current(), []);
   const field = (
     <input
+      type={kind}
       aria-label={label}
       aria-invalid={refused ? true : undefined}
       aria-describedby={refused ? id : undefined}
@@ -680,7 +683,9 @@ export function SavedField({ label, hint, value, finger = false, adds, first, on
       onFocus={(e) => first && e.target.select()}
       onChange={(e) => {
         setRefused(undefined);
-        type(e.target.value);
+        // Half a date reads as empty: not a wish to clear it.
+        if (e.target.validity.badInput) setText(e.target.value);
+        else type(e.target.value);
       }}
       onBlur={() => save()}
       onKeyDown={(e) => {

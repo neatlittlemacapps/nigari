@@ -50,6 +50,8 @@ export type RowMenuOptions = {
     moveToColumn: (row: DrawnRow, column: string) => void;
     /** `from`: the lane of the card the menu was opened on. */
     moveToLane: (row: DrawnRow, from: string, lane: string) => void;
+    /** Asks for the day. */
+    moveToDate: (row: DrawnRow, at: HTMLElement) => void;
     favorite: (row: DrawnRow) => void;
     /** The browser would not take the link. */
     copyFailed: () => void;
@@ -80,6 +82,7 @@ export function useRowMenu(options: RowMenuOptions): { menu: TableProps<DrawnRow
       comment: () => target.close(() => act.comment(row)),
       addRowBelow: () => target.close(() => act.addBelow(row, group)),
       addSubItem: () => target.close(() => act.addSubItem(row)),
+      moveToDate: () => target.close(() => act.moveToDate(row, at)),
       favorite: () => {
         target.close();
         act.favorite(row);
@@ -163,6 +166,7 @@ const LABELS: Record<(typeof ROW_ACTIONS)[number]['id'], () => string> = {
   move: () => t('Move'),
   moveToColumn: () => t('Move to'),
   moveToLane: () => t('Move to lane'),
+  moveToDate: () => t('Move to a date'),
   favorite: () => t('Add to favourites'),
   copyLink: () => t('Copy link'),
   duplicate: () => t('Duplicate'),

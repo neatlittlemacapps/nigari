@@ -593,5 +593,23 @@
     "other": "{n} columnas están ocultas: {names}, {cards}."
   },
   "Only the first {n} groups can be put in an order.": "Solo se pueden ordenar los primeros {n} grupos.",
-  "{n} more are not in this list. Each has a menu at its own heading.": "Hay {n} más que no están en esta lista. Cada uno tiene un menú en su propio encabezado."
+  "{n} more are not in this list. Each has a menu at its own heading.": "Hay {n} más que no están en esta lista. Cada uno tiene un menú en su propio encabezado.",
+  "Calendar": "Calendario",
+  "Date property": "Propiedad de fecha",
+  "Previous month": "Mes anterior",
+  "Next month": "Mes siguiente",
+  "Today": "Hoy",
+  "Move to a date": "Mover a una fecha",
+  "New on {date}": "Nueva el {date}",
+  "Nothing on this day.": "No hay nada este día.",
+  "Without a date": "Sin fecha",
+  "{n} without a date": "{n} sin fecha",
+  "{n} more": "{n} más",
+  "{n} more on {date}": "{n} más el {date}",
+  "Add a date property": "Añadir una propiedad de fecha",
+  "Add a date property?": "¿Añadir una propiedad de fecha?",
+  "Add and switch": "Añadir y cambiar",
+  "A calendar shows rows by date, and this database has no date property.": "Un calendario muestra las filas por fecha y esta base de datos no tiene ninguna propiedad de fecha.",
+  "This layout shows rows by date, and the database has no date property. Add one named {name}?": "Este diseño muestra las filas por fecha y la base de datos no tiene ninguna propiedad de fecha. ¿Añadir una llamada {name}?",
+  "This layout shows rows by date, and the database has no date property. Someone who can edit the database can add one.": "Este diseño muestra las filas por fecha y la base de datos no tiene ninguna propiedad de fecha. Alguien que pueda editar la base de datos puede añadirla."
 }

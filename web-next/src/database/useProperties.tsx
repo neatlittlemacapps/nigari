@@ -60,7 +60,7 @@ type Question = { title: string; body: string; confirm: string; destructive: boo
 
 /** What a property's id is made from: rows keep a deleted one's values, so an
  *  id must not come back. */
-const neverUsed = (type: PropType) => `${type}-${Math.random().toString(36).slice(2, 8)}`;
+export const neverUsed = (type: PropType) => `${type}-${Math.random().toString(36).slice(2, 8)}`;
 
 const stepKey = (s: Step) => Object.values(s).join(' ');
 

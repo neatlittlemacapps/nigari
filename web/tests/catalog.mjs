@@ -217,7 +217,7 @@ try {
     const wide = async (row, name) => (await row.locator('dl > div', { has: page.getByText(name, { exact: true }) }).boundingBox()).width;
     if ((await wide(long, 'Due')) < 1.8 * (await wide(part, 'Status'))) failures.push('Table, stacked: a long value does not get the full width');
     // A card's, a board's and a gallery's (spec 036, T010, T025).
-    for (const id of ['card-finger', 'board-finger', 'gallery-finger']) {
+    for (const id of ['card-finger', 'board-finger', 'gallery-finger', 'calendar-finger']) {
       for (const el of await page.locator(`[data-section="${id}"]`).locator('button, a').all()) {
         const { height, width } = await el.boundingBox();
         if (height < 44 || width < 44) failures.push(`${id} (${theme}): "${(await el.getAttribute('aria-label')) || (await el.textContent())}" is ${width}×${height} px, below 44`);
@@ -680,6 +680,76 @@ try {
     await page.getByRole('dialog', { name: 'Page preview' }).waitFor();
     await page.mouse.click(5, 5);
     await page.getByRole('dialog', { name: 'Page preview' }).waitFor({ state: 'hidden' });
+
+    {
+      // Calendar (spec 036, T031): one Tab stop; ← and → to the day beside, ↑
+      // and ↓ through a day and over its end to the same weekday.
+      const month = page.getByRole('table', { name: 'Jobs by date', exact: true });
+      const active = () => page.evaluate(() => document.activeElement?.getAttribute('aria-label') || document.activeElement?.textContent || '');
+      const at = async (what, want) => eventually(async () => (await active()).includes(want)).catch(async () => assert.fail(`Calendar: ${what}: focus is on "${await active()}", not "${want}"`));
+      const did = async (what, want) => eventually(async () => (await last.textContent()) === want).catch(async () => assert.fail(`Calendar: ${what}: "${await last.textContent()}", not "${want}"`));
+      const entry = (name) => month.locator('[data-row]').filter({ hasText: name });
+      assert.equal(await month.locator('a:not([tabindex="-1"]), button:not([tabindex="-1"])').count(), 1, 'Calendar: not exactly one Tab stop');
+      await entry('Contact page').locator('a').focus();
+      await press('Enter');
+      await did('Enter opens a row', 'day open c-pages');
+      await press('ArrowDown', 'ArrowDown');
+      await at('down to what counts the rest', '3 more on 24 December');
+      await press('Enter');
+      const list = page.getByRole('dialog', { name: 'Thursday 24 December' });
+      await list.waitFor();
+      assert.equal(await list.getByRole('listitem').count(), 5, 'Calendar: the list is not the whole day');
+      await press('Escape');
+      await list.waitFor({ state: 'detached' });
+      await at('Escape gives the focus back', '3 more on 24 December');
+      await press('ArrowDown');
+      await at("over the day's end, a week on", 'New on 31 December');
+      await press('ArrowUp', 'ArrowUp', 'ArrowUp');
+      await at('and back up', 'Contact page');
+      await press('ArrowUp');
+      await at("up to the day's +", 'New on 24 December');
+      await press('Enter');
+      await did('+ says which day', 'day new 2026-12-24');
+      await entry('Send the offer').locator('a').focus();
+      await press('Control+Shift+ArrowRight');
+      await did('Ctrl+Shift+→ is a day', 'day move c-offer 2026-12-02');
+      await press('Control+Shift+ArrowDown');
+      await did('Ctrl+Shift+↓ is a week', 'day move c-offer 2026-12-09');
+      await at('and the focus goes with it', 'Send the offer');
+      // A long name ends in "…" within its day.
+      const box = await month.locator('[data-day="2026-12-08"]').boundingBox();
+      const long = await entry('Print the brochure').boundingBox();
+      assert(long.x >= box.x && long.x + long.width <= box.x + box.width, 'Calendar: a long name reaches past its day');
+      // The pointer: the day it is over is marked, Escape calls it off.
+      const carry = async (name, day) => {
+        await month.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+        const a = await entry(name).boundingBox();
+        const b = await month.locator(`[data-day="${day}"]`).boundingBox();
+        await page.mouse.move(a.x + 20, a.y + a.height / 2);
+        await page.mouse.down();
+        await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 5 });
+        await page.locator('[data-carried]').waitFor();
+      };
+      await carry('Without a colour', '2026-12-16');
+      await press('Escape');
+      await page.mouse.up();
+      assert.equal(await page.locator('[data-carried]').count(), 0, 'Calendar: something of the drag stays after Escape');
+      await did('Escape calls a drag off', 'day move c-offer 2026-12-09');
+      await carry('Without a colour', '2026-12-16');
+      await page.mouse.up();
+      await did('a drop moves the row', 'day move c-plain 2026-12-16');
+      const read = page.getByRole('table', { name: 'Dates to read' });
+      assert.equal(await read.locator('button, a').count(), 0, 'Calendar: a reader is offered something on an empty month');
+
+      // On a phone the chosen day's rows stand below the month.
+      const small = page.locator('[data-section="calendar-finger"]');
+      await small.getByRole('button', { name: '8 December, 2 rows' }).click();
+      await eventually(async () => (await small.getByRole('region', { name: 'Tuesday 8 December' }).getByRole('listitem').count()) === 2);
+      await small.getByRole('button', { name: 'Previous month' }).click();
+      await small.getByRole('heading', { name: 'November 2026' }).waitFor();
+      await small.getByRole('button', { name: 'Today' }).click();
+      await small.getByRole('heading', { name: 'December 2026' }).waitFor();
+    }
 
     {
       // Board (spec 036, T008, T010): one Tab stop; ↑ and ↓ through a column, ←

@@ -84,6 +84,11 @@ const FLAT = [
 ].map((v, i) => ({ id: `f${i}`, name: `Flat ${i}`, ...v }));
 const theirFlat = {};
 let flat;
+// The rows on each day of this month, in order (T034): no more than three on
+// one, as the new calendar counts the rest.
+const MONTHS = [{}, { sort: { property: 'hours', dir: 'desc' } }, { filters: [{ property: 'kind', op: 'is', value: 'web' }] }].map((v, i) => ({ id: `m${i}`, name: `Month ${i}`, type: 'calendar', dateProp: 'due', ...v }));
+const theirMonths = {};
+let dated;
 let grouped;
 const theirGroups = {};
 const days = new Set(['2020-03-14', '2031-01-02']);
@@ -268,6 +273,15 @@ await withNextFixture(
           });
         }, v.type);
       const want = theirFlat[v.name];
+      await eventually(async () => JSON.stringify(await read()) === JSON.stringify(want)).catch(async () => assert.deepEqual(await read(), want, `${v.name} (${JSON.stringify(v)})`));
+    }
+    await page.goto(`${base}/p/${dated}`);
+    for (const v of MONTHS) {
+      await page.getByRole('tab', { name: v.name, exact: true }).click();
+      const month = page.getByRole('table', { name: `Tasks: ${v.name}`, exact: true });
+      await month.waitFor();
+      const read = () => month.evaluate((el) => [...el.querySelectorAll('[data-day]')].map((d) => `${Number(d.dataset.day.slice(8))}: ${[...d.querySelectorAll('a')].map((a) => a.textContent.trim()).join(', ')}`).filter((d) => !d.endsWith(': ')));
+      const want = theirMonths[v.name];
       await eventually(async () => JSON.stringify(await read()) === JSON.stringify(want)).catch(async () => assert.deepEqual(await read(), want, `${v.name} (${JSON.stringify(v)})`));
     }
     await page.goto(`${base}/p/${grouped}`);
@@ -494,6 +508,25 @@ await withNextFixture(
     assert.equal(new Set(FLAT.map((v) => JSON.stringify(theirFlat[v.name]))).size, FLAT.length, 'the current frontend drew the same list twice');
     for (const kind of ['image', 'gradient', 'placeholder', 'none', '📮']) assert(Object.values(theirFlat).flat().some((c) => c.endsWith(`: ${kind}`)), `no card of the current frontend has the picture ${kind}`);
 
+    const inMonth = await seedDatabase(api, { workspaceId: ws.id, person: me.id, views: MONTHS });
+    dated = inMonth.tasks.id;
+    const thisMonth = await page.evaluate(() => `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}`);
+    for (let i = 0; i < 15; i++) await api('POST', '/api/pages', { parentId: dated, title: `Row ${i}`, props: { hours: (i * 7) % 11, kind: kinds[i % 3], due: `${thisMonth}-${String(1 + (i % 6) * 5).padStart(2, '0')}${i % 4 ? '' : 'T09:30'}` } });
+    await page.goto(`${base}/p/${dated}`);
+    for (const v of MONTHS) {
+      await page.locator('.collection-toolbar').getByText(v.name, { exact: true }).first().click();
+      let last = '';
+      let still = 0;
+      await eventually(async () => {
+        theirMonths[v.name] = await page.evaluate(() => [...document.querySelectorAll('.calendar-cell:not(.empty)')].map((c) => `${c.querySelector('.calendar-daynum').textContent}: ${[...c.querySelectorAll('.calendar-event')].map((e) => e.title).join(', ')}`).filter((d) => !d.endsWith(': ')));
+        const now = JSON.stringify([v.name, theirMonths[v.name]]);
+        still = now === last ? still + 1 : 0;
+        last = now;
+        return still >= 5 && theirMonths[v.name].length > 0;
+      });
+    }
+    assert.equal(new Set(MONTHS.map((v) => JSON.stringify(theirMonths[v.name]))).size, MONTHS.length, 'the current frontend drew the same month twice');
+
     const treed = await seedDatabase(api, { workspaceId: ws.id, person: me.id, views: [] });
     tree = treed.tasks.id;
     await api('PUT', `/api/collections/${tree}`, { schema: [...treed.schema, { id: 'parts', name: 'Parts', type: 'relation', relationCollection: tree }], views: TREES });
@@ -532,4 +565,4 @@ await withNextFixture(
     assert(theirAnswers.some((a) => a.length === 0) && theirAnswers.some((a) => a.length === 4) && new Set(theirAnswers.map(String)).size > 5, 'the conditions all give the same rows');
   },
 );
-console.log(`ok — ${VIEWS.length} views: the same columns, rows, order and totals in both frontends; ${GROUPED.length} groupings: the same groups and figures; ${BOARDS.length} boards: the same columns and cards; ${LANED.length} with lanes: the same in each cell; ${FLAT.length} lists and galleries: the same rows and pictures; ${TREES.length} trees: the same rows, and the lock; ${theirAnswers.length} conditions: the same rows`);
+console.log(`ok — ${VIEWS.length} views: the same columns, rows, order and totals in both frontends; ${GROUPED.length} groupings: the same groups and figures; ${BOARDS.length} boards: the same columns and cards; ${LANED.length} with lanes: the same in each cell; ${FLAT.length} lists and galleries: the same rows and pictures; ${MONTHS.length} calendars: the same rows on each day; ${TREES.length} trees: the same rows, and the lock; ${theirAnswers.length} conditions: the same rows`);

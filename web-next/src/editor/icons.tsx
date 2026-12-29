@@ -410,6 +410,18 @@ export const MoveToLaneIcon = () => (
     <path d="M4 4h7a4 4 0 0 1 4 4v12M10 15l5 5 5-5" />
   </Icon>
 );
+/** A row to another day of its calendar. */
+export const MoveToDateIcon = () => (
+  <Icon>
+    <path d="M20 11V7a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h5M4 10h16M8 3v4M16 3v4M14 17h7M18 14l3 3-3 3" />
+  </Icon>
+);
+/** Which date a calendar's rows stand by. */
+export const DatePropertyIcon = () => (
+  <Icon>
+    <path d="M4 7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM4 10h16M8 3v4M16 3v4M9 15l2 2 4-4" />
+  </Icon>
+);
 export const MoveLeftIcon = () => (
   <Icon>
     <path d="M19 12H5M11 6l-6 6 6 6" />
