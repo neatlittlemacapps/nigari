@@ -18,6 +18,7 @@ const VIEWS = [
   { id: 'all', name: 'All', type: 'table' },
   // Grouped as a table was; a calendar has no groups, and they are kept.
   { id: 'kept', name: 'Kept', type: 'calendar', grouped: true, groupBy: 'step' },
+  { id: 'one', name: 'One day', type: 'calendar', dateProp: 'due', filters: [{ property: 'due', op: 'is', value: '2026-12-24' }] },
 ];
 const NOW = new Date('2026-12-21T10:00:00Z');
 
@@ -64,7 +65,15 @@ await withNextFixture(async ({ browser, base, owner }) => {
     const { violations } = await new AxeBuilder({ page: p }).exclude('[data-base-ui-focus-guard]').analyze();
     assert.deepEqual(violations.filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => `${v.id}: ${v.nodes[0].target}`), [], `axe: ${what}`);
   };
-  const shot = (p, name) => process.env.NIGARI_SHOTS && p.screenshot({ path: join(process.env.NIGARI_SHOTS, `${name}.png`) });
+  const shot = async (p, name) => {
+    if (!process.env.NIGARI_SHOTS) return;
+    for (const colorScheme of ['dark', 'light']) {
+      await p.emulateMedia({ colorScheme });
+      // The buttons' colours fade over.
+      await new Promise((r) => setTimeout(r, 400));
+      await p.screenshot({ path: join(process.env.NIGARI_SHOTS, `${name}${colorScheme === 'dark' ? '-dark' : ''}.png`) });
+    }
+  };
   const monthOf = (p, view) => p.getByRole('table', { name: `Tasks: ${view}`, exact: true });
   const cell = (box, day) => box.locator(`[data-day="${day}"]`);
   const entry = (box, title) => box.locator('[data-row]').filter({ hasText: title });
@@ -202,7 +211,15 @@ await withNextFixture(async ({ browser, base, owner }) => {
   await page.keyboard.type('Made today');
   await page.keyboard.press('Enter');
   await eventually(async () => (await made('Made today'))?.props.due === '2026-12-21');
-  for (const title of ['Made here', 'Made today']) await api('DELETE', `/api/pages/${(await made(title)).id}`);
+  // A view of one day: that day, not today, which it would not show.
+  await open(page, 'One day');
+  await is(on(monthOf(page, 'One day'), '2026-12-24'), ['Contact page', 'Order cards', 'Send papers']);
+  await page.getByRole('button', { name: 'New', exact: true }).click();
+  await focusIn(page, 'input');
+  await page.keyboard.type('Made that day');
+  await page.keyboard.press('Enter');
+  await eventually(async () => (await made('Made that day'))?.props.due === '2026-12-24');
+  for (const title of ['Made here', 'Made today', 'Made that day']) await api('DELETE', `/api/pages/${(await made(title)).id}`);
 
   // The same dates in the table (US4.1).
   await open(page, 'All');
@@ -221,8 +238,31 @@ await withNextFixture(async ({ browser, base, owner }) => {
   await is(on(monthOf(page, 'Kept'), '2026-12-21'), ['Launch']);
   assert.equal(await page.getByRole('button', { name: /^Group/ }).count(), 0, 'a calendar offers groups');
 
-  // ---- A move that is refused goes back, with the reason ----
+  // ---- A date taken away, part by part, and an unreadable year ----
   await open(page, 'Month');
+  const askFor = async (title) => {
+    await entry(month, title).locator('a').focus();
+    await page.keyboard.press('Shift+F10');
+    await page.getByRole('menuitem', { name: 'Move to a date', exact: true }).click();
+    await focusIn(page, '[role=dialog] input');
+  };
+  await askFor('Barely');
+  for (const key of ['Backspace', 'ArrowRight', 'Backspace', 'ArrowRight', 'Backspace', 'Enter']) await page.keyboard.press(key);
+  await stored('Bare', null);
+  await ask.waitFor({ state: 'detached' });
+  await date('Bare', '2026-12-09');
+  await askFor('Barely');
+  await page.keyboard.type('12');
+  await page.keyboard.type('10');
+  await page.keyboard.type('20267');
+  await page.keyboard.press('Enter');
+  await ask.waitFor({ state: 'detached' });
+  await month.waitFor();
+  assert.match(String(await due('Bare')), /^\d{4}-12-\d\d$/, 'a year of five digits was stored');
+  await date('Bare', '2026-12-09');
+  await page.getByRole('button', { name: 'Today', exact: true }).click();
+
+  // ---- A move that is refused goes back, with the reason ----
   await page.route(`**/api/pages/${rows.Launch.id}`, (route) => (route.request().method() === 'PATCH' ? route.fulfill({ status: 403, contentType: 'application/json', body: JSON.stringify({ error: 'This page is read-only for you.' }) }) : route.continue()));
   await drag(entry(month, 'Launch'), '2026-12-18');
   await page.getByRole('alert').first().waitFor();
@@ -321,6 +361,18 @@ await withNextFixture(async ({ browser, base, owner }) => {
   await reading.getByRole('menuitem', { name: 'Open', exact: true }).waitFor();
   assert.equal(await reading.getByRole('menuitem', { name: 'Move to a date' }).count(), 0, 'a reader is offered a move');
   assert.equal(await due('Launch'), '2026-12-21');
+  // Into months without a row and back: the focus is not lost there.
+  await reading.keyboard.press('Escape');
+  await focused(reading, 'Launch');
+  await reading.keyboard.press('PageDown');
+  await focused(reading, 'Call Rita');
+  await reading.keyboard.press('PageDown');
+  await is(heading(reading), 'February 2027');
+  await focusIn(reading, 'table[aria-label="Tasks: Month"]');
+  await reading.keyboard.press('PageUp');
+  await focused(reading, 'Call Rita');
+  await reading.keyboard.press('PageUp');
+  await focused(reading, 'Launch');
   await theirs.close();
 
   // ---- A phone ----
@@ -365,6 +417,16 @@ await withNextFixture(async ({ browser, base, owner }) => {
   await shot(hand, 'calendar-phone-drag');
   await touch('touchEnd');
   await stored('Contact page', '2026-12-15');
+  // The first 50 of a day are listed, and one being named, which stands last.
+  await Promise.all(Array.from({ length: 50 }, (_, i) => api('POST', '/api/pages', { parentId: tasks.id, title: `Many ${i}`, props: { due: '2026-11-10' } })));
+  await hand.getByRole('button', { name: 'Previous month' }).tap();
+  await day('November 10, 50 rows').tap();
+  await hand.getByRole('button', { name: 'New on November 10' }).tap();
+  await focusIn(hand, 'input');
+  await hand.keyboard.type('The last one');
+  await hand.keyboard.press('Enter');
+  await eventually(async () => (await made('The last one'))?.props.due === '2026-11-10');
+  await hand.getByRole('region', { name: 'Tuesday, November 10' }).getByRole('link', { name: 'The last one' }).waitFor();
   await phones.close();
 
   // ---- In a document: whole ----

@@ -223,6 +223,11 @@ try {
         if (height < 44 || width < 44) failures.push(`${id} (${theme}): "${(await el.getAttribute('aria-label')) || (await el.textContent())}" is ${width}×${height} px, below 44`);
       }
     }
+    // In a narrow column a calendar's arrows were pressed to 20 px (spec 036).
+    for (const el of await page.locator('[data-section="calendar"]').getByRole('button', { name: /^(Previous|Next) month$/ }).all()) {
+      const { height, width } = await el.boundingBox();
+      if (width < height) failures.push(`Calendar, narrow (${theme}): an arrow is ${width}×${height} px`);
+    }
     // A name too long for a card ends in "…" within it, a chip too (#1178).
     for (const card of await page.locator('[data-section="card"], [data-section="card-finger"]').locator('div:has(> div > a)').all()) {
       const out = await card.evaluate((el) => [...el.querySelectorAll('span')].filter((s) => s.getBoundingClientRect().right > el.getBoundingClientRect().right).length);

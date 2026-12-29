@@ -133,10 +133,11 @@ export function Calendar<R>(props: CalendarProps<R>) {
   };
   const size = finger ? 'finger' : 'sm';
   const arrows = (
-    <>
+    // Whole in a narrow column of a document, where they were pressed flat.
+    <span className="flex shrink-0 gap-100">
       <Button emphasis="low" size={size} icon={<Glyph d="M15 18l-6-6 6-6" />} label={words.previous} onClick={() => turn(-1)} />
       <Button emphasis="low" size={size} icon={<Glyph d="M9 6l6 6-6 6" />} label={words.next} onClick={() => turn(1)} />
-    </>
+    </span>
   );
   const back = (
     <Button size={size} onClick={() => onDay(today)}>
@@ -144,14 +145,15 @@ export function Calendar<R>(props: CalendarProps<R>) {
     </Button>
   );
   const rest = undated && undated.rows.length > 0 && (
-    <Button emphasis="low" size={size} aria-haspopup="dialog" aria-expanded={!!list && list.day === undefined} onClick={(e) => open(e.currentTarget)}>
+    // Under the month its edge is the page's, so it has one.
+    <Button emphasis={finger ? undefined : 'low'} size={size} aria-haspopup="dialog" aria-expanded={!!list && list.day === undefined} onClick={(e) => open(e.currentTarget)}>
       {undated.text}
       <Glyph d="M6 9l6 6 6-6" small />
     </Button>
   );
   return (
     <div className="flex min-w-0 flex-col gap-200">
-      <div className="flex min-w-0 items-center gap-100">
+      <div className="flex min-w-0 flex-wrap items-center gap-100">
         <h2 aria-live="polite" className={title({ finger })}>
           {words.month(day)}
         </h2>
@@ -316,7 +318,8 @@ function Month<R>(props: CalendarProps<R> & { weeks: string[][]; onMore: (at: HT
   };
   const at = settle();
   const atId = at && stopId(at);
-  const keep = [at?.row, naming?.row, current].filter((k): k is string => k !== undefined);
+  // The one being named first: without its field, what is typed goes nowhere.
+  const keep = [naming?.row, at?.row, current].filter((k): k is string => k !== undefined);
   const drawn = (day: string) => drawnOf(rows(day), ROOM, rowKey, keep);
   /** What stands under one another on a day. */
   const down = (day: string): Stop[] => {
@@ -333,15 +336,19 @@ function Month<R>(props: CalendarProps<R> & { weeks: string[][]; onMore: (at: HT
     wanted.current = true;
     setSaved(to);
   };
+  // A month without rows has nothing to stop at for who may only read: the
+  // table itself is, or Page Down would be a way in and none out.
+  const table = useRef<HTMLTableElement>(null);
+  const focusAt = (options?: FocusOptions) => (find(at) ?? table.current)?.focus(options);
   useLayoutEffect(() => {
     if (wanted.current) {
       wanted.current = false;
-      find(at)?.focus();
+      focusAt();
     } else if (held.current && !held.current.isConnected) {
       // Drawing took the focus: its row moved or is gone. It goes back there,
       // or to what took its place, and nothing scrolls.
       held.current = null;
-      if (document.activeElement === document.body) find(at)?.focus({ preventScroll: true });
+      if (document.activeElement === document.body) focusAt({ preventScroll: true });
     }
     if (saved && at && !stands(saved)) setSaved(at);
     if (at?.kind === 'row') lastIndex.current = Math.max(0, indexOf(at.day, at.row));
@@ -355,7 +362,7 @@ function Month<R>(props: CalendarProps<R> & { weeks: string[][]; onMore: (at: HT
   };
 
   const onKeyDown = (e: KeyboardEvent<HTMLElement>) => {
-    const from = stopOf(e.target as Element);
+    const from = stopOf(e.target as Element) ?? (e.target === table.current ? ({ kind: 'row', day: shown } as Stop) : null);
     // In a name's field the keys are the field's.
     if (!from || e.defaultPrevented || e.nativeEvent.isComposing || e.altKey || (e.target as Element).closest('input')) return;
     const mod = e.ctrlKey || e.metaKey;
@@ -405,8 +412,10 @@ function Month<R>(props: CalendarProps<R> & { weeks: string[][]; onMore: (at: HT
   return (
     <div ref={root} className="min-w-0">
       <table
+        ref={table}
         aria-label={label}
-        className="w-full table-fixed border-collapse"
+        tabIndex={at ? undefined : 0}
+        className="w-full table-fixed border-collapse focus-visible:outline-(length:--focus-width) focus-visible:outline-solid focus-visible:outline-focus"
         onKeyDown={onKeyDown}
         onPointerDown={carry.onPointerDown}
         onFocus={(e) => {
@@ -485,7 +494,7 @@ function Month<R>(props: CalendarProps<R> & { weeks: string[][]; onMore: (at: HT
       </table>
       {carry.carried && (
         <Carried from={carry.carried.size} follow={carry.carried.follow}>
-          <Entry content={row(carry.carried.row)} drag="copy" />
+          <Copy content={row(carry.carried.row)} />
         </Carried>
       )}
     </div>
@@ -605,6 +614,14 @@ function Entry({ content, stop, row, day, dayName, tab, current, drag, onOpen, m
   );
 }
 
+/** The one under the pointer. A tint is see-through, and the days' numbers
+ *  would show through its name: it has a ground of its own. */
+const Copy = ({ content }: { content: CalendarRow }) => (
+  <div className="rounded-sm bg-surface-raised">
+    <Entry content={content} drag="copy" />
+  </div>
+);
+
 // ---- Rows in a list ----
 
 type RowListProps<R> = {
@@ -618,6 +635,9 @@ type RowListProps<R> = {
 
 function RowList<R>({ rows, rowKey, row, onOpen, menu, naming, current, finger, showMore, day, held }: RowListProps<R>) {
   const [most, setMost] = useState(LISTED);
+  // A new row stands last: it is drawn, or its name has no field.
+  const namedAt = naming ? rows.findIndex((r) => rowKey(r) === naming.row) : -1;
+  if (namedAt >= most) setMost(namedAt + 1);
   return (
     <>
       <ul className="m-0 flex list-none flex-col p-0">
@@ -791,7 +811,7 @@ function Phone<R>(props: CalendarProps<R> & { weeks: string[][]; rest: ReactNode
       </section>
       {carried && (
         <Carried from={carried.size} follow={carried.follow}>
-          <Entry content={row(carried.row)} drag="copy" />
+          <Copy content={row(carried.row)} />
         </Carried>
       )}
     </div>

@@ -76,10 +76,12 @@ export function rowsByDay<R>(rows: readonly R[], valueOf: (row: R) => unknown): 
 
 /** Which rows of a day are drawn where `room` lines fit: all of them, or one
  *  fewer than fit, as the last line says how many are left. One of `keep` (in
- *  use, or being named) is always among them, in its own place in the order. */
+ *  use, or being named) is among them, in its own place in the order; where
+ *  there are more of those than fit, the first of `keep` goes first. */
 export function drawnOf<R>(rows: readonly R[], room: number, keyOf: (row: R) => string, keep: readonly string[] = []): readonly R[] {
   if (rows.length <= room) return rows;
-  const kept = rows.filter((r) => keep.includes(keyOf(r))).slice(0, room - 1);
+  const rank = (r: R) => keep.indexOf(keyOf(r));
+  const kept = rows.filter((r) => rank(r) >= 0).sort((a, b) => rank(a) - rank(b)).slice(0, room - 1);
   const others = rows.filter((r) => !kept.includes(r)).slice(0, room - 1 - kept.length);
   return rows.filter((r) => kept.includes(r) || others.includes(r));
 }

@@ -92,6 +92,8 @@ try {
   check('and stands where it stood', drawn(all, ['b']), 'ab');
   check('two of them', drawn(all, ['e', 'd']), 'de');
   check('never more than fit', drawn(all, ['c', 'd', 'e']), 'cd');
+  check('the one asked for first stays, wherever it stands', drawn(all, ['e', 'b', 'a']), 'be');
+  check('one asked for twice is one', drawn(all, ['e', 'e', 'c']), 'ce');
 
   // Moved to another day.
   check('a day', dateMovedTo('2026-12-24', '2026-12-31'), '2026-12-31');

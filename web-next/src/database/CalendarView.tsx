@@ -70,7 +70,7 @@ export default function CalendarView({ name, view, schema, names, rows, complete
   const prop = useMemo(() => calendarProp(view, schema), [view, schema]);
   const id = prop?.id ?? '';
   const { days, undated } = useMemo(() => rowsByDay(rows, (r) => r.props[id]), [rows, id]);
-  const { hidden } = view;
+  const { hidden, filters } = view;
   const shown = useMemo(() => schema.filter((p) => !hidden?.includes(p.id)), [schema, hidden]);
 
   // ---- A new date, and a name for a row that stands on no day ----
@@ -85,9 +85,11 @@ export default function CalendarView({ name, view, schema, names, rows, complete
         from.current = at;
         setAsking(row);
       },
-      values: () => (id ? { [id]: phone || monthOf(day) !== monthOf(today) ? day : today } : undefined),
+      // A view of one date gives a new row that date itself, and what is sent
+      // here would win over it (mergePins).
+      values: () => (id && !filters?.some((f) => f.property === id && f.op === 'is' && f.value) ? { [id]: phone || monthOf(day) !== monthOf(today) ? day : today } : undefined),
     }),
-    [id, phone, day, today],
+    [id, filters, phone, day, today],
   );
   /** The row went to another day: the focus follows it there. */
   const follow = useRef<string | null>(null);
@@ -206,6 +208,8 @@ export default function CalendarView({ name, view, schema, names, rows, complete
               finger={phone}
               onSave={(to) => {
                 if (!to) return change(asked.id, id, null);
+                // Not every browser keeps to the field's last day.
+                if (!realDay(to)) return;
                 move(asked, to);
                 follow.current = asked.id;
                 setDay(to);
