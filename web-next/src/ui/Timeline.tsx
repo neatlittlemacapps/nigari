@@ -338,6 +338,9 @@ export function Timeline<R>(props: TimelineProps<R>) {
       <Glyph d="M6 9l6 6 6-6" />
     </Button>
   );
+  // With nothing in it to go to, the keyboard goes to the days themselves, and
+  // scrolls them.
+  const bare = !rows.length && !add;
   let start = 0;
   return (
     <div className="flex min-w-0 flex-col gap-200">
@@ -348,12 +351,13 @@ export function Timeline<R>(props: TimelineProps<R>) {
         <span className={finger ? 'ml-auto flex' : 'flex'}>{back}</span>
       </div>
       {empty && <p className="m-0 text-sm text-text-muted">{empty}</p>}
-      <div className={frame({ finger })}>
+      <div className={frame({ finger, bare })}>
         <div
           ref={box}
           // What fits needs no scrolling, and a line of rows is no place to
           // scroll up and down in.
-          className="overflow-x-auto overflow-y-hidden"
+          className="overflow-x-auto overflow-y-hidden outline-none"
+          {...(bare && { tabIndex: 0, role: 'group', 'aria-label': label })}
           onScroll={(e) => {
             const now = e.currentTarget.scrollLeft;
             if (Math.abs(now - left.current) > 1) still.current = false;
@@ -466,7 +470,13 @@ export function Timeline<R>(props: TimelineProps<R>) {
 const title = cva('m-0 mr-auto min-w-0 truncate text-lg font-button', { variants: { finger: { true: 'w-full', false: '' } } });
 // On a phone from edge to edge of its place: an edge on both sides would cost
 // what a day is wide.
-const frame = cva('border-border-default', { variants: { finger: { true: 'border-y-(length:--border-width-hairline)', false: 'overflow-hidden rounded-lg border-(length:--border-width-hairline)' } } });
+const frame = cva('border-border-default', {
+  variants: {
+    finger: { true: 'border-y-(length:--border-width-hairline)', false: 'overflow-hidden rounded-lg border-(length:--border-width-hairline)' },
+    // The days' own outline would be cut off at the frame's edge.
+    bare: { true: 'has-focus-visible:outline-(length:--focus-width) has-focus-visible:outline-solid has-focus-visible:outline-focus', false: '' },
+  },
+});
 const nameCell = cva('sticky left-0 z-(--layer-raised) flex shrink-0 flex-col self-stretch border-r-(length:--border-width-hairline) border-border-default', {
   variants: { head: { true: 'justify-center bg-surface-sidebar', false: 'bg-surface-default' }, edge: { true: 'border-b-(length:--border-width-hairline)', false: '' } },
 });
@@ -636,6 +646,8 @@ function Line({ row, place, total, edge, content, bar, words, axis, names, room,
   const link = useRef<HTMLAnchorElement>(null);
   const over = useOver(root, { on: !finger });
   const close = useNaming(naming, link);
+  /** The tap leaves a field: it closes that, and opens nothing. */
+  const typing = useRef(false);
   const showMenu = menuAt(menu, link, naming);
   const { name, href, icon, hue, about } = content;
   const x = xOf(axis, bar.from);
@@ -670,26 +682,49 @@ function Line({ row, place, total, edge, content, bar, words, axis, names, room,
       <span className="truncate">{name}</span>
     </a>
   );
+  const barProps = { 'data-bar': '', 'data-holds': '', 'aria-hidden': true, className: `${barLook({ finger, look, moves })} ${hue ? `${tintClass[hue]} ${inkClass[hue]}` : 'bg-hover text-text-muted'}` };
+  const inBar = (
+    <>
+      <Space width={width - 2} />
+      {ends &&
+        (['from', 'to'] as const).map((end) => (
+          <span key={end} data-end={end} className={endLook({ finger, at: end, within })}>
+            {(grabbed || over) && <span className="h-300 w-50 rounded-full bg-text-default" />}
+          </span>
+        ))}
+    </>
+  );
   const drawn = (
     <div className="relative flex shrink-0 rounded-md bg-surface-default">
       {/* The same link, for the pointer: the keyboard and a screen reader have
-          the name's. */}
-      <a href={href} data-bar="" data-holds="" aria-hidden="true" tabIndex={-1} draggable={false} title={[name, span, about].filter(Boolean).join('\n')} onClick={onOpen} className={`${barLook({ finger, look, moves })} ${hue ? `${tintClass[hue]} ${inkClass[hue]}` : 'bg-hover text-text-muted'}`}>
-        <Space width={width - 2} />
-        {ends &&
-          (['from', 'to'] as const).map((end) => (
-            <span key={end} data-end={end} className={endLook({ finger, at: end, within })}>
-              {(grabbed || over) && <span className="h-300 w-50 rounded-full bg-text-default" />}
-            </span>
-          ))}
-      </a>
+          the name's. On a phone it is too thin to be one, and the row opens. */}
+      {finger ? (
+        <div {...barProps}>{inBar}</div>
+      ) : (
+        <a {...barProps} href={href} tabIndex={-1} draggable={false} title={[name, span, about].filter(Boolean).join('\n')} onClick={onOpen}>
+          {inBar}
+        </a>
+      )}
       {grabbed && <span className={spanLook({ finger, side })}>{span}</span>}
     </div>
   );
   const shared = { ref: root, role: 'listitem', 'aria-setsize': total, 'aria-posinset': place, 'data-row': row, onContextMenu: showMenu, onKeyDown: (e: KeyboardEvent<HTMLElement>) => isMenuKey(e) && showMenu(e) };
   if (finger) {
     return (
-      <div {...shared} className={lineLook({ finger, edge })}>
+      // A tap anywhere on it opens the row, but on its buttons and its field.
+      <div
+        {...shared}
+        className={lineLook({ finger, edge })}
+        onPointerDown={() => {
+          typing.current = document.activeElement instanceof HTMLInputElement;
+        }}
+        onClick={(e) => {
+          if (typing.current || !e.currentTarget.contains(e.target as Node) || (e.target as Element).closest('a, button, input')) return;
+          // With its keys: a narrow window on a computer looks like this too.
+          const { ctrlKey, metaKey, shiftKey } = e;
+          link.current?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, ctrlKey, metaKey, shiftKey }));
+        }}
+      >
         {/* As wide as the screen, and stays there. */}
         <div className="sticky left-0 flex flex-col self-start">
           <Space width={room} />

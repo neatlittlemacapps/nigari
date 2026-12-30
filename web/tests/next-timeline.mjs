@@ -495,6 +495,27 @@ await withNextFixture(async ({ browser, base, owner }) => {
   await hand.keyboard.press('Enter');
   await eventually(async () => (await made('From the phone'))?.props.due === '2026-12-21');
   await api('DELETE', `/api/pages/${(await made('From the phone')).id}`);
+  // A bar is too thin to be pressed: a tap anywhere beside it opens the row too.
+  // One that leaves a name's field only saves it.
+  const beside = async () => {
+    const thin = await bar(small, 'Launch').boundingBox();
+    return [thin.x + thin.width / 2, thin.y + thin.height + 4];
+  };
+  await line(small, 'Launch').getByRole('button', { name: 'Row actions: Launch' }).tap();
+  await hand.getByRole('menuitem', { name: 'Rename' }).tap();
+  await focusIn(hand, 'input');
+  await hand.touchscreen.tap(...(await small.locator('[data-row]').filter({ has: hand.locator('input') }).locator('[data-bar]').boundingBox().then((b) => [b.x + b.width / 2, b.y + b.height + 4])));
+  await link(small, 'Launch').waitFor();
+  await hand.waitForTimeout(500);
+  assert.equal(new URL(hand.url()).pathname, `/p/${tasks.id}`, 'leaving a name opened its row');
+  // With Ctrl it is a tab of its own: a narrow window on a computer.
+  const [tab] = await Promise.all([phones.waitForEvent('page'), beside().then(([x, y]) => hand.keyboard.down('Control').then(() => hand.mouse.click(x, y)))]);
+  await hand.keyboard.up('Control');
+  assert.equal(new URL(hand.url()).pathname, `/p/${tasks.id}`);
+  await tab.close();
+  await hand.touchscreen.tap(...(await beside()));
+  await eventually(() => new URL(hand.url()).pathname !== `/p/${tasks.id}`);
+  await hand.getByRole('heading', { name: 'Launch' }).or(hand.getByRole('textbox', { name: 'Title' })).first().waitFor();
   await phones.close();
 
   // ---- In a document: whole, its scale the document's own ----
