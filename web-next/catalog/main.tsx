@@ -21,6 +21,7 @@ import { barDragged, type Bar } from '../../web/src/timelineBars';
 import type { TimelineScale } from '../../web/src/timelineScale';
 import { RowList } from '../src/ui/RowList';
 import { Timeline, type TimelineWords } from '../src/ui/Timeline';
+import { Chart, ChartFrame, ChartNumber, ChartTable, type ChartPart, type ChartShape } from '../src/ui/Chart';
 import { ToggleGroup } from '../src/ui/ToggleGroup';
 import { Carried } from '../src/ui/Carried';
 import { DropLine } from '../src/ui/DropLine';
@@ -949,6 +950,46 @@ const SPAN_WORDS: TimelineWords = {
 const spanKey = (r: Spanned) => r.id;
 const spanOf = (r: Spanned) => r.bar!;
 const spanRow = (r: Spanned) => ({ name: r.title, href: `#${r.id}`, icon: r.icon, hue: r.hue, about: r.hue && `Status: ${r.hue}` });
+const CHARTED: ChartPart[] = [
+  { key: 'todo', label: 'To do', value: 12, text: '12', token: '--color-data-1', hint: 'Click to view data' },
+  { key: 'doing', label: 'In progress, waiting for an answer from the printer before anything else can be done', value: 7, text: '7', token: '--color-data-2', hint: 'Click to view data' },
+  { key: 'done', label: 'Done', value: 1204, text: '1,204', token: '--color-data-3', hint: 'Click to view data' },
+  { key: 'none', label: 'No value', value: null, text: '—', token: '--color-data-gray-medium', hint: 'Click to view data' },
+];
+function ChartDemo({ caption, shape, legend = 'bottom', values, still, finger, table, onLast }: { caption: string; shape: ChartShape; legend?: 'bottom' | 'right' | 'none'; values?: boolean; /** Its parts do nothing. */ still?: boolean; finger?: boolean; table?: boolean; onLast: (what: string) => void }) {
+  const [chosen, setChosen] = useState<string | null>(still ? null : 'done');
+  const parts = useMemo(() => (still ? CHARTED.map((p) => ({ ...p, hint: undefined })) : CHARTED), [still]);
+  return (
+    <ChartFrame
+      caption={caption}
+      flush
+      actions={<Button emphasis="low" size={finger ? 'finger' : 'sm'} icon={DOT} label={`Settings of ${caption}`} onClick={() => onLast(`settings ${caption}`)} />}
+      notes={[{ key: 'sum', text: '4 groups · largest: Done, 1,204' }]}
+      below={
+        table && (
+          <ChartTable
+            caption={`${caption}, in rows`}
+            head={['Status', 'Count of rows', 'Rows']}
+            rows={[...CHARTED.map((p) => ({ key: p.key, name: p.label, value: p.text, rows: p.text })), { key: 'gone', name: 'Dropped (hidden)', value: '3', rows: '3', hidden: true }]}
+          />
+        )
+      }
+    >
+      <Chart
+        shape={shape}
+        parts={parts}
+        height="small"
+        partsLabel={`Groups of ${caption}`}
+        legend={legend}
+        values={values ? (v) => String(v) : undefined}
+        centre={shape === 'donut' ? { value: '1,223', label: 'Total' } : undefined}
+        chosen={still ? undefined : chosen}
+        onChoose={(key) => (onLast(`chart ${key}`), setChosen(key === chosen ? null : key))}
+        finger={finger}
+      />
+    </ChartFrame>
+  );
+}
 function TimelineDemo({ label, finger, reader, bare, onLast }: { label: string; finger?: boolean; reader?: boolean; /** No rows at all. */ bare?: boolean; onLast: (what: string) => void }) {
   const [rows, setRows] = useState(bare ? [] : SPANS);
   const [scale, setScale] = useState<TimelineScale | undefined>();
@@ -1967,6 +2008,42 @@ function Catalog() {
         <Row label="the name above its bar">
           <div className="w-dialog-width-sm max-w-full">
             <TimelineDemo label="Jobs over time on a phone" finger onLast={setLast} />
+          </div>
+        </Row>
+      </Section>
+      <Section id="chart" title="Chart">
+        <Row label="bars with their values, one part chosen, a long name; every group in rows under it">
+          <div className="w-full min-w-0">
+            <ChartDemo caption="Rows by status" shape="bar" values table onLast={setLast} />
+          </div>
+        </Row>
+        <Row label="bars on their side, the parts doing nothing">
+          <div className="w-full min-w-0">
+            <ChartDemo caption="Rows by status, sideways" shape="hbar" still onLast={setLast} />
+          </div>
+        </Row>
+        <Row label="a line, its legend hidden until the focus is in it">
+          <div className="w-full min-w-0">
+            <ChartDemo caption="Rows by status, as a line" shape="line" legend="none" onLast={setLast} />
+          </div>
+        </Row>
+        <Row label="a donut, its legend beside it">
+          <div className="w-full min-w-0">
+            <ChartDemo caption="Rows by status, as a donut" shape="donut" legend="right" onLast={setLast} />
+          </div>
+        </Row>
+        <Row label="one number">
+          <div className="w-full min-w-0">
+            <ChartFrame caption="Rows in all" flush notes={[]}>
+              <ChartNumber title="Rows" value="1,223" height="small" />
+            </ChartFrame>
+          </div>
+        </Row>
+      </Section>
+      <Section id="chart-finger" title="Chart, on a phone">
+        <Row label="a donut with its legend below">
+          <div className="w-dialog-width-sm max-w-full">
+            <ChartDemo caption="Rows by status on a phone" shape="donut" legend="right" finger onLast={setLast} />
           </div>
         </Row>
       </Section>

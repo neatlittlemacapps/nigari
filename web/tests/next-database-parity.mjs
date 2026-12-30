@@ -92,6 +92,28 @@ const theirMonths = {};
 // today, and how many it lasts (T039): with an end and without, sorted.
 const SPANS = [{ endDateProp: 'till' }, {}, { endDateProp: 'till', sort: { property: 'hours', dir: 'desc' } }].map((v, i) => ({ id: `s${i}`, name: `Span ${i}`, type: 'timeline', dateProp: 'due', ...v }));
 const theirSpans = {};
+// What a chart draws, in order: every group with its value and its colour, and
+// the lines under it (spec 036, T045). Each kind, everything it is grouped by,
+// each value and order, what is hidden or folded, one bar for each row.
+const CHARTS = [
+  { groupBy: 'kind' },
+  { groupBy: 'kind', chartKind: 'hbar', agg: 'sum', aggProp: 'hours', chartSort: 'value_asc' },
+  { groupBy: 'step', chartKind: 'donut', chartStyle: { palette: 'colorful' } },
+  { groupBy: 'step', statusGroups: true, agg: 'avg', aggProp: 'hours', chartSort: 'label_desc' },
+  { groupBy: 'due', chartKind: 'line' },
+  { groupBy: 'due', groupPeriod: 'week', agg: 'max', aggProp: 'hours', filters: [{ property: 'due', op: 'gt', value: '2026-01-01' }, { property: 'due', op: 'lt', value: '2030-01-01' }] },
+  { groupBy: 'due', groupPeriod: 'year', filters: [{ property: 'due', op: 'lt', value: '2030-01-01' }] },
+  { groupBy: 'tags', agg: 'min', aggProp: 'hours' },
+  { groupBy: 'check', showZero: true, filters: [{ property: 'check', op: 'is', value: 'true' }] },
+  { groupBy: 'kind', showZero: true, hiddenGroups: ['web'], filters: [{ property: 'kind', op: 'is', value: 'web' }] },
+  { groupBy: 'kind', showEmpty: false, chartStyle: { palette: 'blue', caption: 'Counted by hand' } },
+  { groupBy: 'who' },
+  { groupBy: 'goal' },
+  { groupBy: '__row', agg: 'sum', aggProp: 'hours' },
+  { groupBy: '__row', chartKind: 'donut', agg: 'sum', aggProp: 'hours', chartSort: 'label_asc' },
+  { groupBy: 'kind', chartKind: 'number', agg: 'avg', aggProp: 'hours', chartStyle: { title: 'Mean' } },
+].map((v, i) => ({ id: `c${i}`, name: `Chart ${i}`, type: 'chart', ...v }));
+const theirCharts = {};
 let dated;
 let grouped;
 const theirGroups = {};
@@ -301,6 +323,27 @@ await withNextFixture(
           return [...el.querySelectorAll('a[data-stop]')].map((a, i) => `${a.textContent.trim()}: ${Math.round((bars[i].left - today) / day)}, ${Math.round(bars[i].width / day)}`);
         });
       const want = theirSpans[v.name];
+      await eventually(async () => JSON.stringify(await read()) === JSON.stringify(want)).catch(async () => assert.deepEqual(await read(), want, `${v.name} (${JSON.stringify(v)})`));
+    }
+    for (const v of CHARTS) {
+      await page.getByRole('tab', { name: v.name, exact: true }).click();
+      const read = () =>
+        page.evaluate(() => {
+          const figure = document.querySelector('figure');
+          const words = (el) => el.textContent.trim();
+          const caption = figure?.querySelector('figcaption');
+          const canvas = figure?.querySelector('canvas');
+          // The number stands where the chart would, after the caption's line.
+          const number = !canvas && caption ? [...caption.parentElement.nextElementSibling.querySelectorAll('span')].map(words) : [];
+          return {
+            caption: caption && words(caption),
+            groups: [...(figure?.querySelectorAll('[role=group] button') ?? [])].filter((b) => b.querySelector('rect')).map((b) => `${words(b).replace(/\s+/g, ' ')} ${b.querySelector('rect').getAttribute('fill').match(/--[a-z0-9-]+/)[0]}`),
+            number,
+            centre: [...(canvas?.parentElement.querySelectorAll('p span') ?? [])].map(words),
+            notes: [...(figure?.querySelectorAll('p') ?? [])].filter((p) => !p.querySelector('span')).map(words).sort(),
+          };
+        });
+      const want = theirCharts[v.name];
       await eventually(async () => JSON.stringify(await read()) === JSON.stringify(want)).catch(async () => assert.deepEqual(await read(), want, `${v.name} (${JSON.stringify(v)})`));
     }
     await page.goto(`${base}/p/${grouped}`);
@@ -529,7 +572,7 @@ await withNextFixture(
 
     const inMonth = await seedDatabase(api, { workspaceId: ws.id, person: me.id, views: MONTHS });
     dated = inMonth.tasks.id;
-    await api('PUT', `/api/collections/${dated}`, { schema: [...inMonth.schema, { id: 'till', name: 'Till', type: 'date' }], views: [...MONTHS, ...SPANS] });
+    await api('PUT', `/api/collections/${dated}`, { schema: [...inMonth.schema, { id: 'till', name: 'Till', type: 'date' }], views: [...MONTHS, ...SPANS, ...CHARTS] });
     const thisMonth = await page.evaluate(() => `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}`);
     for (let i = 0; i < 15; i++) await api('POST', '/api/pages', { parentId: dated, title: `Row ${i}`, props: { hours: (i * 7) % 11, kind: kinds[i % 3], due: `${thisMonth}-${String(1 + (i % 6) * 5).padStart(2, '0')}${i % 4 ? '' : 'T09:30'}`, ...(i % 3 && { till: `${thisMonth}-${String(3 + ((i * 5) % 25)).padStart(2, '0')}` }) } });
     await page.goto(`${base}/p/${dated}`);
@@ -563,6 +606,37 @@ await withNextFixture(
       });
     }
     assert.equal(new Set(SPANS.map((v) => JSON.stringify(theirSpans[v.name]))).size, SPANS.length, 'the current frontend drew the same timeline twice');
+    for (const v of CHARTS) {
+      // By way of another view: from one chart straight to the next, the
+      // current frontend reads the old numbers with the new settings and may
+      // fail (#1629).
+      await page.locator('.collection-toolbar').getByText(SPANS[0].name, { exact: true }).first().click();
+      await page.locator('.tl-row').first().waitFor();
+      await page.locator('.collection-toolbar').getByText(v.name, { exact: true }).first().click();
+      let last = '';
+      let still = 0;
+      await eventually(async () => {
+        theirCharts[v.name] = await page.evaluate(() => {
+          const figure = document.querySelector('figure.chart');
+          const text = (of, sel) => [...(of?.querySelectorAll(sel) ?? [])].map((el) => el.textContent.trim());
+          return {
+            caption: text(figure, 'figcaption')[0],
+            groups: [...(figure?.querySelectorAll('.chart-group') ?? [])].map((g) => `${text(g, '.chart-group-label')} ${text(g, '.chart-group-value')} ${g.querySelector('.chart-swatch').getAttribute('style').match(/--[a-z0-9-]+/)[0]}`),
+            number: text(figure, '.chart-number-title, .chart-number-value'),
+            centre: text(figure, '.chart-centre span'),
+            notes: text(figure, '.chart-summary, .chart-note').sort(),
+          };
+        });
+        const now = JSON.stringify([v.name, theirCharts[v.name]]);
+        still = now === last ? still + 1 : 0;
+        last = now;
+        return still >= 5 && theirCharts[v.name].groups.length + theirCharts[v.name].number.length > 0;
+      }).catch(() => assert.fail(`the current frontend does not draw ${v.name}: ${JSON.stringify(theirCharts[v.name])}`));
+    }
+    // The same month, with its whole year: "Dec 24" is also a day.
+    const inFull = (text) => text.replace(/^(\d+ groups · largest: )?([A-Z][a-z]{2}) (\d{2})(?=,? \d+( --|$))/, (_, before = '', month, year) => `${before}${month} 20${year}`);
+    for (const c of CHARTS.filter((v) => v.groupBy === 'due').map((v) => theirCharts[v.name])) Object.assign(c, { groups: c.groups.map(inFull), notes: c.notes.map(inFull) });
+    assert.equal(new Set(CHARTS.map((v) => JSON.stringify(theirCharts[v.name]))).size, CHARTS.length, 'the current frontend drew the same chart twice');
 
     const treed = await seedDatabase(api, { workspaceId: ws.id, person: me.id, views: [] });
     tree = treed.tasks.id;
@@ -602,4 +676,4 @@ await withNextFixture(
     assert(theirAnswers.some((a) => a.length === 0) && theirAnswers.some((a) => a.length === 4) && new Set(theirAnswers.map(String)).size > 5, 'the conditions all give the same rows');
   },
 );
-console.log(`ok — ${VIEWS.length} views: the same columns, rows, order and totals in both frontends; ${GROUPED.length} groupings: the same groups and figures; ${BOARDS.length} boards: the same columns and cards; ${LANED.length} with lanes: the same in each cell; ${FLAT.length} lists and galleries: the same rows and pictures; ${MONTHS.length} calendars: the same rows on each day; ${SPANS.length} timelines: the same bars; ${TREES.length} trees: the same rows, and the lock; ${theirAnswers.length} conditions: the same rows`);
+console.log(`ok — ${VIEWS.length} views: the same columns, rows, order and totals in both frontends; ${GROUPED.length} groupings: the same groups and figures; ${BOARDS.length} boards: the same columns and cards; ${LANED.length} with lanes: the same in each cell; ${FLAT.length} lists and galleries: the same rows and pictures; ${MONTHS.length} calendars: the same rows on each day; ${SPANS.length} timelines: the same bars; ${CHARTS.length} charts: the same groups, values, colours and lines;${TREES.length} trees: the same rows, and the lock; ${theirAnswers.length} conditions: the same rows`);

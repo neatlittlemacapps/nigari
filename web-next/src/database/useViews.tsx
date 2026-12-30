@@ -429,7 +429,7 @@ export function useViews({ id, views, view, schema, lock, canEdit, document: ins
 export const subItemProps = (id: string, schema: readonly PropDef[]) => schema.filter((p) => p.type === 'relation' && p.relationCollection === id);
 
 /** A kind of view, as it is offered and as a new one is named. */
-const KINDS: Record<DrawnKind, () => string> = { table: () => t('Table'), board: () => t('Board'), list: () => t('List'), gallery: () => t('Gallery'), calendar: () => t('Calendar'), timeline: () => t('Timeline') };
+const KINDS: Record<DrawnKind, () => string> = { table: () => t('Table'), board: () => t('Board'), list: () => t('List'), gallery: () => t('Gallery'), calendar: () => t('Calendar'), timeline: () => t('Timeline'), chart: () => t('Chart') };
 
 const LABELS: Record<ViewAction['id'], () => string> = {
   rename: () => t('Rename'),

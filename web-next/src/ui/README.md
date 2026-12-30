@@ -260,6 +260,27 @@ On a phone (`finger`) the name stands above its bar, which is no link there: a
 tap anywhere on the row opens it. An empty one for a reader takes the focus
 itself, so that the keyboard can scroll it.
 
+## Chart
+
+Bars, bars on their side, a line or a donut (`shape`), by Chart.js on a canvas
+in the colours of `web/`'s `chartTheme.ts`. It comes with that library: load it
+only with a view that draws one. The caller gives each part its name, its value,
+the value as it reads and the token it is painted with; other `parts` change the
+chart that is there instead of drawing it from nothing.
+
+A canvas is nothing to a keyboard or a screen reader, so every part is a button
+too, its name and its value. They are the legend, and one Tab stop: ← → ↑ ↓ Home
+and End go through them, and the one with the focus is lit in the picture. With
+`legend` "none" they are hidden until the focus is in them; "right" goes below on
+a phone (`finger`). What is said over a part and a donut's total (`centre`) are
+text on the page. A part without a `hint` does nothing when pressed. `plot` on
+its ref gives the picture at twice its pixels.
+
+`ChartFrame` holds one: the caption, a few actions across from it, what is said
+under it (`notes`), and what stands below. `ChartNumber` is one number in a
+chart's place, and `ChartTable` every group in rows, those that are not drawn
+muted.
+
 ## RowList
 
 Rows by date in a list, each with its colour, its values on a line and ⋯: below
@@ -286,7 +307,8 @@ The parts a database's values are edited with, the same in a table's cell, on a
 phone's row and on a row's page. `EditTrigger` is the value as a button.
 `LineEditor` is text, a name, a number, a date or a link typed in its place:
 Enter or leaving saves, Escape keeps the old value. `LiveField` is one inside a
-panel whose value counts as it is typed; `SavedField` is one saved when it is
+panel whose value counts as it is typed (`most` letters at most; `setting` gives it
+the look of the settings beside it); `SavedField` is one saved when it is
 done (Enter, leaving it), which can `refuse` a text and say why. `EditorPanel` holds the
 longer ones, a popover under the value or, with `sheet`, a sheet on a phone:
 `ChoiceEditor` (one or several from a list, found by typing, with `create` for
@@ -418,10 +440,10 @@ and comes last ("No Status").
 ## PanelParts
 
 What a panel of settings is made of, inside an `EditorPanel`: `PanelSection`
-around them, `Setting` (a name with its control beside it), `SelectSetting` (one
+around them (with a `title` where a panel has several), `Setting` (a name with its control beside it), `SelectSetting` (one
 of a few from a menu; found by typing where there are many or `multiple`),
 `ColourList` (one of the hues, by name), `PanelAction` (a line that does
-something, `tone="danger"` for Delete), `PanelStep` (a setting with a step of
+something, `tone="danger"` for Delete; `icon` null under lines without one), `PanelStep` (a setting with a step of
 its own: its name, its value, an arrow) and `AddLine` ("+ Option", a button that
 becomes the field for the name). `finger` makes every line 44px high.
 

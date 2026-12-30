@@ -3,7 +3,7 @@ import { cva } from 'class-variance-authority';
 import { EMBED_ROW_STEP, nextLimit } from '../../../web/src/embedRows';
 import { rowOpenAction } from '../../../web/src/peek';
 import { NO_VALUE } from '../../../web/src/rowGroups';
-import { isOptionType, type PropDef, type ViewDef } from '../../../web/src/types';
+import { isOptionType, type Filter, type PropDef, type ViewDef } from '../../../web/src/types';
 import { moveColumn, orderedColumns, storedOrder } from '../../../web/src/columnOrder';
 import { withLead } from '../../../web/src/tableLead';
 import { timelineProps } from '../../../web/src/timelineBars';
@@ -48,8 +48,10 @@ import type { RowNaming } from '../ui/Table';
 //
 // What every kind of view needs is here, and each kind is drawn by a component
 // of its own (TableView.tsx, BoardView.tsx, ListView.tsx, GalleryView.tsx,
-// CalendarView.tsx, TimelineView.tsx), loaded once such a view is open: a table
-// never loads what draws a board, nor the other way round (SC-005).
+// CalendarView.tsx, TimelineView.tsx, ChartView.tsx), loaded once such a view is
+// open: a table never loads what draws a board, nor the other way round
+// (SC-005). A chart draws numbers, not rows: it asks for those itself, and the
+// rows here are the ones behind a group of it, once one is chosen.
 //
 // The view is drawn as this person sees it: their own filters and sort laid
 // over the shared ones, changed in the filter bar (useFilterBar.tsx), in its
@@ -59,7 +61,7 @@ import type { RowNaming } from '../ui/Table';
 // (useRowMenu.tsx) or by dragging them (useRowMoves.ts). Other types of view
 // say that they come later, and nothing of theirs is changed (FR-014).
 
-const LOAD = { table: () => import('./TableView'), board: () => import('./BoardView'), list: () => import('./ListView'), gallery: () => import('./GalleryView'), calendar: () => import('./CalendarView'), timeline: () => import('./TimelineView') } satisfies Record<DrawnKind, () => Promise<unknown>>;
+const LOAD = { table: () => import('./TableView'), board: () => import('./BoardView'), list: () => import('./ListView'), gallery: () => import('./GalleryView'), calendar: () => import('./CalendarView'), timeline: () => import('./TimelineView'), chart: () => import('./ChartView') } satisfies Record<DrawnKind, () => Promise<unknown>>;
 const NO_RELATED: ReadonlyMap<string, Row> = new Map();
 const TableView = lazy(LOAD.table);
 const BoardView = lazy(LOAD.board);
@@ -67,6 +69,7 @@ const ListView = lazy(LOAD.list);
 const GalleryView = lazy(LOAD.gallery);
 const CalendarView = lazy(LOAD.calendar);
 const TimelineView = lazy(LOAD.timeline);
+const ChartView = lazy(LOAD.chart);
 /** What a list shows of a row beside its name and tags; web/'s. */
 const LIST_PROPS = 3;
 
@@ -128,7 +131,18 @@ export function useDatabaseTable({ id, name, source, chosen, onPick, scopeOf, ca
     if (kind) LOAD[kind]().catch(() => {});
   }, [kind]);
   const query = useMemo(() => (view && schema && kind ? viewQuery(view, schema, personal.states[scope]) : null), [view, schema, kind, personal.states, scope]);
-  const data = useRows(id, view?.id, query, refuse);
+  const viewId = view?.id;
+  const [behind, setBehind] = useState<{ view: string; filters: Filter[] } | null>(null);
+  /** The rows behind a group of a chart: its own filters and these. */
+  const showBehind = useCallback((filters: Filter[] | null) => setBehind(filters && viewId ? { view: viewId, filters } : null), [viewId]);
+  const wanted = useMemo(() => {
+    if (kind !== 'chart' || !query) return query;
+    return behind && behind.view === viewId ? { ...query, filters: [...query.filters, ...behind.filters] } : null;
+  }, [kind, query, behind, viewId]);
+  // The last rows stay while the next are on their way, but not another
+  // group's under this one's name.
+  const rowsOf = kind === 'chart' && behind ? JSON.stringify([viewId, behind.filters]) : viewId;
+  const data = useRows(id, rowsOf, wanted, refuse);
   const names = useNames(schema ?? NONE);
   const maySave = canEditViews && !config?.viewsLocked;
   // Its properties are the database's: from a document that takes both.
@@ -171,7 +185,7 @@ export function useDatabaseTable({ id, name, source, chosen, onPick, scopeOf, ca
   const drawnRows = useMemo<readonly DrawnRow[] | null>(() => (trees ? trees.flatMap((x) => x.drawn) : rows), [trees, rows]);
   const { lead: leading, columns: props } = useMemo(() => (view && schema ? tableColumns(view, schema) : { lead: undefined, columns: [] as PropDef[] }), [view, schema]);
   const listed = useMemo(() => props.slice(0, LIST_PROPS), [props]);
-  const tagged = useMemo(() => kind === 'list' && !!rows?.some((r) => r.tags?.length), [kind, rows]);
+  const tagged = useMemo(() => (kind === 'list' || kind === 'chart') && !!rows?.some((r) => r.tags?.length), [kind, rows]);
   // A board's columns, and what they come from.
   const by = useMemo(() => (kind === 'board' && view && schema ? boardProp(view, schema) : undefined), [kind, view, schema]);
   // A relation to a database this person may not read, or to none, has no rows
@@ -299,6 +313,8 @@ export function useDatabaseTable({ id, name, source, chosen, onPick, scopeOf, ca
       }
       const action = { label: t('Open'), run: () => navigate(pagePath(row.id)) };
       if (row.matchesView === false) setSaid({ text: t("The new row doesn't match this view's filters, so it isn't shown here."), action });
+      // No row of a chart is there to name; its numbers follow.
+      else if (kind === 'chart') setSaid({ text: t('A row was added.'), note: true, action });
       else {
         const made = { id: row.id, title: row.title ?? '', icon: row.icon ?? '', props: row.props ?? {}, position: row.position, cover: row.cover };
         data.add(made, to);
@@ -432,7 +448,7 @@ export function useDatabaseTable({ id, name, source, chosen, onPick, scopeOf, ca
     phone,
     narrow,
     // Those that are changed in the row itself.
-    props: kind === 'list' ? listed : kind === 'gallery' ? props.filter((p) => isOptionType(p.type)) : props,
+    props: kind === 'list' || kind === 'chart' ? listed : kind === 'gallery' ? props.filter((p) => isOptionType(p.type)) : props,
     favorites,
     canMove: moves.can,
     do: {
@@ -563,6 +579,8 @@ export function useDatabaseTable({ id, name, source, chosen, onPick, scopeOf, ca
   const filtered = !!query?.filters.length;
   const empty = groups.allHidden
     ? t('Every group is hidden. Show one from the Group menu.')
+    : kind === 'chart' // Of one group: the database may well have rows.
+    ? t('No rows yet.')
     : filtered
     ? t('No rows match the filters. Change or remove one to see more rows.')
     : !canEdit
@@ -583,16 +601,63 @@ export function useDatabaseTable({ id, name, source, chosen, onPick, scopeOf, ca
   /** The server gives a new row its first status, so one without cannot be
    *  made (server/status.go, fillStatusDefaults). */
   const mayAdd = ({ column, lane: to }: BoardCell) => !(by?.type === 'status' && column === NO_VALUE) && !(lane?.type === 'status' && to === NO_LANE);
+  const loading = !data.failed && (
+    <p role="status" className={note({ flush: !!inside })}>
+      {t('Loading…')}
+    </p>
+  );
+  /** `flush`: it stands in something with an edge of its own. */
+  const listOf = (shown: ViewDef, drawn: readonly DrawnRow[], flush: boolean, moveRow?: typeof moves.table) => (
+    <ListView
+      name={name}
+      view={shown}
+      leading={leading}
+      props={listed}
+      names={names}
+      rows={part ? part.rows ?? [] : drawn}
+      groups={groups}
+      shownGroups={part?.groups}
+      tagged={tagged}
+      phone={phone}
+      flush={flush}
+      canEdit={canEdit}
+      groupsNow={groupsNow}
+      change={change}
+      amend={amendValue}
+      addOption={addOption}
+      onSay={refuse}
+      onOpen={onOpen}
+      menu={rowMenu.menu}
+      moveRow={moveRow}
+      naming={naming}
+      empty={empty}
+      peeked={peekedAt}
+    />
+  );
+  const unloaded = <Alert>{t('This view could not be loaded. Reload the page and try again.')}</Alert>;
   const body = !view ? null : !kind ? (
     <p className={note({ flush: !!inside })}>{t('This view opens in a later version of the new frontend. Its settings are kept.')}</p>
+  ) : kind === 'chart' ? (
+    <OnDemand key={view.id} failed={unloaded}>
+      <ChartView
+        id={id}
+        view={view}
+        schema={schema ?? NONE}
+        filters={query?.filters ?? NO_FILTERS}
+        phone={phone}
+        flush={!!inside || !phone}
+        change={maySave ? saveView : undefined}
+        onBehind={showBehind}
+        list={drawnRows ? <OnDemand failed={unloaded}>{listOf(view, drawnRows, true)}</OnDemand> : loading}
+        openRow={openRow}
+        onSay={refuse}
+        onNote={(text) => setSaid({ text, note: true })}
+      />
+    </OnDemand>
   ) : !drawnRows ? (
-    !data.failed && (
-      <p role="status" className={note({ flush: !!inside })}>
-        {t('Loading…')}
-      </p>
-    )
+    loading
   ) : (
-    <OnDemand key={kind} failed={<Alert>{t('This view could not be loaded. Reload the page and try again.')}</Alert>}>
+    <OnDemand key={kind} failed={unloaded}>
       {kind === 'table' ? (
         <TableView
           name={name}
@@ -630,31 +695,7 @@ export function useDatabaseTable({ id, name, source, chosen, onPick, scopeOf, ca
           peeked={peekedAt}
         />
       ) : kind === 'list' ? (
-        <ListView
-          name={name}
-          view={view}
-          leading={leading}
-          props={listed}
-          names={names}
-          rows={part ? part.rows ?? [] : drawnRows}
-          groups={groups}
-          shownGroups={part?.groups}
-          tagged={tagged}
-          phone={phone}
-          flush={!!inside}
-          canEdit={canEdit}
-          groupsNow={groupsNow}
-          change={change}
-          amend={amendValue}
-          addOption={addOption}
-          onSay={refuse}
-          onOpen={onOpen}
-          menu={rowMenu.menu}
-          moveRow={canEdit && !phone ? moves.table : undefined}
-          naming={naming}
-          empty={empty}
-          peeked={peekedAt}
-        />
+        listOf(view, drawnRows, !!inside, canEdit && !phone ? moves.table : undefined)
       ) : kind === 'gallery' ? (
         <GalleryView
           name={name}
@@ -788,4 +829,5 @@ const note = cva('m-0 py-300 text-sm text-text-muted', { variants: { flush: { tr
 
 const NONE: PropDef[] = [];
 const NO_VIEWS: ViewDef[] = [];
+const NO_FILTERS: Filter[] = [];
 const NO_FOLDS: ReadonlySet<string> = new Set();

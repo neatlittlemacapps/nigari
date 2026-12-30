@@ -113,11 +113,11 @@ checkpoint. Each ends with the gate, `/code-review`, CodeGraph `sync` and
 
 **Independent Test**: make a chart, change its kind, grouping and value, open a bar's rows by keyboard, save it as a picture.
 
-- [ ] T041 [US5] [ui] **The chart.** `chart.js` in `web-next/` at `web/`'s version through `npm install`, notices through `scripts/licenses.mjs`; `ui/` chart frame and `web-next/src/database/ChartView.tsx` with `chartLayout` and `chartTheme`, a chunk of its own (R7).
-- [ ] T042 [US5] [ui] **Chart settings.** Every setting of today; nothing to group by says what to do; Save as picture.
-- [ ] T043 [US5] [ui] **The rows behind a part.** By pointer, and from a list of names and values that keyboard and screen reader reach without the picture.
-- [ ] T044 [P] [US5] [i18n] **Strings of the chart** in `web-next/src/locales/{de,es,nl}.json`.
-- [ ] T045 [US5] [test] **Browser tests of the chart.** `web/tests/next-chart.mjs`: the independent test, each kind, more groups than drawn, light and dark, 390 px, a document, the parity file.
+- [x] T041 [US5] [ui] **The chart.** `chart.js` in `web-next/` at `web/`'s version through `npm install`, notices through `scripts/licenses.mjs`; `ui/` chart frame and `web-next/src/database/ChartView.tsx` with `chartLayout` and `chartTheme`, a chunk of its own (R7).
+- [x] T042 [US5] [ui] **Chart settings.** Every setting of today; nothing to group by says what to do; Save as picture.
+- [x] T043 [US5] [ui] **The rows behind a part.** By pointer, and from a list of names and values that keyboard and screen reader reach without the picture.
+- [x] T044 [P] [US5] [i18n] **Strings of the chart** in `web-next/src/locales/{de,es,nl}.json`.
+- [x] T045 [US5] [test] **Browser tests of the chart.** `web/tests/next-chart.mjs`: the independent test, each kind, more groups than drawn, light and dark, 390 px, a document, the parity file.
 
 **Checkpoint**: slice 8 pull request.
 

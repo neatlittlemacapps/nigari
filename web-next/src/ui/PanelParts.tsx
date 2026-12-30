@@ -24,7 +24,19 @@ import { ChoiceEditor, EditorPanel, LineEditor } from './ValueEditor';
 
 const ring = 'focus-visible:outline-(length:--focus-width) focus-visible:outline-solid focus-visible:outline-focus';
 
-export const PanelSection = ({ children }: { children: ReactNode }) => <div className="flex shrink-0 flex-col gap-100 p-100">{children}</div>;
+/** `title`: what these settings are about, where a panel has several such. */
+export function PanelSection({ title, children }: { title?: string; children: ReactNode }) {
+  return (
+    <div role={title ? 'group' : undefined} aria-label={title} className="flex shrink-0 flex-col gap-100 p-100">
+      {title && (
+        <span aria-hidden="true" className="pt-100 text-xs font-button text-text-muted">
+          {title}
+        </span>
+      )}
+      {children}
+    </div>
+  );
+}
 
 const settingName = cva('flex w-editor-table-cell-min-width shrink-0 items-center text-sm text-text-muted', {
   variants: { finger: { true: 'min-h-button-height-finger', false: 'min-h-button-height-md' } },
@@ -169,14 +181,16 @@ const action = cva(`flex w-full cursor-pointer items-center gap-200 rounded-sm p
   },
 });
 
-export type PanelActionProps = { icon: ReactNode; label: string; /** Read out in place of the label where that says too little. */ name?: string; tone?: 'default' | 'muted' | 'danger'; finger?: boolean; /** The step it opened was just left: it takes the focus. */ returned?: boolean; onClick: () => void };
+export type PanelActionProps = { /** Null under lines without one, so that they share an edge. */ icon: ReactNode; label: string; /** Read out in place of the label where that says too little. */ name?: string; tone?: 'default' | 'muted' | 'danger'; finger?: boolean; /** The step it opened was just left: it takes the focus. */ returned?: boolean; onClick: () => void };
 
 export function PanelAction({ icon, label, name, tone = 'default', finger = false, returned, onClick }: PanelActionProps) {
   return (
     <button type="button" aria-label={name} data-return={returned ? '' : undefined} className={action({ finger, tone })} onClick={onClick}>
-      <span aria-hidden="true" className="flex size-button-height-xs shrink-0 items-center justify-center">
-        {icon}
-      </span>
+      {icon && (
+        <span aria-hidden="true" className="flex size-button-height-xs shrink-0 items-center justify-center">
+          {icon}
+        </span>
+      )}
       {label}
     </button>
   );

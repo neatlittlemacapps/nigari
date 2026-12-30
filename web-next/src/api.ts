@@ -1,4 +1,5 @@
 import { serverMessage } from './serverErrors';
+import type { AggResult } from '../../web/src/chartLayout';
 import type { CollectionConfig, PropDef, ViewDef, ViewsLock } from '../../web/src/types';
 import type { PersonalViewState } from '../../web/src/viewState';
 import { formatNumber } from './format';
@@ -79,6 +80,9 @@ export type Row = { id: string; title: string; icon: string; props: Record<strin
 /** Beside which row, and on which side of it. */
 export type RowSpot = { anchor: string; side: 'after' | 'before' };
 export type RowFilter = { property: string; op?: string; value: string; values?: string[]; value2?: string };
+/** What a chart asks for. `groupBy` empty: one number for all rows. The last
+ *  three are for Each row alone: the bars drawn, their order, those hidden. */
+export type ChartRequest = { groupBy: string; period?: string; aggregate: string; aggregateProp?: string; filters: RowFilter[]; statusGroups?: boolean; today: string; limit?: number; sort?: string; hidden?: string[] };
 
 /** A comment as GET /api/pages/{id}/comments gives it (server/comments.go,
  *  commentJSON). blockId is empty for a comment on the whole page. */
@@ -223,6 +227,9 @@ export const api = {
     if (sort) p.set('sort', `${sort.property}:${sort.dir}`);
     return send<{ rows: Row[]; total: number }>('GET', `/api/collections/${encodeURIComponent(id)}/rows?${p}`);
   },
+  /** A chart's numbers: one for each group of the rows these filters let
+   *  through, computed on the server. */
+  aggregate: (id: string, ask: ChartRequest) => send<AggResult>('POST', `/api/collections/${encodeURIComponent(id)}/aggregate`, ask),
   /** Replaces a database's properties; its views stay as they are, unless
    *  they change with them (a property they use is deleted). */
   putSchema: (id: string, schema: PropDef[], views?: ViewDef[]) => send<unknown>('PUT', `/api/collections/${encodeURIComponent(id)}`, { schema, views }),

@@ -37,7 +37,7 @@ const readable = (config: CollectionConfig): CollectionConfig => ({ ...config, s
 
 /** Calls `reload` after changes to a database, together for a burst of them,
  *  and at once after a gap in the stream. */
-function useLive(id: string, reload: () => void, afterGap = reload) {
+export function useLive(id: string, reload: () => void, afterGap = reload) {
   const timer = useRef<number>();
   const soon = useCallback(() => {
     window.clearTimeout(timer.current);

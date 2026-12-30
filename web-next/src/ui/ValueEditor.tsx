@@ -185,12 +185,16 @@ export type LiveFieldProps = {
   finger?: boolean;
   /** Takes the focus when its panel opens. */
   first?: boolean;
+  /** As long as what is kept may be. */
+  most?: number;
+  /** Beside selects in a panel, as tall as they are. */
+  setting?: boolean;
   onChange: (value: string) => void;
 };
 
 /** A field whose value counts as it is typed: after a short rest, on Enter, on
  *  leaving it, and when it goes. */
-export function LiveField({ kind, label, hint, value, finger = false, first, onChange }: LiveFieldProps) {
+export function LiveField({ kind, label, hint, value, finger = false, first, most, setting = false, onChange }: LiveFieldProps) {
   const [text, setText] = useState(value);
   const now = useRef({ text, value, onChange, timer: 0 });
   now.current.onChange = onChange;
@@ -224,8 +228,9 @@ export function LiveField({ kind, label, hint, value, finger = false, first, onC
       inputMode={kind === 'number' ? 'decimal' : undefined}
       step={kind === 'number' ? 'any' : undefined}
       max={kind === 'date' ? LAST_DAY : undefined}
+      maxLength={most}
       value={text}
-      className={lineLook({ finger, kind: 'line', align: 'start' })}
+      className={lineLook({ finger, kind: setting ? 'setting' : 'line', align: 'start' })}
       onChange={(e) => {
         const cur = now.current;
         setText(e.target.value);

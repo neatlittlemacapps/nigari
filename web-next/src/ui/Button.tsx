@@ -62,7 +62,8 @@ const look = cva(
         finger: 'h-button-height-finger text-button-finger',
       },
       iconOnly: { true: '', false: '' },
-      cut: { true: 'min-w-0', false: '' },
+      // In a row it gives way, in a column it stays within it.
+      cut: { true: 'min-w-0 max-w-full', false: '' },
     },
     compoundVariants: [
       // With a label: the size's padding. An icon alone: a square, as wide as

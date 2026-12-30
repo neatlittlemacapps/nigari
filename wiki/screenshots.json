@@ -535,7 +535,7 @@
         "web/src/components/ChartSettings.tsx": "845dc5779885",
         "web/src/components/ChartSettings.css": "16a9584f65dc",
         "web/src/chartLayout.ts": "713df308bac5",
-        "web/src/chartTheme.ts": "e520e5c58966",
+        "web/src/chartTheme.ts": "4d7c9a41bd97",
         "web/src/tokens.css": "3acafa4a945a",
         "web/src/theme.css": "3feaedbcede5"
       }

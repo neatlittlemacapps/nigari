@@ -19,9 +19,11 @@ export type RowAction = {
   tree?: true;
   /** Only in these kinds of view. A board's card edits nothing in place, and
    *  its order in a column is the view's: no property to edit, no place to
-   *  choose. A gallery's edits its options, and is not dragged. A
-   *  calendar's place is its date, and a timeline's its two dates: the second
-   *  is offered where the view has an end. */
+   *  choose. A gallery's edits its options, and is not dragged. The
+   *  rows behind a part of a chart are a list, of a few of the rows: they have
+   *  no place among the others there. A calendar's place is its date, and a
+   *  timeline's its two dates: the second is offered where the view has an
+   *  end. */
   only?: readonly DrawnKind[];
 };
 
@@ -29,7 +31,7 @@ export const ROW_ACTIONS: readonly RowAction[] = [
   { id: 'open', fn: 'open', group: 'open' },
   { id: 'openIn', fn: 'openIn', group: 'open', choice: true },
   { id: 'rename', fn: 'edit', group: 'edit', changes: true },
-  { id: 'editProperty', fn: 'editProperty', group: 'edit', choice: true, changes: true, only: ['table', 'list', 'gallery'] },
+  { id: 'editProperty', fn: 'editProperty', group: 'edit', choice: true, changes: true, only: ['table', 'list', 'gallery', 'chart'] },
   { id: 'comment', fn: 'comment', group: 'edit', changes: true },
   { id: 'addRowBelow', fn: 'addRowBelow', group: 'place', changes: true, only: ['table', 'list'] },
   { id: 'addSubItem', fn: 'addSubItem', group: 'place', changes: true, tree: true, only: ['table'] },
