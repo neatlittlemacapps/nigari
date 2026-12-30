@@ -37,9 +37,9 @@ Built for spec 036, slice 7 (plan R2, R4, R5, R6); closes #822.
   `web/` it was nowhere.
 - **A timeline in a document shows every row**, as a calendar does.
 
-Measured on 5,000 rows over ten years, on the machine of a cloud session, five
-openings each: first rows after 172 to 196 ms on a timeline, 121 to 257 ms on a
-calendar (SC-002 asks 1 second). A bar or row that is dragged keeps every frame
+Measured on 5,000 rows over ten years, on the machine of a cloud session, two
+runs of five openings each: first rows after 172 to 284 ms on a timeline, 121 to
+257 ms on a calendar (SC-002 asks 1 second). A bar or row that is dragged keeps every frame
 (95th percentile 16.8 ms).
 
 ## 2026-12-29 — A calendar moves a row by days, and its time stays
