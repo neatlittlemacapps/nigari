@@ -256,7 +256,9 @@ or →. The bar itself goes along, a day at a time, and says its days beside it.
 `add` draws a last line whose button stands at a day: under the pointer, or
 moved with ← and →.
 
-On a phone (`finger`) the name stands above its bar.
+On a phone (`finger`) the name stands above its bar, which is no link there: a
+tap anywhere on the row opens it. An empty one for a reader takes the focus
+itself, so that the keyboard can scroll it.
 
 ## RowList
 

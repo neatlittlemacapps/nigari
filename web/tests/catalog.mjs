@@ -805,6 +805,13 @@ try {
       const drag = async (name, end, by, drop = true) => {
         const bar = line(name).locator('[data-bar]');
         await bar.scrollIntoViewIfNeeded();
+        // In the middle: near an edge the timeline scrolls along, by as many
+        // days as the machine is slow.
+        await bar.evaluate((el) => {
+          const box = el.closest('[role=list]').parentElement.parentElement.parentElement;
+          const [a, b] = [el, box].map((e) => e.getBoundingClientRect());
+          box.scrollLeft += a.x - (b.x + b.width / 2);
+        });
         await bar.hover();
         const b = await (end ? line(name).locator(`[data-end="${end}"]`) : bar).boundingBox();
         await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
@@ -821,6 +828,15 @@ try {
       await did('an end moves alone', 'span move t-day 2026-12-26 2026-12-29');
       const read = page.getByRole('list', { name: 'Bars to read' });
       assert.equal(await read.locator('button, a').count(), 0, 'Timeline: a reader is offered something on an empty one');
+      // Its days take the keyboard, and show it.
+      const days = page.getByRole('group', { name: 'Bars to read' });
+      await days.focus();
+      const ring = () => days.evaluate((el) => getComputedStyle(el.parentElement).outlineStyle);
+      await press('Shift+Tab');
+      assert.equal(await ring(), 'none');
+      await press('Tab');
+      assert.equal(await days.evaluate((el) => el === document.activeElement), true, 'Timeline: an empty one takes no focus');
+      assert.equal(await ring(), 'solid', 'Timeline: an empty one does not show the focus');
     }
 
     {
