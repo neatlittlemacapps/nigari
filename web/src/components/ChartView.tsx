@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../api';
 import { plural, t } from '../i18n';
 import { Button } from '../ui/Button';
@@ -40,7 +40,8 @@ export interface ChartViewProps {
   /** Opens a row the way the view opens rows (Open pages in); Each row's bars
    *  use it. */
   onOpenRow?: (id: string) => void;
-  /** Hears every answer the chart draws, for the settings' list of groups. */
+  /** Hears every answer the chart draws, for the settings' list of groups;
+   *  null while the chart groups by something else than the last one did. */
   onResult?: (r: AggResult | null) => void;
   /** The table alternative, when the settings panel switches it. */
   showTable?: boolean;
@@ -53,6 +54,14 @@ export interface ChartViewProps {
   onSetOptions: (propId: string, options: PropOption[]) => void;
 }
 
+/** What a view's groups are, in one string: two views that give the same one
+ *  read a group's key the same way. */
+function chartGrouping(view: ViewDef, schema: PropDef[]): string {
+  if (view.chartKind === 'number') return 'number'; // one group of all rows, whatever it was grouped by before
+  const prop = schema.find((p) => p.id === view.groupBy);
+  return JSON.stringify([view.groupBy ?? '', prop?.type ?? '', prop?.type === 'date' ? view.groupPeriod ?? 'month' : '', chartByGroup(view, prop)]);
+}
+
 export default function ChartView(props: ChartViewProps) {
   const { collectionId, view, schema, filters, today, reloadKey } = props;
   const kind = view.chartKind ?? 'bar';
@@ -61,10 +70,16 @@ export default function ChartView(props: ChartViewProps) {
   const period = groupProp?.type === 'date' ? view.groupPeriod ?? 'month' : undefined;
   const byGroup = chartByGroup(view, groupProp);
 
-  const [result, setResult] = useState<AggResult | null>(null);
+  // The numbers, with what they were grouped by. The last ones stay drawn until
+  // the next are there, and by then the view may group by something else:
+  // another chart's tab, another property in the settings. Read with those
+  // settings a status's "todo" was taken for a month, and the view was an
+  // error (#1629).
+  const [answer, setAnswer] = useState<{ grouping: string; result: AggResult } | null>(null);
   const resultRef = useRef<AggResult | null>(null);
   const [error, setError] = useState('');
-  const [selected, setSelected] = useState<DrawnGroup | null>(null);
+  // A picked group belongs to the question it was picked in.
+  const [picked, setPicked] = useState<{ key: string; group: DrawnGroup } | null>(null);
 
   // What to ask the server. Everything is sent explicitly rather than by view
   // id, so a setting changed in the panel redraws before it is saved, and an
@@ -89,7 +104,26 @@ export default function ChartView(props: ChartViewProps) {
     }),
     [kind, view.groupBy, period, byGroup, agg, view.aggProp, filters, today, eachRow, view.chartSort, view.hiddenGroups],
   );
-  const requestKey = JSON.stringify(request);
+  // With the grouping in it: a property that changes its type can ask the same
+  // of the server and still name its groups differently.
+  const grouping = chartGrouping(view, schema);
+  const requestKey = JSON.stringify([grouping, request]);
+  const behind = !!answer && answer.grouping !== grouping && !missingGrouping;
+  // The settings the numbers were last drawn with: numbers that are behind are
+  // still drawn with these.
+  const drawnWith = useRef({ view, schema });
+  if (!behind && !missingGrouping) drawnWith.current = { view, schema };
+  // Neither the settings' list of groups nor "Save chart as" may take the last
+  // chart for this one.
+  const { onResult, pictureRef } = props;
+  useLayoutEffect(() => {
+    if (!behind) return;
+    onResult?.(null);
+    if (pictureRef) pictureRef.current = null;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [behind, grouping]);
+  const selected = picked?.key === requestKey ? picked.group : null;
+  const setSelected = (group: DrawnGroup | null) => setPicked(group && { key: requestKey, group });
 
   useEffect(() => {
     if (missingGrouping) return;
@@ -102,14 +136,17 @@ export default function ChartView(props: ChartViewProps) {
         // nothing below it lays the chart out again (#368).
         const kept = resultRef.current && JSON.stringify(resultRef.current) === JSON.stringify(r) ? resultRef.current : r;
         resultRef.current = kept;
-        setResult(kept);
-        props.onResult?.(kept);
+        setAnswer({ grouping, result: kept });
+        onResult?.(kept);
         setError('');
       })
       .catch((e: Error) => {
         // The last chart stays: a time-limit sentence over an empty frame
-        // tells less than the same sentence under the numbers it had.
-        if (live) setError(e.message);
+        // tells less than the same sentence under the numbers it had. Not the
+        // chart of another grouping: that would stand here as this one.
+        if (!live) return;
+        setAnswer((a) => (a?.grouping === grouping ? a : null));
+        setError(e.message);
       });
     return () => {
       live = false;
@@ -118,7 +155,7 @@ export default function ChartView(props: ChartViewProps) {
   }, [collectionId, requestKey, reloadKey, missingGrouping]);
 
   // A changed grouping or filter makes the selected group a different one.
-  useEffect(() => setSelected(null), [requestKey]);
+  useEffect(() => setPicked(null), [requestKey]);
 
   // ---- the rows behind a group (FR-006) ----
   const [drill, setDrill] = useState<{ rows: Row[]; total: number } | null>(null);
@@ -143,18 +180,20 @@ export default function ChartView(props: ChartViewProps) {
   const name = selected ? groupLabel(selected, groupProp, period, byGroup) : '';
   return (
     <ChartFigure
-      view={view}
-      schema={schema}
-      result={missingGrouping ? null : result}
+      view={behind ? drawnWith.current.view : view}
+      schema={behind ? drawnWith.current.schema : schema}
+      result={missingGrouping ? null : (answer?.result ?? null)}
       error={error}
       selectedKey={selected?.key ?? null}
       // Each row: a bar is one row, and selecting it opens that row the way a
       // row opens anywhere (Open pages in) instead of listing a list of one
       // (FR-030). "Other" has no single row to open.
-      onSelect={eachRow ? (g) => g && g.key !== OTHER && (props.onOpenRow ?? props.onNavigate)(g.key) : setSelected}
-      onUpdateView={props.onUpdateView}
+      // While the numbers are behind neither does anything: a group of the last
+      // chart is no group of this one, and its hidden groups are not this one's.
+      onSelect={behind ? undefined : eachRow ? (g) => g && g.key !== OTHER && (props.onOpenRow ?? props.onNavigate)(g.key) : setSelected}
+      onUpdateView={behind ? undefined : props.onUpdateView}
       showTable={props.showTable}
-      pictureRef={props.pictureRef}
+      pictureRef={behind ? undefined : pictureRef}
     >
       {selected && (
         <section className="chart-rows" aria-label={t('Rows in {group}', { group: name })}>
