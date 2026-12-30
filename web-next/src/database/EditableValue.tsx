@@ -3,7 +3,7 @@ import { checklistItems, checklistProgress, findPerson, idList } from '../../../
 import { addFiles, fileListItems, moveFile, readFiles, removeFile } from '../../../web/src/filesValue';
 import { dateMovedTo } from '../../../web/src/monthDays';
 import { STATUS_GROUPS } from '../../../web/src/statusPick';
-import type { ChecklistItem, PropDef, StatusGroup } from '../../../web/src/types';
+import type { ChecklistItem, PropDef } from '../../../web/src/types';
 import { compareText, formatNumber } from '../format';
 import { t } from '../i18n';
 import { Button } from '../ui/Button';
@@ -15,6 +15,9 @@ import { optionHue } from './optionHue';
 import { dismissUpload, sendFiles, useUploads } from './uploads';
 import type { LoadedNames } from './useNames';
 import { hasValue, Value } from './Value';
+import { fileLabels, groupName, listLabels } from './valueWords';
+
+export { groupName };
 
 // A property's value and its editor (spec 035, T013 to T015): what is pressed,
 // what opens, and what is stored. The stored values are web/'s, type by type
@@ -137,7 +140,7 @@ export function EditableValue(props: EditableValueProps) {
               files={fileListItems(files)}
               uploads={uploads}
               finger={finger}
-              labels={{ ...listLabels(), add: t('Add files'), uploading: (name) => t('Uploading {name}', { name }), dismiss: (name) => `${t('Dismiss')}: ${name}` }}
+              labels={fileLabels()}
               onAdd={(chosen) =>
                 void sendFiles(place, chosen, (why) => listening.current || onError(why)).then((arrived) => {
                   if (arrived.length) onAmend((current) => addFiles(readFiles(current), arrived));
@@ -158,15 +161,7 @@ export function EditableValue(props: EditableValueProps) {
   );
 }
 
-const listLabels = () => ({
-  moveUp: (name: string) => t('Move {name} up', { name }),
-  moveDown: (name: string) => t('Move {name} down', { name }),
-  remove: (name: string) => t('Remove {name}', { name }),
-});
-
 // ---- Options, people, rows ----
-
-export const groupName = (g: StatusGroup) => (g === 'todo' ? t('To-do') : g === 'in_progress' ? t('In progress') : t('Complete'));
 
 function Choose({ prop, value, names, onChange, onAmend, onNewOption, onError, finger, close }: EditableValueProps & { onChange: (value: unknown) => void; close: () => void }) {
   // What was linked when it opened stands first, and stays there: a list that

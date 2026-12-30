@@ -78,7 +78,7 @@ await withNextFixture(async ({ browser, base, owner }) => {
   // ---- A new view, named as it opens ----
   await page.getByRole('button', { name: 'New view' }).click();
   await item('Table').waitFor();
-  assert.deepEqual(await page.getByRole('menuitem').allInnerTexts(), ['Table', 'Board', 'List', 'Gallery', 'Calendar', 'Timeline', 'Chart'], 'the kinds a new view can be');
+  assert.deepEqual(await page.getByRole('menuitem').allInnerTexts(), ['Table', 'Board', 'List', 'Gallery', 'Calendar', 'Timeline', 'Chart', 'Form'], 'the kinds a new view can be');
   await item('Table').click();
   await tab('Table').waitFor();
   await focusIn(page, '[role=dialog] input');
@@ -94,10 +94,10 @@ await withNextFixture(async ({ browser, base, owner }) => {
   await item('Move left').click();
   await eventually(async () => (await views()).map((v) => v.name).join() === 'All,Web only,By hours,Everything,Later');
   await item('Rename').waitFor({ state: 'detached' });
-  // A view not drawn yet has only what every view has, and keeps its own.
+  // A form has nothing about rows, and keeps what it was set to as another kind.
   await tab('Later').click({ button: 'right' });
   await item('Remove view').waitFor();
-  assert.deepEqual(await page.getByRole('menuitem').allInnerTexts(), ['Rename', 'Move left', 'Move right', 'Lock views', 'Remove view']);
+  assert.deepEqual((await page.getByRole('menuitem').allInnerTexts()).map((x) => x.split('\n')[0]), ['Rename', 'Layout', 'Properties', 'Move left', 'Move right', 'Lock views', 'Remove view']);
   await page.keyboard.press('Escape');
   await item('Rename').waitFor({ state: 'detached' });
   await tab('Everything').click();
@@ -111,7 +111,7 @@ await withNextFixture(async ({ browser, base, owner }) => {
   await eventually(async () => (await views()).length === 4);
   await page.getByRole('tab', { selected: true }).waitFor();
   await focusIn(page, '[role=tab]');
-  assert.equal((await stored('later')).dateProp, 'due', 'a view not drawn keeps its settings (FR-014)');
+  assert.equal((await stored('later')).dateProp, 'due', 'a form lost what it was set to as another kind (FR-014)');
 
   // ---- Columns (T046) ----
   await tab('By hours').click();

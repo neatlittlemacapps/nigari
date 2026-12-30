@@ -54,6 +54,13 @@ export function serverMessage(code: string, status: number, fallback: string, da
       return t('The groups of this view could not be saved: the property they come from may have changed. Reload the page and try again.');
     case 'invalid_files_value':
       return t('These files could not be saved: a file is no longer there, or it belongs to another workspace.');
+    // A public form's files (spec 036, T047).
+    case 'form_upload_limit':
+      return t('Too many files were sent from here. Wait a minute, then try again.');
+    case 'form_upload_full':
+      return t('This form takes no more files for now. Try again later.');
+    case 'form_upload_unclaimed':
+      return t('A file of this form is no longer waiting to be sent. Remove it, add it again, then send the form.');
     case 'view_not_in_database':
       return t('This view does not belong to this database, so the row was not created.');
     case 'workspace_read_only':

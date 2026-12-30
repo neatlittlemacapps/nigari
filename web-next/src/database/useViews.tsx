@@ -7,7 +7,9 @@ import type { PropDef, ViewDef, ViewsLock } from '../../../web/src/types';
 import { calendarProp } from '../../../web/src/monthDays';
 import { timelineProps } from '../../../web/src/timelineBars';
 import { newDateName, switchLayout } from '../../../web/src/viewLayout';
-import { DRAWN_KINDS, isDrawn, viewMenu, type DrawnKind, type ViewAction } from '../actions/view';
+import { endsFormLink } from '../../../web/src/layoutPlan';
+import { drawnKinds, isDrawn, viewMenu, type DrawnKind, type ViewAction } from '../actions/view';
+import { api } from '../api';
 import { MenuIcon } from '../editor/menuIcons';
 import { formatMoment, formatNumber } from '../format';
 import { t } from '../i18n';
@@ -18,6 +20,7 @@ import { PanelAction, PanelSection } from '../ui/PanelParts';
 import { tabOf, type TabsProps } from '../ui/Tabs';
 import { EditorPanel, SavedField } from '../ui/ValueEditor';
 import { TypeIcon } from './propertyTypes';
+import { isFillable } from './formAnswers';
 import { reason } from './unsent';
 import type { Config } from './useDatabase';
 import { useMenu } from './useMenu';
@@ -70,7 +73,9 @@ export function useViews({ id, views, view, schema, lock, canEdit, document: ins
   const list = useMenu<true>();
   const more = useMenu<true>();
   const [renaming, setRenaming] = useState<string | null>(null);
-  const [asking, setAsking] = useState<ViewDef | null>(null);
+  const [asking, setAsking] = useState<{ view: ViewDef; link: boolean } | null>(null);
+  /** The only form is about to become another kind, and is shared. */
+  const [unlinking, setUnlinking] = useState<(() => void) | null>(null);
   const [locked, setLocked] = useState(false);
 
   const picked = views.find((v) => v.id === menu.for);
@@ -84,6 +89,10 @@ export function useViews({ id, views, view, schema, lock, canEdit, document: ins
   };
   /** Once its tab is drawn. */
   const soon = (then: () => void) => requestAnimationFrame(then);
+
+  /** Whether a public form link stops working with this view (spec 018, FR-008):
+   *  the database's only form, shared. Not known counts as no, as in web/. */
+  const endsLink = async (v: ViewDef) => endsFormLink([...views], v, !!inside) && (await api.formShared(id).then((s) => s.shared, () => false));
 
   // A calendar or a timeline without a date has nowhere to draw a row (US2.3):
   // the property is offered first, in web/'s words, and then the view follows.
@@ -140,7 +149,7 @@ export function useViews({ id, views, view, schema, lock, canEdit, document: ins
       // Where the question gives the focus back.
       menu.close(() => {
         at(v.id)?.focus();
-        setAsking(v);
+        void endsLink(v).then((link) => setAsking({ view: v, link }));
       });
     } else {
       menu.close();
@@ -168,7 +177,8 @@ export function useViews({ id, views, view, schema, lock, canEdit, document: ins
         // Where a question gives the focus back.
         menu.close(() => {
           at(v.id)?.focus();
-          withDate(kind, t('Add and switch'), () => turned(kind));
+          const go = () => withDate(kind, t('Add and switch'), () => turned(kind));
+          void endsLink(v).then((link) => (link ? setUnlinking(() => go) : go()));
         });
       };
       const turned = (kind: DrawnKind) =>
@@ -182,20 +192,25 @@ export function useViews({ id, views, view, schema, lock, canEdit, document: ins
           },
           true,
         ).catch(refused);
-      return sub(isDrawn(v.type) ? KINDS[v.type]() : '', DRAWN_KINDS.map((kind) => <MenuItem key={kind} icon={null} label={KINDS[kind]()} checked={kind === v.type} onClick={turn(kind)} />));
+      return sub(isDrawn(v.type) ? KINDS[v.type]() : '', drawnKinds(!!inside).map((kind) => <MenuItem key={kind} icon={null} label={KINDS[kind]()} checked={kind === v.type} onClick={turn(kind)} />));
     }
     if (a.id === 'propertyVisibility') {
-      if (!schema.length) return null;
+      // A form asks for what can be filled in, in the database's own order.
+      const form = v.type === 'form';
+      const fit = form ? schema.filter(isFillable) : schema;
+      if (!fit.length) return null;
       const hidden = new Set(v.hidden);
-      const all = fullOrder(schema.map((p) => p.id), v.colOrder).map((x) => schema.find((p) => p.id === x)!);
+      const all = form ? fit : fullOrder(fit.map((p) => p.id), v.colOrder).map((x) => fit.find((p) => p.id === x)!);
+      /** Those it does not list stay as they are, for when it is another kind. */
+      const others = (now: ViewDef) => (now.hidden ?? []).filter((x) => !all.some((p) => p.id === x));
       const shown = all.filter((p) => !hidden.has(p.id)).length;
       return sub(
         t('{n} of {total}', { n: formatNumber(shown), total: formatNumber(all.length) }),
         <>
           {all.map((p) => tick(p, !hidden.has(p.id), (now) => ({ hidden: hidden.has(p.id) ? (now.hidden ?? []).filter((x) => x !== p.id) : [...(now.hidden ?? []).filter((x) => x !== p.id), p.id] })))}
           <MenuSeparator />
-          <MenuItem icon={null} label={t('Show all')} disabled={shown === all.length} keepOpen onClick={() => save(v.id, () => ({ hidden: [] }))} />
-          <MenuItem icon={null} label={t('Hide all')} disabled={shown === 0} keepOpen onClick={() => save(v.id, () => ({ hidden: all.map((p) => p.id) }))} />
+          <MenuItem icon={null} label={t('Show all')} disabled={shown === all.length} keepOpen onClick={() => save(v.id, (now) => ({ hidden: others(now) }))} />
+          <MenuItem icon={null} label={t('Hide all')} disabled={shown === 0} keepOpen onClick={() => save(v.id, (now) => ({ hidden: [...others(now), ...all.map((p) => p.id)] }))} />
         </>,
         true,
       );
@@ -318,8 +333,8 @@ export function useViews({ id, views, view, schema, lock, canEdit, document: ins
       </EditorPanel>
       <ConfirmDialog
         open={!!asking}
-        title={t('Remove the view “{name}”?', { name: asking?.name ?? '' })}
-        body={inside ? t('It goes from this document, with its settings. The database and its rows stay.') : t('It goes for everyone, with its settings. The rows stay.')}
+        title={t('Remove the view “{name}”?', { name: asking?.view.name ?? '' })}
+        body={[inside ? t('It goes from this document, with its settings. The database and its rows stay.') : t('It goes for everyone, with its settings. The rows stay.'), asking?.link && t('The public form link stops working until there is a form view again.')].filter(Boolean).join(' ')}
         confirmLabel={t('Remove view')}
         cancelLabel={t('Cancel')}
         destructive
@@ -327,7 +342,20 @@ export function useViews({ id, views, view, schema, lock, canEdit, document: ins
         onCancel={() => setAsking(null)}
         onConfirm={() => {
           setAsking(null);
-          if (asking) remove(asking);
+          if (asking) remove(asking.view);
+        }}
+      />
+      <ConfirmDialog
+        open={!!unlinking}
+        title={t('Change the layout?')}
+        body={t('This is the only form view, and the database has a public form link. The link stops working until there is a form view again.')}
+        confirmLabel={t('Change layout')}
+        cancelLabel={t('Cancel')}
+        touch={phone}
+        onCancel={() => setUnlinking(null)}
+        onConfirm={() => {
+          setUnlinking(null);
+          unlinking?.();
         }}
       />
       <ConfirmDialog
@@ -395,7 +423,7 @@ export function useViews({ id, views, view, schema, lock, canEdit, document: ins
         title={phone ? t('New view') : undefined}
         backLabel={t('Back')}
       >
-        {DRAWN_KINDS.map((kind) => (
+        {drawnKinds(!!inside).map((kind) => (
           <MenuItem key={kind} icon={null} label={KINDS[kind]()} onClick={() => more.close(() => withDate(kind, t('Add'), (all) => add(kind, all)))} />
         ))}
         {!!inside?.copies.length && <MenuSeparator />}
@@ -429,7 +457,7 @@ export function useViews({ id, views, view, schema, lock, canEdit, document: ins
 export const subItemProps = (id: string, schema: readonly PropDef[]) => schema.filter((p) => p.type === 'relation' && p.relationCollection === id);
 
 /** A kind of view, as it is offered and as a new one is named. */
-const KINDS: Record<DrawnKind, () => string> = { table: () => t('Table'), board: () => t('Board'), list: () => t('List'), gallery: () => t('Gallery'), calendar: () => t('Calendar'), timeline: () => t('Timeline'), chart: () => t('Chart') };
+const KINDS: Record<DrawnKind, () => string> = { table: () => t('Table'), board: () => t('Board'), list: () => t('List'), gallery: () => t('Gallery'), calendar: () => t('Calendar'), timeline: () => t('Timeline'), chart: () => t('Chart'), form: () => t('Form') };
 
 const LABELS: Record<ViewAction['id'], () => string> = {
   rename: () => t('Rename'),

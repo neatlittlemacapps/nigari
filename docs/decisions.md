@@ -7,6 +7,39 @@ entries are not edited away.
 
 ---
 
+## 2026-12-30 — A form says what is wrong, and a public link is never replaced unasked
+
+Built for spec 036, slice 9 (T046 to T051), the last kind of view.
+
+- **The page behind a public link is a part of its own.** `main.tsx` looks at the
+  address before it asks who somebody is, and loads either the form or the app.
+  A visitor makes three kinds of request, all the form's own. The app is
+  therefore loaded beside the question who this is, not in one file with it.
+- **Copy link asks before it replaces.** The server keeps only a hash of the
+  link, so an earlier one cannot be shown again. `web/` made a new one without a
+  word, and the old one stopped working for everybody who had it. A link made on
+  this screen is known until it is closed, and is copied as it is.
+- **Whether it is shared is asked again before sharing.** A colleague may have
+  shared it meanwhile, and theirs would end. Not being able to ask is said, and
+  not taken for "no".
+- **Submit can always be pressed.** Without a title it says so and goes to the
+  field; `web/` had a grey button that did not say why. Half a number or half a
+  date is refused too: the browser reads it as empty, and the answer would be
+  gone without a word.
+- **What is typed is kept above the form**, so a failed send, another tab or a
+  turned phone loses nothing. Not kept after the page is closed: a visitor's
+  device may be shared.
+- **One of a list is the device's own list**, on a phone and wide. Turned down:
+  the panel used in a table's cell, which searches and makes options, neither of
+  which a form offers.
+- **A form is not offered in a document**, as in `web/`: its link and its
+  answers are the database's.
+- **The whole of spec 036, on the wiki's sample instance**: the same rows, order,
+  groups and numbers in both frontends. The new calendar also shows the rows of
+  the days it borrows from the months beside it, which `web/` leaves grey. With
+  5,000 rows a list, a board and a gallery showed their first rows in 296 to
+  966 ms (five openings each, a cloud session's machine).
+
 ## 2026-12-30 — A chart keeps its library, and every part of it is a button too
 
 Built for spec 036, slice 8 (T041 to T045).

@@ -81,6 +81,23 @@ message in its `aria-describedby`; one does not come without the other.
 this one: a wrong password is about the email too, and is said once.
 `errorId(name)` gives the id of a field's message.
 
+## Form
+
+A form somebody fills in and sends: in a database and, with nothing around it,
+on its public page (`FormPage`). `FormCard` is the card with its button;
+`FormShare` stands above the heading and says that it is public; `FormHeading`
+is what it is called and what it is for, typed in place with `edit`;
+`FormField` is one question with its answer, by `kind`: `text`, `number`,
+`date`, `one` of a list (the device's own list), `several` (chips to press),
+`tick`, or `other` controls such as `FilesEditor`. `error` is said under the
+field and tied to it. `FormSent` takes the card's place once it was sent, or
+where there is no form. `halfTyped` names the field that holds half a number or
+half a date, which reads as empty. `finger` makes every control 44px high.
+
+They know nothing of properties: `database/AnswerForm.tsx` turns a database's
+properties into these. Not for settings in a panel (`PanelParts`) or a sign-in
+(`Field`).
+
 ## CodeField
 
 A labelled box for source text: several lines, monospace, no spell check,
@@ -336,7 +353,8 @@ The drawing is hidden from a screen reader; the figure says it.
 ## FileChips
 
 The files of a value, small: a thumbnail or a page glyph and the name, opening
-the file in a new tab.
+the file in a new tab. `closed`: names only, for files that nobody can open yet
+(a visitor's, before the form is sent).
 
 ## ChipPopover
 

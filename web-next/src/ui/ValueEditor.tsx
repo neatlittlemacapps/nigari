@@ -736,6 +736,8 @@ export type FilesEditorProps = {
   uploads: readonly Upload[];
   labels: ListLabels & { add: string; uploading: (name: string) => string; dismiss: (name: string) => string };
   finger?: boolean;
+  /** Names alone, nothing to open (FileChips). */
+  closed?: boolean;
   onAdd: (files: File[]) => void;
   onMove: (from: number, to: number) => void;
   onRemove: (index: number) => void;
@@ -744,7 +746,7 @@ export type FilesEditorProps = {
 
 /** The files of a value, each opening in a new tab, and files being sent.
  *  Files may be dropped anywhere on it. */
-export function FilesEditor({ label, files, uploads, labels, finger = false, onAdd, onMove, onRemove, onDismiss }: FilesEditorProps) {
+export function FilesEditor({ label, files, uploads, labels, finger = false, closed, onAdd, onMove, onRemove, onDismiss }: FilesEditorProps) {
   const input = useRef<HTMLInputElement>(null);
   const add = useRef<HTMLButtonElement>(null);
   return (
@@ -763,7 +765,7 @@ export function FilesEditor({ label, files, uploads, labels, finger = false, onA
         <ul aria-label={label} className="m-0 flex max-h-popover-list-height list-none flex-col gap-50 overflow-y-auto p-0">
           {files.map((f, i) => (
             <li key={f.url} className="flex min-w-0 items-center gap-100">
-              <FileChips label={f.name} files={[f]} size={finger ? 'finger' : 'xs'} />
+              <FileChips label={f.name} files={[f]} size={finger ? 'finger' : 'xs'} closed={closed} />
               <EntryButtons
                 index={i}
                 count={files.length}
