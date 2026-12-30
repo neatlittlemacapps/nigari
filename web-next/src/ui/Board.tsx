@@ -2,9 +2,9 @@ import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type Keybo
 import { cva } from 'class-variance-authority';
 import { gapIndex } from '../../../web/src/columnOrder';
 import { scrollParent } from '../../../web/src/dragScroll';
-import { Tooltip } from '@base-ui/react/tooltip';
 import { Button } from './Button';
 import { Card, type CardContent, type CardNaming, type CardProps } from './Card';
+import { Carried } from './Carried';
 import { DropLine } from './DropLine';
 import { useNear } from './near';
 import { dragFrom, letHold } from './tableDrag';
@@ -595,7 +595,11 @@ export function Board<R>(props: BoardProps<R>) {
           )}
         </div>
       )}
-      {carriedRow !== undefined && <Carried content={props.card(carriedRow)} finger={finger} size={size.current} follow={follow} />}
+      {carriedRow !== undefined && (
+        <Carried from={size.current} follow={follow}>
+          <Card {...props.card(carriedRow)} rest={undefined} finger={finger} tab="none" drag="carried" />
+        </Carried>
+      )}
     </div>
   );
 }
@@ -728,36 +732,3 @@ const CardBlock = memo(CardBlockOf, (a, b) => {
     x.finger === y.finger
   );
 }) as typeof CardBlockOf;
-
-/** The card under the pointer. Base UI places it, from a point that moves, so
- *  no position is written here. A tooltip, since it takes no focus. */
-function Carried({ content, finger, size, follow }: { content: CardContent; finger: boolean; size: { width: number; x: number; y: number }; follow: { current: ((x: number, y: number) => void) | null } }) {
-  const [at, setAt] = useState({ x: size.x, y: size.y });
-  useLayoutEffect(() => {
-    follow.current = (x, y) => setAt({ x, y });
-    return () => {
-      follow.current = null;
-    };
-  }, [follow]);
-  const anchor = useMemo(() => ({ getBoundingClientRect: () => new DOMRect(at.x, at.y, 0, 0) }), [at]);
-  return (
-    <Tooltip.Root open>
-      <Tooltip.Portal>
-        <Tooltip.Positioner anchor={anchor} side="bottom" align="start" sideOffset={0} collisionAvoidance={{ side: 'none', align: 'none' }} className="pointer-events-none z-(--popover-layer)">
-          <Tooltip.Popup data-carried="" aria-hidden="true">
-            {/* As wide as it was: a table's width is a number, as the board's. */}
-            <table role="presentation" width={size.width} className="table-fixed border-collapse">
-              <tbody>
-                <tr>
-                  <td className="p-0">
-                    <Card {...content} rest={undefined} finger={finger} tab="none" drag="carried" />
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </Tooltip.Popup>
-        </Tooltip.Positioner>
-      </Tooltip.Portal>
-    </Tooltip.Root>
-  );
-}

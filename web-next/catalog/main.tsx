@@ -16,6 +16,8 @@ import { Gallery } from '../src/ui/Gallery';
 import { Toolbar, ToolbarSeparator, ToolbarSpacer } from '../src/ui/Toolbar';
 import { KeyboardBar } from '../src/ui/KeyboardBar';
 import { Floating } from '../src/ui/Floating';
+import { Calendar, type CalendarWords } from '../src/ui/Calendar';
+import { Carried } from '../src/ui/Carried';
 import { DropLine } from '../src/ui/DropLine';
 import { Menu, MenuItem, MenuSeparator, MenuSubmenu } from '../src/ui/Menu';
 import { OptionList, type OptionGroup } from '../src/ui/OptionList';
@@ -855,6 +857,89 @@ function BoardDemo({ label, finger, reader, laned, many, arranged, onLast }: { l
       } }}
       hidden={many ? undefined : { text: '1 column is hidden: Dropped, 2 cards.', show: { text: 'Show', onClick: () => onLast('show hidden') } }}
     />
+  );
+}
+
+type Dated = { id: string; title: string; day: string | null; hue?: Hue; icon?: string };
+const DATED: Dated[] = [
+  { id: 'c-offer', title: 'Send the offer', day: '2026-12-01', hue: 'green' },
+  { id: 'c-long', title: `Print the brochure. ${LONG}`, day: '2026-12-08', hue: 'yellow' },
+  { id: 'c-plain', title: 'Without a colour', day: '2026-12-08' },
+  { id: 'c-pages', title: 'Contact page', day: '2026-12-24', hue: 'blue', icon: '📮' },
+  { id: 'c-launch', title: 'Launch the website', day: '2026-12-24', hue: 'purple' },
+  { id: 'c-backups', title: 'Check the backups', day: '2026-12-24', hue: 'blue' },
+  { id: 'c-mail', title: 'Move the mail server', day: '2026-12-24', hue: 'red' },
+  { id: 'c-party', title: 'Order for the party', day: '2026-12-24', hue: 'teal' },
+  { id: 'c-spring', title: 'Plan the spring release', day: '2027-01-02', hue: 'orange' },
+  { id: 'c-idea', title: 'An idea', day: null, hue: 'gray' },
+  { id: 'c-later', title: 'Some day', day: null },
+];
+const inUtc = (style: Intl.DateTimeFormatOptions) => (d: string) => new Intl.DateTimeFormat('en-GB', { ...style, timeZone: 'UTC' }).format(new Date(`${d}T00:00:00Z`));
+const dayMonth = inUtc({ day: 'numeric', month: 'long' });
+const WORDS: CalendarWords = {
+  month: inUtc({ month: 'long', year: 'numeric' }),
+  weekdays: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].map((long) => ({ long, short: long.slice(0, 3) })),
+  previous: 'Previous month',
+  next: 'Next month',
+  today: 'Today',
+  number: (d) => String(Number(d.slice(8))),
+  day: inUtc({ weekday: 'long', day: 'numeric', month: 'long' }),
+  marks: (d, n) => `${dayMonth(d)}, ${n} rows`,
+  add: (d) => `New on ${dayMonth(d)}`,
+  more: (n, d) => ({ text: `${n} more`, label: `${n} more on ${dayMonth(d)}` }),
+  showMore: 'Show more',
+  none: 'Nothing on this day.',
+  done: 'Done',
+};
+function CalendarDemo({ label, finger, reader, bare, onLast }: { label: string; finger?: boolean; reader?: boolean; /** No rows at all. */ bare?: boolean; onLast: (what: string) => void }) {
+  const [rows, setRows] = useState(bare ? [] : DATED);
+  const [day, setDay] = useState('2026-12-24');
+  const [named, setNamed] = useState<string | null>(null);
+  const undated = rows.filter((r) => !r.day);
+  return (
+    <Calendar<Dated>
+      label={label}
+      day={day}
+      onDay={setDay}
+      today="2026-12-21"
+      weekStart={1}
+      words={WORDS}
+      rows={(d) => rows.filter((r) => r.day === d)}
+      rowKey={(r) => r.id}
+      row={(r) => ({ name: r.title, href: `#${r.id}`, icon: r.icon, hue: r.hue, about: r.hue && `Status: ${r.hue}`, line: r.hue && <span className="flex"><OptionChip kind="option" hue={r.hue} label={r.hue} /></span> })}
+      undated={{ rows: undated, text: `${undated.length} without a date`, title: 'Without a date' }}
+      onOpen={(r, e) => (e.preventDefault(), onLast(`day open ${r.id}`))}
+      menu={{ label: (r) => `Actions for ${r.title}`, open: (r) => (onLast(`day menu ${r.id}`), !reader && setNamed(r.id)) }}
+      naming={named ? { row: named, label: 'Name', value: rows.find((r) => r.id === named)!.title, onSave: (title) => setRows(rows.map((r) => (r.id === named ? { ...r, title } : r))), onClose: () => setNamed(null) } : undefined}
+      current="c-offer"
+      add={reader ? undefined : (d) => onLast(`day new ${d}`)}
+      move={reader ? undefined : (r, to) => (onLast(`day move ${r.id} ${to}`), setRows(rows.map((x) => (x.id === r.id ? { ...x, day: to } : x))))}
+      empty={bare ? 'No rows yet.' : undefined}
+      finger={finger}
+    />
+  );
+}
+
+/** Picked up by a button, as no pointer holds it here. */
+function CarriedDemo() {
+  const [from, setFrom] = useState<{ width: number; x: number; y: number } | null>(null);
+  const follow = useRef<((x: number, y: number) => void) | null>(null);
+  return (
+    <>
+      <Button
+        onClick={(e) => {
+          const box = e.currentTarget.getBoundingClientRect();
+          setFrom(from ? null : { width: 240, x: box.right + 16, y: box.top });
+        }}
+      >
+        {from ? 'Put the card down' : 'Pick a card up'}
+      </Button>
+      {from && (
+        <Carried from={from} follow={follow}>
+          <Card name="On its way" href="#carried" drag="carried" tab="none" />
+        </Carried>
+      )}
+    </>
   );
 }
 
@@ -1759,6 +1844,31 @@ function Catalog() {
           <div className="w-dialog-width-sm max-w-full">
             <GalleryDemo label="Jobs in a gallery on a phone" finger onLast={setLast} />
           </div>
+        </Row>
+      </Section>
+
+      <Section id="calendar" title="Calendar">
+        <Row label="a full day, today, one open beside it, rows without a date; ⋯ makes the name a field">
+          <div className="w-full min-w-0">
+            <CalendarDemo label="Jobs by date" onLast={setLast} />
+          </div>
+        </Row>
+        <Row label="for somebody who may only read, without rows">
+          <div className="w-full min-w-0">
+            <CalendarDemo label="Dates to read" reader bare onLast={setLast} />
+          </div>
+        </Row>
+      </Section>
+      <Section id="calendar-finger" title="Calendar, on a phone">
+        <Row label="marks on the days, the chosen day's rows below">
+          <div className="w-dialog-width-sm max-w-full">
+            <CalendarDemo label="Jobs by date on a phone" finger onLast={setLast} />
+          </div>
+        </Row>
+      </Section>
+      <Section id="carried" title="Carried">
+        <Row label="what is under the pointer on its way">
+          <CarriedDemo />
         </Row>
       </Section>
 

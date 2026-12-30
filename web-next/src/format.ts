@@ -6,13 +6,16 @@
 /** The language the page is in: i18n.ts sets <html lang> when it loads one. */
 const locale = () => document.documentElement.lang || 'en';
 
-// The account's time zone and 12 or 24-hour clock (web/'s setFormatPrefs):
-// empty and undefined follow the browser.
+// The account's time zone, 12 or 24-hour clock and first day of the week
+// (web/'s setFormatPrefs): empty and undefined follow the browser.
 let zone = '';
 let hour12: boolean | undefined;
-export function setFormatPrefs(prefs: { timeZone?: string; clock?: string } | undefined): void {
+let weekStart: number | undefined;
+const WEEK_STARTS: Record<string, number> = { sun: 0, mon: 1, sat: 6 };
+export function setFormatPrefs(prefs: { timeZone?: string; clock?: string; weekStart?: string } | undefined): void {
   zone = prefs?.timeZone ?? '';
   hour12 = prefs?.clock === '12' ? true : prefs?.clock === '24' ? false : undefined;
+  weekStart = WEEK_STARTS[prefs?.weekStart ?? ''];
 }
 
 // Building a formatter costs far more than using one, and a table asks for a
@@ -97,6 +100,35 @@ export function formatMonth(key: string): string {
   const m = /^(\d{4})-(\d{2})$/.exec(key);
   if (!m) return key;
   return dateFormat({ month: 'long', year: 'numeric', timeZone: 'UTC' }).format(Date.UTC(Number(m[1]), Number(m[2]) - 1, 1));
+}
+
+/** A stored day as a calendar names it: "24 December", with its weekday
+ *  "Thursday 24 December". */
+export function formatDate(day: string, weekday = false): string {
+  return dateFormat({ day: 'numeric', month: 'long', timeZone: 'UTC', ...(weekday && { weekday: 'long' }) }).format(Date.parse(`${day}T00:00:00Z`));
+}
+
+/** The day a week starts on, 0 for Sunday to 6 for Saturday: the account's, or
+ *  the language's, as web/ has it (web/src/format.ts, firstWeekday). */
+export function firstWeekday(): number {
+  if (weekStart !== undefined) return weekStart;
+  try {
+    const loc = new Intl.Locale(locale()) as Intl.Locale & { getWeekInfo?: () => { firstDay: number }; weekInfo?: { firstDay: number } };
+    const info = loc.getWeekInfo?.() ?? loc.weekInfo;
+    if (info?.firstDay) return info.firstDay % 7;
+  } catch {
+    /* below */
+  }
+  // A browser that does not know (Firefox until recently): web/'s fallback,
+  // for the languages of the interface.
+  return /^(en|es)/.test(locale()) ? 0 : 1;
+}
+
+/** The seven weekdays from there: "Mon", and in full for who listens. */
+export function weekdayNames(): { short: string; long: string }[] {
+  // 1 February 2026 was a Sunday.
+  const days = Array.from({ length: 7 }, (_, i) => Date.UTC(2026, 1, 1 + ((firstWeekday() + i) % 7)));
+  return days.map((d) => ({ short: dateFormat({ weekday: 'short', timeZone: 'UTC' }).format(d), long: dateFormat({ weekday: 'long', timeZone: 'UTC' }).format(d) }));
 }
 
 /** Whole days from today to a stored day; negative when it has passed, null

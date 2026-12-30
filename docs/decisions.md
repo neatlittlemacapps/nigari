@@ -7,6 +7,30 @@ entries are not edited away.
 
 ---
 
+## 2026-12-29 — A calendar moves a row by days, and its time stays
+
+Built for spec 036, slice 6 (plan R2, R5, R6, R9).
+
+- **A date moves by whole days, on UTC's calendar.** The time stored behind it
+  is kept as it was written, so the night the clocks change neither loses nor
+  doubles a day. The rules are in `web/src/monthDays.ts`, with a check. `web/`'s
+  own calendar does not use them: it goes at the switch.
+- **What a drag does, the row's menu does too**: Move to a date. By keyboard
+  Ctrl or ⌘ with Shift and an arrow, a day or a week; the month follows a row
+  that leaves it.
+- **A day shows three rows, or two and the number of the rest**, which opens
+  them all. Turned down: days that grow with their rows, as in `web/`: one full
+  day pushes the rest of the month off the screen.
+- **A row without a date, or with one no calendar has** (31 February), is
+  counted and listed. In `web/` it was nowhere.
+- **A view becomes a calendar only with a date property.** Without one it asks
+  to add one first, instead of an empty view that says what is missing.
+- **On a phone the days carry marks** and the chosen day's rows stand below, as
+  a name does not fit in a seventh of 390 pixels.
+- **A calendar in a document shows every row of its month**, as a board does.
+- **Changing a date in the table keeps its time too** (#1624): the field shows
+  the day only, and saved only that.
+
 ## 2026-12-28 — A card on the new board is read, not edited
 
 Built for spec 036, slice 3 (plan R1, R2).

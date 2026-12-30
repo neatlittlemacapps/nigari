@@ -4,7 +4,8 @@ import { fullOrder } from '../../../web/src/columnOrder';
 import { copyDatabaseView, moveView, newEmbedViewId, removeView } from '../../../web/src/embedViews';
 import { MAX_QUICK_FILTERS, quickFilterProps } from '../../../web/src/quickFilters';
 import type { PropDef, ViewDef, ViewsLock } from '../../../web/src/types';
-import { switchLayout } from '../../../web/src/viewLayout';
+import { calendarProp } from '../../../web/src/monthDays';
+import { newDateName, switchLayout } from '../../../web/src/viewLayout';
 import { DRAWN_KINDS, isDrawn, viewMenu, type DrawnKind, type ViewAction } from '../actions/view';
 import { MenuIcon } from '../editor/menuIcons';
 import { formatMoment, formatNumber } from '../format';
@@ -19,6 +20,7 @@ import { TypeIcon } from './propertyTypes';
 import { reason } from './unsent';
 import type { Config } from './useDatabase';
 import { useMenu } from './useMenu';
+import { neverUsed } from './useProperties';
 
 // A database's views and what can be changed in them (spec 035, T045; mockup
 // approved 2026-12-27): each tab has its menu, a + makes another view, and
@@ -41,7 +43,9 @@ export type ViewsOptions = {
    *  database's (`copies`, of the database `name`). */
   document?: { root: RefObject<HTMLElement>; name: string; copies: readonly ViewDef[] };
   phone: boolean;
-  config: Pick<Config, 'changeView' | 'changeViews' | 'lockViews'>;
+  config: Pick<Config, 'changeView' | 'changeViews' | 'lockViews' | 'changeSchema'>;
+  /** May change the database's properties: a calendar needs a date. */
+  mayChange: boolean;
   onPick: (viewId: string) => void;
   onSay: (text: string) => void;
 };
@@ -52,10 +56,12 @@ export type Views = {
   /** A phone's one button. */
   button: ReactNode;
   boxes: ReactNode;
+  /** Asks, and gives the database a date property. */
+  addDate: () => void;
 };
 
-export function useViews({ id, views, view, schema, lock, canEdit, document: inside, phone, config, onPick, onSay }: ViewsOptions): Views {
-  const { changeView, changeViews, lockViews } = config;
+export function useViews({ id, views, view, schema, lock, canEdit, document: inside, phone, config, mayChange, onPick, onSay }: ViewsOptions): Views {
+  const { changeView, changeViews, lockViews, changeSchema } = config;
   const maySave = canEdit && !lock;
   const button = useRef<HTMLButtonElement>(null);
   const from = useRef<HTMLElement | null>(null);
@@ -78,11 +84,33 @@ export function useViews({ id, views, view, schema, lock, canEdit, document: ins
   /** Once its tab is drawn. */
   const soon = (then: () => void) => requestAnimationFrame(then);
 
-  const add = (from: ViewDef | DrawnKind) => {
+  // A calendar without a date has nowhere to draw a row (US2.3): the property
+  // is offered first, in web/'s words, and then the view follows.
+  const [dateless, setDateless] = useState<{ confirm: string; then?: (schema: PropDef[]) => void } | null>(null);
+  const withDate = (kind: DrawnKind, confirm: string, then: (schema: PropDef[]) => void) => {
+    if (kind !== 'calendar' || schema.some((p) => p.type === 'date')) return then([...schema]);
+    if (mayChange) setDateless({ confirm, then });
+    else onSay(t('This layout shows rows by date, and the database has no date property. Someone who can edit the database can add one.'));
+  };
+  const dateName = newDateName([...schema], t('Date'));
+  const giveDate = async () => {
+    const then = dateless?.then;
+    setDateless(null);
+    const made: PropDef = { id: neverUsed('date'), name: dateName, type: 'date' };
+    try {
+      // Another person's, added meanwhile, does as well.
+      await changeSchema((all) => (all.some((p) => p.type === 'date') ? all : [...all, made]), true);
+      then?.([...schema, made]);
+    } catch (err) {
+      refused(err);
+    }
+  };
+
+  const add = (from: ViewDef | DrawnKind, schema: PropDef[]) => {
     const taken = new Set(views.map((v) => v.id));
     const copy = typeof from !== 'string';
     const first = copy ? t('Copy of {name}', { name: from.name }) : KINDS[from]();
-    const made: ViewDef = copy ? copyDatabaseView(from, taken, first) : { ...switchLayout({ id: newEmbedViewId(taken), name: '', type: 'table' }, from, [...schema]).view, name: first };
+    const made: ViewDef = copy ? copyDatabaseView(from, taken, first) : { ...switchLayout({ id: newEmbedViewId(taken), name: '', type: 'table' }, from, schema).view, name: first };
     // Not a table that became a board: it has no groups to give back.
     if (!copy) delete made.grouped;
     for (let n = 2; views.some((v) => v.name === made.name); n++) made.name = `${first} ${formatNumber(n)}`;
@@ -135,8 +163,14 @@ export function useViews({ id, views, view, schema, lock, canEdit, document: ins
     if (a.id === 'layout') {
       // It keeps every setting it has, for when it is turned back (spec 018).
       const turn = (kind: DrawnKind) => () => {
-        menu.close();
-        if (kind === v.type) return;
+        if (kind === v.type) return menu.close();
+        // Where a question gives the focus back.
+        menu.close(() => {
+          at(v.id)?.focus();
+          withDate(kind, t('Add and switch'), () => turned(kind));
+        });
+      };
+      const turned = (kind: DrawnKind) =>
         void changeView(
           v.id,
           (now, all) => {
@@ -147,7 +181,6 @@ export function useViews({ id, views, view, schema, lock, canEdit, document: ins
           },
           true,
         ).catch(refused);
-      };
       return sub(isDrawn(v.type) ? KINDS[v.type]() : '', DRAWN_KINDS.map((kind) => <MenuItem key={kind} icon={null} label={KINDS[kind]()} checked={kind === v.type} onClick={turn(kind)} />));
     }
     if (a.id === 'propertyVisibility') {
@@ -201,6 +234,14 @@ export function useViews({ id, views, view, schema, lock, canEdit, document: ins
       return sub(
         ways.find((w) => w.value === now)!.text,
         ways.map((w) => <MenuItem key={w.value} icon={'type' in w ? <TypeIcon type={w.type} /> : null} label={w.text} checked={w.value === now} onClick={pick(() => ({ cardImage: w.value === 'auto' ? undefined : w.value }))} />),
+      );
+    }
+    if (a.id === 'dateProperty') {
+      const now = calendarProp(v, schema);
+      if (!now) return null;
+      return sub(
+        now.name,
+        schema.filter((p) => p.type === 'date').map((p) => <MenuItem key={p.id} icon={<TypeIcon type={p.type} />} label={p.name} checked={p === now} onClick={pick(() => ({ dateProp: p.id }))} />),
       );
     }
     // Sub-items hang in a relation of the database to itself.
@@ -279,6 +320,16 @@ export function useViews({ id, views, view, schema, lock, canEdit, document: ins
           if (asking) remove(asking);
         }}
       />
+      <ConfirmDialog
+        open={!!dateless}
+        title={t('Add a date property?')}
+        body={[t('This layout shows rows by date, and the database has no date property. Add one named {name}?', { name: dateName }), inside && t('This changes the database and every view of it, everywhere.')].filter(Boolean).join(' ')}
+        confirmLabel={dateless?.confirm ?? t('Add')}
+        cancelLabel={t('Cancel')}
+        touch={phone}
+        onCancel={() => setDateless(null)}
+        onConfirm={() => void giveDate()}
+      />
       <EditorPanel
         open={locked && !!lock}
         onClose={() => setLocked(false)}
@@ -335,10 +386,10 @@ export function useViews({ id, views, view, schema, lock, canEdit, document: ins
         backLabel={t('Back')}
       >
         {DRAWN_KINDS.map((kind) => (
-          <MenuItem key={kind} icon={null} label={KINDS[kind]()} onClick={() => more.close(() => add(kind))} />
+          <MenuItem key={kind} icon={null} label={KINDS[kind]()} onClick={() => more.close(() => withDate(kind, t('Add'), (all) => add(kind, all)))} />
         ))}
         {!!inside?.copies.length && <MenuSeparator />}
-        {inside?.copies.map((v) => <MenuItem key={v.id} icon={null} label={t('Copy of {name}', { name: v.name })} onClick={() => more.close(() => add(v))} />)}
+        {inside?.copies.map((v) => <MenuItem key={v.id} icon={null} label={t('Copy of {name}', { name: v.name })} onClick={() => more.close(() => add(v, [...schema]))} />)}
       </Menu>
     </>
   );
@@ -359,6 +410,7 @@ export function useViews({ id, views, view, schema, lock, canEdit, document: ins
       </Button>
     ),
     boxes,
+    addDate: () => setDateless({ confirm: t('Add') }),
   };
 }
 
@@ -367,7 +419,7 @@ export function useViews({ id, views, view, schema, lock, canEdit, document: ins
 export const subItemProps = (id: string, schema: readonly PropDef[]) => schema.filter((p) => p.type === 'relation' && p.relationCollection === id);
 
 /** A kind of view, as it is offered and as a new one is named. */
-const KINDS: Record<DrawnKind, () => string> = { table: () => t('Table'), board: () => t('Board'), list: () => t('List'), gallery: () => t('Gallery') };
+const KINDS: Record<DrawnKind, () => string> = { table: () => t('Table'), board: () => t('Board'), list: () => t('List'), gallery: () => t('Gallery'), calendar: () => t('Calendar') };
 
 const LABELS: Record<ViewAction['id'], () => string> = {
   rename: () => t('Rename'),
@@ -375,6 +427,7 @@ const LABELS: Record<ViewAction['id'], () => string> = {
   propertyVisibility: () => t('Properties'),
   openRowsIn: () => t('Open rows in'),
   cardImage: () => t('Card image'),
+  dateProperty: () => t('Date property'),
   quickFilters: () => t('Quick filters'),
   subItems: () => t('Sub-items'),
   moveLeft: () => t('Move left'),

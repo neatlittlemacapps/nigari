@@ -223,6 +223,7 @@ export function LiveField({ kind, label, hint, value, finger = false, first, onC
       data-first={first ? '' : undefined}
       inputMode={kind === 'number' ? 'decimal' : undefined}
       step={kind === 'number' ? 'any' : undefined}
+      max={kind === 'date' ? LAST_DAY : undefined}
       value={text}
       className={lineLook({ finger, kind: 'line', align: 'start' })}
       onChange={(e) => {
@@ -618,6 +619,8 @@ export function ChecklistEditor({ items, labels, finger = false, onTick, onRenam
 
 export type SavedFieldProps = {
   label: string;
+  /** Text, unless it says a date ("2026-12-24"). */
+  kind?: 'text' | 'date';
   hint?: string;
   value: string;
   finger?: boolean;
@@ -632,9 +635,12 @@ export type SavedFieldProps = {
   refuse?: (text: string) => string | undefined;
 };
 
+/** A date field takes years of six digits, and nothing here reads them. */
+const LAST_DAY = '9999-12-31';
+
 /** One line in a panel. Saved on Enter, on leaving it and when the panel
  *  closes; Escape gives the old text back first, and closes the panel next. */
-export function SavedField({ label, hint, value, finger = false, adds, first, onSave, onEnter, refuse }: SavedFieldProps) {
+export function SavedField({ label, kind = 'text', hint, value, finger = false, adds, first, onSave, onEnter, refuse }: SavedFieldProps) {
   const id = useId();
   const [text, setText] = useState(value);
   const now = useRef({ text, value, onSave });
@@ -646,7 +652,11 @@ export function SavedField({ label, hint, value, finger = false, adds, first, on
     setText(next);
   };
   const [refused, setRefused] = useState<string>();
+  const input = useRef<HTMLInputElement>(null);
   const save = (): boolean => {
+    // A date emptied part by part reads as empty from the first part on, and
+    // says nothing more when the last one goes: the field itself is asked.
+    if (kind === 'date' && input.current && !input.current.validity.badInput) now.current.text = input.current.value;
     const { text, value, onSave } = now.current;
     if (text.trim() === value) return true;
     const why = refuse?.(text.trim());
@@ -669,6 +679,9 @@ export function SavedField({ label, hint, value, finger = false, adds, first, on
   useEffect(() => () => void leave.current(), []);
   const field = (
     <input
+      ref={input}
+      type={kind}
+      max={kind === 'date' ? LAST_DAY : undefined}
       aria-label={label}
       aria-invalid={refused ? true : undefined}
       aria-describedby={refused ? id : undefined}
@@ -680,7 +693,9 @@ export function SavedField({ label, hint, value, finger = false, adds, first, on
       onFocus={(e) => first && e.target.select()}
       onChange={(e) => {
         setRefused(undefined);
-        type(e.target.value);
+        // Half a date reads as empty: not a wish to clear it.
+        if (e.target.validity.badInput) setText(e.target.value);
+        else type(e.target.value);
       }}
       onBlur={() => save()}
       onKeyDown={(e) => {

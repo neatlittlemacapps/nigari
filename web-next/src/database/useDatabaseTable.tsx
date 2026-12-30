@@ -13,6 +13,7 @@ import type { BoardCell } from '../ui/Board';
 import { boardProp, columnsIn, columnsOf, columnValue, laneKeys, laneProp, lanesIn, movePatch, NO_LANE } from './board';
 import { withAsked } from './filters';
 import { groupLabel, numberKeys } from './groupLabel';
+import type { CalendarHandle } from './CalendarView';
 import type { Editing } from './TableView';
 import { amend, reason, TITLE } from './unsent';
 import { limitGroups, limitTrees } from './embedLimit';
@@ -45,8 +46,8 @@ import type { RowNaming } from '../ui/Table';
 // theirs.
 //
 // What every kind of view needs is here, and each kind is drawn by a component
-// of its own (TableView.tsx, BoardView.tsx, ListView.tsx, GalleryView.tsx),
-// loaded once such a view is open: a table never loads what draws a board, nor
+// of its own (TableView.tsx, BoardView.tsx, ListView.tsx, GalleryView.tsx,
+// CalendarView.tsx), loaded once such a view is open: a table never loads what draws a board, nor
 // the other way round (SC-005).
 //
 // The view is drawn as this person sees it: their own filters and sort laid
@@ -57,12 +58,13 @@ import type { RowNaming } from '../ui/Table';
 // (useRowMenu.tsx) or by dragging them (useRowMoves.ts). Other types of view
 // say that they come later, and nothing of theirs is changed (FR-014).
 
-const LOAD = { table: () => import('./TableView'), board: () => import('./BoardView'), list: () => import('./ListView'), gallery: () => import('./GalleryView') } satisfies Record<DrawnKind, () => Promise<unknown>>;
+const LOAD = { table: () => import('./TableView'), board: () => import('./BoardView'), list: () => import('./ListView'), gallery: () => import('./GalleryView'), calendar: () => import('./CalendarView') } satisfies Record<DrawnKind, () => Promise<unknown>>;
 const NO_RELATED: ReadonlyMap<string, Row> = new Map();
 const TableView = lazy(LOAD.table);
 const BoardView = lazy(LOAD.board);
 const ListView = lazy(LOAD.list);
 const GalleryView = lazy(LOAD.gallery);
+const CalendarView = lazy(LOAD.calendar);
 /** What a list shows of a row beside its name and tags; web/'s. */
 const LIST_PROPS = 3;
 
@@ -204,6 +206,7 @@ export function useDatabaseTable({ id, name, source, chosen, onPick, scopeOf, ca
   const [editing, setEditing] = useState<Editing | null>(null);
   // The groups' (below): a cell is the same function whatever they do.
   const groupsNow = useRef<Groups | null>(null);
+  const calendar = useRef<CalendarHandle | null>(null);
   // Where a row opens is the view's choice, by web/'s rule (peek.ts).
   const openIn = view?.openIn;
   const root = inside?.root;
@@ -355,8 +358,9 @@ export function useDatabaseTable({ id, name, source, chosen, onPick, scopeOf, ca
   const { isNew } = groups;
   const part = useMemo(() => {
     // A board stands whole: its columns scroll sideways, and a limit would
-    // hide cards of the last ones (FR-006).
-    if (!inside || !kind || kind === 'board') return null;
+    // hide cards of the last ones (FR-006). So does a calendar: a day would
+    // look free that is not.
+    if (!inside || !kind || kind === 'board' || kind === 'calendar') return null;
     const isRevealed = (r: DrawnRow) => revealed.has(r.id);
     return allGroups ? { rows: drawnRows, ...limitGroups(allGroups, limit, isRevealed, isNew) } : { groups: undefined, ...limitTrees(drawnRows, limit, isRevealed) };
     // `inside` is written anew each time; whether there is one does not change.
@@ -462,6 +466,7 @@ export function useDatabaseTable({ id, name, source, chosen, onPick, scopeOf, ca
         groups.foldLane(to, false);
         followCard(row.id);
       },
+      moveToDate: (row, at) => calendar.current?.ask(row, at),
       favorite: (row) => host.onFavorite(row.id),
       copyFailed: () => refuse(t('The link could not be copied.')),
       duplicate: (row) => void api.duplicatePage(row.id).then(
@@ -501,7 +506,7 @@ export function useDatabaseTable({ id, name, source, chosen, onPick, scopeOf, ca
       {groups.button}
       {maySchema && properties.button}
       {canEdit && (
-        <Button emphasis="high" tone="primary" size={phone ? 'finger' : 'sm'} icon={<Plus />} disabled={adding} focusableWhenDisabled onClick={() => void addRow()}>
+        <Button emphasis="high" tone="primary" size={phone ? 'finger' : 'sm'} icon={<Plus />} disabled={adding} focusableWhenDisabled onClick={() => void addRow(calendar.current?.values())}>
           {t('New')}
         </Button>
       )}
@@ -543,7 +548,7 @@ export function useDatabaseTable({ id, name, source, chosen, onPick, scopeOf, ca
     onPick(next);
     setRenaming(null);
   };
-  const viewsUi = useViews({ id, views: views ?? NO_VIEWS, view, schema: schema ?? NONE, lock: config?.viewsLocked ?? null, canEdit: canEditViews, document: inside && { root: inside.root, name, copies: inside.copies }, phone, config: { changeView, changeViews, lockViews }, onPick: pickView, onSay: refuse });
+  const viewsUi = useViews({ id, views: views ?? NO_VIEWS, view, schema: schema ?? NONE, lock: config?.viewsLocked ?? null, canEdit: canEditViews, document: inside && { root: inside.root, name, copies: inside.copies }, phone, config: { changeView, changeViews, lockViews, changeSchema }, mayChange: maySchema, onPick: pickView, onSay: refuse });
 
   const filtered = !!query?.filters.length;
   const empty = groups.allHidden
@@ -659,6 +664,27 @@ export function useDatabaseTable({ id, name, source, chosen, onPick, scopeOf, ca
           menu={rowMenu.menu}
           naming={naming}
           current={peeked}
+          empty={empty}
+        />
+      ) : kind === 'calendar' ? (
+        <CalendarView
+          name={name}
+          view={view}
+          schema={schema ?? NONE}
+          names={names}
+          rows={drawnRows}
+          complete={complete}
+          phone={phone}
+          flush={!!inside}
+          canEdit={canEdit}
+          handle={calendar}
+          change={change}
+          onOpen={onOpen}
+          menu={rowMenu.menu}
+          naming={naming}
+          current={peeked}
+          onAdd={canEdit ? (values) => void addRow(values) : undefined}
+          onAddDate={maySchema ? viewsUi.addDate : undefined}
           empty={empty}
         />
       ) : (

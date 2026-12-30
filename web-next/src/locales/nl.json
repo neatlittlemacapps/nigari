@@ -593,5 +593,23 @@
     "other": "{n} kolommen zijn verborgen: {names}, {cards}."
   },
   "Only the first {n} groups can be put in an order.": "Alleen de eerste {n} groepen kunnen op volgorde worden gezet.",
-  "{n} more are not in this list. Each has a menu at its own heading.": "{n} andere staan niet in deze lijst. Elk heeft een menu bij de eigen kop."
+  "{n} more are not in this list. Each has a menu at its own heading.": "{n} andere staan niet in deze lijst. Elk heeft een menu bij de eigen kop.",
+  "Calendar": "Kalender",
+  "Date property": "Datumeigenschap",
+  "Previous month": "Vorige maand",
+  "Next month": "Volgende maand",
+  "Today": "Vandaag",
+  "Move to a date": "Naar een datum verplaatsen",
+  "New on {date}": "Nieuw op {date}",
+  "Nothing on this day.": "Niets op deze dag.",
+  "Without a date": "Zonder datum",
+  "{n} without a date": "{n} zonder datum",
+  "{n} more": "Nog {n}",
+  "{n} more on {date}": "Nog {n} op {date}",
+  "Add a date property": "Datumeigenschap toevoegen",
+  "Add a date property?": "Datumeigenschap toevoegen?",
+  "Add and switch": "Toevoegen en wisselen",
+  "A calendar shows rows by date, and this database has no date property.": "Een kalender toont rijen per datum, en deze database heeft geen datumeigenschap.",
+  "This layout shows rows by date, and the database has no date property. Add one named {name}?": "Deze indeling toont rijen per datum, en de database heeft geen datumeigenschap. Er een toevoegen met de naam {name}?",
+  "This layout shows rows by date, and the database has no date property. Someone who can edit the database can add one.": "Deze indeling toont rijen per datum, en de database heeft geen datumeigenschap. Iemand die de database mag bewerken, kan er een toevoegen."
 }

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { checklistItems, checklistProgress, findPerson, idList } from '../../../web/src/cellValue';
 import { addFiles, fileListItems, moveFile, readFiles, removeFile } from '../../../web/src/filesValue';
+import { dateMovedTo } from '../../../web/src/monthDays';
 import { STATUS_GROUPS } from '../../../web/src/statusPick';
 import type { ChecklistItem, PropDef, StatusGroup } from '../../../web/src/types';
 import { compareText, formatNumber } from '../format';
@@ -93,7 +94,8 @@ export function EditableValue(props: EditableValueProps) {
         calendar={pointer.current}
         onSave={(typed) => {
           if (kind === 'number') onChange(typed === '' ? null : Number(typed));
-          else if (kind === 'date') onChange(typed || null);
+          // The field has the day alone: a time stored behind it stays (#1624).
+          else if (kind === 'date') onChange(typed ? dateMovedTo(value, typed) : null);
           else onChange(kind === 'url' ? typed.trim() : typed);
         }}
         onClose={(key) => {

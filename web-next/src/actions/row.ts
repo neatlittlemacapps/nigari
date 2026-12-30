@@ -8,7 +8,7 @@ import type { DrawnKind } from './view';
 // list is web/src/actions/rowActions.ts, which check-editor.mjs compares.
 
 export type RowAction = {
-  id: 'open' | 'openIn' | 'rename' | 'editProperty' | 'comment' | 'addRowBelow' | 'addSubItem' | 'move' | 'moveToColumn' | 'moveToLane' | 'favorite' | 'copyLink' | 'duplicate' | 'moveToTrash';
+  id: 'open' | 'openIn' | 'rename' | 'editProperty' | 'comment' | 'addRowBelow' | 'addSubItem' | 'move' | 'moveToColumn' | 'moveToLane' | 'moveToDate' | 'favorite' | 'copyLink' | 'duplicate' | 'moveToTrash';
   fn: MenuFunction;
   group: 'open' | 'edit' | 'place' | 'copy' | 'danger';
   /** A choice among values: drawn as a submenu. */
@@ -19,7 +19,8 @@ export type RowAction = {
   tree?: true;
   /** Only in these kinds of view. A board's card edits nothing in place, and
    *  its order in a column is the view's: no property to edit, no place to
-   *  choose. A gallery's edits its options, and is not dragged. */
+   *  choose. A gallery's edits its options, and is not dragged. A
+   *  calendar's place is its date. */
   only?: readonly DrawnKind[];
 };
 
@@ -34,6 +35,7 @@ export const ROW_ACTIONS: readonly RowAction[] = [
   { id: 'move', fn: 'moveRow', group: 'place', choice: true, changes: true, only: ['table', 'list'] },
   { id: 'moveToColumn', fn: 'moveToColumn', group: 'place', choice: true, changes: true, only: ['board'] },
   { id: 'moveToLane', fn: 'moveToLane', group: 'place', choice: true, changes: true, only: ['board'] },
+  { id: 'moveToDate', fn: 'moveToDate', group: 'place', changes: true, only: ['calendar'] },
   { id: 'favorite', fn: 'favourite', group: 'copy' },
   { id: 'copyLink', fn: 'copyLink', group: 'copy' },
   { id: 'duplicate', fn: 'duplicate', group: 'copy', changes: true },

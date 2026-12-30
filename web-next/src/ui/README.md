@@ -216,6 +216,32 @@ with Ctrl/⌘+Shift and ← or →; a column that is `fixed` stays last.
 Above 200 cards only those near the screen are drawn, never leaving out the one
 in focus or on its way.
 
+## Calendar
+
+A month of days with the rows of each. The caller says which `rows` stand on a
+day, always the same list while nothing changed, what each says and in which
+colour, and every word (`words`); which days a month shows is `web/`'s
+`monthDays.ts`. A full day draws two rows and "3 more", which opens the rest in
+a panel; so do the rows without a day (`undated`). `add` puts a + on each day,
+under the pointer or where the keyboard is.
+
+One Tab stop: ↑ and ↓ go through a day (its +, its rows, "3 more") and on to the
+same weekday a week further, ← and → to the next day that has something, Home
+and End to a week's ends, Page Up and Page Down turn the month. `move` lets a
+row be dragged to another day, by a finger once it has held it
+(`tableDrag.ts`), or moved with Ctrl/⌘+Shift and an arrow: a day, or a week.
+
+On a phone (`finger`) a day shows its number and up to three marks, and is a
+button; the chosen day's rows are listed below, from where they can be dragged
+onto a day.
+
+## Carried
+
+What is on its way under the pointer, for `Board` and `Calendar`: a copy of the
+card or row, as wide as that was. `follow` is set to what moves it, so nothing
+else is drawn anew on the way. Hidden from a screen reader; it takes no focus
+and no press.
+
 ## ValueEditor
 
 The parts a database's values are edited with, the same in a table's cell, on a

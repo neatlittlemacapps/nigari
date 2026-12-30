@@ -59,11 +59,13 @@ export const MENU_ICONS = {
   moveRow: I.MoveRowIcon,
   moveToColumn: I.MoveToColumnIcon,
   moveToLane: I.MoveToLaneIcon,
+  moveToDate: I.MoveToDateIcon,
   // Its views (actions/view.ts): Rename is `edit`, Remove is `delete`.
   viewLayout: I.ViewLayoutIcon,
   propertyVisibility: I.ShowIcon,
   openRowsIn: I.OpenRowsInIcon,
   cardImage: I.CardImageIcon,
+  dateProperty: I.DatePropertyIcon,
   quickFilters: I.QuickFiltersIcon,
   subItems: I.SubItemsIcon,
   lockViews: I.LockIcon,

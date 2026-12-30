@@ -245,7 +245,11 @@ export const menu = Object.fromEntries(Object.entries(MENU_ICONS).map(([k, C]) =
   check('a list’s menu: a table’s, without sub-items', ids(rowMenu(true, false, 'list')), ids(rowMenu(true, false, 'table')));
   check('a gallery’s menu: its options, and no place to choose', ids(rowMenu(true, false, 'gallery')), [['open', 'openIn'], ['rename', 'editProperty', 'comment'], ['favorite', 'copyLink', 'duplicate'], ['moveToTrash']]);
 
+  check('a calendar’s menu: to another date, and no other place', ids(rowMenu(true, false, 'calendar')), [['open', 'openIn'], ['rename', 'comment'], ['moveToDate'], ['favorite', 'copyLink', 'duplicate'], ['moveToTrash']]);
+  check('a reader of a calendar: nothing that changes it', ids(rowMenu(false, false, 'calendar')), [['open', 'openIn'], ['favorite', 'copyLink']]);
+
   // ---- A view's actions (spec 035, T045).
+  check('which date is a calendar’s to choose', DRAWN_KINDS.filter((kind) => viewMenu(kind).flat().some((a) => a.id === 'dateProperty')), ['calendar']);
   check('every view action has its icon', VIEW_ACTIONS.filter((a) => !menu[a.fn]).map((a) => a.id), []);
   check('every view action left out names its reason', VIEW_LEFT_OUT.filter((a) => !a.reason?.trim()).map((a) => a.id), []);
   check('no view action is both in the menu and left out', VIEW_LEFT_OUT.filter((l) => VIEW_ACTIONS.some((a) => a.id === l.id)).map((l) => l.id), []);

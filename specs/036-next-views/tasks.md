@@ -87,12 +87,12 @@ checkpoint. Each ends with the gate, `/code-review`, CodeGraph `sync` and
 
 **Independent Test**: open a calendar, drag a row to another day, move one by keyboard, add one on a day, find the dates in the table with their times kept.
 
-- [ ] T029 [US4] [ui] **Rules for a month's days.** A module in `web/src/` without interface (R2): the days with the week's first day, each day's rows, rows without a date, and a date moved by days with its time kept (R6); a check script.
-- [ ] T030 [US4] [ui] **The calendar.** `ui/` day cells and `web-next/src/database/CalendarView.tsx`: previous, next, Today; the rest counted and opened; "N without a date" lists them; the date property chosen, or added first when there is none.
-- [ ] T031 [US4] [ui] **Moving and adding by date.** Pointer, finger, keyboard and Move to a date in the row menu; + on a day with the filters' values; a refusal goes back with the reason.
-- [ ] T032 [US4] [ui] **The calendar on a phone.** A month with marks and the chosen day's rows below, with + (E4, R9).
-- [ ] T033 [P] [US4] [i18n] **Strings of the calendar** in `web-next/src/locales/{de,es,nl}.json`.
-- [ ] T034 [US4] [test] **Browser tests of the calendar.** `web/tests/next-calendar.mjs`: the independent test, a full day, a reader, both week starts, a change of clocks, 390 px, a document, the parity file.
+- [x] T029 [US4] [ui] **Rules for a month's days.** A module in `web/src/` without interface (R2): the days with the week's first day, each day's rows, rows without a date, and a date moved by days with its time kept (R6); a check script.
+- [x] T030 [US4] [ui] **The calendar.** `ui/` day cells and `web-next/src/database/CalendarView.tsx`: previous, next, Today; the rest counted and opened; "N without a date" lists them; the date property chosen, or added first when there is none.
+- [x] T031 [US4] [ui] **Moving and adding by date.** Pointer, finger, keyboard and Move to a date in the row menu; + on a day with the filters' values; a refusal goes back with the reason.
+- [x] T032 [US4] [ui] **The calendar on a phone.** A month with marks and the chosen day's rows below, with + (E4, R9).
+- [x] T033 [P] [US4] [i18n] **Strings of the calendar** in `web-next/src/locales/{de,es,nl}.json`.
+- [x] T034 [US4] [test] **Browser tests of the calendar.** `web/tests/next-calendar.mjs`: the independent test, a full day, a reader, both week starts, a change of clocks, 390 px, a document, the parity file.
 
 **Checkpoint**: slice 6 pull request.
 
