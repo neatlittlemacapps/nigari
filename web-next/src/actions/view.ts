@@ -13,12 +13,12 @@ import type { MenuFunction } from '../editor/menuIcons';
 
 /** The kinds of view that are drawn, in the order they are offered (spec 036,
  *  FR-013). */
-export const DRAWN_KINDS = ['table', 'board', 'list', 'gallery', 'calendar'] as const;
+export const DRAWN_KINDS = ['table', 'board', 'list', 'gallery', 'calendar', 'timeline'] as const;
 export type DrawnKind = (typeof DRAWN_KINDS)[number];
 export const isDrawn = (type: string): type is DrawnKind => (DRAWN_KINDS as readonly string[]).includes(type);
 
 export type ViewAction = {
-  id: 'rename' | 'layout' | 'propertyVisibility' | 'openRowsIn' | 'cardImage' | 'dateProperty' | 'quickFilters' | 'subItems' | 'moveLeft' | 'moveRight' | 'lockViews' | 'remove';
+  id: 'rename' | 'layout' | 'propertyVisibility' | 'openRowsIn' | 'cardImage' | 'dateProperty' | 'startDate' | 'endDate' | 'quickFilters' | 'subItems' | 'moveLeft' | 'moveRight' | 'lockViews' | 'remove';
   fn: MenuFunction;
   group: 'name' | 'settings' | 'row' | 'danger';
   kinds?: readonly DrawnKind[];
@@ -34,6 +34,9 @@ export const VIEW_ACTIONS: readonly ViewAction[] = [
   { id: 'openRowsIn', fn: 'openRowsIn', group: 'settings', kinds: DRAWN_KINDS, choice: true },
   { id: 'cardImage', fn: 'cardImage', group: 'settings', kinds: ['gallery'], choice: true },
   { id: 'dateProperty', fn: 'dateProperty', group: 'settings', kinds: ['calendar'], choice: true },
+  // web/ has these two as one, timelineDates.
+  { id: 'startDate', fn: 'startDate', group: 'settings', kinds: ['timeline'], choice: true },
+  { id: 'endDate', fn: 'endDate', group: 'settings', kinds: ['timeline'], choice: true },
   { id: 'quickFilters', fn: 'quickFilters', group: 'settings', kinds: DRAWN_KINDS, choice: true },
   { id: 'subItems', fn: 'subItems', group: 'settings', kinds: ['table'], choice: true },
   { id: 'moveLeft', fn: 'moveLeft', group: 'row' },
@@ -45,7 +48,7 @@ export const VIEW_ACTIONS: readonly ViewAction[] = [
 /** What the current frontend's view settings have beside these, and why it is
  *  not here. */
 export const VIEW_LEFT_OUT: readonly { id: string; reason: string }[] = [
-  { id: 'timelineDates', reason: 'A timeline’s, which is not drawn yet; a calendar’s one date is Date property.' },
+  { id: 'timelineScale', reason: 'On the timeline itself, beside Today (spec 036, R4).' },
   { id: 'subGroupBy', reason: 'In a board’s Group panel, beside its columns (spec 036, T021).' },
 ];
 

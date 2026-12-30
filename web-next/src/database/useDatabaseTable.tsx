@@ -6,6 +6,7 @@ import { NO_VALUE } from '../../../web/src/rowGroups';
 import { isOptionType, type PropDef, type ViewDef } from '../../../web/src/types';
 import { moveColumn, orderedColumns, storedOrder } from '../../../web/src/columnOrder';
 import { withLead } from '../../../web/src/tableLead';
+import { timelineProps } from '../../../web/src/timelineBars';
 import { withPersonalEdit } from '../../../web/src/viewState';
 import { isDrawn, type DrawnKind } from '../actions/view';
 import { api, type Row } from '../api';
@@ -13,7 +14,7 @@ import type { BoardCell } from '../ui/Board';
 import { boardProp, columnsIn, columnsOf, columnValue, laneKeys, laneProp, lanesIn, movePatch, NO_LANE } from './board';
 import { withAsked } from './filters';
 import { groupLabel, numberKeys } from './groupLabel';
-import type { CalendarHandle } from './CalendarView';
+import type { DatedHandle } from './dated';
 import type { Editing } from './TableView';
 import { amend, reason, TITLE } from './unsent';
 import { limitGroups, limitTrees } from './embedLimit';
@@ -47,8 +48,8 @@ import type { RowNaming } from '../ui/Table';
 //
 // What every kind of view needs is here, and each kind is drawn by a component
 // of its own (TableView.tsx, BoardView.tsx, ListView.tsx, GalleryView.tsx,
-// CalendarView.tsx), loaded once such a view is open: a table never loads what draws a board, nor
-// the other way round (SC-005).
+// CalendarView.tsx, TimelineView.tsx), loaded once such a view is open: a table
+// never loads what draws a board, nor the other way round (SC-005).
 //
 // The view is drawn as this person sees it: their own filters and sort laid
 // over the shared ones, changed in the filter bar (useFilterBar.tsx), in its
@@ -58,13 +59,14 @@ import type { RowNaming } from '../ui/Table';
 // (useRowMenu.tsx) or by dragging them (useRowMoves.ts). Other types of view
 // say that they come later, and nothing of theirs is changed (FR-014).
 
-const LOAD = { table: () => import('./TableView'), board: () => import('./BoardView'), list: () => import('./ListView'), gallery: () => import('./GalleryView'), calendar: () => import('./CalendarView') } satisfies Record<DrawnKind, () => Promise<unknown>>;
+const LOAD = { table: () => import('./TableView'), board: () => import('./BoardView'), list: () => import('./ListView'), gallery: () => import('./GalleryView'), calendar: () => import('./CalendarView'), timeline: () => import('./TimelineView') } satisfies Record<DrawnKind, () => Promise<unknown>>;
 const NO_RELATED: ReadonlyMap<string, Row> = new Map();
 const TableView = lazy(LOAD.table);
 const BoardView = lazy(LOAD.board);
 const ListView = lazy(LOAD.list);
 const GalleryView = lazy(LOAD.gallery);
 const CalendarView = lazy(LOAD.calendar);
+const TimelineView = lazy(LOAD.timeline);
 /** What a list shows of a row beside its name and tags; web/'s. */
 const LIST_PROPS = 3;
 
@@ -183,13 +185,22 @@ export function useDatabaseTable({ id, name, source, chosen, onPick, scopeOf, ca
   // The properties as they are now, for an editor that outlived its own.
   const known = useRef(schema);
   known.current = schema;
-  const { set } = data;
+  const { set, give } = data;
   const change = useCallback(
     (row: string, prop: string, value: unknown) => {
       if (known.current?.some((p) => p.id === prop)) set(row, prop, value);
       else refuse(t('This property is no longer there.'));
     },
     [set, refuse],
+  );
+  /** Several of a row's values, in one request: a card's column and lane, a
+   *  bar's two dates. */
+  const giveRow = useCallback(
+    (row: string, values: Record<string, unknown>) => {
+      if (Object.keys(values).every((prop) => known.current?.some((p) => p.id === prop))) give(row, values);
+      else refuse(t('This property is no longer there.'));
+    },
+    [give, refuse],
   );
 
   const amendValue = useCallback(
@@ -206,7 +217,8 @@ export function useDatabaseTable({ id, name, source, chosen, onPick, scopeOf, ca
   const [editing, setEditing] = useState<Editing | null>(null);
   // The groups' (below): a cell is the same function whatever they do.
   const groupsNow = useRef<Groups | null>(null);
-  const calendar = useRef<CalendarHandle | null>(null);
+  /** The calendar or the timeline that is open. */
+  const dated = useRef<DatedHandle | null>(null);
   // Where a row opens is the view's choice, by web/'s rule (peek.ts).
   const openIn = view?.openIn;
   const root = inside?.root;
@@ -358,9 +370,9 @@ export function useDatabaseTable({ id, name, source, chosen, onPick, scopeOf, ca
   const { isNew } = groups;
   const part = useMemo(() => {
     // A board stands whole: its columns scroll sideways, and a limit would
-    // hide cards of the last ones (FR-006). So does a calendar: a day would
-    // look free that is not.
-    if (!inside || !kind || kind === 'board' || kind === 'calendar') return null;
+    // hide cards of the last ones (FR-006). So do a calendar and a timeline: a
+    // day would look free that is not.
+    if (!inside || !kind || kind === 'board' || kind === 'calendar' || kind === 'timeline') return null;
     const isRevealed = (r: DrawnRow) => revealed.has(r.id);
     return allGroups ? { rows: drawnRows, ...limitGroups(allGroups, limit, isRevealed, isNew) } : { groups: undefined, ...limitTrees(drawnRows, limit, isRevealed) };
     // `inside` is written anew each time; whether there is one does not change.
@@ -386,11 +398,7 @@ export function useDatabaseTable({ id, name, source, chosen, onPick, scopeOf, ca
   const moveCard = (id: string, from: BoardCell, to: BoardCell) => {
     const row = rows?.find((r) => r.id === id);
     const patch = row && by && movePatch(row, by, lane, from, to);
-    if (patch) giveCard(id, patch);
-  };
-  const giveCard = (id: string, values: Record<string, unknown>) => {
-    if (Object.keys(values).every((prop) => known.current?.some((p) => p.id === prop))) data.give(id, values);
-    else refuse(t('This property is no longer there.'));
+    if (patch) giveRow(id, patch);
   };
   /** The columns a card is not in, for its menu: those that are shown, or it
    *  would vanish. */
@@ -419,6 +427,7 @@ export function useDatabaseTable({ id, name, source, chosen, onPick, scopeOf, ca
     kind: kind ?? 'table',
     columns: otherColumns,
     lanes: otherLanes,
+    ends: kind === 'timeline' && !!timelineProps(view!, schema ?? NONE).end,
     tree: !!subProp,
     phone,
     narrow,
@@ -457,7 +466,7 @@ export function useDatabaseTable({ id, name, source, chosen, onPick, scopeOf, ca
       addSubItem: (row) => void addRow(undefined, { under: { path: keyOf(row), row } }),
       move: moves.step,
       moveToColumn: (row, column) => {
-        if (by) giveCard(row.id, { [by.id]: columnValue(by, column) });
+        if (by) giveRow(row.id, { [by.id]: columnValue(by, column) });
         followCard(row.id);
       },
       moveToLane: (row, from, to) => {
@@ -466,7 +475,8 @@ export function useDatabaseTable({ id, name, source, chosen, onPick, scopeOf, ca
         groups.foldLane(to, false);
         followCard(row.id);
       },
-      moveToDate: (row, at) => calendar.current?.ask(row, at),
+      moveToDate: (row, at) => dated.current?.ask(row, at),
+      changeEnds: (row, at) => dated.current?.ask(row, at, 'ends'),
       favorite: (row) => host.onFavorite(row.id),
       copyFailed: () => refuse(t('The link could not be copied.')),
       duplicate: (row) => void api.duplicatePage(row.id).then(
@@ -506,7 +516,7 @@ export function useDatabaseTable({ id, name, source, chosen, onPick, scopeOf, ca
       {groups.button}
       {maySchema && properties.button}
       {canEdit && (
-        <Button emphasis="high" tone="primary" size={phone ? 'finger' : 'sm'} icon={<Plus />} disabled={adding} focusableWhenDisabled onClick={() => void addRow(calendar.current?.values())}>
+        <Button emphasis="high" tone="primary" size={phone ? 'finger' : 'sm'} icon={<Plus />} disabled={adding} focusableWhenDisabled onClick={() => void addRow(dated.current?.values())}>
           {t('New')}
         </Button>
       )}
@@ -677,8 +687,30 @@ export function useDatabaseTable({ id, name, source, chosen, onPick, scopeOf, ca
           phone={phone}
           flush={!!inside}
           canEdit={canEdit}
-          handle={calendar}
+          handle={dated}
           change={change}
+          onOpen={onOpen}
+          menu={rowMenu.menu}
+          naming={naming}
+          current={peeked}
+          onAdd={canEdit ? (values) => void addRow(values) : undefined}
+          onAddDate={maySchema ? viewsUi.addDate : undefined}
+          empty={empty}
+        />
+      ) : kind === 'timeline' ? (
+        <TimelineView
+          name={name}
+          view={view}
+          schema={schema ?? NONE}
+          names={names}
+          rows={drawnRows}
+          complete={complete}
+          phone={phone}
+          flush={!!inside}
+          canEdit={canEdit}
+          handle={dated}
+          give={giveRow}
+          onScale={maySave ? (timelineScale) => saveView(() => ({ timelineScale })) : undefined}
           onOpen={onOpen}
           menu={rowMenu.menu}
           naming={naming}

@@ -17,6 +17,11 @@ import { Toolbar, ToolbarSeparator, ToolbarSpacer } from '../src/ui/Toolbar';
 import { KeyboardBar } from '../src/ui/KeyboardBar';
 import { Floating } from '../src/ui/Floating';
 import { Calendar, type CalendarWords } from '../src/ui/Calendar';
+import { barDragged, type Bar } from '../../web/src/timelineBars';
+import type { TimelineScale } from '../../web/src/timelineScale';
+import { RowList } from '../src/ui/RowList';
+import { Timeline, type TimelineWords } from '../src/ui/Timeline';
+import { ToggleGroup } from '../src/ui/ToggleGroup';
 import { Carried } from '../src/ui/Carried';
 import { DropLine } from '../src/ui/DropLine';
 import { Menu, MenuItem, MenuSeparator, MenuSubmenu } from '../src/ui/Menu';
@@ -915,6 +920,86 @@ function CalendarDemo({ label, finger, reader, bare, onLast }: { label: string; 
       add={reader ? undefined : (d) => onLast(`day new ${d}`)}
       move={reader ? undefined : (r, to) => (onLast(`day move ${r.id} ${to}`), setRows(rows.map((x) => (x.id === r.id ? { ...x, day: to } : x))))}
       empty={bare ? 'No rows yet.' : undefined}
+      finger={finger}
+    />
+  );
+}
+
+type Spanned = Dated & { bar: Bar | null };
+const SPANS: Spanned[] = [
+  { id: 't-offer', title: 'Send the offer', hue: 'green', bar: { from: '2026-12-01', to: '2026-12-04' }, day: null },
+  { id: 't-long', title: `Print the brochure. ${LONG}`, hue: 'yellow', bar: { from: '2026-12-08', to: '2026-12-22' }, day: null },
+  { id: 't-day', title: 'One day, without a colour', bar: { from: '2026-12-24', to: '2026-12-24' }, day: null },
+  { id: 't-pages', title: 'Contact page', hue: 'blue', icon: '📮', bar: { from: '2026-12-21', to: '2027-01-08' }, day: null },
+  { id: 't-spring', title: 'Plan the spring release', hue: 'orange', bar: { from: '2027-02-02', to: '2027-03-19' }, day: null },
+  { id: 't-idea', title: 'An idea', hue: 'gray', bar: null, day: null },
+];
+const SPAN_WORDS: TimelineWords = {
+  period: (a, b) => (a === b ? inUtc({ month: 'long', year: 'numeric' })(a) : `${inUtc({ month: 'long', year: 'numeric' })(a)} to ${inUtc({ month: 'long', year: 'numeric' })(b)}`),
+  tick: (d, scale) => inUtc(scale === 'month' ? { month: 'short', year: 'numeric' } : { day: 'numeric', month: 'short' })(d),
+  span: (a, b) => (a === b ? dayMonth(a) : `${dayMonth(a)} to ${dayMonth(b)}`),
+  add: (d) => `New on ${dayMonth(d)}`,
+  scale: 'Scale',
+  scales: { day: 'Day', week: 'Week', month: 'Month' },
+  today: 'Today',
+  name: 'Name',
+  showMore: 'Show more',
+  done: 'Done',
+};
+const spanKey = (r: Spanned) => r.id;
+const spanOf = (r: Spanned) => r.bar!;
+const spanRow = (r: Spanned) => ({ name: r.title, href: `#${r.id}`, icon: r.icon, hue: r.hue, about: r.hue && `Status: ${r.hue}` });
+function TimelineDemo({ label, finger, reader, bare, onLast }: { label: string; finger?: boolean; reader?: boolean; /** No rows at all. */ bare?: boolean; onLast: (what: string) => void }) {
+  const [rows, setRows] = useState(bare ? [] : SPANS);
+  const [scale, setScale] = useState<TimelineScale | undefined>();
+  const [named, setNamed] = useState<string | null>(null);
+  const undated = rows.filter((r) => !r.bar);
+  return (
+    <Timeline<Spanned>
+      label={label}
+      today="2026-12-21"
+      weekStart={1}
+      scale={scale}
+      onScale={(to) => (onLast(`span scale ${to}`), setScale(to))}
+      words={SPAN_WORDS}
+      rows={rows.filter((r) => r.bar)}
+      rowKey={spanKey}
+      row={spanRow}
+      bar={spanOf}
+      undated={{ rows: undated, text: `${undated.length} without a date`, title: 'Without a date' }}
+      onOpen={(r, e) => (e.preventDefault(), onLast(`span open ${r.id}`))}
+      menu={{ label: (r) => `Actions for ${r.title}`, open: (r) => (onLast(`span menu ${r.id}`), !reader && r.bar && setNamed(r.id)) }}
+      naming={named ? { row: named, label: 'Name', value: rows.find((r) => r.id === named)!.title, onSave: (title) => setRows(rows.map((r) => (r.id === named ? { ...r, title } : r))), onClose: () => setNamed(null) } : undefined}
+      current="t-offer"
+      add={reader ? undefined : (d) => onLast(`span new ${d}`)}
+      move={reader ? undefined : { ends: true, drag: (r, part, by) => barDragged(r.bar!, part, by, r.bar!.from, r.bar!.to), to: (r, bar) => (onLast(`span move ${r.id} ${bar.from} ${bar.to}`), setRows(rows.map((x) => (x.id === r.id ? { ...x, bar } : x)))) }}
+      empty={bare ? 'No rows yet.' : undefined}
+      finger={finger}
+    />
+  );
+}
+
+const SCALE_ITEMS = [
+  { value: 'day', label: 'Day' },
+  { value: 'week', label: 'Week' },
+  { value: 'month', label: 'Month' },
+] as const;
+function ToggleGroupDemo({ label, finger, onLast }: { label: string; finger?: boolean; onLast: (what: string) => void }) {
+  const [value, setValue] = useState<TimelineScale>('week');
+  return <ToggleGroup label={label} items={SCALE_ITEMS} value={value} finger={finger} onChange={(to) => (onLast(`toggle ${to}`), setValue(to))} />;
+}
+
+const dayRow = (r: Dated) => ({ name: r.title, href: `#list-${r.id}`, icon: r.icon, hue: r.hue, about: r.hue && `Status: ${r.hue}`, line: r.hue && <span className="flex"><OptionChip kind="option" hue={r.hue} label={r.hue} /></span> });
+function RowListDemo({ finger, onLast }: { finger?: boolean; onLast: (what: string) => void }) {
+  return (
+    <RowList<Dated>
+      rows={DATED}
+      rowKey={(r) => r.id}
+      row={dayRow}
+      showMore="Show more"
+      current="c-offer"
+      onOpen={(r, e) => (e.preventDefault(), onLast(`list open ${r.id}`))}
+      menu={{ label: (r) => `Actions for ${r.title}`, open: (r) => onLast(`list menu ${r.id}`) }}
       finger={finger}
     />
   );
@@ -1864,6 +1949,45 @@ function Catalog() {
           <div className="w-dialog-width-sm max-w-full">
             <CalendarDemo label="Jobs by date on a phone" finger onLast={setLast} />
           </div>
+        </Row>
+      </Section>
+      <Section id="timeline" title="Timeline">
+        <Row label="a long name, a single day, one open beside it, one without a date; ⋯ makes the name a field">
+          <div className="w-full min-w-0">
+            <TimelineDemo label="Jobs over time" onLast={setLast} />
+          </div>
+        </Row>
+        <Row label="for somebody who may only read, without rows">
+          <div className="w-full min-w-0">
+            <TimelineDemo label="Bars to read" reader bare onLast={setLast} />
+          </div>
+        </Row>
+      </Section>
+      <Section id="timeline-finger" title="Timeline, on a phone">
+        <Row label="the name above its bar">
+          <div className="w-dialog-width-sm max-w-full">
+            <TimelineDemo label="Jobs over time on a phone" finger onLast={setLast} />
+          </div>
+        </Row>
+      </Section>
+      <Section id="row-list" title="RowList">
+        <Row label="as wide as its panel">
+          <div className="w-dialog-width-sm max-w-full">
+            <RowListDemo onLast={setLast} />
+          </div>
+        </Row>
+      </Section>
+      <Section id="row-list-finger" title="RowList, on a phone">
+        <Row label="under a calendar's month">
+          <div className="w-dialog-width-sm max-w-full">
+            <RowListDemo finger onLast={setLast} />
+          </div>
+        </Row>
+      </Section>
+      <Section id="toggle-group" title="ToggleGroup">
+        <Row label="one of a few, at once; and for a finger">
+          <ToggleGroupDemo label="Scale of an example" onLast={setLast} />
+          <ToggleGroupDemo label="Scale for a finger" finger onLast={setLast} />
         </Row>
       </Section>
       <Section id="carried" title="Carried">

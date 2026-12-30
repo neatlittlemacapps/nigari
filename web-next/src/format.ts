@@ -102,7 +102,13 @@ export function formatMonth(key: string): string {
   return dateFormat({ month: 'long', year: 'numeric', timeZone: 'UTC' }).format(Date.UTC(Number(m[1]), Number(m[2]) - 1, 1));
 }
 
-/** A stored day as a calendar names it: "24 December", with its weekday
+/** A day over a line of a timeline, "24 Dec", or its month, "Dec 2026": as
+ *  short as they go, as the year of a day stands over them all. */
+export function formatTick(day: string, month: boolean): string {
+  return dateFormat({ month: 'short', timeZone: 'UTC', ...(month ? { year: 'numeric' } : { day: 'numeric' }) }).format(Date.parse(`${day}T00:00:00Z`));
+}
+
+/** A stored day as a calendar names it:"24 December", with its weekday
  *  "Thursday 24 December". */
 export function formatDate(day: string, weekday = false): string {
   return dateFormat({ day: 'numeric', month: 'long', timeZone: 'UTC', ...(weekday && { weekday: 'long' }) }).format(Date.parse(`${day}T00:00:00Z`));

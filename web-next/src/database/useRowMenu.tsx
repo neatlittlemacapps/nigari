@@ -28,6 +28,8 @@ export type RowMenuOptions = {
   columns: (row: DrawnRow) => { key: string; name: string }[];
   /** Its lanes that a card is not in; none where a drop could not set one. */
   lanes: (row: DrawnRow) => { key: string; name: string }[];
+  /** Its bars have an end. */
+  ends: boolean;
   /** The view draws sub-items. */
   tree: boolean;
   phone: boolean;
@@ -52,6 +54,8 @@ export type RowMenuOptions = {
     moveToLane: (row: DrawnRow, from: string, lane: string) => void;
     /** Asks for the day. */
     moveToDate: (row: DrawnRow, at: HTMLElement) => void;
+    /** For both. */
+    changeEnds: (row: DrawnRow, at: HTMLElement) => void;
     favorite: (row: DrawnRow) => void;
     /** The browser would not take the link. */
     copyFailed: () => void;
@@ -61,7 +65,7 @@ export type RowMenuOptions = {
 };
 
 export function useRowMenu(options: RowMenuOptions): { menu: TableProps<DrawnRow>['menu']; box: ReactNode } {
-  const { canEdit, kind, columns, lanes, tree, phone, narrow, props, favorites, canMove, do: act } = options;
+  const { canEdit, kind, columns, lanes, ends, tree, phone, narrow, props, favorites, canMove, do: act } = options;
   const target = useMenu<{ row: DrawnRow; at: HTMLElement }>();
   const show = useRef(target.show);
   show.current = target.show;
@@ -83,6 +87,7 @@ export function useRowMenu(options: RowMenuOptions): { menu: TableProps<DrawnRow
       addRowBelow: () => target.close(() => act.addBelow(row, group)),
       addSubItem: () => target.close(() => act.addSubItem(row)),
       moveToDate: () => target.close(() => act.moveToDate(row, at)),
+      changeEnds: () => target.close(() => act.changeEnds(row, at)),
       favorite: () => {
         target.close();
         act.favorite(row);
@@ -127,7 +132,7 @@ export function useRowMenu(options: RowMenuOptions): { menu: TableProps<DrawnRow
     };
     return rowMenu(canEdit, tree, kind).map((section, i) => [
       i > 0 && <MenuSeparator key={`line ${i}`} />,
-      ...section.map((a) => {
+      ...section.filter((a) => ends || a.id !== 'changeEnds').map((a) => {
         const list = choices[a.id]?.();
         if (!list) return <MenuItem key={a.id} icon={<MenuIcon fn={a.fn} />} label={label(a)} danger={a.id === 'moveToTrash'} onClick={run[a.id]!} />;
         // Nothing to choose from (no property yet): not shown dead.
@@ -167,6 +172,7 @@ const LABELS: Record<(typeof ROW_ACTIONS)[number]['id'], () => string> = {
   moveToColumn: () => t('Move to'),
   moveToLane: () => t('Move to lane'),
   moveToDate: () => t('Move to a date'),
+  changeEnds: () => t('Change start and end'),
   favorite: () => t('Add to favourites'),
   copyLink: () => t('Copy link'),
   duplicate: () => t('Duplicate'),

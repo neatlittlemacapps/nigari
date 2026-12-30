@@ -217,7 +217,7 @@ try {
     const wide = async (row, name) => (await row.locator('dl > div', { has: page.getByText(name, { exact: true }) }).boundingBox()).width;
     if ((await wide(long, 'Due')) < 1.8 * (await wide(part, 'Status'))) failures.push('Table, stacked: a long value does not get the full width');
     // A card's, a board's and a gallery's (spec 036, T010, T025).
-    for (const id of ['card-finger', 'board-finger', 'gallery-finger', 'calendar-finger']) {
+    for (const id of ['card-finger', 'board-finger', 'gallery-finger', 'calendar-finger', 'timeline-finger', 'row-list-finger']) {
       for (const el of await page.locator(`[data-section="${id}"]`).locator('button, a').all()) {
         const { height, width } = await el.boundingBox();
         if (height < 44 || width < 44) failures.push(`${id} (${theme}): "${(await el.getAttribute('aria-label')) || (await el.textContent())}" is ${width}×${height} px, below 44`);
@@ -754,6 +754,73 @@ try {
       await small.getByRole('heading', { name: 'November 2026' }).waitFor();
       await small.getByRole('button', { name: 'Today' }).click();
       await small.getByRole('heading', { name: 'December 2026' }).waitFor();
+    }
+
+    {
+      // ToggleGroup (spec 036, T036): the arrows pass by, Enter chooses, and
+      // the one that is on stays on.
+      const group = page.getByRole('group', { name: 'Scale of an example' });
+      const on = () => group.locator('[aria-pressed=true]').allInnerTexts();
+      const before = await last.textContent();
+      await group.getByRole('button', { name: 'Week' }).focus();
+      await press('ArrowRight');
+      assert.equal(await page.evaluate(() => document.activeElement.textContent), 'Month');
+      assert.deepEqual([await on(), await last.textContent()], [['Week'], before], 'ToggleGroup: an arrow chooses');
+      await press('Enter');
+      await eventually(async () => (await last.textContent()) === 'toggle month');
+      await press('Enter');
+      assert.deepEqual(await on(), ['Month'], 'ToggleGroup: pressed again, none is on');
+    }
+
+    {
+      // Timeline (spec 036, T036, T037): one Tab stop, on the names; the bar is
+      // the pointer's.
+      const plan = page.getByRole('list', { name: 'Jobs over time', exact: true });
+      const line = (name) => plan.locator('[data-row]').filter({ hasText: name });
+      const active = () => page.evaluate(() => document.activeElement?.getAttribute('aria-label') || document.activeElement?.textContent || '');
+      const at = async (what, want) => eventually(async () => (await active()).includes(want)).catch(async () => assert.fail(`Timeline: ${what}: focus is on "${await active()}", not "${want}"`));
+      const did = async (what, want) => eventually(async () => (await last.textContent()) === want).catch(async () => assert.fail(`Timeline: ${what}: "${await last.textContent()}", not "${want}"`));
+      assert.equal(await plan.locator('a:not([tabindex="-1"]), button:not([tabindex="-1"])').count(), 1, 'Timeline: not exactly one Tab stop');
+      await line('Send the offer').locator('a[data-stop]').focus();
+      await press('Enter');
+      await did('Enter opens a row', 'span open t-offer');
+      await press('ArrowDown', 'ArrowDown');
+      await at('down', 'One day');
+      await press('End');
+      await at('to the last', 'Plan the spring release');
+      await press('Home');
+      await at('to the first', 'Send the offer');
+      await press('Control+Shift+ArrowRight');
+      await did('Ctrl+Shift+→ is a day', 'span move t-offer 2026-12-02 2026-12-05');
+      await at('and the focus stays', 'Send the offer');
+      await press('Shift+F10');
+      await did('the menu, by keyboard', 'span menu t-offer');
+      await press('Escape');
+      // A long name ends in "…" within its column.
+      const long = await line('Print the brochure').locator('a[data-stop]').boundingBox();
+      const track = await line('Print the brochure').locator('[data-bar]').evaluate((el) => el.parentElement.parentElement.getBoundingClientRect().x + el.closest('[role=list]').parentElement.parentElement.parentElement.scrollLeft);
+      assert(long.x + long.width <= track, 'Timeline: a long name reaches past its column');
+      // The pointer: a bar by its days, one end, and Escape calls it off.
+      const day = (await line('One day').locator('[data-bar]').boundingBox()).width;
+      const drag = async (name, end, by, drop = true) => {
+        const bar = line(name).locator('[data-bar]');
+        await bar.scrollIntoViewIfNeeded();
+        await bar.hover();
+        const b = await (end ? line(name).locator(`[data-end="${end}"]`) : bar).boundingBox();
+        await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+        await page.mouse.down();
+        await page.mouse.move(b.x + b.width / 2 + by * day, b.y + b.height / 2, { steps: 5 });
+        if (!drop) await press('Escape');
+        await page.mouse.up();
+      };
+      await drag('One day', null, 2, false);
+      await did('Escape calls a drag off', 'span menu t-offer');
+      await drag('One day', null, 2);
+      await did('a drop moves the bar', 'span move t-day 2026-12-26 2026-12-26');
+      await drag('One day', 'to', 3);
+      await did('an end moves alone', 'span move t-day 2026-12-26 2026-12-29');
+      const read = page.getByRole('list', { name: 'Bars to read' });
+      assert.equal(await read.locator('button, a').count(), 0, 'Timeline: a reader is offered something on an empty one');
     }
 
     {

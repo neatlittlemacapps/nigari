@@ -7,6 +7,41 @@ entries are not edited away.
 
 ---
 
+## 2026-12-30 — A timeline's bar is the pointer's, and its name the keyboard's
+
+Built for spec 036, slice 7 (plan R2, R4, R5, R6); closes #822.
+
+- **The Tab stop of a row is its name**, which stays in sight; the bar is the
+  same link for the pointer alone. Turned down: the bar as the stop, as it is
+  often off the screen, and a stop on each of its ends: three for every row.
+  Ctrl or ⌘ with Shift and an arrow moves a bar by a day.
+- **The menu has two ways to other dates**: Move to a date keeps a bar's
+  length, Change start and end sets each. The second is there only where the
+  view has an end date.
+- **The bar itself goes along, a whole day at a time**, with its days written
+  beside it. No copy under the pointer, as a card has: a bar moves along one
+  line, and what matters is where it lands.
+- **An end is never dragged past the other**, and typed there it is refused. A
+  row that already has its end before its start is one day, on its start.
+- **Both dates of a moved bar go in one request**, so its history has one entry
+  and a refusal takes back both.
+- **The scale is the view's** (R4), chosen with Day, Week and Month. Without one
+  it is what suits the rows: up to two weeks by day, up to half a year by week,
+  else by month. Who may not change the view changes it until they leave. The
+  arrow keys pass a scale by without choosing it, as choosing saves.
+- **Today is always on it**, and it opens there.
+- **A new row is made on the last line**, whose button stands at a day and goes
+  along with the pointer or the arrow keys. Turned down: a + on every empty
+  place, which every row would have.
+- **A row without a start is listed, not drawn**, also when it has an end. In
+  `web/` it was nowhere.
+- **A timeline in a document shows every row**, as a calendar does.
+
+Measured on 5,000 rows over ten years, on the machine of a cloud session, five
+openings each: first rows after 172 to 196 ms on a timeline, 121 to 257 ms on a
+calendar (SC-002 asks 1 second). A bar or row that is dragged keeps every frame
+(95th percentile 16.8 ms).
+
 ## 2026-12-29 — A calendar moves a row by days, and its time stays
 
 Built for spec 036, slice 6 (plan R2, R5, R6, R9).

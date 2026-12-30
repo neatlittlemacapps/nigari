@@ -23,7 +23,7 @@ await withNextFixture(async ({ browser, base, owner }) => {
   const shot = (p, name) => process.env.NIGARI_SHOTS && p.screenshot({ path: join(process.env.NIGARI_SHOTS, `${name}.png`) });
   const ws = (await api('GET', '/api/workspaces'))[0];
   const me = (await api('GET', '/api/me')).user;
-  const { tasks, schema } = await seedDatabase(api, { workspaceId: ws.id, person: me.id, views: TABLE_VIEWS.map((v) => (v.id === 'board' ? { id: 'later', name: 'Later', type: 'timeline', dateProp: 'due' } : v)) });
+  const { tasks, schema } = await seedDatabase(api, { workspaceId: ws.id, person: me.id, views: TABLE_VIEWS.map((v) => (v.id === 'board' ? { id: 'later', name: 'Later', type: 'chart', groupBy: 'kind', dateProp: 'due' } : v)) });
   // A second relation, of the database to itself: what sub-items hang in.
   await api('PUT', `/api/collections/${tasks.id}`, { schema: [...schema, { id: 'parts', name: 'Parts', type: 'relation', relationCollection: tasks.id }] });
   const views = async () => (await api('GET', `/api/collections/${tasks.id}`)).views;
@@ -78,7 +78,7 @@ await withNextFixture(async ({ browser, base, owner }) => {
   // ---- A new view, named as it opens ----
   await page.getByRole('button', { name: 'New view' }).click();
   await item('Table').waitFor();
-  assert.deepEqual(await page.getByRole('menuitem').allInnerTexts(), ['Table', 'Board', 'List', 'Gallery', 'Calendar'], 'the kinds a new view can be');
+  assert.deepEqual(await page.getByRole('menuitem').allInnerTexts(), ['Table', 'Board', 'List', 'Gallery', 'Calendar', 'Timeline'], 'the kinds a new view can be');
   await item('Table').click();
   await tab('Table').waitFor();
   await focusIn(page, '[role=dialog] input');

@@ -230,7 +230,7 @@ await withNextFixture(async ({ browser, base, owner }) => {
   await eventually(async () => (await page.getByRole('tab', { name: 'Web only' }).getAttribute('aria-selected')) === 'true');
 
   // One that the view cannot show is said, with the way to it.
-  const views = [...TABLE_VIEWS, { id: 'later', name: 'Later', type: 'timeline', dateProp: 'due' }, { id: 'old', name: 'Old', type: 'table', filters: [{ property: 'due', op: 'lt', value: '2021-01-01' }] }];
+  const views = [...TABLE_VIEWS, { id: 'later', name: 'Later', type: 'chart', groupBy: 'kind', dateProp: 'due' }, { id: 'old', name: 'Old', type: 'table', filters: [{ property: 'due', op: 'lt', value: '2021-01-01' }] }];
   await api('PUT', `/api/collections/${tasks.id}`, { views });
   await page.getByRole('tab', { name: 'Old' }).click();
   await grid.getByRole('link', { name: 'Launch' }).waitFor();
