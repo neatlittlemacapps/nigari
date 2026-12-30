@@ -492,6 +492,22 @@ export const ViewSettingsIcon = () => (
     <path d="M4 5h16v14H4zM4 10h16M8 14h3M14 14h2" />
   </Icon>
 );
+/** A chart's: what it draws, itself as a picture, and its numbers in rows. */
+export const ChartSettingsIcon = () => (
+  <Icon>
+    <path d="M4 4v16h16M9 16v-4M13 16V7M17 16v-6" />
+  </Icon>
+);
+export const SaveChartIcon = () => (
+  <Icon>
+    <path d="M4 14v6h16v-6M12 4v11M8 11l4 4 4-4" />
+  </Icon>
+);
+export const ChartTableIcon = () => (
+  <Icon>
+    <path d="M4 6h8M17 6h3M4 12h8M17 12h3M4 18h8M17 18h3" />
+  </Icon>
+);
 /** Which of a row's properties its own page shows; the eye is a view's. */
 export const RowPageIcon = () => (
   <Icon>

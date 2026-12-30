@@ -179,7 +179,8 @@ export function formatMoment(iso: string): string {
 }
 
 /** A number in the reader's language: 1,234.5 or 1.234,5. Six decimals, as
- *  web/ rounds a computed value: enough for a price, without 13.000000001. */
-export function formatNumber(n: number): string {
-  return new Intl.NumberFormat(locale(), { maximumFractionDigits: 6 }).format(n);
+ *  web/ rounds a computed value: enough for a price, without 13.000000001.
+ *  A chart's have two, as an average there is read at a glance. */
+export function formatNumber(n: number, decimals = 6): string {
+  return new Intl.NumberFormat(locale(), { maximumFractionDigits: decimals }).format(n);
 }

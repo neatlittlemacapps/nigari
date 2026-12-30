@@ -75,6 +75,9 @@ export const MENU_ICONS = {
   unlockViews: I.UnlockIcon,
   addView: I.NewViewIcon,
   viewSettings: I.ViewSettingsIcon,
+  chartSettings: I.ChartSettingsIcon,
+  saveChart: I.SaveChartIcon,
+  chartTable: I.ChartTableIcon,
   restore: I.RestoreIcon,
   deleteForever: I.DeleteForeverIcon,
 } as const satisfies Record<string, () => ReactElement>;

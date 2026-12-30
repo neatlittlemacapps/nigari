@@ -6,7 +6,7 @@
 // colour lives, and every one of them passes 3:1 on the surfaces
 // (build-tokens.mjs checks it).
 
-import { OPTION_HEXES } from './selectOptions';
+import { OPTION_HEXES } from './optionRules';
 import { NO_VALUE, OTHER, type DrawnGroup } from './chartLayout';
 import type { ChartStyle, PropDef } from './types';
 import type { Chart, Plugin } from 'chart.js';

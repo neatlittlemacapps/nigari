@@ -7,6 +7,34 @@ entries are not edited away.
 
 ---
 
+## 2026-12-30 — A chart keeps its library, and every part of it is a button too
+
+Built for spec 036, slice 8 (T041 to T045).
+
+- **Chart.js draws it, as in `web/`**, with the layout, the colours and the
+  picture-saving of `web/` imported, not written again: a stored chart shows the
+  same groups, values and order in both. It comes only with a view that is a
+  chart, in a file of its own.
+- **Each part is a button with its name and value**: the legend, one Tab stop,
+  the arrow keys going through it. A canvas gives a keyboard and a screen reader
+  nothing. A hidden legend shows itself while the focus is in it.
+- **"Show as table" stands beside the caption**, for everyone who sees the
+  chart. In `web/` it was the last line of the settings, which a reader does not
+  have.
+- **Which groups show is a step of its own in the settings**, with a search
+  field, as elsewhere for properties. Turned down: a switch for each under the
+  other settings, a long list with a year of weeks.
+- **The rows behind a part follow the part**: another order changes what Other
+  holds and the list goes along; a part that is hidden closes its list. Rows of
+  one part never stand under another's name while the next are on their way.
+- **A long name gives way, its value never does**, in the legend and beside a
+  donut; along an axis a name is cut after 24 characters, where `web/` lets its
+  beginning run off the picture.
+- **Months are written with the whole year** ("Dec 2024"): "Dec 24" is also a
+  day.
+
+---
+
 ## 2026-12-30 — A timeline's bar is the pointer's, and its name the keyboard's
 
 Built for spec 036, slice 7 (plan R2, R4, R5, R6); closes #822.

@@ -248,6 +248,7 @@ export const menu = Object.fromEntries(Object.entries(MENU_ICONS).map(([k, C]) =
   check('a calendar’s menu: to another date, and no other place', ids(rowMenu(true, false, 'calendar')), [['open', 'openIn'], ['rename', 'comment'], ['moveToDate'], ['favorite', 'copyLink', 'duplicate'], ['moveToTrash']]);
   check('a reader of a calendar: nothing that changes it', ids(rowMenu(false, false, 'calendar')), [['open', 'openIn'], ['favorite', 'copyLink']]);
   check('a timeline’s menu: its bar to another date, and each end of it', ids(rowMenu(true, false, 'timeline')), [['open', 'openIn'], ['rename', 'comment'], ['moveToDate', 'changeEnds'], ['favorite', 'copyLink', 'duplicate'], ['moveToTrash']]);
+  check('the rows behind a chart’s part: a list’s menu, and no place to choose', ids(rowMenu(true, false, 'chart')), [['open', 'openIn'], ['rename', 'editProperty', 'comment'], ['favorite', 'copyLink', 'duplicate'], ['moveToTrash']]);
   check('a reader of a timeline: nothing that changes it', ids(rowMenu(false, false, 'timeline')), [['open', 'openIn'], ['favorite', 'copyLink']]);
 
   // ---- A view's actions (spec 035, T045).
@@ -257,6 +258,7 @@ export const menu = Object.fromEntries(Object.entries(MENU_ICONS).map(([k, C]) =
   check('every view action left out names its reason', VIEW_LEFT_OUT.filter((a) => !a.reason?.trim()).map((a) => a.id), []);
   check('no view action is both in the menu and left out', VIEW_LEFT_OUT.filter((l) => VIEW_ACTIONS.some((a) => a.id === l.id)).map((l) => l.id), []);
   check('a view not drawn yet: its settings are not touched (FR-014)', ids(viewMenu(undefined)), [['rename'], ['moveLeft', 'moveRight', 'lockViews'], ['remove']]);
+  check('quick filters are every view’s but a chart’s', DRAWN_KINDS.filter((kind) => !viewMenu(kind).flat().some((a) => a.id === 'quickFilters')), ['chart']);
   check('sub-items are a table’s', DRAWN_KINDS.filter((kind) => viewMenu(kind).flat().some((a) => a.id === 'subItems')), ['table']);
   check('the card image is a gallery’s: the server refuses it on another view', DRAWN_KINDS.filter((kind) => viewMenu(kind).flat().some((a) => a.id === 'cardImage')), ['gallery']);
   check('a document’s own views have no lock', DRAWN_KINDS.flatMap((kind) => viewMenu(kind, true)).flat().some((a) => a.id === 'lockViews'), false);
