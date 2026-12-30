@@ -114,9 +114,10 @@ const MOST = 500;
 
 export function useGroups({ view, boardBy, columns, lane, scope, schema, query, rows, trees, names, personal, phone, canEdit, maySave, mayChange, askFirst, foot, addRow, addOption, changeView, onSay }: GroupsOptions): Groups {
   const board = view?.type === 'board';
-  // A gallery is one run of cards, as in web/, and a calendar's rows stand by
-  // their day; the groups are kept for when it is a table or a list again.
-  const flat = view?.type === 'gallery' || view?.type === 'calendar';
+  // A gallery is one run of cards, as in web/, and a calendar's and a
+  // timeline's rows stand by their dates; the groups are kept for when it is a
+  // table or a list again.
+  const flat = view?.type === 'gallery' || view?.type === 'calendar' || view?.type === 'timeline';
   const prop = view?.grouped && !board && !flat ? schema.find((p) => p.id === view.groupBy && ROW_GROUP_TYPES.includes(p.type)) : undefined;
   const folded = personal.states[scope]?.foldedGroups ?? NO_KEYS;
   const settings = useMemo<GroupSettings>(

@@ -100,12 +100,12 @@ checkpoint. Each ends with the gate, `/code-review`, CodeGraph `sync` and
 
 **Independent Test**: open a timeline of three days and see it fill the width, choose Month around the same date, drag a bar and one of its ends.
 
-- [ ] T035 [US4] [ui] **Rules for a timeline.** A module in `web/src/` without interface (R2): range, the scale that suits it, day widths that fill the view, bars, and what a drag of a bar or an end writes; an end never before its start; a check script.
-- [ ] T036 [US4] [ui] **The timeline.** `ui/` bar and `web-next/src/database/TimelineView.tsx`: names in sight while scrolling, today marked, rows without a date listed; Day, Week, Month saved on the view, for the moment only for who may not change it (E6, R4).
-- [ ] T037 [US4] [ui] **Moving bars and adding.** Bar and ends by pointer, finger and keyboard, two dates in one request (R6); Move to a date and the ends from the ⋯ menu; a row added on a day.
-- [ ] T038 [US4] [ui] **The timeline on a phone.** The name above its bar, bars over the full width (E5).
-- [ ] T039 [P] [US4] [i18n] **Strings of the timeline** in `web-next/src/locales/{de,es,nl}.json`.
-- [ ] T040 [US4] [test] **Browser tests and figures.** `web/tests/next-timeline.mjs`: the independent test, an end before its start, a locked view, a reader, 390 px, a document, the parity file; ten years of rows measured.
+- [x] T035 [US4] [ui] **Rules for a timeline.** A module in `web/src/` without interface (R2): range, the scale that suits it, day widths that fill the view, bars, and what a drag of a bar or an end writes; an end never before its start; a check script.
+- [x] T036 [US4] [ui] **The timeline.** `ui/` bar and `web-next/src/database/TimelineView.tsx`: names in sight while scrolling, today marked, rows without a date listed; Day, Week, Month saved on the view, for the moment only for who may not change it (E6, R4).
+- [x] T037 [US4] [ui] **Moving bars and adding.** Bar and ends by pointer, finger and keyboard, two dates in one request (R6); Move to a date and the ends from the ⋯ menu; a row added on a day.
+- [x] T038 [US4] [ui] **The timeline on a phone.** The name above its bar, bars over the full width (E5).
+- [x] T039 [P] [US4] [i18n] **Strings of the timeline** in `web-next/src/locales/{de,es,nl}.json`.
+- [x] T040 [US4] [test] **Browser tests and figures.** `web/tests/next-timeline.mjs`: the independent test, an end before its start, a locked view, a reader, 390 px, a document, the parity file; ten years of rows measured.
 
 **Checkpoint**: slice 7 pull request (closes #822).
 

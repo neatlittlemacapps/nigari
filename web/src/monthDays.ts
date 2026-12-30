@@ -24,6 +24,9 @@ export const monthOf = (day: string) => day.slice(0, 7);
 
 export const addDays = (day: string, by: number) => text(at(day) + by * DAY_MS);
 
+/** How many days later the second one is. */
+export const daysBetween = (from: string, to: string) => Math.round((at(to) - at(from)) / DAY_MS);
+
 /** The first day of the month so many further on. */
 export function addMonths(day: string, by: number): string {
   const [y, m] = day.split('-').map(Number);
@@ -94,7 +97,7 @@ export function dateMovedTo(value: unknown, day: string): unknown {
     const from = realDay(start);
     const until = realDay(end);
     const moved = { ...value, start: dateMovedTo(start, day) };
-    return from && until ? { ...moved, end: dateMovedTo(end, addDays(until, Math.round((at(day) - at(from)) / DAY_MS))) } : moved;
+    return from && until ? { ...moved, end: dateMovedTo(end, addDays(until, daysBetween(from, day))) } : moved;
   }
   return typeof value === 'string' && dayOf(value) ? day + value.slice(10) : day;
 }

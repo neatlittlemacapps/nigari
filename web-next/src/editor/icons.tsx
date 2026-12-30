@@ -416,6 +416,24 @@ export const MoveToDateIcon = () => (
     <path d="M20 11V7a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h5M4 10h16M8 3v4M16 3v4M14 17h7M18 14l3 3-3 3" />
   </Icon>
 );
+/** The two ends of a bar on a timeline. */
+export const ChangeEndsIcon = () => (
+  <Icon>
+    <path d="M4 5v14M20 5v14M8 12h8M10 9l-3 3 3 3M14 9l3 3-3 3" />
+  </Icon>
+);
+/** Which date a timeline's bars begin with. */
+export const StartDateIcon = () => (
+  <Icon>
+    <path d="M5 5v14M9 9h10a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1H9" />
+  </Icon>
+);
+/** And which they end with. */
+export const EndDateIcon = () => (
+  <Icon>
+    <path d="M19 5v14M15 9H5a1 1 0 0 0-1 1v4a1 1 0 0 0 1 1h10" />
+  </Icon>
+);
 /** Which date a calendar's rows stand by. */
 export const DatePropertyIcon = () => (
   <Icon>

@@ -5,6 +5,7 @@ import { copyDatabaseView, moveView, newEmbedViewId, removeView } from '../../..
 import { MAX_QUICK_FILTERS, quickFilterProps } from '../../../web/src/quickFilters';
 import type { PropDef, ViewDef, ViewsLock } from '../../../web/src/types';
 import { calendarProp } from '../../../web/src/monthDays';
+import { timelineProps } from '../../../web/src/timelineBars';
 import { newDateName, switchLayout } from '../../../web/src/viewLayout';
 import { DRAWN_KINDS, isDrawn, viewMenu, type DrawnKind, type ViewAction } from '../actions/view';
 import { MenuIcon } from '../editor/menuIcons';
@@ -84,11 +85,11 @@ export function useViews({ id, views, view, schema, lock, canEdit, document: ins
   /** Once its tab is drawn. */
   const soon = (then: () => void) => requestAnimationFrame(then);
 
-  // A calendar without a date has nowhere to draw a row (US2.3): the property
-  // is offered first, in web/'s words, and then the view follows.
+  // A calendar or a timeline without a date has nowhere to draw a row (US2.3):
+  // the property is offered first, in web/'s words, and then the view follows.
   const [dateless, setDateless] = useState<{ confirm: string; then?: (schema: PropDef[]) => void } | null>(null);
   const withDate = (kind: DrawnKind, confirm: string, then: (schema: PropDef[]) => void) => {
-    if (kind !== 'calendar' || schema.some((p) => p.type === 'date')) return then([...schema]);
+    if ((kind !== 'calendar' && kind !== 'timeline') || schema.some((p) => p.type === 'date')) return then([...schema]);
     if (mayChange) setDateless({ confirm, then });
     else onSay(t('This layout shows rows by date, and the database has no date property. Someone who can edit the database can add one.'));
   };
@@ -236,7 +237,16 @@ export function useViews({ id, views, view, schema, lock, canEdit, document: ins
         ways.map((w) => <MenuItem key={w.value} icon={'type' in w ? <TypeIcon type={w.type} /> : null} label={w.text} checked={w.value === now} onClick={pick(() => ({ cardImage: w.value === 'auto' ? undefined : w.value }))} />),
       );
     }
-    if (a.id === 'dateProperty') {
+    if (a.id === 'endDate') {
+      const { start, end } = timelineProps(v, schema);
+      const fit = schema.filter((p) => p.type === 'date' && p !== start);
+      if (!start || !fit.length) return null;
+      return sub(end?.name ?? t('No end date'), [
+        <MenuItem key="off" icon={null} label={t('No end date')} checked={!end} onClick={pick(() => ({ endDateProp: undefined }))} />,
+        ...fit.map((p) => <MenuItem key={p.id} icon={<TypeIcon type={p.type} />} label={p.name} checked={p === end} onClick={pick(() => ({ endDateProp: p.id }))} />),
+      ]);
+    }
+    if (a.id === 'dateProperty' || a.id === 'startDate') {
       const now = calendarProp(v, schema);
       if (!now) return null;
       return sub(
@@ -419,7 +429,7 @@ export function useViews({ id, views, view, schema, lock, canEdit, document: ins
 export const subItemProps = (id: string, schema: readonly PropDef[]) => schema.filter((p) => p.type === 'relation' && p.relationCollection === id);
 
 /** A kind of view, as it is offered and as a new one is named. */
-const KINDS: Record<DrawnKind, () => string> = { table: () => t('Table'), board: () => t('Board'), list: () => t('List'), gallery: () => t('Gallery'), calendar: () => t('Calendar') };
+const KINDS: Record<DrawnKind, () => string> = { table: () => t('Table'), board: () => t('Board'), list: () => t('List'), gallery: () => t('Gallery'), calendar: () => t('Calendar'), timeline: () => t('Timeline') };
 
 const LABELS: Record<ViewAction['id'], () => string> = {
   rename: () => t('Rename'),
@@ -428,6 +438,8 @@ const LABELS: Record<ViewAction['id'], () => string> = {
   openRowsIn: () => t('Open rows in'),
   cardImage: () => t('Card image'),
   dateProperty: () => t('Date property'),
+  startDate: () => t('Start date'),
+  endDate: () => t('End date'),
   quickFilters: () => t('Quick filters'),
   subItems: () => t('Sub-items'),
   moveLeft: () => t('Move left'),

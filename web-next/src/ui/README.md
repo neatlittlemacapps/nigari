@@ -235,6 +235,42 @@ On a phone (`finger`) a day shows its number and up to three marks, and is a
 button; the chosen day's rows are listed below, from where they can be dragged
 onto a day.
 
+## Timeline
+
+Rows as bars over their days, by day, week or month. The caller says which days
+a row has (`bar`) and what a drag makes of them (`move.drag`), what each says and
+in which colour, and every word (`words`); how wide a day is, and what stands
+over the lines, is `web/`'s `timelineBars.ts`. `bar`, `row`, `rowKey`, `words`,
+`onOpen` and `menu` have to be the same from one render to the next: a bar on its
+way draws its own block of rows, and a new function would draw them all.
+
+Without a `scale` it takes the one that suits the days there are, and a day is
+as wide as the scale says or wider, until the view is full. Another scale keeps
+the day in the middle.
+
+One Tab stop, on a row's name, as names stay in sight: ↑ ↓ Home and End go
+through the rows and bring each bar into view. The bar is the same link for the
+pointer alone. `move` lets it be dragged, whole or by an end, by a finger once
+it has held the row (`tableDrag.ts`), or moved by a day with Ctrl/⌘+Shift and ←
+or →. The bar itself goes along, a day at a time, and says its days beside it.
+`add` draws a last line whose button stands at a day: under the pointer, or
+moved with ← and →.
+
+On a phone (`finger`) the name stands above its bar.
+
+## RowList
+
+Rows by date in a list, each with its colour, its values on a line and ⋯: below
+a phone's month, and in the panel (`RowListPanel`) that `Calendar` and `Timeline`
+open for a full day and for the rows without a date. Fifty at first, and more on
+demand.
+
+## ToggleGroup
+
+A few choices of which one is on, applied at once: a timeline's Day, Week or
+Month. ← and → go between them without choosing, so passing by saves nothing;
+pressing the one that is on leaves it on.
+
 ## Carried
 
 What is on its way under the pointer, for `Board` and `Calendar`: a copy of the

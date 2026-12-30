@@ -88,6 +88,10 @@ let flat;
 // one, as the new calendar counts the rest.
 const MONTHS = [{}, { sort: { property: 'hours', dir: 'desc' } }, { filters: [{ property: 'kind', op: 'is', value: 'web' }] }].map((v, i) => ({ id: `m${i}`, name: `Month ${i}`, type: 'calendar', dateProp: 'due', ...v }));
 const theirMonths = {};
+// The rows of a timeline in order, each with the day it starts on, counted from
+// today, and how many it lasts (T039): with an end and without, sorted.
+const SPANS = [{ endDateProp: 'till' }, {}, { endDateProp: 'till', sort: { property: 'hours', dir: 'desc' } }].map((v, i) => ({ id: `s${i}`, name: `Span ${i}`, type: 'timeline', dateProp: 'due', ...v }));
+const theirSpans = {};
 let dated;
 let grouped;
 const theirGroups = {};
@@ -282,6 +286,21 @@ await withNextFixture(
       await month.waitFor();
       const read = () => month.evaluate((el) => [...el.querySelectorAll('[data-day]')].map((d) => `${Number(d.dataset.day.slice(8))}: ${[...d.querySelectorAll('a')].map((a) => a.textContent.trim()).join(', ')}`).filter((d) => !d.endsWith(': ')));
       const want = theirMonths[v.name];
+      await eventually(async () => JSON.stringify(await read()) === JSON.stringify(want)).catch(async () => assert.deepEqual(await read(), want, `${v.name} (${JSON.stringify(v)})`));
+    }
+    for (const v of SPANS) {
+      await page.getByRole('tab', { name: v.name, exact: true }).click();
+      await page.getByRole('list', { name: `Tasks: ${v.name}`, exact: true }).waitFor();
+      // By day, so that no bar is wider than its days.
+      await page.getByRole('button', { name: 'Day', exact: true }).click();
+      const read = () =>
+        page.getByRole('list', { name: `Tasks: ${v.name}`, exact: true }).evaluate((el) => {
+          const bars = [...el.querySelectorAll('[data-bar]')].map((b) => b.getBoundingClientRect());
+          const day = Math.min(...bars.map((b) => b.width));
+          const today = document.querySelector('[data-today]').getBoundingClientRect().left + 1 - day / 2;
+          return [...el.querySelectorAll('a[data-stop]')].map((a, i) => `${a.textContent.trim()}: ${Math.round((bars[i].left - today) / day)}, ${Math.round(bars[i].width / day)}`);
+        });
+      const want = theirSpans[v.name];
       await eventually(async () => JSON.stringify(await read()) === JSON.stringify(want)).catch(async () => assert.deepEqual(await read(), want, `${v.name} (${JSON.stringify(v)})`));
     }
     await page.goto(`${base}/p/${grouped}`);
@@ -510,8 +529,9 @@ await withNextFixture(
 
     const inMonth = await seedDatabase(api, { workspaceId: ws.id, person: me.id, views: MONTHS });
     dated = inMonth.tasks.id;
+    await api('PUT', `/api/collections/${dated}`, { schema: [...inMonth.schema, { id: 'till', name: 'Till', type: 'date' }], views: [...MONTHS, ...SPANS] });
     const thisMonth = await page.evaluate(() => `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}`);
-    for (let i = 0; i < 15; i++) await api('POST', '/api/pages', { parentId: dated, title: `Row ${i}`, props: { hours: (i * 7) % 11, kind: kinds[i % 3], due: `${thisMonth}-${String(1 + (i % 6) * 5).padStart(2, '0')}${i % 4 ? '' : 'T09:30'}` } });
+    for (let i = 0; i < 15; i++) await api('POST', '/api/pages', { parentId: dated, title: `Row ${i}`, props: { hours: (i * 7) % 11, kind: kinds[i % 3], due: `${thisMonth}-${String(1 + (i % 6) * 5).padStart(2, '0')}${i % 4 ? '' : 'T09:30'}`, ...(i % 3 && { till: `${thisMonth}-${String(3 + ((i * 5) % 25)).padStart(2, '0')}` }) } });
     await page.goto(`${base}/p/${dated}`);
     for (const v of MONTHS) {
       await page.locator('.collection-toolbar').getByText(v.name, { exact: true }).first().click();
@@ -526,6 +546,23 @@ await withNextFixture(
       });
     }
     assert.equal(new Set(MONTHS.map((v) => JSON.stringify(theirMonths[v.name]))).size, MONTHS.length, 'the current frontend drew the same month twice');
+    for (const v of SPANS) {
+      await page.locator('.collection-toolbar').getByText(v.name, { exact: true }).first().click();
+      let last = '';
+      let still = 0;
+      await eventually(async () => {
+        // A day is 26 px there, and a bar 4 less than its days.
+        theirSpans[v.name] = await page.evaluate(() => [...document.querySelectorAll('.tl-row')].map((r) => {
+          const [bar, now] = ['.tl-bar', '.tl-today-line'].map((s) => r.querySelector(s));
+          return `${r.querySelector('.tl-label-text').textContent}: ${(parseFloat(bar.style.left) - parseFloat(now.style.left)) / 26}, ${(parseFloat(bar.style.width) + 4) / 26}`;
+        }));
+        const now = JSON.stringify([v.name, theirSpans[v.name]]);
+        still = now === last ? still + 1 : 0;
+        last = now;
+        return still >= 5 && theirSpans[v.name].length > 0;
+      });
+    }
+    assert.equal(new Set(SPANS.map((v) => JSON.stringify(theirSpans[v.name]))).size, SPANS.length, 'the current frontend drew the same timeline twice');
 
     const treed = await seedDatabase(api, { workspaceId: ws.id, person: me.id, views: [] });
     tree = treed.tasks.id;
@@ -565,4 +602,4 @@ await withNextFixture(
     assert(theirAnswers.some((a) => a.length === 0) && theirAnswers.some((a) => a.length === 4) && new Set(theirAnswers.map(String)).size > 5, 'the conditions all give the same rows');
   },
 );
-console.log(`ok — ${VIEWS.length} views: the same columns, rows, order and totals in both frontends; ${GROUPED.length} groupings: the same groups and figures; ${BOARDS.length} boards: the same columns and cards; ${LANED.length} with lanes: the same in each cell; ${FLAT.length} lists and galleries: the same rows and pictures; ${MONTHS.length} calendars: the same rows on each day; ${TREES.length} trees: the same rows, and the lock; ${theirAnswers.length} conditions: the same rows`);
+console.log(`ok — ${VIEWS.length} views: the same columns, rows, order and totals in both frontends; ${GROUPED.length} groupings: the same groups and figures; ${BOARDS.length} boards: the same columns and cards; ${LANED.length} with lanes: the same in each cell; ${FLAT.length} lists and galleries: the same rows and pictures; ${MONTHS.length} calendars: the same rows on each day; ${SPANS.length} timelines: the same bars; ${TREES.length} trees: the same rows, and the lock; ${theirAnswers.length} conditions: the same rows`);

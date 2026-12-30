@@ -1,13 +1,14 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode, type RefObject, type SyntheticEvent } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from 'react';
 import { cva } from 'class-variance-authority';
 import { scrollParent } from '../../../web/src/dragScroll';
 import { addDays, addMonths, drawnOf, monthOf, monthWeeks } from '../../../web/src/monthDays';
 import { Button } from './Button';
 import { Carried, type Follow } from './Carried';
 import { inkClass, inkFillClass, tintClass, type Hue } from './hues';
+import { Dots, isMenuKey, menuAt, RowList, RowListPanel, useNaming, type DatedRow, type NameField } from './RowList';
 import { dragFrom, letHold } from './tableDrag';
 import { useOver } from './useOver';
-import { EditorPanel, LineEditor } from './ValueEditor';
+import { LineEditor } from './ValueEditor';
 
 // The calendar of a database (spec 036, T030 to T032; mockups Calendar and
 // PhoneCalendar): a month of days with the rows of each. On a phone a day is
@@ -18,18 +19,6 @@ import { EditorPanel, LineEditor } from './ValueEditor';
 //
 // Owns its look: no className or style from where it is used. Every string is
 // the caller's, already translated.
-
-export type CalendarRow = {
-  name: string;
-  href: string;
-  icon?: ReactNode;
-  /** Its colour, by what it stands for: said in `about` too. */
-  hue?: Hue;
-  /** What a day has no room for, in words: "Status: Doing, #desk". */
-  about?: string;
-  /** The same, drawn under its name where the rows are listed. */
-  line?: ReactNode;
-};
 
 export type CalendarWords = {
   /** "December 2026", by a day in it. */
@@ -68,13 +57,13 @@ export type CalendarProps<R> = {
   /** Of a day, in order. */
   rows: (day: string) => readonly R[];
   rowKey: (row: R) => string;
-  row: (row: R) => CalendarRow;
+  row: (row: R) => DatedRow;
   /** Those that stand on no day: "3 without a date", which lists them. */
   undated?: { rows: readonly R[]; text: string; title: string };
   onOpen?: (row: R, e: MouseEvent<HTMLAnchorElement>) => void;
   menu?: { label: (row: R) => string; open: (row: R, anchor: HTMLElement) => void };
   /** The row whose name is a field: a new one, or Rename. */
-  naming?: { row: string; label: string; value: string; onSave: (name: string) => void; onClose: () => void };
+  naming?: NameField & { row: string };
   /** The row whose page is open beside it. */
   current?: string;
   /** + on a day. */
@@ -93,8 +82,6 @@ export type CalendarProps<R> = {
 const DAY_HEIGHT = 112;
 const ROOM = 3;
 const DOTS = 3;
-/** How many rows a list draws before "Show more". */
-const LISTED = 50;
 
 const glyph = cva('', { variants: { small: { true: 'size-button-icon-size-sm', false: 'size-button-icon-size-md' } } });
 const Glyph = ({ d, small = false }: { d: string; small?: boolean }) => (
@@ -103,14 +90,6 @@ const Glyph = ({ d, small = false }: { d: string; small?: boolean }) => (
   </svg>
 );
 const PLUS = 'M12 5v14M5 12h14';
-const Dots = () => (
-  <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className="size-button-icon-size-md text-text-muted">
-    <circle cx="5" cy="12" r="2" />
-    <circle cx="12" cy="12" r="2" />
-    <circle cx="19" cy="12" r="2" />
-  </svg>
-);
-const isMenuKey = (e: KeyboardEvent) => e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey);
 /** By how many days an arrow goes. */
 const BY: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 };
 
@@ -120,7 +99,6 @@ export function Calendar<R>(props: CalendarProps<R>) {
   // A list that is open: a day's, or those without one.
   const [list, setList] = useState<{ day?: string } | null>(null);
   const from = useRef<HTMLElement | null>(null);
-  const after = useRef<(() => void) | null>(null);
   const open = (at: HTMLElement, day?: string) => {
     from.current = at;
     setList({ day });
@@ -172,45 +150,19 @@ export function Calendar<R>(props: CalendarProps<R>) {
       </div>
       {empty && <p className="m-0 text-sm text-text-muted">{empty}</p>}
       {finger ? <Phone {...props} weeks={weeks} rest={rest} /> : <Month {...props} weeks={weeks} onMore={open} />}
-      <EditorPanel
-        open={!!listed?.length}
-        onClose={() => setList(null)}
-        onClosed={() => {
-          after.current?.();
-          after.current = null;
-        }}
+      <RowListPanel
+        rows={listed}
+        rowKey={rowKey}
+        row={row}
         from={from}
-        sheet={finger}
-        label={list?.day === undefined ? undated?.title ?? '' : words.day(list.day)}
+        finger={finger}
+        title={list?.day === undefined ? undated?.title ?? '' : words.day(list.day)}
         doneLabel={words.done}
-        head={{}}
-      >
-        {listed && (
-          <RowList
-            rows={listed}
-            rowKey={rowKey}
-            row={row}
-            finger={finger}
-            showMore={words.showMore}
-            onOpen={(r, e) => {
-              onOpen?.(r, e);
-              // Opened beside the calendar: the list has done its work.
-              if (e.defaultPrevented) setList(null);
-            }}
-            menu={
-              menu && {
-                label: menu.label,
-                // The list goes first: a menu beside it would close it, and
-                // stand at a row that is no longer there.
-                open: (r) => {
-                  after.current = () => from.current && menu.open(r, from.current);
-                  setList(null);
-                },
-              }
-            }
-          />
-        )}
-      </EditorPanel>
+        showMore={words.showMore}
+        onClose={() => setList(null)}
+        onOpen={onOpen}
+        menu={menu}
+      />
     </div>
   );
 }
@@ -537,7 +489,7 @@ const colour = (hue?: Hue) => (hue ? `${tintClass[hue]} ${inkClass[hue]}` : 'bg-
 const entryTools = cva('absolute top-0 right-0 flex rounded-sm bg-surface-raised', { variants: { on: { true: 'visible', false: 'invisible' } } });
 
 type EntryProps = {
-  content: CalendarRow;
+  content: DatedRow;
   stop?: string;
   row?: string;
   day?: string;
@@ -549,22 +501,8 @@ type EntryProps = {
   drag?: 'held' | 'carried' | 'copy';
   onOpen?: (e: MouseEvent<HTMLAnchorElement>) => void;
   menu?: { label: string; open: (at: HTMLElement) => void };
-  naming?: { label: string; value: string; onSave: (name: string) => void; onClose: () => void };
+  naming?: NameField;
 };
-
-/** The focus goes back to the name once its field is closed by a key. */
-function useNaming(naming: EntryProps['naming'], link: RefObject<HTMLAnchorElement>) {
-  const back = useRef(false);
-  useEffect(() => {
-    if (naming || !back.current) return;
-    back.current = false;
-    link.current?.focus();
-  }, [naming, link]);
-  return (key: boolean) => {
-    back.current = key;
-    naming?.onClose();
-  };
-}
 
 function Entry({ content, stop, row, day, dayName, tab, current, drag, onOpen, menu, naming }: EntryProps) {
   const root = useRef<HTMLDivElement>(null);
@@ -572,11 +510,7 @@ function Entry({ content, stop, row, day, dayName, tab, current, drag, onOpen, m
   const over = useOver(root);
   const close = useNaming(naming, link);
   const { name, href, icon, hue, about } = content;
-  const showMenu = (e: SyntheticEvent<HTMLElement>) => {
-    if (!menu || naming || !e.currentTarget.contains(e.target as Node)) return;
-    e.preventDefault();
-    menu.open(link.current!);
-  };
+  const showMenu = menuAt(menu, link, naming);
   return (
     <div ref={root} data-row={row} data-on={day} className="relative min-w-0" onContextMenu={showMenu} onKeyDown={(e) => isMenuKey(e) && showMenu(e)}>
       {naming ? (
@@ -616,102 +550,11 @@ function Entry({ content, stop, row, day, dayName, tab, current, drag, onOpen, m
 
 /** The one under the pointer. A tint is see-through, and the days' numbers
  *  would show through its name: it has a ground of its own. */
-const Copy = ({ content }: { content: CalendarRow }) => (
+const Copy = ({ content }: { content: DatedRow }) => (
   <div className="rounded-sm bg-surface-raised">
     <Entry content={content} drag="copy" />
   </div>
 );
-
-// ---- Rows in a list ----
-
-type RowListProps<R> = {
-  rows: readonly R[];
-  finger: boolean;
-  showMore: string;
-  /** Their day, where they can be dragged from here. */
-  day?: string;
-  held?: string;
-} & Pick<CalendarProps<R>, 'rowKey' | 'row' | 'onOpen' | 'menu' | 'naming' | 'current'>;
-
-function RowList<R>({ rows, rowKey, row, onOpen, menu, naming, current, finger, showMore, day, held }: RowListProps<R>) {
-  const [most, setMost] = useState(LISTED);
-  // A new row stands last: it is drawn, or its name has no field.
-  const namedAt = naming ? rows.findIndex((r) => rowKey(r) === naming.row) : -1;
-  if (namedAt >= most) setMost(namedAt + 1);
-  return (
-    <>
-      <ul className="m-0 flex list-none flex-col p-0">
-        {rows.slice(0, most).map((r) => {
-          const key = rowKey(r);
-          return (
-            <Line
-              key={key}
-              row={key}
-              day={day}
-              content={row(r)}
-              finger={finger}
-              look={held === key ? 'held' : current === key ? 'current' : 'plain'}
-              onOpen={onOpen && ((e) => onOpen(r, e))}
-              menu={menu && { label: menu.label(r), open: (at) => menu.open(r, at) }}
-              naming={naming?.row === key ? naming : undefined}
-            />
-          );
-        })}
-      </ul>
-      {rows.length > most && (
-        <span className="flex p-100">
-          <Button emphasis="low" size={finger ? 'finger' : 'sm'} onClick={() => setMost(most + LISTED)}>
-            {showMore}
-          </Button>
-        </span>
-      )}
-    </>
-  );
-}
-
-const line = cva('relative flex min-w-0 items-start gap-100 border-b-(length:--border-width-hairline) border-border-default last:border-transparent', {
-  variants: { look: { plain: '', current: 'bg-primary-subtle', held: 'bg-surface-raised shadow-overlay' }, finger: { true: 'py-100', false: 'px-100 py-50' } },
-});
-// The whole line opens it, as a card does.
-const lineName = cva('flex min-w-0 items-center gap-150 text-text-default outline-none after:absolute after:inset-0 after:rounded-sm focus-visible:after:border-(length:--focus-width) focus-visible:after:border-focus', {
-  variants: { finger: { true: 'min-h-button-height-finger text-lg', false: 'min-h-button-height-sm text-sm font-button' } },
-});
-
-type LineProps = Pick<EntryProps, 'day' | 'content' | 'onOpen' | 'menu' | 'naming'> & { row: string; finger: boolean; look: 'plain' | 'current' | 'held' };
-
-function Line({ row, day, content, finger, look, onOpen, menu, naming }: LineProps) {
-  const link = useRef<HTMLAnchorElement>(null);
-  const close = useNaming(naming, link);
-  const showMenu = (e: SyntheticEvent<HTMLElement>) => {
-    if (!menu || naming || !e.currentTarget.contains(e.target as Node)) return;
-    e.preventDefault();
-    menu.open(link.current!);
-  };
-  return (
-    <li data-row={row} data-on={day} aria-current={look === 'current' || undefined} className={line({ look, finger })} onContextMenu={showMenu} onKeyDown={(e) => isMenuKey(e) && showMenu(e)}>
-      <div className="flex w-full min-w-0 flex-col gap-50 pb-100">
-        {naming ? (
-          <LineEditor kind="name" label={naming.label} value={naming.value} finger={finger} onSave={naming.onSave} onClose={close} />
-        ) : (
-          <a ref={link} href={content.href} draggable={false} data-holds="" onClick={onOpen} className={lineName({ finger })}>
-            {content.icon && (
-              <span aria-hidden="true" className="flex shrink-0">
-                {content.icon}
-              </span>
-            )}
-            <span className="min-w-0 break-words">{content.name}</span>
-          </a>
-        )}
-        {content.line}
-      </div>
-      {menu && !naming && (
-        <span className="relative flex shrink-0">
-          <Button emphasis="low" size={finger ? 'finger' : 'sm'} icon={<Dots />} label={menu.label} onClick={(e) => menu.open(e.currentTarget)} />
-        </span>
-      )}
-    </li>
-  );
-}
 
 // ---- A month on a phone ----
 
