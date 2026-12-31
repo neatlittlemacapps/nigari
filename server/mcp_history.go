@@ -107,12 +107,7 @@ func (s *Server) mcpRestoreRevision(u *user, pageID, revID string) (string, erro
 		revID, pageID).Scan(&title, &content); err != nil {
 		return "", fmt.Errorf("revision %q not found on page %s", revID, pageID)
 	}
-	var curTitle, curContent string
-	if err := s.db.QueryRow(`SELECT title, content FROM pages WHERE id = ?`, pageID).Scan(&curTitle, &curContent); err != nil {
-		return "", fmt.Errorf("page %q not found", pageID)
-	}
-	if _, err := s.db.Exec(`INSERT INTO page_revisions (id, page_id, created_at, author_id, author_name, title, content)
-		VALUES (?, ?, ?, ?, ?, ?, ?)`, newID(), pageID, now(), u.ID, u.Name, curTitle, curContent); err != nil {
+	if err := s.snapshotBeforeRestore(pageID, u.ID, u.Name); err != nil {
 		return "", err
 	}
 	change, _, err := s.replaceOutside(pageID, `UPDATE pages SET title = ?, content = ?, updated_at = ?, `+bumpDocGen+` WHERE id = ?`,

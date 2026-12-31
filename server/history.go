@@ -44,11 +44,36 @@ func (s *Server) snapshotRevisionNow(pageID, authorID, authorName string) {
 	if strings.TrimSpace(content) == "" || content == "[]" {
 		return // don't snapshot an empty doc
 	}
-	s.db.Exec(`INSERT INTO page_revisions (id, page_id, created_at, author_id, author_name, title, content) VALUES (?, ?, ?, ?, ?, ?, ?)`,
-		newID(), pageID, now(), authorID, authorName, title, content)
-	// Prune to the newest revisionKeep for this page.
+	s.addRevision(pageID, authorID, authorName, title, content)
+}
+
+// snapshotBeforeRestore saves the state a restore is about to replace, for both
+// doors (handleRestoreRevision, mcpRestoreRevision). Unlike the snapshots above
+// it is not best-effort: a restore promises that it can be undone, so it always
+// saves, whatever the throttle says and an empty page too, and an error means
+// the restore must not go on. The browser's restore used the throttled one and
+// lost what was typed since a version of a minute ago (#1638).
+func (s *Server) snapshotBeforeRestore(pageID, authorID, authorName string) error {
+	var title, content string
+	if err := s.db.QueryRow(`SELECT title, content FROM pages WHERE id = ?`, pageID).Scan(&title, &content); err != nil {
+		return err
+	}
+	if strings.TrimSpace(content) == "" {
+		content = "[]" // a revision's content is served as JSON (handleGetRevision)
+	}
+	return s.addRevision(pageID, authorID, authorName, title, content)
+}
+
+// addRevision stores one revision and prunes to the newest revisionKeep.
+func (s *Server) addRevision(pageID, authorID, authorName, title, content string) error {
+	if _, err := s.db.Exec(`INSERT INTO page_revisions (id, page_id, created_at, author_id, author_name, title, content) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+		newID(), pageID, now(), authorID, authorName, title, content); err != nil {
+		return err
+	}
+	// Pruning may fail without harm: the next snapshot prunes again.
 	s.db.Exec(`DELETE FROM page_revisions WHERE page_id = ? AND id NOT IN (
 		SELECT id FROM page_revisions WHERE page_id = ? ORDER BY created_at DESC LIMIT ?)`, pageID, pageID, revisionKeep)
+	return nil
 }
 
 type revisionJSON struct {
@@ -121,8 +146,10 @@ func (s *Server) handleRestoreRevision(w http.ResponseWriter, r *http.Request) {
 		httpError(w, 500, err.Error())
 		return
 	}
-	// Capture the pre-restore state first so a restore can be undone.
-	s.snapshotRevision(pageID, u.ID, u.Name)
+	if err := s.snapshotBeforeRestore(pageID, u.ID, u.Name); err != nil {
+		httpError(w, 500, err.Error())
+		return
+	}
 	change, _, err := s.replaceOutside(pageID, `UPDATE pages SET content = ?, updated_at = ?, `+bumpDocGen+` WHERE id = ?`, s.storeBodyString(content), now(), pageID)
 	if err != nil {
 		httpError(w, 500, err.Error())
