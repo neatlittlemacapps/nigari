@@ -18,6 +18,7 @@ import type { DatedHandle } from './dated';
 import type { Editing } from './TableView';
 import { amend, reason, TITLE } from './unsent';
 import { limitGroups, limitTrees } from './embedLimit';
+import { NO_ANSWERS, type Answers } from './formAnswers';
 import { useDatabaseHost } from './host';
 import { useCalculations } from './useCalculations';
 import { useRows, type Config } from './useDatabase';
@@ -48,20 +49,20 @@ import type { RowNaming } from '../ui/Table';
 //
 // What every kind of view needs is here, and each kind is drawn by a component
 // of its own (TableView.tsx, BoardView.tsx, ListView.tsx, GalleryView.tsx,
-// CalendarView.tsx, TimelineView.tsx, ChartView.tsx), loaded once such a view is
-// open: a table never loads what draws a board, nor the other way round
-// (SC-005). A chart draws numbers, not rows: it asks for those itself, and the
-// rows here are the ones behind a group of it, once one is chosen.
+// CalendarView.tsx, TimelineView.tsx, ChartView.tsx, FormView.tsx), loaded once
+// such a view is open: a table never loads what draws a board, nor the other
+// way round (SC-005). A chart draws numbers, not rows: it asks for those itself,
+// and the rows here are the ones behind a group of it, once one is chosen. A
+// form shows none: no rows are asked for, and nothing about rows is offered.
 //
 // The view is drawn as this person sees it: their own filters and sort laid
 // over the shared ones, changed in the filter bar (useFilterBar.tsx), in its
 // groups (useGroups.tsx) with their figures (useCalculations.tsx), its
 // sub-items under their rows (rowOrder.ts). Views are changed from their tabs
 // (useViews.tsx), columns from their headings, rows from their menu
-// (useRowMenu.tsx) or by dragging them (useRowMoves.ts). Other types of view
-// say that they come later, and nothing of theirs is changed (FR-014).
+// (useRowMenu.tsx) or by dragging them (useRowMoves.ts).
 
-const LOAD = { table: () => import('./TableView'), board: () => import('./BoardView'), list: () => import('./ListView'), gallery: () => import('./GalleryView'), calendar: () => import('./CalendarView'), timeline: () => import('./TimelineView'), chart: () => import('./ChartView') } satisfies Record<DrawnKind, () => Promise<unknown>>;
+const LOAD = { table: () => import('./TableView'), board: () => import('./BoardView'), list: () => import('./ListView'), gallery: () => import('./GalleryView'), calendar: () => import('./CalendarView'), timeline: () => import('./TimelineView'), chart: () => import('./ChartView'), form: () => import('./FormView') } satisfies Record<DrawnKind, () => Promise<unknown>>;
 const NO_RELATED: ReadonlyMap<string, Row> = new Map();
 const TableView = lazy(LOAD.table);
 const BoardView = lazy(LOAD.board);
@@ -70,6 +71,7 @@ const GalleryView = lazy(LOAD.gallery);
 const CalendarView = lazy(LOAD.calendar);
 const TimelineView = lazy(LOAD.timeline);
 const ChartView = lazy(LOAD.chart);
+const FormView = lazy(LOAD.form);
 /** What a list shows of a row beside its name and tags; web/'s. */
 const LIST_PROPS = 3;
 
@@ -125,12 +127,21 @@ export function useDatabaseTable({ id, name, source, chosen, onPick, scopeOf, ca
   const schema = config?.schema;
   const kind = view && isDrawn(view.type) ? view.type : undefined;
   const isTable = kind === 'table';
+  /** The view where it shows rows: what they are filtered and grouped by. */
+  const rowView = kind && kind !== 'form' ? view : undefined;
+  // What is typed in each form: here, above what a turned phone or another tab
+  // takes off the screen.
+  const [answers, setAnswers] = useState<Record<string, Answers>>({});
+  // A view's id is its database's own, and this outlives a step to another.
+  const formKey = `${id} ${view?.id}`;
+  /** The public link made here, by database. */
+  const [links, setLinks] = useState<Record<string, string>>({});
   // What draws it is asked for beside its rows, not after them. That it does
   // not come is said where it would stand (OnDemand).
   useEffect(() => {
     if (kind) LOAD[kind]().catch(() => {});
   }, [kind]);
-  const query = useMemo(() => (view && schema && kind ? viewQuery(view, schema, personal.states[scope]) : null), [view, schema, kind, personal.states, scope]);
+  const query = useMemo(() => (rowView && schema ? viewQuery(rowView, schema, personal.states[scope]) : null), [rowView, schema, personal.states, scope]);
   const viewId = view?.id;
   const [behind, setBehind] = useState<{ view: string; filters: Filter[] } | null>(null);
   /** The rows behind a group of a chart: its own filters and these. */
@@ -149,7 +160,7 @@ export function useDatabaseTable({ id, name, source, chosen, onPick, scopeOf, ca
   const maySchema = canEdit && (!inside || canEditViews);
   const { buttons: filterButtons, bar: filterBar, on: filterState } = useFilterBar({
     id: inside?.place ?? id,
-    view: kind ? view : undefined,
+    view: rowView,
     scope,
     document: inside,
     schema: schema ?? NONE,
@@ -356,7 +367,7 @@ export function useDatabaseTable({ id, name, source, chosen, onPick, scopeOf, ca
   const footOf = useCallback((of: readonly Row[], groupedBy?: PropDef) => (isTable && complete && of.length ? figures(of, groupedBy) : undefined), [isTable, complete, figures]);
   const foot = useMemo(() => (rows ? footOf(rows) : undefined), [rows, footOf]);
   const groups = useGroups({
-    view: kind ? view : undefined,
+    view: rowView,
     boardBy: by,
     columns,
     lane,
@@ -531,7 +542,7 @@ export function useDatabaseTable({ id, name, source, chosen, onPick, scopeOf, ca
       {filterButtons}
       {groups.button}
       {maySchema && properties.button}
-      {canEdit && (
+      {canEdit && rowView && (
         <Button emphasis="high" tone="primary" size={phone ? 'finger' : 'sm'} icon={<Plus />} disabled={adding} focusableWhenDisabled onClick={() => void addRow(dated.current?.values())}>
           {t('New')}
         </Button>
@@ -635,8 +646,28 @@ export function useDatabaseTable({ id, name, source, chosen, onPick, scopeOf, ca
     />
   );
   const unloaded = <Alert>{t('This view could not be loaded. Reload the page and try again.')}</Alert>;
+  /** The one a public link opens (server/public_form.go). */
+  const firstForm = views?.find((v) => v.type === 'form');
   const body = !view ? null : !kind ? (
-    <p className={note({ flush: !!inside })}>{t('This view opens in a later version of the new frontend. Its settings are kept.')}</p>
+    <p className={note({ flush: !!inside })}>{t('This view cannot be shown here. Its settings are kept.')}</p>
+  ) : kind === 'form' ? (
+    <OnDemand key={view.id} failed={unloaded}>
+      <FormView
+        id={id}
+        name={name}
+        view={view}
+        schema={schema ?? NONE}
+        phone={phone}
+        canEdit={canEdit}
+        change={maySave ? saveView : undefined}
+        first={firstForm && firstForm.id !== view.id ? firstForm.name : undefined}
+        answers={answers[formKey] ?? NO_ANSWERS}
+        onAnswers={(next) => setAnswers((cur) => ({ ...cur, [formKey]: next(cur[formKey] ?? NO_ANSWERS) }))}
+        link={links[id] ?? ''}
+        onLink={(link) => setLinks((cur) => ({ ...cur, [id]: link }))}
+        onSay={refuse}
+      />
+    </OnDemand>
   ) : kind === 'chart' ? (
     <OnDemand key={view.id} failed={unloaded}>
       <ChartView

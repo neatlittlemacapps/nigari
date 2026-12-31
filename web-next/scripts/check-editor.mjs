@@ -224,7 +224,7 @@ export const menu = Object.fromEntries(Object.entries(MENU_ICONS).map(([k, C]) =
   );
 
   // ---- A database row's actions (spec 035, T016): the same rules.
-  const { DRAWN_KINDS, VIEW_ACTIONS, VIEW_LEFT_OUT, viewMenu } = await load('src/actions/view.ts');
+  const { DRAWN_KINDS, VIEW_ACTIONS, VIEW_ELSEWHERE, drawnKinds, viewMenu } = await load('src/actions/view.ts');
   const { ROW_ACTIONS, ROW_LEFT_OUT, rowMenu } = await load('src/actions/row.ts');
   check('every row action has its icon', ROW_ACTIONS.filter((a) => !menu[a.fn]).map((a) => a.id), []);
   check('every row action left out names its reason', ROW_LEFT_OUT.filter((a) => !a.reason?.trim()).map((a) => a.id), []);
@@ -255,10 +255,15 @@ export const menu = Object.fromEntries(Object.entries(MENU_ICONS).map(([k, C]) =
   check('which date is a calendar’s to choose', DRAWN_KINDS.filter((kind) => viewMenu(kind).flat().some((a) => a.id === 'dateProperty')), ['calendar']);
   check('a start and an end are a timeline’s', ['startDate', 'endDate'].map((id) => DRAWN_KINDS.filter((kind) => viewMenu(kind).flat().some((a) => a.id === id))), [['timeline'], ['timeline']]);
   check('every view action has its icon', VIEW_ACTIONS.filter((a) => !menu[a.fn]).map((a) => a.id), []);
-  check('every view action left out names its reason', VIEW_LEFT_OUT.filter((a) => !a.reason?.trim()).map((a) => a.id), []);
-  check('no view action is both in the menu and left out', VIEW_LEFT_OUT.filter((l) => VIEW_ACTIONS.some((a) => a.id === l.id)).map((l) => l.id), []);
+  check('every view setting that is not in the menu says where it is', VIEW_ELSEWHERE.filter((a) => !a.reason?.trim()).map((a) => a.id), []);
+  check('no view setting is both in the menu and elsewhere', VIEW_ELSEWHERE.filter((l) => VIEW_ACTIONS.some((a) => a.id === l.id)).map((l) => l.id), []);
+  // Every kind there is, as web/ lists them (spec 036, SC-004): a kind added
+  // there and not drawn here fails.
+  check('every kind of view is drawn', [...DRAWN_KINDS].sort(), [...(await load('../web/src/viewLayout.ts')).LAYOUT_TYPES].sort());
+  check('a document’s own views: every kind but a form, as in web/', drawnKinds(true), DRAWN_KINDS.filter((k) => k !== 'form'));
+  check('a form’s menu: nothing about rows, which it does not show', ids(viewMenu('form')), [['rename'], ['layout', 'propertyVisibility'], ['moveLeft', 'moveRight', 'lockViews'], ['remove']]);
   check('a view not drawn yet: its settings are not touched (FR-014)', ids(viewMenu(undefined)), [['rename'], ['moveLeft', 'moveRight', 'lockViews'], ['remove']]);
-  check('quick filters are every view’s but a chart’s', DRAWN_KINDS.filter((kind) => !viewMenu(kind).flat().some((a) => a.id === 'quickFilters')), ['chart']);
+  check('quick filters are every view’s but a chart’s and a form’s', DRAWN_KINDS.filter((kind) => !viewMenu(kind).flat().some((a) => a.id === 'quickFilters')), ['chart', 'form']);
   check('sub-items are a table’s', DRAWN_KINDS.filter((kind) => viewMenu(kind).flat().some((a) => a.id === 'subItems')), ['table']);
   check('the card image is a gallery’s: the server refuses it on another view', DRAWN_KINDS.filter((kind) => viewMenu(kind).flat().some((a) => a.id === 'cardImage')), ['gallery']);
   check('a document’s own views have no lock', DRAWN_KINDS.flatMap((kind) => viewMenu(kind, true)).flat().some((a) => a.id === 'lockViews'), false);

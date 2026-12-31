@@ -239,9 +239,10 @@ await withNextFixture(async ({ browser, base, owner }) => {
   await page.getByRole('button', { name: 'Open', exact: true }).waitFor();
   await page.getByRole('button', { name: 'Dismiss' }).click();
 
-  // A view of a later kind says so, and is left as it was.
+  // A form shows no rows and offers none (next-form.mjs); what it was set to
+  // as another kind is left as it was.
   await page.getByRole('tab', { name: 'Later' }).click();
-  await page.getByText('This view opens in a later version').waitFor();
+  await page.getByRole('form', { name: 'Tasks' }).waitFor();
   assert.equal(await page.getByRole('button', { name: 'New', exact: true }).count(), 0);
   assert.equal((await api('GET', `/api/collections/${tasks.id}`)).views.find((v) => v.id === 'later').dateProp, 'due');
 

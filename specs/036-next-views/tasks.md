@@ -125,17 +125,17 @@ checkpoint. Each ends with the gate, `/code-review`, CodeGraph `sync` and
 
 **Independent Test**: share a form, fill it in signed out on a phone, find the row in the database.
 
-- [ ] T046 [US6] [ui] **The form in the database.** `ui/` form fields and `web-next/src/database/FormView.tsx`: heading and description edited in place, the shown properties that can be filled in; Share publicly, and a question before Copy link replaces the old link.
-- [ ] T047 [US6] [ui] **The public form.** `/form/<token>` answered in `web-next/src/main.tsx` before anyone is asked who they are, from its own chunk (R8): files, a thank you, a revoked link said so, a failed send that keeps everything typed.
-- [ ] T048 [P] [US6] [i18n] **Strings of the form and its errors** in `web-next/src/locales/{de,es,nl}.json`.
-- [ ] T049 [US6] [test] **Browser tests of the form.** `web/tests/next-form.mjs`: the independent test, every field type, files, a revoked link, a failed send; signed out, no request but the form's own.
+- [x] T046 [US6] [ui] **The form in the database.** `ui/` form fields and `web-next/src/database/FormView.tsx`: heading and description edited in place, the shown properties that can be filled in; Share publicly, and a question before Copy link replaces the old link.
+- [x] T047 [US6] [ui] **The public form.** `/form/<token>` answered in `web-next/src/main.tsx` before anyone is asked who they are, from its own chunk (R8): files, a thank you, a revoked link said so, a failed send that keeps everything typed.
+- [x] T048 [P] [US6] [i18n] **Strings of the form and its errors** in `web-next/src/locales/{de,es,nl}.json`.
+- [x] T049 [US6] [test] **Browser tests of the form.** `web/tests/next-form.mjs`: the independent test, every field type, files, a revoked link, a failed send; signed out, no request but the form's own.
 
 **Checkpoint**: slice 9 pull request.
 
 ## Phase 10: Polish
 
-- [ ] T050 [P] [wiki] **What the wiki has to say at the switch.** Lines on #1215's "Wiki to write at the switch" for each view; `docs/decisions.md` for what the slices decided.
-- [ ] T051 [test] **The whole at once.** SC-001 to SC-006 on the wiki's sample instance; no view left that says it comes later (SC-004); `VIEW_LEFT_OUT` empty; what fails becomes an issue under the epic.
+- [x] T050 [P] [wiki] **What the wiki has to say at the switch.** Lines on #1215's "Wiki to write at the switch" for each view; `docs/decisions.md` for what the slices decided.
+- [x] T051 [test] **The whole at once.** SC-001 to SC-006 on the wiki's sample instance; no view left that says it comes later (SC-004); nothing left in `VIEW_LEFT_OUT` (now `VIEW_ELSEWHERE`: settings that stand on the view itself); what fails becomes an issue under the epic.
 
 **Checkpoint**: with slice 9's pull request.
 

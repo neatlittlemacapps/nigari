@@ -152,25 +152,29 @@ export type Member = { userId: string; name: string; role: string; avatar?: stri
 /** What a file may weigh (the server's cap, server/files.go). */
 export const UPLOAD_MAX = 50 << 20;
 
-/** Sends one file and answers its address. XHR, not fetch, which tells no
+/** A file the server has: its address and, sent with a public form, the claim
+ *  that goes along with the answers (server/form_uploads.go). */
+export type Uploaded = { url: string; name?: string; claim?: string };
+
+/** Sends one file and answers where it is. XHR, not fetch, which tells no
  *  upload progress. No page is named: the server records which row holds the
  *  file when the value is stored (server/filesprop.go). */
-function upload(file: File, onProgress: (share: number) => void): Promise<string> {
+function sendFile(path: string, file: File, onProgress: (share: number) => void): Promise<Uploaded> {
   return new Promise((resolve, reject) => {
     if (file.size > UPLOAD_MAX) return reject(new ApiError(t('File too large ({size}), 50 MB max.', { size: `${formatNumber(Math.ceil(file.size / (1 << 20)))} MB` }), 'file_too_large', 413));
     const xhr = new XMLHttpRequest();
-    xhr.open('POST', '/api/upload');
+    xhr.open('POST', path);
     xhr.upload.onprogress = (e) => {
       if (e.lengthComputable) onProgress(e.loaded / e.total);
     };
     xhr.onload = () => {
-      let body: { url?: string; error?: string; code?: string } = {};
+      let body: Partial<Uploaded> & { error?: string; code?: string } = {};
       try {
         body = JSON.parse(xhr.responseText);
       } catch {
         /* a proxy's page: the sentence below */
       }
-      if (xhr.status >= 200 && xhr.status < 300 && body.url) return resolve(body.url);
+      if (xhr.status >= 200 && xhr.status < 300 && body.url) return resolve({ url: body.url, name: body.name, claim: body.claim });
       const said = xhr.status === 413 ? t('The file is too large for this instance.') : (body.error ?? t('Upload failed'));
       reject(new ApiError(body.code ? serverMessage(body.code, xhr.status, said) : said, body.code ?? '', xhr.status));
     };
@@ -180,6 +184,10 @@ function upload(file: File, onProgress: (share: number) => void): Promise<string
     xhr.send(form);
   });
 }
+
+/** What a visitor gets of a shared form (GET /api/public/form/{token}): what
+ *  it says and the fields it asks for, and nothing else of the database. */
+export type PublicForm = { title: string; icon: string; formTitle?: string; formDesc?: string; formSubmit?: string; schema: PropDef[] };
 
 /** A page found by its text (GET /api/search). */
 export type SearchResult = { id: string; title: string; icon: string; snippet: string };
@@ -257,7 +265,18 @@ export const api = {
    *  unlocks them. */
   lockViews: (id: string, on: boolean) => send<{ viewsLocked: ViewsLock | null }>(on ? 'PUT' : 'DELETE', `/api/collections/${encodeURIComponent(id)}/lock`),
   members: (workspaceId: string) => send<Member[]>('GET', `/api/workspaces/${encodeURIComponent(workspaceId)}/members`),
-  upload,
+  upload: (file: File, onProgress: (share: number) => void) => sendFile('/api/upload', file, onProgress),
+  /** A row made with a form, inside: its name and its values at once. */
+  answerForm: (collectionId: string, title: string, props: Record<string, unknown>) => send<unknown>('POST', '/api/pages', { parentId: collectionId, title, type: 'doc', props }),
+  /** Whether a form's public link is live; which one, the server cannot say
+   *  (it keeps a hash). Sharing makes a new one and ends the last. */
+  formShared: (collectionId: string) => send<{ shared: boolean }>('GET', `/api/collections/${encodeURIComponent(collectionId)}/form-share`),
+  shareForm: (collectionId: string) => send<{ url: string }>('POST', `/api/collections/${encodeURIComponent(collectionId)}/form-share`, {}),
+  revokeForm: (collectionId: string) => send<unknown>('DELETE', `/api/collections/${encodeURIComponent(collectionId)}/form-share`),
+  /** The visitor's side of it, without an account. */
+  publicForm: (token: string) => send<PublicForm>('GET', `/api/public/form/${encodeURIComponent(token)}`),
+  answerPublicForm: (token: string, title: string, props: Record<string, unknown>) => send<unknown>('POST', `/api/public/form/${encodeURIComponent(token)}/submit`, { title, props }),
+  uploadToPublicForm: (token: string, file: File, onProgress: (share: number) => void) => sendFile(`/api/public/form/${encodeURIComponent(token)}/upload`, file, onProgress),
   comments: (pageId: string) => send<Comment[]>('GET', `/api/pages/${encodeURIComponent(pageId)}/comments`),
   /** How many open ones each page of a workspace has; none is not listed. */
   commentCounts: (workspaceId: string) => send<{ [pageId: string]: number }>('GET', `/api/comment-counts?workspaceId=${encodeURIComponent(workspaceId)}`),

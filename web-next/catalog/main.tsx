@@ -6,6 +6,7 @@ import '../src/styles.css';
 import { Alert } from '../src/ui/Alert';
 import { Button, type ButtonEmphasis, type ButtonSize, type ButtonTone } from '../src/ui/Button';
 import { Field } from '../src/ui/Field';
+import { focusField, FormCard, FormField, FormHeading, FormPage, FormSent, FormShare, halfTyped } from '../src/ui/Form';
 import { CodeField } from '../src/ui/CodeField';
 import { ColumnRow, Column } from '../src/ui/ColumnRow';
 import { Page } from '../src/ui/Page';
@@ -1031,6 +1032,73 @@ function ToggleGroupDemo({ label, finger, onLast }: { label: string; finger?: bo
 }
 
 const dayRow = (r: Dated) => ({ name: r.title, href: `#list-${r.id}`, icon: r.icon, hue: r.hue, about: r.hue && `Status: ${r.hue}`, line: r.hue && <span className="flex"><OptionChip kind="option" hue={r.hue} label={r.hue} /></span> });
+const FORM_CHOICES = [
+  { value: 'a', label: 'Workshop' },
+  { value: 'b', label: 'Talk' },
+  { value: 'c', label: LONG },
+];
+
+/** `wide`: who made it sees it, and changes its heading. `visitor`: what is
+ *  wrong is said. `phone`: for a finger. */
+function FormDemo({ at, onLast }: { at: 'wide' | 'visitor' | 'phone'; onLast: (what: string) => void }) {
+  const [text, setText] = useState<Record<string, string>>({ long: at === 'visitor' ? LONG : '' });
+  const [several, setSeveral] = useState<string[]>(['a']);
+  const [tick, setTick] = useState(at !== 'wide');
+  const [head, setHead] = useState({ title: 'Sign up', description: '' });
+  const finger = at === 'phone';
+  const field = (name: string) => ({ name, finger, value: text[name] ?? '', onChange: (next: string) => setText((now) => ({ ...now, [name]: next })) });
+  const wrong = at === 'visitor';
+  const form = (
+    <FormCard
+      label={`Sign up, ${at}`}
+      finger={finger}
+      busy={false}
+      top={
+        at === 'wide' && (
+          <FormShare label="Sharing" state="Public: anyone with the link can fill it in." note="The link opens the first form, “Intake”." link="https://nigari.example.com/form/8c1f4a2e" linkLabel="Public link">
+            <Button size="sm" onClick={() => onLast('form copy')}>
+              Copy link
+            </Button>
+            <Button size="sm" onClick={() => onLast('form revoke')}>
+              Revoke
+            </Button>
+          </FormShare>
+        )
+      }
+      heading={
+        <FormHeading
+          level={2}
+          title={head.title}
+          description={at === 'wide' ? head.description : 'Tell us what you would like to bring.\nWe answer within a week.'}
+          symbol={at === 'wide' ? undefined : <SymbolGlyph value="🎪" large />}
+          edit={at === 'wide' ? { titleLabel: 'Heading', titleHint: 'Events', descriptionLabel: 'Description', descriptionHint: 'Description (optional): explains what the form is for.', onTitle: (title) => setHead((now) => ({ ...now, title })), onDescription: (description) => setHead((now) => ({ ...now, description })) } : undefined}
+        />
+      }
+      submit="Submit"
+      message={wrong && <Alert>The form was not sent: the server could not be reached. What you filled in is still here.</Alert>}
+      foot={at !== 'wide' && 'Made with nigari'}
+      onSubmit={(el) => {
+        const half = halfTyped(el);
+        if (half) focusField(el, half);
+        onLast(half ? `form half ${half}` : 'form sent');
+      }}
+    >
+      <FormField kind="text" label="Title" required="Required" hint="Name of the entry" error={wrong ? 'Fill in the title.' : undefined} {...field('title')} />
+      <FormField kind="text" label={LONG} {...field('long')} />
+      <FormField kind="number" label="How many people" error={wrong ? 'This is not complete. Finish it, or empty it.' : undefined} {...field('number')} />
+      <FormField kind="date" label="Day" {...field('date')} />
+      <FormField kind="one" label="Kind" choices={[{ value: 'x', label: 'New', group: 'To-do' }, { value: 'y', label: 'Done', group: 'Complete' }, { value: 'z', label: 'Other' }]} none="No choice" {...field('one')} />
+      <FormField kind="several" name="several" label="Topics" choices={FORM_CHOICES} empty="No options defined" value={several} onChange={setSeveral} finger={finger} />
+      <FormField kind="several" name="none" label="Without options" choices={[]} empty="No options defined" value={[]} onChange={() => {}} finger={finger} />
+      <FormField kind="tick" name="tick" label="I have read the rules" value={tick} onChange={setTick} finger={finger} />
+      <FormField kind="other" name="files" label="Slides" finger={finger}>
+        <FilesEditor label={`Slides, ${at}`} closed finger={finger} files={[{ url: '/files/plan.pdf', name: 'plan.pdf', image: false }]} uploads={[{ key: 'u', name: 'photo.png', share: 0.4 }]} labels={{ ...LIST_LABELS, add: 'Add files', uploading: (n) => `Uploading ${n}`, dismiss: (n) => `Dismiss ${n}` }} onAdd={(f) => onLast(`form files ${f.length}`)} onMove={() => {}} onRemove={() => onLast('form file removed')} onDismiss={() => {}} />
+      </FormField>
+    </FormCard>
+  );
+  return finger ? <FormPage finger>{form}</FormPage> : form;
+}
+
 function RowListDemo({ finger, onLast }: { finger?: boolean; onLast: (what: string) => void }) {
   return (
     <RowList<Dated>
@@ -2065,6 +2133,20 @@ function Catalog() {
         <Row label="one of a few, at once; and for a finger">
           <ToggleGroupDemo label="Scale of an example" onLast={setLast} />
           <ToggleGroupDemo label="Scale for a finger" finger onLast={setLast} />
+        </Row>
+      </Section>
+      <Section id="form" title="Form">
+        <Row label="shared, its heading typed in place, every kind of field">
+          <FormDemo at="wide" onLast={setLast} />
+        </Row>
+        <Row label="as a visitor reads it, with what is wrong; and what stands there after">
+          <FormDemo at="visitor" onLast={setLast} />
+          <FormSent level={2} title="Thank you!" body="Your answer has been submitted." again="Send another answer" onAgain={() => setLast('form again')} />
+        </Row>
+      </Section>
+      <Section id="form-finger" title="Form, on a phone">
+        <Row label="44px controls; the page around it">
+          <FormDemo at="phone" onLast={setLast} />
         </Row>
       </Section>
       <Section id="carried" title="Carried">
