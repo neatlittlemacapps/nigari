@@ -45,6 +45,8 @@ if (process.env.NIGARI_FMT_BUNDLE) {
   // The timeline month header — this is the one that was broken.
   check('formatMonth July 2026', fmt.formatMonth(2026, 6, 'short'), 'Jul 26');
   check('formatMonth Jan 2026', fmt.formatMonth(2026, 0, 'short'), 'Jan 26');
+  // What is no month is nothing, as formatDay has it, not an error (#1629).
+  check('formatMonth of no month', fmt.formatMonth(NaN, NaN, 'short'), '');
 
   // ...and what the old code did, kept here so the regression stays visible.
   const legacy = new Date(Date.UTC(2026, 6, 1)).toLocaleDateString('en-GB', {

@@ -196,9 +196,11 @@ export function formatDay(day: string | null | undefined, style: Style = 'date')
 }
 
 /** A month heading ("Jul 26", "July 2026"). Same rule as formatDay: the month
- *  asked for is the month shown. */
+ *  asked for is the month shown, and what is no month is shown as nothing
+ *  rather than thrown: that took the whole view with it (#1629). */
 export function formatMonth(year: number, monthIndex: number, style: 'short' | 'long' = 'short'): string {
   const d = new Date(year, monthIndex, 1);
+  if (Number.isNaN(d.getTime())) return '';
   return dtf(
     style === 'short' ? { month: 'short', year: '2-digit' } : { month: 'long', year: 'numeric' },
   ).format(d);
