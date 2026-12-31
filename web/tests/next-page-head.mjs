@@ -144,6 +144,18 @@ await withNextFixture(async ({ browser, base, owner }) => {
   await page.keyboard.press('Escape');
   await shot(page, 'document');
   await page.locator('[data-cover]').hover();
+  // Under the pointer or with the keyboard, as in web/.
+  const tools = page.getByRole('button', { name: 'Change cover' }).locator('xpath=ancestor::*[parent::*[@data-cover]]');
+  const seen = (want, why) => eventually(async () => assert.equal(await tools.evaluate((el) => getComputedStyle(el).opacity === '1'), want, why));
+  await title.focus();
+  await page.mouse.move(5, 5);
+  await seen(false, "the cover's buttons wait for the pointer");
+  await page.locator('[data-cover]').hover({ position: { x: 20, y: 20 } });
+  await seen(true, 'they show under the pointer');
+  await page.mouse.move(5, 5);
+  await seen(false, 'and go with it');
+  await page.getByRole('button', { name: 'Change cover' }).focus();
+  await seen(true, 'the keyboard shows them too');
   await page.getByRole('button', { name: 'Change cover' }).click();
   await upload(page.getByRole('button', { name: 'Upload image' }), { name: 'cover.png', mimeType: 'image/png', buffer: PIXEL });
   await saved(doc.id, 'cover', (v) => v.startsWith('/files/'));

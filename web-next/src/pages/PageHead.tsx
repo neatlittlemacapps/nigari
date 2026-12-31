@@ -58,11 +58,12 @@ const MOST = 2000;
 /** Across the whole width, above the page's column. */
 export function PageCover({ head, canEdit }: { head: Head; canEdit: boolean }) {
   const finger = usePhone();
+  const touch = useTouch();
   const parts = useParts(canEdit);
   // Shown for a page that has one. The part that adds one is in the head.
   if (!head.cover) return null;
   return (
-    <Cover value={head.cover} finger={finger}>
+    <Cover value={head.cover} finger={finger} touch={touch}>
       {parts && <parts.CoverPart head={head} />}
     </Cover>
   );

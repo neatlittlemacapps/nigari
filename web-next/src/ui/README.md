@@ -444,7 +444,8 @@ shows the text alone.
 ## Cover
 
 The band across the top of a page: an uploaded picture, or `gradient:` and the
-CSS of one. Its buttons are `children`, at the lower right. A picture that does
+CSS of one. Its buttons are `children`, at the lower right: seen under the
+pointer or with the keyboard, always on `touch`. A picture that does
 not load leaves a plain band of the same height. Lower on a phone (`finger`).
 
 ## CoverPicker
