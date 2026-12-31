@@ -7,6 +7,22 @@ entries are not edited away.
 
 ---
 
+## 2026-12-31 — A page may open about 25 ms slower for its head
+
+Spec 037, slice 2 (T008). SC-005 says opening a page does not become measurably
+slower, and a missed figure stops the merge.
+
+- **Measured**, medians of three runs, before and after in turns on one machine:
+  a document 319 to 340 ms before, 350 to 364 after; a database 297 to 316
+  before, 302 to 345 after. One version against itself differs by 2 to 6 ms.
+- **Two causes were removed**: the Lucide icons were fetched for a page whose
+  icon is a picture, and the pickers loaded beside the text. They load now when
+  one is drawn, and when the browser is idle.
+- **The rest is accepted by the owner.** It has no single cause: the page draws
+  a path, a title field, a row of buttons and tags that it did not have.
+  Turned down: looking for more speed before the merge.
+- The next slices measure against the figures after this one, not before it.
+
 ## 2026-12-30 — A form says what is wrong, and a public link is never replaced unasked
 
 Built for spec 036, slice 9 (T046 to T051), the last kind of view.

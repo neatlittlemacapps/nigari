@@ -42,7 +42,7 @@ the switch".
 - [x] T005 [US1] [ui] **The path in the top bar.** The pages above, each a link, as `web/` shows them; the title no longer stands there alone; the sidebar and tabs follow the title while it is typed.
 - [x] T006 [P] [US1] [i18n] **Strings of the head** in `web-next/src/locales/{de,es,nl}.json` with `web/`'s wording; missing upload errors in `web-next/src/serverErrors.ts`.
 - [x] T007 [US1] [test] **Browser tests of the head.** `web/tests/next-page-head.mjs`: the independent test, a database, a row in a peek, a reader, a failed save, a file too large, keyboard, touch at 390 px.
-- [ ] T008 [US1] [perf] **Measure opening a page.** Before and after on the sample instance (SC-005), and the first load within its budget. A missed figure stops the merge.
+- [x] T008 [US1] [perf] **Measure opening a page.** Before and after on the sample instance (SC-005), and the first load within its budget. A missed figure stops the merge. Measured 2026-12-31: a document about 25 ms slower, accepted by the owner (`docs/decisions.md`).
 
 **Checkpoint**: slice 2 pull request.
 
