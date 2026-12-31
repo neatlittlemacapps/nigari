@@ -63,10 +63,10 @@ Three rules decide what ends up in the list:
 - **At most one snapshot per page every two minutes.** A save inside that window
   adds nothing: twenty minutes of typing leaves ten revisions, not hundreds.
 - **The newest 50 per page are kept.** When a fifty-first snapshot arrives, the
-  oldest goes. (A restore made over MCP writes its pre-restore copy past that
-  ceiling; the next ordinary snapshot on the page prunes back to 50.)
-- **An empty body is never snapshotted**, so a page you have just created does
-  not start its history with a blank.
+  oldest goes.
+- **An empty body is not snapshotted**, so a page you have just created does
+  not start its history with a blank. Only a restore saves one, when the page it
+  replaces is empty.
 
 The dialog says the same thing in one line: *Snapshots are taken on save (at
 most every 2 minutes, the latest 50).*
@@ -107,11 +107,10 @@ name at all.
 Two things about restoring that are easy to be surprised by:
 
 - **Restoring is itself undoable.** The state you are leaving is written as a
-  new revision before the old one is put back, so a restore can be restored. The
-  two-minute rule qualifies that in the browser: if a snapshot of this page was
-  already taken less than two minutes ago, no new one is written and the state
-  you are leaving is the one already in the list. A restore over MCP always
-  writes the pre-restore state as its own revision, throttle or not.
+  new revision before the old one is put back, so a restore can be restored. If
+  a revision in the list holds exactly that state already, no second one is
+  written. The two-minute rule does not apply here, in the browser or over MCP. If that state
+  cannot be saved, the restore is refused and the page stays as it is.
 - **Restoring from the browser puts back the body, not the title.** The page
   keeps whatever title it has now. Restoring over MCP puts back both.
 
