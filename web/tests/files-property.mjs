@@ -189,5 +189,16 @@ await withFixture(async ({ page, context, api, base, workspace }) => {
   assert.equal((await visitor.request.get(base + src)).status(), 200, "the shared row's image is not served");
   await anon.close();
 
+  // A form that takes no more files says so in the visitor's language (#1633:
+  // the server's English sentence was shown). Filling it for real takes more
+  // files than one address may send, so its answer is given here.
+  const abroad = await context.browser().newContext({ locale: 'nl-BE' });
+  const dutch = await abroad.newPage();
+  await dutch.route('**/api/public/form/*/upload', (r) => r.fulfill({ status: 429, json: { error: 'This form takes no more files for now. Please try again later.', code: 'form_upload_full' } }));
+  await dutch.goto(`${base}/form/${share.token}`);
+  await dutch.locator('.ui-file-drop input[type=file]').setInputFiles([{ name: 'late.png', mimeType: 'image/png', buffer: PNG }]);
+  await dutch.getByText('Dit formulier neemt voorlopig geen bestanden meer aan. Probeer het later opnieuw.').waitFor();
+  await abroad.close();
+
   console.log('files-property: picker, drop, reorder, remove, reload, peek, reader, phone, public form and shared page hold');
 });

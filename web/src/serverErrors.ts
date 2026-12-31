@@ -56,6 +56,8 @@ export function serverMessage(code: string, fallback: string, data?: ErrorData):
     // ---- a property's visibility on a row's page (spec 015) ----
     case 'form_upload_limit':
       return t('Too many files were sent from here. Wait a minute, then try again.');
+    case 'form_upload_full':
+      return t('This form takes no more files for now. Try again later.');
     case 'form_upload_unclaimed':
       return t('A file of this form is no longer waiting to be sent. Remove it, add it again, then send the form.');
     case 'invalid_files_value':
