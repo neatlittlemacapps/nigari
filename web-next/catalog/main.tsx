@@ -2026,9 +2026,15 @@ function Catalog() {
         <HeadDemo finger />
       </Section>
       <Section id="breadcrumbs" title="Breadcrumbs">
-        <Breadcrumbs label="Path 1" above={[{ key: 'a', title: 'Handbook', icon: <SymbolGlyph value="📘" />, href: '#a' }, { key: 'b', title: 'Onboarding', href: '#b' }]} current={{ title: 'First week', icon: <SymbolGlyph value="lucide:Info:blue" /> }} onOpen={(e) => e.preventDefault()} />
-        <Breadcrumbs label="Path 2" above={[{ key: 'a', title: LONG, href: '#a' }, { key: 'b', title: 'Onboarding', href: '#b' }]} current={{ title: `${LONG} ${LONG}` }} onOpen={(e) => e.preventDefault()} />
-        <Breadcrumbs label="Path 3" above={[]} current={{ title: 'A page at the top' }} />
+        <div className="flex w-full">
+          <Breadcrumbs label="Path 1" above={[{ key: 'a', title: 'Handbook', icon: <SymbolGlyph value="📘" />, href: '#a' }, { key: 'b', title: 'Onboarding', href: '#b' }]} current={{ title: 'First week', icon: <SymbolGlyph value="lucide:Info:blue" /> }} onOpen={(e) => e.preventDefault()} />
+        </div>
+        <div className="flex w-full">
+          <Breadcrumbs label="Path 2" above={[{ key: 'a', title: LONG, href: '#a' }, { key: 'b', title: 'Onboarding', href: '#b' }]} current={{ title: `${LONG} ${LONG}` }} onOpen={(e) => e.preventDefault()} />
+        </div>
+        <div className="flex w-full">
+          <Breadcrumbs label="Path 3" above={[]} current={{ title: 'A page at the top' }} />
+        </div>
       </Section>
 
       <Section id="avatar" title="Avatar">
