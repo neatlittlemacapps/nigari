@@ -28,9 +28,6 @@ What the code graph and the code showed:
   issue).
 - **Versions can be older than the conversion.** They keep the old editor's
   shape. Restoring converts them; showing one has to as well.
-- **An import lands in the wrong place.** The interface never says where to put
-  it, so it goes to the top level of the person's default workspace, not the one
-  on screen. The server already accepts a page to put it under.
 - Comments are done (spec 033) and are not part of this.
 - Three screens belong to no group yet: the structure panel, the raw trail at a
   page's foot, and the Library with its graph. The first two are built here (Q2).
@@ -53,17 +50,18 @@ frontends.
 
 1. **Given** a page a person may edit, **When** they type in its title, **Then**
    the sidebar and tabs follow, and Enter goes to the text.
-2. **Given** a page without icon, cover or description, **Then** each can be
-   added from the head, by touch and keyboard too, without hovering.
+2. **Given** a page without icon, cover or description, **Then** the row under
+   its title offers what is missing, as today, by touch and keyboard too.
 3. **Given** a cover, **Then** it is a colour gradient or an uploaded picture,
    and can be changed and removed.
 4. **Given** the tag field, **When** something is typed, **Then** the
    workspace's tags that match are offered, with near-duplicates pointed out.
 5. **Given** a person who may only read, **Then** they see what is there and no
    field or button to change it.
-6. **Given** the page's menu, **Then** it offers history, sharing, visibility,
-   import, export, print, full width and Move to trash, as far as the person may
-   use each; a row's page and a database have the ones that apply.
+6. **Given** the page's top bar and menu, **Then** they hold what today's hold,
+   in the same places: the path to the page, structure, favourite, private and
+   sharing in the bar; description, comments, history, import, full width, export,
+   print and Move to trash in the menu.
 
 ---
 
@@ -134,8 +132,6 @@ a page from it; save a row as a template of its database and make a row from it.
    new row gets what the view's filters ask for.
 5. **Given** a database's template is open, **Then** the page says whose template
    it is and leads back.
-6. **Given** a workspace without templates, **Then** the gallery can still be
-   reached and says how to make one.
 
 ---
 
@@ -143,14 +139,13 @@ a page from it; save a row as a template of its database and make a row from it.
 
 A person brings in Markdown, a ZIP or a Notion export, and takes a page out.
 
-**Independent Test**: import a Notion export into an open page and find its pages
-under it; download the page as Markdown and as a web page, and print it.
+**Independent Test**: import a Notion export and find its pages in the sidebar; download the page as Markdown and as a web page, and print it.
 
 **Acceptance Scenarios**:
 
 1. **Given** a page's menu, **When** a file is imported, **Then** what it brings
-   stands under that page, and the person is told how many pages were made and
-   how many entries were skipped.
+   stands where it does today, and the person is told how many pages were made
+   and how many entries were skipped.
 2. **Given** an import that takes long or fails, **Then** the person sees that it
    runs, or why it stopped.
 3. **Given** a page, **Then** it can be downloaded as Markdown or a web page and
@@ -202,8 +197,7 @@ and a link to it; follow each; add a note to the raw trail.
 - A cover or icon file that is too large; a picture that no longer exists.
 - A template trashed or changed while the gallery shows it; a template database
   with thousands of rows.
-- An import into a page that is trashed meanwhile, or that the person may not
-  write in; a ZIP over the limits.
+- An import by a person with no workspace to write in; a ZIP over the limits.
 - Several thousand files in the list; a file on no page.
 - A page in a side peek: its head, menu and panels in little width.
 - A browser that cannot copy to the clipboard.
@@ -211,6 +205,11 @@ and a link to it; follow each; add a note to the raw trail.
 ## Requirements *(mandatory)*
 
 ### Functional Requirements
+
+- **FR-000**: Everything here MUST be built as it is in the current frontend:
+  the same things in the same places, with the same words and rules. History is
+  the one exception (FR-006). Where a component of the new frontend already
+  does something another way, that one is used.
 
 **The page**
 
@@ -246,15 +245,13 @@ and a link to it; follow each; add a note to the raw trail.
 **Templates**
 
 - **FR-009**: Save as template, the sidebar's Templates, the gallery and a
-  database's own templates MUST follow `wiki/templates.md`, with one difference:
-  the gallery can also be reached while there is no template.
+  database's own templates MUST follow `wiki/templates.md`.
 - **FR-010**: Trashing a template MUST offer Undo, as elsewhere in the new
   frontend.
 
 **Import, export and files**
 
-- **FR-011**: An import MUST land under the page it was started from, and one
-  started from the sidebar at the top of the workspace on screen.
+- **FR-011**: Import MUST follow `wiki/import-export.md`, where it lands included.
 - **FR-012**: Export and print MUST give the same files as today.
 - **FR-013**: The PDF viewer and the list of files below a page MUST follow
   `wiki/files.md`. The list for a whole workspace opens from the workspace's
@@ -302,8 +299,7 @@ and a link to it; follow each; add a note to the raw trail.
 - "As today" means as the wiki describes.
 - Order: the head and menu, history, sharing, templates, import and export,
   files, the structure panel and trail. Each is a pull request or two.
-- The page's head and the history screen are new layouts, so the owner sees a
-  mockup before they are built. The rest uses parts that exist.
+- Only history is a new layout, so only history has a mockup.
 - Moving a page to another workspace is in: spec 034 put it in this group, a
   later code comment in group 5. It is a page's action, so it belongs here.
 - History keeps its limits: at most one version every two minutes, the newest
@@ -323,3 +319,7 @@ and a link to it; follow each; add a note to the raw trail.
 - Q2: The three screens no group has? → A, the structure panel and the raw trail
   here, the Library with its graph in a small spec of its own. Turned down: B,
   all three here; C, none here.
+- Q3, asked with a mockup of six choices for the page's head, menu and panels →
+  not a question: the owner expects it built as it was before. This became
+  FR-000, and an import's place and the gallery's entrance, which the draft had
+  changed, went back to today's.
