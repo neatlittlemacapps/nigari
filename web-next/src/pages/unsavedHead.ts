@@ -28,6 +28,8 @@ type Head = {
   /** Refused by the server: kept as typed, sent again once it is changed. */
   refused: Set<Field>;
   why: string;
+  /** The page is in the trash or out of reach: nothing here can be saved. */
+  gone: boolean;
 };
 
 export type HeadListener = {
@@ -135,16 +137,18 @@ function refuse(h: Head, f: Field, sent: HeadPatch, err: unknown) {
   else if (h.values[f] === sent[f]) {
     h.refused.add(f);
     h.why = err instanceof ApiError ? err.message : reason(err);
+    h.gone = err instanceof ApiError && (err.status === 404 || err.status === 409);
   }
 }
 
 /** Shows a change at once, and saves it in a moment. */
 export function changeHead(id: string, patch: HeadPatch, database?: string) {
   let h = heads.get(id);
-  if (!h) heads.set(id, (h = { values: {}, sending: false, stuck: false, refused: new Set(), why: '' }));
+  if (!h) heads.set(id, (h = { values: {}, sending: false, stuck: false, refused: new Set(), why: '', gone: false }));
   h.database = database;
   h.values = { ...h.values, ...patch };
   for (const f of FIELDS) if (patch[f] !== undefined) h.refused.delete(f);
+  h.gone = false;
   if (h.refused.size === 0) h.why = '';
   window.clearTimeout(h.timer);
   const head = h;
@@ -165,7 +169,8 @@ window.addEventListener('online', () => {
 
 // The browser asks before it closes a tab that holds something not saved.
 window.addEventListener('beforeunload', (e) => {
-  if (heads.size === 0) return;
+  // Of a page that is gone there is nothing left to save.
+  if (![...heads.values()].some((h) => !h.gone)) return;
   for (const [id, h] of heads) void push(id, h);
   e.preventDefault();
 });

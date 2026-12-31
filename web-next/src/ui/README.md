@@ -385,8 +385,6 @@ look and read out when it suits (`role="status"`).
 
 ## OnDemand
 
-`loading` keeps the part's place where something stands under it.
-
 A part loaded on demand (`React.lazy`), and what happens when its chunk does
 not arrive: offline, or a tab left open over a release (#1465). Without it the
 rejected import reaches the root and the whole app goes white. Every `lazy()`

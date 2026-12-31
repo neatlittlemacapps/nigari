@@ -79,6 +79,8 @@ function toText(column: HTMLElement) {
 
 export function PageScreen({ id, me, lead, database, properties, peek, commenting, onCommenting, rowPeek }: PageScreenProps) {
   const [page, setPage] = useState<Page | null>(null);
+  // Which reading (nonce) the page on screen is from.
+  const [reading, setReading] = useState(0);
   const head = usePageHead(id, page);
   const { title } = head;
   const [canEdit, setCanEdit] = useState(false);
@@ -134,7 +136,8 @@ export function PageScreen({ id, me, lead, database, properties, peek, commentin
 
   useEffect(() => {
     let alive = true;
-    setPage(null);
+    // Read again, its head stays: someone may be typing in it.
+    setPage((p) => (p?.id === id ? p : null));
     setError('');
     // Its head may be saved while the page is on its way, from the screen
     // left a moment ago: then what comes is older, and is asked for again.
@@ -150,6 +153,7 @@ export function PageScreen({ id, me, lead, database, properties, peek, commentin
         // would refuse (web/'s rule). The server decides in the end.
         setCanEdit(workspaces.find((w) => w.id === p.workspaceId)?.role !== 'viewer');
         setPage(p);
+        setReading(nonce);
       })
       .catch(() => alive && setError(t('This page could not be loaded.')));
     return () => {
@@ -168,12 +172,14 @@ export function PageScreen({ id, me, lead, database, properties, peek, commentin
   }, [name]);
 
   const onReset = useCallback(() => setNonce((n) => n + 1), []);
-  const shape = page ? readBody(page.content).shape : null;
+  // The text waits for the new reading: the old one would open over it.
+  const current = reading === nonce;
+  const shape = page && current ? readBody(page.content).shape : null;
   // The editor's chunk did not arrive (#1465): no "Saved" and no comments
   // for a text that is not on screen (audit).
   const [editorFailed, setEditorFailed] = useState(false);
   const collection = page?.type === 'collection';
-  const editing = !!page && !collection && shape !== 'blocknote' && !editorFailed;
+  const editing = !!page && current && !collection && shape !== 'blocknote' && !editorFailed;
   const column = useRef<HTMLDivElement>(null);
   const commentsButton = useRef<HTMLButtonElement>(null);
 
@@ -263,7 +269,7 @@ export function PageScreen({ id, me, lead, database, properties, peek, commentin
           // would be refused. Say what to do instead (docs/decisions.md).
           <Alert>{t('This page is stored for the current editor. Stop nigari, run nigari convert-blocks, then start it again to open pages here.')}</Alert>
         )}
-        {page && !collection && shape !== 'blocknote' && (
+        {page && current && !collection && shape !== 'blocknote' && (
           // A chunk that did not arrive says so where the page would be
           // (#1465), rather than blanking the app.
           <OnDemand failed={<Alert>{t('The editor could not be loaded. Reload the page and try again.')}</Alert>} onFailed={() => setEditorFailed(true)}>

@@ -24,7 +24,7 @@ const box = cva('shrink-0', { variants: { size: { page: 'size-comments-panel-pag
 export function SymbolGlyph({ value, large = false }: { value: string; large?: boolean | 'page' }) {
   const size: Size = large === 'page' ? 'page' : large ? 'large' : 'line';
   const sym = parseSymbol(value);
-  const lucide = useLucide();
+  const lucide = useLucide(sym.kind === 'icon');
   const material = useMdi(sym.kind === 'material');
   const [broken, setBroken] = useState(false);
   useEffect(() => setBroken(false), [value]);

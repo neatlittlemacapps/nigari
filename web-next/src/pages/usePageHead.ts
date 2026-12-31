@@ -13,11 +13,17 @@ import { changeHead, headTrouble, listenHeads, unsavedHead } from './unsavedHead
 
 export type HeadValues = Required<HeadPatch>;
 export type PageHead = HeadValues & {
+  /** '' until the page is read. */
+  workspaceId: string;
   change: (patch: HeadPatch) => void;
   /** The page's title changed elsewhere (a row, in its table). */
   follow: (title: string) => void;
   /** The field being typed in, or null. */
   typing: (field: keyof HeadPatch | null) => void;
+  /** What was just put there or taken away: the button that did it had the
+   *  focus and is gone, so what stands in its place takes it. */
+  moved: Moved;
+  move: (what: Moved) => void;
   /** What went wrong with an upload; said until something is changed. */
   error: string;
   say: (error: string) => void;
@@ -26,6 +32,8 @@ export type PageHead = HeadValues & {
   /** Why something was refused; '' when nothing was. */
   why: string;
 };
+
+type Moved = 'icon' | 'cover' | null;
 
 const FIELDS = ['title', 'icon', 'cover', 'description', 'tags'] as const;
 const NONE: HeadValues = { title: '', icon: '', cover: '', description: '', tags: [] };
@@ -37,7 +45,7 @@ export function usePageHead(id: string, page: PageMeta | null): PageHead {
   const host = usePageHost();
   const [since, setSince] = useState<{ of: PageMeta | null; patch: HeadPatch }>({ of: page, patch: {} });
   const [, again] = useReducer((n: number) => n + 1, 0);
-  const now = useRef({ page, typing: null as keyof HeadPatch | null });
+  const now = useRef({ page, typing: null as keyof HeadPatch | null, missed: {} as HeadPatch });
   now.current.page = page;
   const add = useCallback((patch: HeadPatch) => {
     const of = now.current.page;
@@ -56,7 +64,10 @@ export function usePageHead(id: string, page: PageMeta | null): PageHead {
   const take = useCallback(
     (patch: HeadPatch) => {
       const mine = unsavedHead(id);
-      const news = Object.entries(patch).filter(([f]) => mine[f as keyof HeadPatch] === undefined && now.current.typing !== f);
+      // In a field that has the focus it waits until that is left.
+      const { typing, missed } = now.current;
+      if (typing && patch[typing] !== undefined) now.current.missed = { ...missed, [typing]: patch[typing] };
+      const news = Object.entries(patch).filter(([f]) => mine[f as keyof HeadPatch] === undefined && typing !== f);
       if (news.length) add(Object.fromEntries(news));
     },
     [id, add],
@@ -73,16 +84,33 @@ export function usePageHead(id: string, page: PageMeta | null): PageHead {
   }, [listed, take]);
 
   const follow = useCallback((title: string) => take({ title }), [take]);
-  const typing = useCallback((field: keyof HeadPatch | null) => void (now.current.typing = field), []);
-  const database = page ? host.databaseOf(page) : undefined;
+  const typing = useCallback(
+    (field: keyof HeadPatch | null) => {
+      const { missed } = now.current;
+      now.current.typing = field;
+      now.current.missed = {};
+      if (Object.keys(missed).length) take(missed);
+    },
+    [take],
+  );
+  // A database inside another is a page like any: nobody shows its title as a
+  // row's value, to send it again or say that it was refused.
+  const database = page && page.type !== 'collection' ? host.databaseOf(page) : undefined;
+  const [moved, move] = useState<Moved>(null);
+  // Once: whatever takes that place later has no claim to the focus.
+  useEffect(() => {
+    if (moved) move(null);
+  }, [moved]);
   const [error, say] = useState('');
   const change = useCallback(
     (patch: HeadPatch) => {
       say('');
+      // Written over: what came meanwhile is older than this.
+      for (const f of FIELDS) if (patch[f] !== undefined) delete now.current.missed[f];
       changeHead(id, patch, database);
     },
     [id, database],
   );
   const read = useMemo(() => valuesOf(page), [page]);
-  return { ...read, ...(since.of === page ? since.patch : {}), ...(page ? unsavedHead(id) : {}), change, follow, typing, error, say, ...headTrouble(id) };
+  return { ...read, ...(since.of === page ? since.patch : {}), ...(page ? unsavedHead(id) : {}), workspaceId: page?.workspaceId ?? '', change, follow, typing, moved, move, error, say, ...headTrouble(id) };
 }

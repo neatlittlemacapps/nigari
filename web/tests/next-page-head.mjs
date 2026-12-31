@@ -15,6 +15,7 @@
 //   SHOTS=<folder>            keeps a picture of each screen
 
 import assert from 'node:assert/strict';
+import { AxeBuilder } from '@axe-core/playwright';
 import { withNextFixture, signIn } from './fixture.mjs';
 
 const para = (id, text) => ({ type: 'p', id, children: [{ text }] });
@@ -38,12 +39,17 @@ async function eventually(check) {
 await withNextFixture(async ({ browser, base, owner }) => {
   const errors = [];
   const watch = (page) => page.on('pageerror', (e) => errors.push(e.message));
-  const shot = (page, name) => (process.env.SHOTS ? page.screenshot({ path: `${process.env.SHOTS}/${name}.png` }) : null);
+  /** A screen worth looking at: checked by axe, and kept as a picture if asked. */
+  const shot = async (page, name) => {
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${name}.png` });
+    const { violations } = await new AxeBuilder({ page }).analyze();
+    const bad = violations.filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(' | ')}`);
+    assert.deepEqual(bad, [], `axe on ${name}`);
+  };
   const context = await browser.newContext(desktop);
   context.setDefaultTimeout(10_000);
   const page = await signIn(context, base, owner);
   watch(page);
-  if (process.env.DEBUG) page.on('response', (r) => r.request().method() !== 'GET' && console.log(r.request().method(), r.url().slice(base.length), r.status(), (r.request().postData() ?? '').slice(0, 150)));
   const api = context.request;
   const ws = (await (await api.get(`${base}/api/workspaces`)).json())[0];
   const make = async (data) => {
@@ -77,6 +83,8 @@ await withNextFixture(async ({ browser, base, owner }) => {
     await p.goto(`${base}/p/${id}`);
     await p.getByRole('heading', { level: 1, name, exact: true }).waitFor();
   };
+
+  const focused = (what, why) => eventually(async () => assert(await what.evaluate((el) => el === document.activeElement), `the focus: ${why}`));
 
   // ——— a document: the title, and everything that follows it ———
   await go(page, doc.id, 'Plan');
@@ -152,6 +160,8 @@ await withNextFixture(async ({ browser, base, owner }) => {
   await page.locator('[data-cover]').getByRole('button', { name: 'Remove' }).click();
   await saved(doc.id, 'cover', '');
   await page.locator('[data-cover]').waitFor({ state: 'detached' });
+  // Its button is gone; the one that adds a cover has the focus instead (code review).
+  await focused(page.getByRole('button', { name: 'Cover', exact: true }), 'after Remove');
 
   // ——— the description ———
   await page.getByRole('button', { name: 'Description', exact: true }).click();
@@ -175,6 +185,17 @@ await withNextFixture(async ({ browser, base, owner }) => {
   await page.keyboard.type('#Big idea,');
   await saved(doc.id, 'tags', (v) => v.length === 2 && v[1].toLowerCase() === 'big-idea');
   await page.keyboard.type('LAUNCH,');
+  // A tag typed in full is that tag, not a longer one that starts like it (code review).
+  await patch(other.id, { tags: ['launch', 'later', 'project', 'project-a', 'project-a'] });
+  await patch(top.id, { tags: ['project-a'] });
+  await eventually(async () => {
+    await tag.fill('project-');
+    await page.getByRole('option', { name: /project-a/ }).waitFor({ timeout: 300 });
+  });
+  await tag.fill('project');
+  await page.keyboard.press('Enter');
+  await saved(doc.id, 'tags', (v) => v.includes('project') && !v.includes('project-a'));
+  await page.getByRole('button', { name: 'Remove tag project' }).click();
   await page.locator('[data-tag=launch]').getByRole('button').first().click();
   await page.getByRole('menuitemradio', { name: 'Red' }).or(page.getByRole('menuitem', { name: 'Red' })).click();
   await eventually(async () => assert.equal((await (await api.get(`${base}/api/tag-colors?workspace=${ws.id}`)).json()).launch, 'red'));
@@ -199,6 +220,25 @@ await withNextFixture(async ({ browser, base, owner }) => {
   release();
   held = null;
   await saved(doc.id, 'title', 'My own words');
+  // Only looked at, not typed in: theirs shows once the field is left (code review).
+  await title.focus();
+  await patch(doc.id, { title: 'Renamed meanwhile' });
+  await nav.getByRole('treeitem', { name: 'Renamed meanwhile', exact: true }).waitFor();
+  assert.equal(await title.inputValue(), 'My own words');
+  await title.blur();
+  await eventually(async () => assert.equal(await title.inputValue(), 'Renamed meanwhile'));
+  // The document replaced from outside: the field typed in stays (code review).
+  await title.focus();
+  await title.evaluate((el) => (el.dataset.same = '1'));
+  await patch(doc.id, { content: { format: 'plate', blocks: [para('b1', 'Now. The text of the plan.')] } });
+  await page.waitForTimeout(1200);
+  assert.equal(await title.getAttribute('data-same'), '1', 'the field was drawn anew');
+  await page.getByText('Now. The text of the plan.').waitFor();
+  // An icon taken away by somebody else takes no focus (code review).
+  await page.getByText('Now. The text of the plan.').click();
+  await patch(doc.id, { icon: '' });
+  await page.getByRole('button', { name: 'Emoji' }).waitFor();
+  assert.equal(await page.evaluate(() => document.activeElement?.hasAttribute('data-slate-editor')), true, 'the caret left the text');
 
   // ——— the server cannot be reached; then it refuses ———
   await context.route(`**/api/pages/${doc.id}`, (route) => (route.request().method() === 'PATCH' ? route.abort() : route.fallback()));
@@ -243,6 +283,15 @@ await withNextFixture(async ({ browser, base, owner }) => {
   await shot(page, 'database');
 
   // ——— a row: beside its table, then on its own ———
+  // A database inside another, renamed while the server is away: said, and
+  // sent again (code review: it was handed to a table nobody had open).
+  const inner = await make({ title: 'Inner', type: 'collection', parentId: db.id });
+  await go(page, inner.id, 'Inner');
+  await context.route(`**/api/pages/${inner.id}`, (route) => (route.request().method() === 'PATCH' ? route.abort() : route.fallback()));
+  await title.fill('Inner two');
+  await page.getByRole('alert').getByText(/It is sent again/).waitFor();
+  await context.unroute(`**/api/pages/${inner.id}`);
+  await saved(inner.id, 'title', 'Inner two');
   await page.goto(`${base}/p/${db.id}?peek=${row.id}`);
   const beside = page.getByRole('heading', { level: 2 }).getByRole('textbox', { name: 'Title', exact: true });
   await beside.fill('Apollo 11');

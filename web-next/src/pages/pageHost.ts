@@ -18,9 +18,6 @@ export type PageHost = {
   above: (page: Placed) => PageMeta[];
   /** The database it is a row of. */
   databaseOf: (page: Placed) => string | undefined;
-  /** The colours chosen for the workspace's tags, by the tag in lower case. */
-  tagColours: Readonly<Record<string, string>>;
-  onTagColour: (tag: string, colour: string) => void;
 };
 
 const Host = createContext<PageHost | null>(null);

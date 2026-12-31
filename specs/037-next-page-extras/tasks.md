@@ -37,11 +37,11 @@ the switch".
 
 **Independent Test**: make a page, type its title, press Enter and go on in the text; add an icon, cover, description and tag; reload and find them in both frontends.
 
-- [ ] T003 [P] [US1] [ui] **The head's pieces in the design system.** In `web-next/src/ui/`: title field, cover with its picker (gradients and upload), tag field with suggestions; the icon picker takes an uploaded picture where the caller allows it (R7). Catalogue with long text and README first.
-- [ ] T004 [US1] [ui] **The head on every page.** `web-next/src/pages/PageScreen.tsx` and `api.ts`: icon, cover, title, the row that offers what is missing, description, tags, on a document, a row's page, a database and both peeks. Tags follow `web/src/tagSuggest.ts` and `tags.ts`. A refused or failed save is said and what was typed stays; a title changed by somebody else does not overwrite one being typed; nothing to change for a reader.
-- [ ] T005 [US1] [ui] **The path in the top bar.** The pages above, each a link, as `web/` shows them; the title no longer stands there alone; the sidebar and tabs follow the title while it is typed.
-- [ ] T006 [P] [US1] [i18n] **Strings of the head** in `web-next/src/locales/{de,es,nl}.json` with `web/`'s wording; missing upload errors in `web-next/src/serverErrors.ts`.
-- [ ] T007 [US1] [test] **Browser tests of the head.** `web/tests/next-page-head.mjs`: the independent test, a database, a row in a peek, a reader, a failed save, a file too large, keyboard, touch at 390 px.
+- [x] T003 [P] [US1] [ui] **The head's pieces in the design system.** In `web-next/src/ui/`: title field, cover with its picker (gradients and upload), tag field with suggestions; the icon picker takes an uploaded picture where the caller allows it (R7). Catalogue with long text and README first.
+- [x] T004 [US1] [ui] **The head on every page.** `web-next/src/pages/PageScreen.tsx` and `api.ts`: icon, cover, title, the row that offers what is missing, description, tags, on a document, a row's page, a database and both peeks. Tags follow `web/src/tagSuggest.ts` and `tags.ts`. A refused or failed save is said and what was typed stays; a title changed by somebody else does not overwrite one being typed; nothing to change for a reader.
+- [x] T005 [US1] [ui] **The path in the top bar.** The pages above, each a link, as `web/` shows them; the title no longer stands there alone; the sidebar and tabs follow the title while it is typed.
+- [x] T006 [P] [US1] [i18n] **Strings of the head** in `web-next/src/locales/{de,es,nl}.json` with `web/`'s wording; missing upload errors in `web-next/src/serverErrors.ts`.
+- [x] T007 [US1] [test] **Browser tests of the head.** `web/tests/next-page-head.mjs`: the independent test, a database, a row in a peek, a reader, a failed save, a file too large, keyboard, touch at 390 px.
 - [ ] T008 [US1] [perf] **Measure opening a page.** Before and after on the sample instance (SC-005), and the first load within its budget. A missed figure stops the merge.
 
 **Checkpoint**: slice 2 pull request.

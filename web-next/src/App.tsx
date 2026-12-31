@@ -1,6 +1,7 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { forgetPages } from './editor/blocks/pageContext';
 import { forgetUnsent } from './database/unsent';
+import { forgetTagColours } from './pages/tagColours';
 import { forgetHeads } from './pages/unsavedHead';
 import { api, ApiError, type Me } from './api';
 import { loadLanguage, pickLanguage, t } from './i18n';
@@ -42,6 +43,7 @@ export function App({ initial }: { initial: Me }) {
     forgetPages();
     forgetUnsent();
     forgetHeads();
+    forgetTagColours();
     try {
       setMe(await api.me());
       setError('');

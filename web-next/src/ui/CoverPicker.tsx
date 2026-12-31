@@ -81,6 +81,8 @@ export function CoverPicker({ label, icon, finger = false, autoFocus, value, gra
                   type="button"
                   aria-label={labels.gradient(i + 1)}
                   aria-pressed={g === value}
+                  // The picture on its way would replace what is picked now.
+                  disabled={busy}
                   tabIndex={i === at ? 0 : -1}
                   onFocus={() => setAt(i)}
                   onKeyDown={(e) => {

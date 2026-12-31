@@ -56,17 +56,17 @@ const pageIcon = (onUpload: (file: File) => Promise<void>) => ({
   },
 });
 
-export function IconPart({ head, finger, autoFocus, onMoved }: Part & { finger: boolean; autoFocus: boolean; onMoved: () => void }) {
+export function IconPart({ head, finger }: Part & { finger: boolean }) {
   return (
     <IconPicker
       trigger="page"
       page={pageIcon(sending(head, (icon) => head.change({ icon })))}
       finger={finger}
-      autoFocus={autoFocus}
+      autoFocus={head.moved === 'icon'}
       value={head.icon}
       onPick={(icon) => head.change({ icon })}
       onRemove={() => {
-        onMoved();
+        head.move('icon');
         head.change({ icon: '' });
       }}
       labels={{ ...pickerLabels(), open: t('Change icon') }}
@@ -82,6 +82,7 @@ export function CoverPart({ head }: Part) {
     <>
       <CoverPicker
         label={t('Change cover')}
+        autoFocus={head.moved === 'cover'}
         finger={touch}
         value={head.cover}
         gradients={COVER_GRADIENTS}
@@ -89,7 +90,10 @@ export function CoverPart({ head }: Part) {
         onUpload={sending(head, (cover) => head.change({ cover }))}
         labels={coverLabels()}
       />
-      <Button emphasis="low" size={touch ? 'finger' : 'sm'} onClick={() => head.change({ cover: '' })}>
+      <Button emphasis="low" size={touch ? 'finger' : 'sm'} onClick={() => {
+          head.move('cover');
+          head.change({ cover: '' });
+        }}>
         {t('Remove')}
       </Button>
     </>
@@ -98,20 +102,20 @@ export function CoverPart({ head }: Part) {
 
 type AddersProps = Part & {
   finger: boolean;
-  /** Which of them takes the focus: what it adds was just taken away. */
-  focus: 'icon' | 'cover' | null;
   describing: boolean;
   onDescribe: () => void;
-  onMoved: (what: 'icon' | 'cover') => void;
 };
 
 /** What the page does not have yet, each a button that adds it. */
-export function Adders({ head, finger, focus, describing, onDescribe, onMoved }: AddersProps) {
+export function Adders({ head, finger, describing, onDescribe }: AddersProps) {
   const setIcon = (icon: string) => {
-    onMoved('icon');
+    head.move('icon');
     head.change({ icon });
   };
-  const setCover = (cover: string) => head.change({ cover });
+  const setCover = (cover: string) => {
+    head.move('cover');
+    head.change({ cover });
+  };
   return (
     <div className="flex min-h-button-height-sm flex-wrap items-center gap-50">
       {!head.icon && (
@@ -119,14 +123,14 @@ export function Adders({ head, finger, focus, describing, onDescribe, onMoved }:
           trigger={{ label: t('Emoji'), icon: SMILE }}
           page={pageIcon(sending(head, setIcon))}
           finger={finger}
-          autoFocus={focus === 'icon'}
+          autoFocus={head.moved === 'icon'}
           value=""
           onPick={setIcon}
           labels={pickerLabels()}
         />
       )}
       {!head.cover && (
-        <CoverPicker label={t('Cover')} icon={PICTURE} finger={finger} value="" gradients={COVER_GRADIENTS} onPick={setCover} onUpload={sending(head, setCover)} labels={coverLabels()} />
+        <CoverPicker label={t('Cover')} icon={PICTURE} autoFocus={head.moved === 'cover'} finger={finger} value="" gradients={COVER_GRADIENTS} onPick={setCover} onUpload={sending(head, setCover)} labels={coverLabels()} />
       )}
       {!head.description && !describing && (
         <Button emphasis="low" size={finger ? 'finger' : 'sm'} icon={LINES} onClick={onDescribe}>
@@ -151,21 +155,28 @@ function clean(tags: readonly string[]): string[] {
 const colourName = (colour: string) =>
   ({ gray: t('Grey'), brown: t('Brown'), orange: t('Orange'), yellow: t('Yellow'), green: t('Green'), blue: t('Blue'), purple: t('Purple'), pink: t('Pink'), red: t('Red') })[colour] ?? colour;
 
-export function TagsPart({ head, tags, finger }: { head: PageHead; tags: readonly Tag[]; finger: boolean }) {
+export function TagsPart({ head, tags, finger, onColour }: { head: PageHead; tags: readonly Tag[]; finger: boolean; onColour: (tag: string, colour: string) => void }) {
   const host = usePageHost();
   const used = useMemo(() => collectTags(host.pages as Parameters<typeof collectTags>[0]), [host.pages]);
+  const suggest = (draft: string) => {
+    // One typed in full comes first, or Enter would take a longer one that
+    // starts like it ("project" gave "project-a"): suggestTags leaves it out.
+    const typed = clean([draft])[0]?.toLowerCase();
+    const exact = used.filter((u) => u.tag.toLowerCase() === typed && !head.tags.some((x) => x.toLowerCase() === typed));
+    return [...exact, ...suggestTags(used, draft, head.tags)].map((s) => ({ tag: s.tag, hint: 'similar' in s && s.similar ? t('similar') : formatNumber(s.count) }));
+  };
   return (
     <TagField
       tags={tags}
       finger={finger}
-      suggest={(draft) => suggestTags(used, draft, head.tags).map((s) => ({ tag: s.tag, hint: s.similar ? t('similar') : formatNumber(s.count) }))}
+      suggest={suggest}
       onAdd={(tag) => {
         const next = clean([...head.tags, tag]);
         if (next.length !== head.tags.length) head.change({ tags: next });
       }}
       onRemove={(tag) => head.change({ tags: head.tags.filter((x) => x !== tag) })}
       colours={[{ key: '', name: t('Default'), hue: null }, ...TAG_PALETTE.map((c) => ({ key: c, name: colourName(c), hue: hueOf(c) }))]}
-      onColour={host.onTagColour}
+      onColour={onColour}
       labels={{
         field: t('Add a tag'),
         placeholder: head.tags.length ? t('+ Tag') : t('+ Add a tag'),

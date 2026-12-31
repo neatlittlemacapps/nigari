@@ -231,9 +231,11 @@ export function IconPicker({ value, onPick, onRemove, background, readOnly, page
   const file = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState('');
   const search = useRef<HTMLInputElement>(null);
-  const lucide = useLucide();
+  const lucide = useLucide(open);
   const material = useMdi(open && mode === 'icons' && set === 'mdi');
   const emoji = useEmoji(open && mode === 'emoji');
+  // Until then an empty grid is no "nothing found".
+  const ready = !!(mode === 'emoji' ? emoji : set === 'mdi' ? material : lucide);
   // The icon colour chosen here, also before an icon is: the next icon
   // picked takes it.
   const [hue, setHue] = useState(coloured ? sym.hue : undefined);
@@ -309,7 +311,7 @@ export function IconPicker({ value, onPick, onRemove, background, readOnly, page
             <Tabs.Root value={mode} onValueChange={(v) => setMode(v as Mode)}>
               <Tabs.List className="flex gap-50 self-start rounded-button bg-hover p-50">
                 {tabs.map((it) => (
-                  <Tabs.Tab key={it.value} value={it.value} className={tab({ on: mode === it.value })}>
+                  <Tabs.Tab key={it.value} value={it.value} disabled={busy} className={tab({ on: mode === it.value })}>
                     {it.label}
                   </Tabs.Tab>
                 ))}
@@ -361,10 +363,11 @@ export function IconPicker({ value, onPick, onRemove, background, readOnly, page
               ].join(' ')}
             />}
             {mode !== 'upload' && <Grid
-              key={`${mode}-${set}`}
+              // Again once the set is in: its Tab stop is the chosen one.
+              key={`${mode}-${set}-${ready}`}
               choices={choices}
               current={value}
-              none={page && mode === 'icons' && set === 'mdi' && !material ? page.labels.loading : labels.none}
+              none={ready ? labels.none : page && set === 'mdi' ? page.labels.loading : ''}
               onPick={(v) => {
                 onPick(v);
                 setOpen(false);

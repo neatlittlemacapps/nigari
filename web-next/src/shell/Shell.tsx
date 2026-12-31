@@ -2,7 +2,6 @@ import { lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Me, PageMeta } from '../api';
 import { t } from '../i18n';
 import { closePeek, navigate, openPeek, pagePath, useNarrow, useNarrowForNotes, usePeek, useRoute, useTouch } from '../router';
-import { PageHostProvider, type PageHost } from '../pages/pageHost';
 import { DatabaseHostProvider, type DatabaseHost } from '../database/host';
 import { settings } from '../settings';
 import { Alert } from '../ui/Alert';
@@ -20,8 +19,7 @@ import { useTabPages } from './useTabPages';
 import { pageGlyph } from './pageGlyph';
 import { NotesList } from './NotesList';
 import { ExpandIcon, MenuIcon } from './icons';
-import { useTagColours } from './useTagColours';
-import { ancestors } from './pageTree';
+import { PageSurroundings } from './PageSurroundings';
 
 // The signed-in frame (spec 034, T008, T011, T017, T020; mockup C1, C5): the
 // sidebar beside the screen on a desktop, inside a drawer behind ☰ on a
@@ -481,20 +479,6 @@ export function Shell({
       );
     },
   };
-  // What a page's head asks of the app (spec 037).
-  const parentOf = useMemo(() => new Map((pages ?? []).flatMap((p) => (p.parentId ? [[p.id, p.parentId] as [string, string]] : []))), [pages]);
-  const [tagColours, onTagColour] = useTagColours(workspace?.id, setError);
-  const pageHost = useMemo<PageHost>(
-    () => ({
-      pages: pages ?? [],
-      listed: (id) => byId.get(id),
-      above: ({ parentId }) => (parentId ? [parentId, ...ancestors(parentOf, parentId)] : []).flatMap((id) => byId.get(id) ?? []).reverse(),
-      databaseOf: ({ parentId }) => (parentId && byId.get(parentId)?.type === 'collection' ? parentId : undefined),
-      tagColours,
-      onTagColour,
-    }),
-    [pages, byId, parentOf, tagColours, onTagColour],
-  );
   const database = (page: PageMeta, canEdit: boolean) => (
     <OnDemand
       key={page.id}
@@ -620,7 +604,7 @@ export function Shell({
           </nav>
         )}
         {alert}
-        <PageHostProvider value={pageHost}><DatabaseHostProvider value={host}>{screen}</DatabaseHostProvider></PageHostProvider>
+        <PageSurroundings pages={pages} byId={byId}><DatabaseHostProvider value={host}>{screen}</DatabaseHostProvider></PageSurroundings>
         </div>
       </div>
     </>
