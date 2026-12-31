@@ -158,13 +158,7 @@ const colourName = (colour: string) =>
 export function TagsPart({ head, tags, finger, onColour }: { head: PageHead; tags: readonly Tag[]; finger: boolean; onColour: (tag: string, colour: string) => void }) {
   const host = usePageHost();
   const used = useMemo(() => collectTags(host.pages as Parameters<typeof collectTags>[0]), [host.pages]);
-  const suggest = (draft: string) => {
-    // One typed in full comes first, or Enter would take a longer one that
-    // starts like it ("project" gave "project-a"): suggestTags leaves it out.
-    const typed = clean([draft])[0]?.toLowerCase();
-    const exact = used.filter((u) => u.tag.toLowerCase() === typed && !head.tags.some((x) => x.toLowerCase() === typed));
-    return [...exact, ...suggestTags(used, draft, head.tags)].map((s) => ({ tag: s.tag, hint: 'similar' in s && s.similar ? t('similar') : formatNumber(s.count) }));
-  };
+  const suggest = (draft: string) => suggestTags(used, draft, head.tags).map((s) => ({ tag: s.tag, hint: s.similar ? t('similar') : formatNumber(s.count) }));
   return (
     <TagField
       tags={tags}
