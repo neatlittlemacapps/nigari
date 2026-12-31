@@ -7,13 +7,13 @@ import (
 	"testing"
 )
 
-// The picker in Editor.tsx and the list agents get over MCP have to be the same
+// The picker in covers.ts and the list agents get over MCP have to be the same
 // list. Two sources of truth are tolerable only while something notices when
 // they drift; this is that something.
 func TestCoverPresetsMatchUI(t *testing.T) {
-	raw, err := os.ReadFile("../web/src/components/Editor.tsx")
+	raw, err := os.ReadFile("../web/src/covers.ts")
 	if err != nil {
-		t.Fatalf("read Editor.tsx: %v", err)
+		t.Fatalf("read covers.ts: %v", err)
 	}
 	rx := regexp.MustCompile(`'(gradient:[^']+)'`)
 	var inUI []string
@@ -25,7 +25,7 @@ func TestCoverPresetsMatchUI(t *testing.T) {
 		}
 	}
 	if len(inUI) == 0 {
-		t.Fatal("found no gradients in Editor.tsx — the pattern this test relies on has changed")
+		t.Fatal("found no gradients in covers.ts — the pattern this test relies on has changed")
 	}
 	inGo := map[string]bool{}
 	for _, c := range coverPresets {

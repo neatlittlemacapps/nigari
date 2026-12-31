@@ -1,7 +1,7 @@
-import { useEffect, useId, useRef, useState, type MouseEvent, type ReactNode, type SyntheticEvent } from 'react';
+import { useEffect, useRef, useState, type MouseEvent, type ReactNode, type SyntheticEvent } from 'react';
 import { cva } from 'class-variance-authority';
 import { Button } from './Button';
-import { parseGradient } from './gradient';
+import { GradientFill, isGradient } from './GradientFill';
 import { parseSymbol } from './symbol';
 import { SymbolGlyph } from './SymbolGlyph';
 import { useOver } from './useOver';
@@ -109,29 +109,16 @@ const values = (list: readonly CardValue[]) =>
 
 /** Holds its place while it loads, so the cards under it stay put. */
 function Picture({ of }: { of: CardPicture }) {
-  const id = useId();
   const [broken, setBroken] = useState<string | null>(null);
   let inside: ReactNode;
   if (typeof of === 'string' && of !== broken) inside = <img src={of} alt="" loading="lazy" draggable={false} onError={() => setBroken(of)} className="absolute inset-0 size-full object-cover" />;
   else {
-    const gradient = typeof of === 'object' && 'gradient' in of ? parseGradient(of.gradient, 16, 9) : null;
-    if (gradient) {
-      const { stops, ...line } = gradient;
-      inside = (
-        <svg viewBox="0 0 16 9" preserveAspectRatio="none" aria-hidden="true" className="absolute inset-0 size-full">
-          <linearGradient id={id} gradientUnits="userSpaceOnUse" {...line}>
-            {stops.map((s, i) => (
-              <stop key={i} offset={s.offset} stopColor={s.color} />
-            ))}
-          </linearGradient>
-          <rect width="16" height="9" fill={`url(#${id})`} />
-        </svg>
-      );
+    if (typeof of === 'object' && 'gradient' in of && isGradient(of.gradient)) {
+      inside = <GradientFill css={of.gradient} shape="card" />;
     } else {
       const symbol = typeof of === 'object' && 'symbol' in of ? of.symbol : '';
       inside = (
         <span aria-hidden="true" className="absolute inset-0 flex items-center justify-center bg-surface-sidebar text-text-muted">
-          {/* An uploaded icon is not drawn here yet (symbol.ts). */}
           {parseSymbol(symbol).kind === 'none' ? (
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className="size-400">
               <path d="M4 5h16v14H4zM4 16l5-5 4 4 2-2 5 5M15 9h.01" />

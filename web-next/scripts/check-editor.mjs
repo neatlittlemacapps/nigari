@@ -127,7 +127,15 @@ try {
   check("a page icon's hex is drawn in the text colour", parseSymbol('lucide:Rocket:#e03131'), { kind: 'icon', name: 'Rocket' });
   check('an emoji', parseSymbol('🔥'), { kind: 'emoji', emoji: '🔥' });
   check('nothing', parseSymbol(''), { kind: 'none' });
-  check("an uploaded page icon is no text to show", parseSymbol('/files/a.png'), { kind: 'none' });
+  check('an uploaded page icon is a picture, not text to show', parseSymbol('/files/a.png'), { kind: 'picture', src: '/files/a.png' });
+  check('a Material icon, with its hue', parseSymbol('mdi:Rocket:purple'), { kind: 'material', name: 'Rocket', hue: 'purple' });
+  check('a Material icon is written as web/ writes it', iconRef('Rocket', 'purple', 'mdi'), 'mdi:Rocket:purple');
+  // The arrow keys in a grid of choices (IconPicker, CoverPicker): six to a row.
+  const { rowStep } = await load('src/ui/rowStep.ts');
+  check('down a row', rowStep('ArrowDown', 1, 22, 6), 7);
+  check('up from the first row stays', rowStep('ArrowUp', 3, 22, 6), 0);
+  check('past the last row stops at the last choice', rowStep('ArrowDown', 20, 22, 6), 21);
+  check('another key is not a step', rowStep('a', 3, 22, 6), null);
   // The table of contents (T047): every heading, nested ones too, in order.
   const { tocEntries } = await load('src/editor/blocks/toc.ts');
   check('headings in order, nested ones included', tocEntries([

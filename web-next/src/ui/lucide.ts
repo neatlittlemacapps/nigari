@@ -23,11 +23,13 @@ function load(): Promise<Set> {
   return loading;
 }
 
-/** The set once it is in; null until then (an icon keeps its place empty). */
-export function useLucide(): Set | null {
+/** The set once it is in; null until then (an icon keeps its place empty).
+ *  Fetched only when wanted: an emoji or a picture as an icon has no use for
+ *  it, and it held up the page's text (spec 037, T008). */
+export function useLucide(want: boolean): Set | null {
   const [set, setSet] = useState(loaded);
   useEffect(() => {
-    if (set) return;
+    if (set || !want) return;
     let live = true;
     load().then(
       (s) => live && setSet(s),
@@ -36,6 +38,7 @@ export function useLucide(): Set | null {
     return () => {
       live = false;
     };
-  }, [set]);
-  return set;
+  }, [set, want]);
+  // Loaded since this was drawn: no first draw without it.
+  return set ?? (want ? loaded : null);
 }

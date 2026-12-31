@@ -71,7 +71,7 @@ await withNextFixture(async ({ browser, base, owner }) => {
   assert.equal(await barOf(page).count(), 0, 'a view with nothing to say shows a bar');
   await toggle(page).click();
   await barOf(page).getByRole('button', { name: 'Filter', exact: true }).click();
-  await page.getByRole('combobox').fill('kin');
+  await page.getByRole('combobox', { expanded: true }).fill('kin');
   await page.keyboard.press('Enter');
   const kind = page.getByRole('dialog', { name: 'Kind filter' });
   await kind.getByRole('combobox').waitFor();

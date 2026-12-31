@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { api, type PageMeta, type Workspace } from '../api';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { api, type HeadPatch, type PageMeta, type Workspace } from '../api';
 import { announceCaughtUp, announceRows } from '../live';
+import { draftsOfHeads, listenHeads } from '../pages/unsavedHead';
 
 // The shell's pages, favourites and workspaces, kept current (spec 034, T009,
 // R6); named apart from the editor's usePages, which caches the list for its
@@ -15,6 +16,8 @@ import { announceCaughtUp, announceRows } from '../live';
 //   notice its stream died.
 // A `rows` event is a database's: passed on to the screen that draws it
 // (live.ts), as is every reconnect, after which that screen reads again.
+// What is typed in a page's head shows here as it is typed (spec 037, T005):
+// laid over the list until it is saved, then written into it.
 // The page screen's own socket (the document's) is apart and unchanged.
 
 export type Shelf = {
@@ -27,6 +30,10 @@ export type Shelf = {
   reload: () => void;
 };
 
+/** The pages with these changes in them; the same list where none is in it. */
+const written = (pages: PageMeta[], changes: ReadonlyMap<string, HeadPatch>): PageMeta[] =>
+  pages.some((p) => changes.has(p.id)) ? pages.map((p) => (changes.has(p.id) ? { ...p, ...changes.get(p.id) } : p)) : pages;
+
 export function useShelf(): Shelf {
   const [pages, setPages] = useState<PageMeta[] | null>(null);
   const [favorites, setFavorites] = useState<string[]>([]);
@@ -37,12 +44,16 @@ export function useShelf(): Shelf {
   // answer counts, or a slow older one would bring back a page just moved.
   const seq = useRef(0);
   const opened = useRef(false);
+  const loading = useRef(false);
+  const [drafts, setDrafts] = useState(draftsOfHeads);
 
   const reload = useCallback(() => {
     const n = ++seq.current;
+    loading.current = true;
     Promise.all([api.pages(), api.favorites().catch(() => [] as string[]), api.workspaces()]).then(
       ([p, f, w]) => {
         if (n !== seq.current) return;
+        loading.current = false;
         setPages(p);
         setFavorites(f);
         // The same answer keeps the old list, so nothing that depends on it
@@ -51,7 +62,9 @@ export function useShelf(): Shelf {
         setFailed(false);
       },
       () => {
-        if (n === seq.current) setFailed(true);
+        if (n !== seq.current) return;
+        loading.current = false;
+        setFailed(true);
       },
     );
   }, []);
@@ -105,5 +118,19 @@ export function useShelf(): Shelf {
     };
   }, [reload, nonce]);
 
-  return { pages, favorites, workspaces, failed, reload };
+  useEffect(
+    () =>
+      listenHeads({
+        changed: () => setDrafts(draftsOfHeads()),
+        saved: (id, patch) => {
+          setDrafts(draftsOfHeads());
+          setPages((cur) => cur && written(cur, new Map([[id, patch]])));
+          // A list on its way may have been read before this was saved.
+          if (loading.current) reload();
+        },
+      }),
+    [reload],
+  );
+  const shown = useMemo(() => pages && written(pages, drafts), [pages, drafts]);
+  return { pages: shown, favorites, workspaces, failed, reload };
 }

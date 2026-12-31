@@ -433,7 +433,8 @@ await withNextFixture(async ({ browser, base, owner }) => {
   assert.equal(await reader.getByRole('button', { name: 'Add a property' }).count(), 0);
   await theirs.close();
 
-  // A phone's drawer closes on it, so the heading is the field.
+  // A phone's drawer closes on it, so the page's own title is the field (spec
+  // 037: it stands under the bar and stays a field once the name is typed).
   const pocket = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, locale: 'en-US', deviceScaleFactor: process.env.NIGARI_SHOTS ? 2 : 1 });
   const phone = await signIn(pocket, base, owner);
   phone.setDefaultTimeout(10000);
@@ -446,14 +447,16 @@ await withNextFixture(async ({ browser, base, owner }) => {
     await route.fallback();
   });
   await phone.getByRole('button', { name: 'New database' }).tap();
-  const naming = phone.getByRole('banner').getByRole('textbox', { name: 'Title' });
+  const naming = phone.getByRole('main').getByRole('textbox', { name: 'Title' });
   await naming.waitFor();
   await eventually(() => naming.evaluate((el) => el === document.activeElement));
   await phone.keyboard.type('Pocket list', { delay: 100 });
   await shot(phone, 'phone-new-database');
   await phone.keyboard.press('Enter');
   await phone.getByRole('heading', { level: 1, name: 'Pocket list' }).waitFor();
-  assert.equal(await phone.getByRole('banner').getByRole('textbox').count(), 0);
+  assert.equal(await naming.evaluate((el) => el === document.activeElement), false, 'Enter leaves the name');
+  await phone.getByRole('banner').getByText('Pocket list', { exact: true }).waitFor();
+  await eventually(async () => !!(await named('Pocket list')));
 
   // The panel is a sheet there, every line 44 px, and the page keeps its width.
   await phone.getByRole('button', { name: 'Properties', exact: true }).tap();
