@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-31
 
-**Status**: Draft, two questions open
+**Status**: Clarified
 
 **Input**: "Page extras in the new frontend (web-next), group 4 of #1211 under epic #1215: page history, sharing, icons, templates, import, files"
 
@@ -33,7 +33,7 @@ What the code graph and the code showed:
   on screen. The server already accepts a page to put it under.
 - Comments are done (spec 033) and are not part of this.
 - Three screens belong to no group yet: the structure panel, the raw trail at a
-  page's foot, and the Library with its graph (question 2).
+  page's foot, and the Library with its graph. The first two are built here (Q2).
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -80,7 +80,9 @@ version, restore it, then restore the state from before.
 
 1. **Given** Version history, **Then** the versions are listed newest first, each
    with its time and author.
-2. [NEEDS CLARIFICATION: question 1, what history shows before a restore]
+2. **Given** the history, **Then** it fills the window: the versions on one
+   side, grouped by day, and the chosen one beside them, read-only and drawn as
+   the page itself. The arrow keys and previous and next go through them.
 3. **Given** a version, **When** Restore is chosen, **Then** the question names
    its time and says that the present text is kept as a version first; everyone
    with the page open sees the restored text.
@@ -173,6 +175,24 @@ from the list; filter the list to one type and go to a file's page.
    listed with size, date and page, filtered by name, page and type, with their
    number and total size.
 
+---
+
+### User Story 7 - Where a page stands and how it came to be (Priority: P3)
+
+A person sees what lies around a page, and reads the notes made while it was
+written.
+
+**Independent Test**: open the structure panel on a page with sub-pages, a file
+and a link to it; follow each; add a note to the raw trail.
+
+**Acceptance Scenarios**:
+
+1. **Given** the structure panel, **Then** it lists the pages above, the
+   sub-pages, the files here and below, and the pages that link here that the
+   person may read; it stays open from page to page. On a phone it is a sheet.
+2. **Given** a page with a trail, **Then** its notes stand at the foot with time
+   and author, and one can be added but none changed.
+
 ### Edge Cases
 
 - A version stored by the old editor; a version with an embedded database, which
@@ -209,7 +229,12 @@ from the list; filter the list to one type and go to a file's page.
 
 - **FR-005**: Every version MUST be openable, those from before the conversion
   too, and restoring MUST be undoable.
-- **FR-006**: [NEEDS CLARIFICATION: question 1]
+- **FR-006**: History MUST be a full screen that shows a version as the page
+  drew it before it is restored (the core of #819). On a phone the list and the
+  version are two steps. Where a version has an embedded database, it MUST say
+  that a version does not hold the database's content.
+- **FR-006a**: Not here, and left open on #819: what changed between two versions,
+  marking a version to keep, restoring a part of one.
 
 **Sharing**
 
@@ -242,9 +267,14 @@ from the list; filter the list to one type and go to a file's page.
 - **FR-015**: A new piece of interface MUST be a component of the design system
   before a screen uses it. The icon picker that exists is used for pages too.
 - **FR-016**: Nothing of this may load before it is opened, the head excepted.
-- **FR-017**: [NEEDS CLARIFICATION: question 2, whether the structure panel, the
-  raw trail and the Library are in]
-- **FR-018**: Not in this spec: ready-made workspaces, whole-workspace import and
+- **FR-017**: The structure panel MUST show the pages above and below a page, its
+  files and what links to it, and share its place with the comments: opening one
+  closes the other. The links MUST also stand at the page's foot while the panel
+  is closed.
+- **FR-017a**: The raw trail MUST stand at the foot of a page and a row's page,
+  and take a new note from who may write (`wiki/comments-and-notes.md`).
+- **FR-018**: Not in this spec: the Library with its graph (a small spec of its
+  own); ready-made workspaces, whole-workspace import and
   export, the calendar feed, the workspace's picture (group 5); agents importing
   files (#8); a default template for a database; keyboard hints of the comments
   (#741).
@@ -271,7 +301,7 @@ from the list; filter the list to one type and go to a file's page.
 
 - "As today" means as the wiki describes.
 - Order: the head and menu, history, sharing, templates, import and export,
-  files. Each is a pull request or two.
+  files, the structure panel and trail. Each is a pull request or two.
 - The page's head and the history screen are new layouts, so the owner sees a
   mockup before they are built. The rest uses parts that exist.
 - Moving a page to another workspace is in: spec 034 put it in this group, a
@@ -284,14 +314,12 @@ from the list; filter the list to one type and go to a file's page.
 
 ## Clarifications
 
-Open, for the owner:
+### Session 2026-12-31
 
-- **Question 1: what does history show before a restore?**
-  A, as today: a list with Restore. B, the core of #819: a full screen with the
-  versions left, the page as it was right, arrow keys to go through them. C, B
-  plus what changed since the version before, and marking a version to keep.
-  Proposed: B.
-- **Question 2: the three screens no group has.** A, the structure panel and the
-  raw trail are built here, the Library with its graph gets a small spec of its
-  own. B, all three here. C, none here, one later spec for the three.
-  Proposed: A.
+- Q1: What does history show before a restore? → B, a full screen with the
+  versions and the page as it was (#819's core). Turned down: A, today's list
+  with Restore, which restores unseen; C, B plus what changed and marked
+  versions, more work that can come later.
+- Q2: The three screens no group has? → A, the structure panel and the raw trail
+  here, the Library with its graph in a small spec of its own. Turned down: B,
+  all three here; C, none here.
