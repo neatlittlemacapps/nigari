@@ -13,7 +13,7 @@ mutation-checked: switch off the code it guards, rebuild, see it fail, restore.
 Browser tests run on `withNextFixture` (`web/tests/fixture.mjs`) after
 `cd web-next && npm run build` on the branch.
 
-**Issues**: none yet
+**Issues**: parent #1639 (sub-issue of #1211); tasks T001–T048 are #1640–#1687
 
 **Delivery**: one pull request per slice (plan, Summary), named at each
 checkpoint. Each ends with the gate, `/code-review`, CodeGraph `sync` and
@@ -28,7 +28,7 @@ the switch".
 
 **Independent Test**: restore a version made seconds ago, in the browser and over MCP, then restore the text from before.
 
-- [x] T001 [backend] **A restore always saves the present text first.** `snapshotBeforeRestore` in `server/history.go`, called by `handleRestoreRevision` and `mcpRestoreRevision` (`server/mcp_history.go`): no two-minute limit, an empty page too, and a save that fails refuses the restore. `wiki/history-and-audit.md` says so. Closes #1638.
+- [x] T001 [backend] **A restore always saves the present text first.** `snapshotBeforeRestore` in `server/history.go`, called by `handleRestoreRevision` and `mcpRestoreRevision` (`server/mcp_history.go`): no two-minute limit, an empty page too, and a save that fails refuses the restore; no copy of a state a version holds already. `wiki/history-and-audit.md` says so. Closes #1638.
 - [x] T002 [test] **Tests for the restore, both doors.** `server/history_test.go`: a version seconds old, back again at once, an empty page, a save that fails, never more than 50 versions.
 
 **Checkpoint**: slice 1 pull request.
