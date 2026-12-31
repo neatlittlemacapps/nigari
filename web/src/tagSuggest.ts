@@ -64,9 +64,10 @@ export interface TagSuggestion {
 }
 
 /**
- * Suggestions for an input, in this order: prefix hits, then substring hits,
- * then near misses (typos). With no input the most frequent tags come back —
- * so the first click already shows what exists at all.
+ * Suggestions for an input, in this order: the tag typed in full, prefix
+ * hits, then substring hits, then near misses (typos). With no input the most
+ * frequent tags come back — so the first click already shows what exists at
+ * all.
  */
 export function suggestTags(
   all: { tag: string; count: number }[],
@@ -80,6 +81,10 @@ export function suggestTags(
   const q = draft.trim().replace(/^#/, '').replace(/\s+/g, '-').toLowerCase();
   if (!q) return pool.slice(0, limit);
 
+  // On the page already: a longer one offered here would be added in its place.
+  if (used.has(q)) return [];
+
+  const exact: TagSuggestion[] = [];
   const prefix: TagSuggestion[] = [];
   const infix: TagSuggestion[] = [];
   const similar: TagSuggestion[] = [];
@@ -88,11 +93,13 @@ export function suggestTags(
 
   for (const t of pool) {
     const k = t.tag.toLowerCase();
-    if (k === q) continue; // typed exactly — no suggestion needed for that
-    if (k.startsWith(q)) prefix.push(t);
+    // Enter takes the first suggestion. This one was left out as needless, and
+    // "project" and Enter added "project-a" (#1689).
+    if (k === q) exact.push(t);
+    else if (k.startsWith(q)) prefix.push(t);
     else if (k.includes(q)) infix.push(t);
     else if (maxDist > 0 && editDistance(q, k, maxDist) <= maxDist)
       similar.push({ ...t, similar: true });
   }
-  return [...prefix, ...infix, ...similar].slice(0, limit);
+  return [...exact, ...prefix, ...infix, ...similar].slice(0, limit);
 }
