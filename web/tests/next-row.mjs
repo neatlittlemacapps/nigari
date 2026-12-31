@@ -219,9 +219,9 @@ await withNextFixture(async ({ browser, base, owner }) => {
 
   // The rest of the interface still works over it.
   await page.keyboard.press('Control+k');
-  await page.getByRole('combobox').waitFor();
+  await page.getByRole('combobox', { expanded: true }).waitFor();
   await page.keyboard.press('Escape');
-  await page.getByRole('combobox').waitFor({ state: 'hidden' });
+  await page.getByRole('combobox', { expanded: true }).waitFor({ state: 'hidden' });
   assert(await side.isVisible(), 'closing search closed the row');
 
   // Renamed elsewhere: the panel follows.

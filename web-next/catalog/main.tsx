@@ -33,6 +33,14 @@ import { RemoteCaret, RemoteSelection } from '../src/ui/RemoteCursor';
 import { TextSurface } from '../src/ui/TextSurface';
 import { IconPicker, type IconPickerLabels } from '../src/ui/IconPicker';
 import { SymbolGlyph } from '../src/ui/SymbolGlyph';
+import { HeadField } from '../src/ui/HeadField';
+import { Cover } from '../src/ui/Cover';
+import { CoverPicker } from '../src/ui/CoverPicker';
+import { GradientFill } from '../src/ui/GradientFill';
+import { TagChips, type Tag } from '../src/ui/TagChips';
+import { TagField } from '../src/ui/TagField';
+import { Breadcrumbs } from '../src/ui/Breadcrumbs';
+import { COVER_GRADIENTS } from '../../web/src/covers';
 import type { Hue } from '../src/ui/hues';
 import { Tabs } from '../src/ui/Tabs';
 import { ChecklistEditor, ChoiceEditor, EditorPanel, FilesEditor, LiveField, SavedField, type ChecklistEntry } from '../src/ui/ValueEditor';
@@ -157,6 +165,51 @@ const PICKER_LABELS: IconPickerLabels = {
   remove: 'Remove symbol',
   hues: { gray: 'Grey', red: 'Red', orange: 'Orange', yellow: 'Yellow', green: 'Green', teal: 'Teal', blue: 'Blue', purple: 'Purple', pink: 'Pink' },
 };
+
+const PAGE_ICON = {
+  onUpload: () => new Promise<void>((done) => window.setTimeout(done, 400)),
+  labels: { upload: 'Upload', pick: 'Upload picture', uploading: 'Loading…', hint: 'PNG, JPG, GIF or SVG. Shown square, as an icon.', style: 'Icon style', outline: 'Lucide', material: 'Material', loading: 'Loading Material icons…' },
+};
+const COVER_LABELS = { panel: 'Cover', upload: 'Upload image', uploading: 'Loading…', gradient: (n: number) => `Gradient ${n}` };
+const TAGS: Tag[] = [
+  { name: 'launch', hue: 'green', colour: 'green' },
+  { name: 'q4', hue: 'purple', colour: '' },
+  { name: 'a-tag-somebody-wrote-as-a-whole-sentence-about-the-launch-in-the-third-quarter', hue: 'orange', colour: '' },
+];
+
+// A page's head: what is changed on it stays here.
+function HeadDemo({ finger = false }: { finger?: boolean }) {
+  const [title, setTitle] = useState('Q4 launch');
+  const [note, setNote] = useState('');
+  const [cover, setCover] = useState(COVER_GRADIENTS[0]);
+  const [icon, setIcon] = useState('🚀');
+  const [tags, setTags] = useState(TAGS);
+  return (
+    <div className="flex flex-col gap-200">
+      <Cover value={cover} finger={finger}>
+        <CoverPicker label="Change cover" finger={finger} value={cover} gradients={COVER_GRADIENTS} onPick={setCover} onUpload={PAGE_ICON.onUpload} labels={COVER_LABELS} />
+        <Button emphasis="low" size={finger ? 'finger' : 'sm'}>
+          Remove
+        </Button>
+      </Cover>
+      <div className="flex">
+        <IconPicker trigger="page" page={PAGE_ICON} finger={finger} value={icon} onPick={setIcon} onRemove={() => setIcon('')} labels={PICKER_LABELS} />
+      </div>
+      <HeadField kind="title" level={2} label="Title" value={title} placeholder="Untitled" onChange={setTitle} />
+      <HeadField kind="description" label="Description" value={note} placeholder="Add a description…" onChange={setNote} />
+      <TagField
+        finger={finger}
+        tags={tags}
+        suggest={(d) => ['launch-plan', 'later'].filter((x) => x.startsWith(d)).map((tag, i) => ({ tag, hint: i ? 'similar' : '12' }))}
+        onAdd={(name) => setTags((all) => [...all, { name, hue: 'blue', colour: '' }])}
+        onRemove={(name) => setTags((all) => all.filter((x) => x.name !== name))}
+        colours={[{ key: '', name: 'Default', hue: null }, { key: 'green', name: 'Green', hue: 'green' }, { key: 'orange', name: 'Orange', hue: 'orange' }]}
+        onColour={(name, colour) => setTags((all) => all.map((x) => (x.name === name ? { ...x, colour, hue: (colour || 'gray') as Hue } : x)))}
+        labels={{ field: 'Add a tag', placeholder: '+ Tag', suggestions: 'Tags', colour: 'Colour', changeColour: 'Change colour', remove: (x) => `Remove tag ${x}`, back: 'Back' }}
+      />
+    </div>
+  );
+}
 
 const LONG = 'A name that goes on for much longer than the place it stands in has room for';
 const FILES = [
@@ -1923,11 +1976,59 @@ function Catalog() {
           <IconPicker value="" onPick={() => setLast('picked first')} labels={PICKER_LABELS} />
           <IconPicker value="lucide:Info:blue" onPick={() => {}} readOnly labels={PICKER_LABELS} />
         </Row>
+        <Row label="SymbolGlyph: Material, a picture, one that does not load; at a page's head">
+          <SymbolGlyph value="mdi:Rocket:purple" />
+          <SymbolGlyph value={FILES[0].url} />
+          <SymbolGlyph value="data:image/png;base64,broken" />
+          <SymbolGlyph value="🚀" large="page" />
+          <SymbolGlyph value="lucide:Info:blue" large="page" />
+          <SymbolGlyph value={FILES[0].url} large="page" />
+        </Row>
         <Row label="SymbolGlyph: every hue">
           {(['gray', 'red', 'orange', 'yellow', 'green', 'teal', 'blue', 'purple', 'pink'] as Hue[]).map((h) => (
             <SymbolGlyph key={h} value={`lucide:Star:${h}`} />
           ))}
         </Row>
+      </Section>
+
+      <Section id="page-head" title="HeadField, Cover, CoverPicker, TagField">
+        <HeadDemo />
+        <Row label="nothing written yet; long; a reader's">
+          <div className="flex w-full flex-col gap-200">
+            <HeadField kind="title" level={2} label="Title of an empty page" value="" placeholder="Untitled" />
+            <HeadField kind="title" level={2} label="Long title" value={`${LONG}, and then goes on over a second line and perhaps a third`} placeholder="Untitled" />
+            <HeadField kind="title" level={2} label="Title" value="What a reader sees" placeholder="Untitled" readOnly />
+            <HeadField kind="description" label="Description" value={`${LONG}, and says what the page is for.`} placeholder="" readOnly />
+            <div className="flex flex-wrap gap-100">
+              <TagChips tags={TAGS} />
+            </div>
+          </div>
+        </Row>
+        <Row label="Cover: a picture; one that does not load">
+          <div className="flex w-full flex-col gap-200">
+            <Cover value={FILES[0].url} />
+            <Cover value="data:image/png;base64,broken" />
+          </div>
+        </Row>
+        <Row label="GradientFill: every cover">
+          {COVER_GRADIENTS.map((g) => (
+            <span key={g} className="relative h-button-height-md w-button-height-finger overflow-hidden rounded-sm">
+              <GradientFill css={g.slice('gradient:'.length)} shape="swatch" />
+            </span>
+          ))}
+        </Row>
+        <Row label="adding an icon or a cover">
+          <IconPicker trigger={{ label: 'Emoji', icon: DOT }} page={PAGE_ICON} value="" onPick={() => setLast('picked icon')} labels={PICKER_LABELS} />
+          <CoverPicker label="Cover" icon={DOT} value="" gradients={COVER_GRADIENTS} onPick={() => setLast('picked cover')} onUpload={PAGE_ICON.onUpload} labels={COVER_LABELS} />
+        </Row>
+      </Section>
+      <Section id="page-head-finger" title="HeadField, Cover, TagField, on a phone">
+        <HeadDemo finger />
+      </Section>
+      <Section id="breadcrumbs" title="Breadcrumbs">
+        <Breadcrumbs label="Path 1" above={[{ key: 'a', title: 'Handbook', icon: <SymbolGlyph value="📘" />, href: '#a' }, { key: 'b', title: 'Onboarding', href: '#b' }]} current={{ title: 'First week', icon: <SymbolGlyph value="lucide:Info:blue" /> }} onOpen={(e) => e.preventDefault()} />
+        <Breadcrumbs label="Path 2" above={[{ key: 'a', title: LONG, href: '#a' }, { key: 'b', title: 'Onboarding', href: '#b' }]} current={{ title: `${LONG} ${LONG}` }} onOpen={(e) => e.preventDefault()} />
+        <Breadcrumbs label="Path 3" above={[]} current={{ title: 'A page at the top' }} />
       </Section>
 
       <Section id="avatar" title="Avatar">

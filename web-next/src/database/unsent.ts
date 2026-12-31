@@ -60,7 +60,7 @@ export function forgetUnsent() {
 
 /** The server was not reached, or what stands before it answered in its
  *  place: worth sending again. Any other refusal is an answer. */
-const unreachable = (e: unknown) => !(e instanceof ApiError) || ([502, 503, 504].includes(e.status) && !e.code);
+export const unreachable = (e: unknown) => !(e instanceof ApiError) || ([502, 503, 504].includes(e.status) && !e.code);
 export const reason = (e: unknown) => (e instanceof ApiError && e.message ? e.message : t('Something went wrong. Try again.'));
 
 const keyOf = (row: string, field: string) => `${row} ${field}`;

@@ -1,7 +1,8 @@
 import { lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { Me } from '../api';
+import type { Me, PageMeta } from '../api';
 import { t } from '../i18n';
 import { closePeek, navigate, openPeek, pagePath, useNarrow, useNarrowForNotes, usePeek, useRoute, useTouch } from '../router';
+import { PageHostProvider, type PageHost } from '../pages/pageHost';
 import { DatabaseHostProvider, type DatabaseHost } from '../database/host';
 import { settings } from '../settings';
 import { Alert } from '../ui/Alert';
@@ -19,6 +20,8 @@ import { useTabPages } from './useTabPages';
 import { pageGlyph } from './pageGlyph';
 import { NotesList } from './NotesList';
 import { ExpandIcon, MenuIcon } from './icons';
+import { useTagColours } from './useTagColours';
+import { ancestors } from './pageTree';
 
 // The signed-in frame (spec 034, T008, T011, T017, T020; mockup C1, C5): the
 // sidebar beside the screen on a desktop, inside a drawer behind ☰ on a
@@ -478,33 +481,47 @@ export function Shell({
       );
     },
   };
-  const database = (id: string, title: string, canEdit: boolean) => (
+  // What a page's head asks of the app (spec 037).
+  const parentOf = useMemo(() => new Map((pages ?? []).flatMap((p) => (p.parentId ? [[p.id, p.parentId] as [string, string]] : []))), [pages]);
+  const [tagColours, onTagColour] = useTagColours(workspace?.id, setError);
+  const pageHost = useMemo<PageHost>(
+    () => ({
+      pages: pages ?? [],
+      listed: (id) => byId.get(id),
+      above: ({ parentId }) => (parentId ? [parentId, ...ancestors(parentOf, parentId)] : []).flatMap((id) => byId.get(id) ?? []).reverse(),
+      databaseOf: ({ parentId }) => (parentId && byId.get(parentId)?.type === 'collection' ? parentId : undefined),
+      tagColours,
+      onTagColour,
+    }),
+    [pages, byId, parentOf, tagColours, onTagColour],
+  );
+  const database = (page: PageMeta, canEdit: boolean) => (
     <OnDemand
-      key={id}
+      key={page.id}
       failed={
         <>
-          <TopBar lead={lead} title={title || t('Untitled')} />
+          <TopBar lead={lead} title={page.title || t('Untitled')} />
           <div className="px-400 py-300">
             <Alert>{t('This database could not be loaded. Reload the page and try again.')}</Alert>
           </div>
         </>
       }
     >
-      <DatabaseScreen id={id} title={title} canEdit={canEdit} lead={lead}
-        // Once the page list holds it: the screen is drawn anew then, and a
-        // field open before that would close on half a name.
-        naming={naming === id && (byId.has(id) || failed)}
-        onNamed={(to) => {
-          setNaming(null);
-          if (to !== null) commands.rename(id, to.trim());
-        }}
+      <DatabaseScreen
+        page={page}
+        canEdit={canEdit}
+        lead={lead}
+        // Once the page list holds it: the screen is drawn anew then, and the
+        // title would lose the focus.
+        naming={naming === page.id && (byId.has(page.id) || failed)}
+        onNamed={() => setNaming(null)}
       />
     </OnDemand>
   );
   const screen =
     route.name === 'page' ? (
       meta?.type === 'collection' ? (
-        database(meta.id, meta.title, mayWrite(meta.workspaceId))
+        database(meta, mayWrite(meta.workspaceId))
       ) : (
         <PageScreen
           key={route.id}
@@ -513,7 +530,7 @@ export function Shell({
           lead={lead}
           // Once the sidebar has its pages it names the database itself, above:
           // drawn here before that, it would be loaded twice.
-          database={(page, canEdit) => (pages || failed ? database(page.id, page.title, canEdit) : null)}
+          database={(page, canEdit) => (pages || failed ? database(page, canEdit) : null)}
           properties={host.properties}
           rowPeek={
             peeking && (
@@ -603,7 +620,7 @@ export function Shell({
           </nav>
         )}
         {alert}
-        <DatabaseHostProvider value={host}>{screen}</DatabaseHostProvider>
+        <PageHostProvider value={pageHost}><DatabaseHostProvider value={host}>{screen}</DatabaseHostProvider></PageHostProvider>
         </div>
       </div>
     </>

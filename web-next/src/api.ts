@@ -41,6 +41,10 @@ export type PageMeta = {
   id: string;
   title: string;
   icon: string;
+  /** An uploaded picture's address, or "gradient:…"; empty for none. */
+  cover?: string;
+  /** A line under the title. */
+  description?: string;
   updatedAt: string;
   trashed: boolean;
   type: 'doc' | 'collection';
@@ -62,6 +66,9 @@ export type PageMeta = {
   /** Its text's start, plain (the server's, for the notes list). */
   snippet?: string;
 };
+
+/** What stands at the head of a page and is changed there. */
+export type HeadPatch = { title?: string; icon?: string; cover?: string; description?: string; tags?: string[] };
 
 /** A page with its body. On a converted instance the body is the new
  *  shape, {"format":"plate","blocks":[…]}; elsewhere BlockNote's array
@@ -207,10 +214,14 @@ export const api = {
   /** A new page at the top of a workspace: the page-link menu's "Create". */
   createPage: (workspaceId: string, title: string, parentId: string | null = null, type: 'doc' | 'collection' = 'doc') =>
     send<PageMeta>('POST', '/api/pages', { workspaceId, title, parentId, type }),
-  /** Rename, or move: a new parent (null for the top level) and a place
-   *  among its pages. */
-  updatePage: (id: string, patch: { title?: string; parentId?: string | null; position?: number }) =>
+  /** Its head (rename among them), or a move: a new parent (null for the top
+   *  level) and a place among its pages. */
+  updatePage: (id: string, patch: HeadPatch & { parentId?: string | null; position?: number }) =>
     send<PageMeta>('PATCH', `/api/pages/${encodeURIComponent(id)}`, patch),
+  /** The colours chosen for a workspace's tags, by the tag in lower case. */
+  tagColours: (workspaceId: string) => send<Record<string, string>>('GET', `/api/tag-colors?workspace=${encodeURIComponent(workspaceId)}`),
+  /** 'default': back to the colour every tag has by itself. */
+  setTagColour: (workspaceId: string, tag: string, color: string) => send<unknown>('PUT', '/api/tag-colors', { workspaceId, tag, color }),
   duplicatePage: (id: string) => send<{ id: string }>('POST', `/api/pages/${encodeURIComponent(id)}/duplicate`),
   /** To the trash, with every page under it. */
   trashPage: (id: string) => send<{ ok: boolean }>('DELETE', `/api/pages/${encodeURIComponent(id)}`),

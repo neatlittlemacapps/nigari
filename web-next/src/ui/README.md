@@ -385,6 +385,8 @@ look and read out when it suits (`role="status"`).
 
 ## OnDemand
 
+`loading` keeps the part's place where something stands under it.
+
 A part loaded on demand (`React.lazy`), and what happens when its chunk does
 not arrive: offline, or a tab left open over a release (#1465). Without it the
 rejected import reaches the root and the whole app goes white. Every `lazy()`
@@ -432,6 +434,49 @@ wants the key, or a text has the caret: that Escape leaves the text. A press on
 the dimmed table closes `center`; `center` and `full` keep Tab inside. The
 caller fills it with a bar that stays and a body that scrolls. Not for a
 question or a form: those are dialogs.
+
+## HeadField
+
+A page's title or description as a field that looks like the text it holds: no
+box, as high as the text, a line at its foot under the pointer and in the focus
+colour while it is typed in. The title is a heading (`level`) and one line of
+text: Enter calls `onEnter`, a pasted line break becomes a space. `readOnly`
+shows the text alone.
+
+## Cover
+
+The band across the top of a page: an uploaded picture, or `gradient:` and the
+CSS of one. Its buttons are `children`, at the lower right. A picture that does
+not load leaves a plain band of the same height. Lower on a phone (`finger`).
+
+## CoverPicker
+
+A button that opens the choice of a cover: Upload image, and the `gradients` as
+swatches (one Tab stop, the arrow keys move among them). It stays open and busy
+while `onUpload` runs; what went wrong is the caller's to say.
+
+## GradientFill
+
+A cover's gradient filling the box it is in, drawn as an SVG because nothing
+here takes a style. `shape` is the box's rough proportion. Used by `Card`,
+`Cover` and `CoverPicker`.
+
+## TagChips
+
+A page's tags, each on its colour's wash. Alone they are read; with `edit`
+(TagField) a chip's name opens its colour and its × takes it off.
+
+## TagField
+
+A page's tags as something to change: `TagChips`, and a field that suggests the
+tags in use. Enter, a comma or Tab takes the marked suggestion, or what is
+typed; an empty Tab moves on; an empty Backspace takes the last tag off; Escape
+closes the suggestions.
+
+## Breadcrumbs
+
+Where a page is, on one line: the pages above it as links, its own title last
+(`aria-current`, no link, no heading). What does not fit ends in "…".
 
 ## PropertyList
 
@@ -529,12 +574,16 @@ stored as `symbol.ts` reads it: an emoji or `lucide:Name[:hue]`, the page
 icon's form. Icons are web/'s curated Lucide set and emoji web/'s list, each
 loaded the first time it is needed (`lucide.ts`). `SymbolGlyph` draws a
 stored symbol at the size of a line of text. Every word comes in `labels`.
+With `page` it picks a page's icon: a picture can be uploaded, and the Material
+set is there beside Lucide. `trigger` is the button: the symbol in a line, large
+at the head of a page, or a label that adds one.
 
 ## SymbolGlyph
 
-A stored symbol drawn at the size of a line of body text: an emoji, or a
-Lucide icon (`lucide:Name[:hue]`) in its hue, an empty box of the same size
-until the icon set has loaded. Its own file so a screen that draws many icons
+A stored symbol drawn at the size of a line of body text (`large` for a card's
+picture or a page's head): an emoji, a Lucide or Material icon
+(`lucide:Name[:hue]`, `mdi:…`) in its hue, or an uploaded picture. An empty box
+of the same size until the icon set has loaded. Its own file so a screen that draws many icons
 (the sidebar) does not load `IconPicker`'s popover; shown in the catalogue's
 IconPicker section with every hue.
 

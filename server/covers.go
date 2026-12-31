@@ -2,14 +2,14 @@ package server
 
 // The cover presets the interface offers (W113).
 //
-// Why this list exists in Go at all, when the picker lives in Editor.tsx: an
+// Why this list exists in Go at all, when the interface has its own (web/src/covers.ts): an
 // agent cannot see the picker. It sees the MCP tool schema and nothing else, so
 // unless the presets are reachable over MCP, every agent invents its own
 // gradient — or, far more likely, sets no cover at all, which is what three
 // different agents did before anybody noticed.
 //
 // Two sources of truth is the cost, and it is paid for by TestCoverPresetsMatchUI,
-// which reads Editor.tsx and fails if the two lists drift apart. A picker that
+// which reads covers.ts and fails if the two lists drift apart. A picker that
 // offers eighteen gradients while agents are told about twelve is worse than
 // either on its own.
 var coverPresets = []string{

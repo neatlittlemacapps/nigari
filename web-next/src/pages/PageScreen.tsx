@@ -8,22 +8,26 @@ import { Alert } from '../ui/Alert';
 import { AvatarStack } from '../ui/Avatar';
 import { Button } from '../ui/Button';
 import { OnDemand } from '../ui/OnDemand';
+import { PageCover, PageHead } from './PageHead';
+import { PagePath } from './PagePath';
+import { headConfirmed } from './unsavedHead';
+import { usePageHead } from './usePageHead';
 import * as I from '../editor/icons';
 import type { CommentMarks } from '../editor/commentsContext';
 import type { OutlineEntry } from '../comments/outline';
 import { openCounts, useComments } from '../comments/useComments';
 
 // A page (spec 033, T036; mockup frames 2–5, owner's C1): a top bar with the
-// shell's ☰ or » (spec 034: the sidebar replaced the way back to the list), the page's title, whether it is saved and who else is
-// here, then the editor. Comments (slice 6, C1): the top bar's Comments
+// shell's ☰ or » (spec 034: the sidebar replaced the way back to the list),
+// where the page is (spec 037), whether it is saved and who else is here, then
+// the page's head (PageHead) and the editor. Comments (slice 6, C1): the top bar's Comments
 // button opens a panel beside the page, a sheet on a phone (Comments.tsx).
 //
 // A database's row is such a page too, with its properties between title and
 // text (spec 035, T022; the caller draws them: this file is in the first load,
 // and they are the database's code). In a `peek`, beside or over its table
 // (T023, ui/Peek), the same page gets a bar of its own: Close and Open as full
-// page in place of the shell's button, and the title large above the
-// properties. One screen for each place a page is open in, so what a page
+// page in place of the shell's button and the path. One screen for each place a page is open in, so what a page
 // learns later reaches the peek too.
 //
 // The editor is its own chunk (T040): the page list never loads it.
@@ -63,9 +67,20 @@ const FullPageIcon = () => (
   </svg>
 );
 
+/** The caret at the start of the page's text. */
+function toText(column: HTMLElement) {
+  const text = column.querySelector<HTMLElement>('[data-slate-editor]');
+  if (!text?.isContentEditable) return;
+  text.focus();
+  const sel = document.getSelection();
+  sel?.selectAllChildren(text);
+  sel?.collapseToStart();
+}
+
 export function PageScreen({ id, me, lead, database, properties, peek, commenting, onCommenting, rowPeek }: PageScreenProps) {
   const [page, setPage] = useState<Page | null>(null);
-  const [title, setTitle] = useState('');
+  const head = usePageHead(id, page);
+  const { title } = head;
   const [canEdit, setCanEdit] = useState(false);
   const [error, setError] = useState('');
   // Bumped when the document was replaced from outside: load it again.
@@ -121,14 +136,20 @@ export function PageScreen({ id, me, lead, database, properties, peek, commentin
     let alive = true;
     setPage(null);
     setError('');
-    Promise.all([api.page(id), api.workspaces()])
+    // Its head may be saved while the page is on its way, from the screen
+    // left a moment ago: then what comes is older, and is asked for again.
+    const read = async (): Promise<Page> => {
+      const before = headConfirmed(id);
+      const p = await api.page(id);
+      return before === headConfirmed(id) ? p : read();
+    };
+    Promise.all([read(), api.workspaces()])
       .then(([p, workspaces]) => {
         if (!alive) return;
         // A viewer is not shown an editable page whose saves the server
         // would refuse (web/'s rule). The server decides in the end.
         setCanEdit(workspaces.find((w) => w.id === p.workspaceId)?.role !== 'viewer');
         setPage(p);
-        setTitle(p.title);
       })
       .catch(() => alive && setError(t('This page could not be loaded.')));
     return () => {
@@ -153,6 +174,7 @@ export function PageScreen({ id, me, lead, database, properties, peek, commentin
   const [editorFailed, setEditorFailed] = useState(false);
   const collection = page?.type === 'collection';
   const editing = !!page && !collection && shape !== 'blocknote' && !editorFailed;
+  const column = useRef<HTMLDivElement>(null);
   const commentsButton = useRef<HTMLButtonElement>(null);
 
   // A database opened by its address before the sidebar knew what it was.
@@ -160,7 +182,6 @@ export function PageScreen({ id, me, lead, database, properties, peek, commentin
 
   const people = [{ key: me.id, name: me.name || me.email, picture: me.avatar }, ...peers.map((p) => ({ key: p.id, name: p.name, picture: p.avatar }))];
   const saveLabel = save === 'saving' ? t('Saving…') : save === 'failed' ? t('Not saved') : t('Saved');
-  const shownTitle = page ? title || t('Untitled') : '';
   // One landmark `main` on the screen: beside a table that is the table's.
   const Body = peek ? 'div' : 'main';
   return (
@@ -175,7 +196,7 @@ export function PageScreen({ id, me, lead, database, properties, peek, commentin
           ) : (
             <>
               {lead}
-              <h1 className="mr-auto truncate font-mono text-lg font-button text-text-default">{shownTitle}</h1>
+              {page ? <PagePath page={page} title={title} icon={head.icon} /> : <span className="mr-auto" />}
             </>
           )}
           {editing && (
@@ -230,9 +251,10 @@ export function PageScreen({ id, me, lead, database, properties, peek, commentin
         className="data-panel:pr-comments-panel-width data-peek-body:h-full data-peek-body:min-h-0 data-peek-body:overflow-y-auto data-peek-body:overscroll-contain data-covered:invisible"
       >
       <Body>
-      <div data-touch={touch || undefined} className="mx-auto flex max-w-page-width flex-col gap-300 px-comments-panel-page-gutter py-400 data-touch:pl-400">
-        {peek && page && <h2 className="m-0 font-mono text-xl font-button break-words text-text-default">{shownTitle}</h2>}
-        {page && properties?.(page, canEdit, setTitle)}
+      {page && <PageCover head={head} canEdit={canEdit} />}
+      <div ref={column} data-touch={touch || undefined} className="mx-auto flex max-w-page-width flex-col gap-300 px-comments-panel-page-gutter py-400 data-touch:pl-400">
+        {page && <PageHead head={head} canEdit={canEdit} level={peek ? 2 : 1} onEnter={() => column.current && toText(column.current)} />}
+        {page && properties?.(page, canEdit, head.follow)}
         {error && <Alert>{error}</Alert>}
         {saveError && <Alert>{saveError}</Alert>}
         {shape === 'blocknote' && (

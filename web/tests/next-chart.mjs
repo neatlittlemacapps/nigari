@@ -142,7 +142,7 @@ await withNextFixture(async ({ browser, base, owner }) => {
   await is(async () => (await said(dates)())[0], 'Mar 14, 2020 8');
   await keeps((v) => [v.chartSort ?? null, v.groupPeriod], [null, 'day']);
   await choose('Chart', 'Number');
-  await page.getByRole('textbox', { name: 'Title' }).fill('Hours planned');
+  await page.locator('input[aria-label=Title]').fill('Hours planned');
   await page.keyboard.press('Enter');
   await keeps((v) => [v.chartKind, v.chartStyle?.title], ['number', 'Hours planned']);
   await page.getByText('13.5', { exact: true }).waitFor();

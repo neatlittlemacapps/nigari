@@ -1,6 +1,7 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { forgetPages } from './editor/blocks/pageContext';
 import { forgetUnsent } from './database/unsent';
+import { forgetHeads } from './pages/unsavedHead';
 import { api, ApiError, type Me } from './api';
 import { loadLanguage, pickLanguage, t } from './i18n';
 import { Page } from './ui/Page';
@@ -40,6 +41,7 @@ export function App({ initial }: { initial: Me }) {
     // next one's blocks and menus never show it (review of slice 3).
     forgetPages();
     forgetUnsent();
+    forgetHeads();
     try {
       setMe(await api.me());
       setError('');

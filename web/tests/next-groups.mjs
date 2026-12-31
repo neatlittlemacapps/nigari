@@ -97,9 +97,9 @@ await withNextFixture(async ({ browser, base, owner }) => {
 
   // ---- Grouping ----
   await groupButton(page).click();
-  await page.getByRole('combobox').fill('ste');
+  await page.getByRole('combobox', { expanded: true }).fill('ste');
   assert.deepEqual(await page.getByRole('option').allTextContents(), ['Step'], 'a checklist cannot group');
-  await page.getByRole('combobox').fill('');
+  await page.getByRole('combobox', { expanded: true }).fill('');
   assert.deepEqual(await page.getByRole('option').allTextContents(), ['Ready', 'Kind', 'Tags', 'Step', 'Due', 'Who', 'Goal', 'Twice'], 'what groups');
   await axe(page, 'the list of properties');
   await pick(page, 'Step');

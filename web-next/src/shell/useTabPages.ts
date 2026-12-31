@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { api, ApiError, type PageMeta } from '../api';
+import { listenHeads, unsavedHead } from '../pages/unsavedHead';
 
 // The pages of tabs the page list does not hold (code review): a database's
 // rows, which /api/pages leaves out, and pages deleted for good or out of
@@ -27,6 +28,16 @@ export function useTabPages(tabs: string[], listed: (id: string) => boolean, loa
     return () => {
       mounted.current = false;
     };
+  }, []);
+
+  // Its title and icon as they are typed on its page, and once they are saved.
+  useEffect(() => {
+    const write = (id: string, patch: Partial<PageMeta>) =>
+      setFound((m) => {
+        const p = m.get(id);
+        return p && p !== 'gone' && Object.keys(patch).length ? new Map(m).set(id, { ...p, ...patch }) : m;
+      });
+    return listenHeads({ changed: (id) => write(id, unsavedHead(id)), saved: write });
   }, []);
 
   const tabsKey = tabs.join();

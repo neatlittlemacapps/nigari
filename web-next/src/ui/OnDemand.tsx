@@ -7,7 +7,9 @@ import { Component, Suspense, type ErrorInfo, type ReactNode } from 'react';
 // the whole app: a white screen. With one, only this part is lost.
 //
 // While loading it shows nothing, as `<Suspense fallback={null}>` did: each
-// part loads in a moment, and a placeholder would flash. When loading fails
+// part loads in a moment, and a placeholder would flash. `loading` is for a
+// part that something stands under: it keeps the place, or shows what can be
+// read already (a page's head before its fields). When loading fails
 // it shows `failed` (an Alert in place, for a part that has a place on the
 // screen) and calls `onFailed` (for a menu or a sheet: close it and say so
 // where the screen says things).
@@ -20,6 +22,8 @@ import { Component, Suspense, type ErrorInfo, type ReactNode } from 'react';
 export type OnDemandProps = {
   /** The lazily loaded part. */
   children: ReactNode;
+  /** Shown in its place until it is there. */
+  loading?: ReactNode;
   /** Shown in its place once it failed to load (already translated). */
   failed?: ReactNode;
   /** Called once when it failed to load. */
@@ -43,6 +47,6 @@ export class OnDemand extends Component<OnDemandProps, State> {
 
   render() {
     if (this.state.failed) return this.props.failed ?? null;
-    return <Suspense fallback={null}>{this.props.children}</Suspense>;
+    return <Suspense fallback={this.props.loading ?? null}>{this.props.children}</Suspense>;
   }
 }

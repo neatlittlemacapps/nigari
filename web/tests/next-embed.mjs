@@ -171,7 +171,7 @@ await withNextFixture(async ({ browser, base, owner }) => {
   await page.keyboard.press('Escape');
   // In a panel drawn elsewhere on the page too.
   await cell('Brochure', 'kind').getByRole('button').click();
-  await page.getByRole('combobox').fill('web');
+  await page.getByRole('combobox', { expanded: true }).fill('web');
   await page.keyboard.press('Backspace');
   await page.keyboard.press('Escape');
   // Longer than the text waits to be stored.

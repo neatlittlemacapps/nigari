@@ -1,33 +1,41 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { readViewId, setUiAccount, writeViewId } from '../../../web/src/pageUiState';
 import { viewScope } from '../../../web/src/viewState';
 import { useDatabaseHost } from '../database/host';
 import { RowProperties } from '../database/RowProperties';
 import { useConfig } from '../database/useDatabase';
 import { useDatabaseTable } from '../database/useDatabaseTable';
+import type { PageMeta } from '../api';
 import { t } from '../i18n';
 import { TopBar } from '../shell/TopBar';
 import { Tabs } from '../ui/Tabs';
-import { LineEditor } from '../ui/ValueEditor';
+import { PageCover, PageHead } from './PageHead';
+import { PagePath } from './PagePath';
 import RowPeek from './RowPeek';
+import { usePageHead } from './usePageHead';
 
-// A database's own screen (spec 035, slice 3, T012, T016, T017): its name, its
+// A database's own screen (spec 035, slice 3, T012, T016, T017): its head, its
 // views, and the open one as a table whose values are edited in place
 // (useDatabaseTable.tsx, which a document's databases share). Its own chunk
 // (Shell.tsx): reading a document never loads it (SC-006).
 
 export type DatabaseScreenProps = {
-  id: string;
-  title: string;
+  /** As the page list has it, or as it was read. */
+  page: PageMeta;
   canEdit: boolean;
   lead?: ReactNode;
-  /** Just made, with no row in the tree to type its name in: the heading is
-   *  the field. `onNamed`: what was typed, or null when it was left. */
+  /** Just made, with no row in the tree to type its name in: its title takes
+   *  the focus. */
   naming?: boolean;
-  onNamed?: (title: string | null) => void;
+  onNamed?: () => void;
 };
 
-export default function DatabaseScreen({ id, title, canEdit, lead, naming, onNamed }: DatabaseScreenProps) {
+export default function DatabaseScreen({ page, canEdit, lead, naming, onNamed }: DatabaseScreenProps) {
+  const { id } = page;
+  // As it was when the screen opened; what changes since, the head follows.
+  const [opened] = useState(page);
+  const head = usePageHead(id, opened);
+  const { title } = head;
   const { me } = useDatabaseHost();
   const name = title || t('Untitled');
   const source = useConfig(id);
@@ -58,7 +66,21 @@ export default function DatabaseScreen({ id, title, canEdit, lead, naming, onNam
     return () => void (document.title = before);
   }, [name]);
 
-  const heading = naming && onNamed && <LineEditor kind="name" label={t('Title')} value={title} finger={phone} onSave={onNamed} onClose={() => onNamed(null)} />;
+  const main = useRef<HTMLElement>(null);
+  const viewButton = useRef<HTMLDivElement>(null);
+  const bar = <TopBar lead={lead} wide path={<PagePath page={page} title={title} icon={head.icon} />} />;
+  const top = (
+    <PageHead
+      head={head}
+      canEdit={canEdit}
+      level={1}
+      naming={naming}
+      onNamed={onNamed}
+      // Its views are what comes after the title: the open one's tab, or on a
+      // phone the button that names it.
+      onEnter={() => (main.current?.querySelector<HTMLElement>('[role=tab][aria-selected=true]') ?? viewButton.current?.querySelector('button'))?.focus()}
+    />
+  );
   const boxes = (
     <>
       {table.boxes}
@@ -76,11 +98,15 @@ export default function DatabaseScreen({ id, title, canEdit, lead, naming, onNam
   if (phone) {
     return (
       <>
-        <TopBar lead={lead} title={name} field={heading || undefined} />
+        {bar}
         {messages && <div className="sticky top-comments-panel-top z-(--layer-sticky) px-400">{messages}</div>}
-        <main className="flex flex-col gap-200 py-200">
+        <main ref={main} className="flex flex-col gap-200 pb-200">
+          <PageCover head={head} canEdit={canEdit} />
+          <div className="px-400 py-200">{top}</div>
           <div className="flex items-center justify-between gap-200 px-400">
-            {table.viewButton}
+            <div ref={viewButton} className="flex min-w-0">
+              {table.viewButton}
+            </div>
             {toolbar}
           </div>
           {filterBar}
@@ -92,20 +118,21 @@ export default function DatabaseScreen({ id, title, canEdit, lead, naming, onNam
   }
   return (
     <>
-      <main className="flex flex-col gap-300 px-400 py-400">
-        <div className="flex items-center gap-200">
-          {lead}
-          {heading || <h1 className="m-0 min-w-0 truncate font-mono text-xl font-button text-text-default">{name}</h1>}
+      {bar}
+      <main ref={main}>
+        <PageCover head={head} canEdit={canEdit} />
+        <div className="flex flex-col gap-300 px-400 py-400">
+          {top}
+          {messages && <div className="sticky top-comments-panel-top z-(--layer-sticky)">{messages}</div>}
+          {views && view && (
+            <Tabs label={t('Views')} items={views.map((v) => ({ value: v.id, label: v.name }))} value={view.id} onValueChange={table.pickView} {...table.tabs} end={toolbar}>
+              <div className="flex flex-col gap-100">
+                {filterBar}
+                {body}
+              </div>
+            </Tabs>
+          )}
         </div>
-        {messages && <div className="sticky top-0 z-(--layer-sticky)">{messages}</div>}
-        {views && view && (
-          <Tabs label={t('Views')} items={views.map((v) => ({ value: v.id, label: v.name }))} value={view.id} onValueChange={table.pickView} {...table.tabs} end={toolbar}>
-            <div className="flex flex-col gap-100">
-              {filterBar}
-              {body}
-            </div>
-          </Tabs>
-        )}
       </main>
       {boxes}
     </>
