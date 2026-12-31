@@ -99,8 +99,7 @@ func (s *Server) mcpGetRevision(pageID, revID string) (string, error) {
 }
 
 // mcpRestoreRevision puts a page back to an older state. The CURRENT state is
-// saved as a new revision first, so that the restore itself stays reversible
-// too.
+// kept as a revision first, so that the restore itself stays reversible too.
 func (s *Server) mcpRestoreRevision(u *user, pageID, revID string) (string, error) {
 	var title, content string
 	if err := s.db.QueryRow(`SELECT title, content FROM page_revisions WHERE id = ? AND page_id = ?`,
@@ -115,10 +114,11 @@ func (s *Server) mcpRestoreRevision(u *user, pageID, revID string) (string, erro
 	if err != nil {
 		return "", err
 	}
+	s.pruneRevisions(pageID)
 	s.outsideWrite(pageID, change) // live to open editors (spec 030)
 	s.reindexPage(pageID)
 	s.pagesChanged()
-	return fmt.Sprintf("Restored page %s to revision %s (the previous state was saved as a new revision first, so this is reversible)", pageID, revID), nil
+	return fmt.Sprintf("Restored page %s to revision %s (the previous state is kept as a revision, so this is reversible)", pageID, revID), nil
 }
 
 // --- Kommentare ------------------------------------------------------------

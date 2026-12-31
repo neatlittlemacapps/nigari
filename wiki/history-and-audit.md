@@ -107,8 +107,9 @@ name at all.
 Two things about restoring that are easy to be surprised by:
 
 - **Restoring is itself undoable.** The state you are leaving is written as a
-  new revision before the old one is put back, so a restore can be restored. The
-  two-minute rule does not apply here, in the browser or over MCP. If that state
+  new revision before the old one is put back, so a restore can be restored. If
+  a revision in the list holds exactly that state already, no second one is
+  written. The two-minute rule does not apply here, in the browser or over MCP. If that state
   cannot be saved, the restore is refused and the page stays as it is.
 - **Restoring from the browser puts back the body, not the title.** The page
   keeps whatever title it has now. Restoring over MCP puts back both.

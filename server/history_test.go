@@ -86,6 +86,58 @@ func TestARestoreOverAnEmptyPageCanBeUndone(t *testing.T) {
 	}
 }
 
+// Trying versions one after another adds no copies: each copy would push an
+// older version out of the 50.
+func TestTryingVersionsAddsNoCopies(t *testing.T) {
+	w := newEditWorld(t)
+	page := w.page(t, blocksOf(para("a", "The present text")))
+	first := oldRevision(t, w, page, 2*time.Hour, "The first text")
+	second := oldRevision(t, w, page, time.Hour, "The second text")
+	for _, rev := range []string{first, second, first, second} {
+		if rec := requestAs(t, w.s, w.cookie, "POST", "/api/pages/"+page+"/revisions/"+rev+"/restore", ""); rec.Code != 200 {
+			t.Fatalf("restore: %d %s", rec.Code, rec.Body)
+		}
+	}
+	var n int
+	w.s.db.QueryRow(`SELECT COUNT(*) FROM page_revisions WHERE page_id = ?`, page).Scan(&n)
+	if n != 3 {
+		t.Errorf("%d versions after trying two, want 3: those two and the text from before", n)
+	}
+}
+
+// A restore that fails leaves the version it was restoring, also when that is
+// the oldest of a full history.
+func TestAFailedRestoreKeepsTheVersion(t *testing.T) {
+	doors := map[string]func(t *testing.T, w editWorld, page, rev string) bool{
+		"browser": func(t *testing.T, w editWorld, page, rev string) bool {
+			return requestAs(t, w.s, w.cookie, "POST", "/api/pages/"+page+"/revisions/"+rev+"/restore", "").Code == 200
+		},
+		"agent": func(t *testing.T, w editWorld, page, rev string) bool {
+			_, err := callTool(t, w.s, w.u, "revisions", `{"page_id":"`+page+`","action":"restore","revision_id":"`+rev+`"}`)
+			return err == nil
+		},
+	}
+	for door, restore := range doors {
+		t.Run(door, func(t *testing.T) {
+			w := newEditWorld(t)
+			page := w.page(t, blocksOf(para("a", "The present text")))
+			oldest := oldRevision(t, w, page, 100*time.Hour, "The oldest text")
+			for i := range revisionKeep - 1 {
+				oldRevision(t, w, page, time.Duration(i+1)*time.Hour, "An earlier text")
+			}
+			if _, err := w.s.db.Exec(`CREATE TRIGGER stuck BEFORE UPDATE OF content ON pages BEGIN SELECT RAISE(ABORT, 'no room'); END`); err != nil {
+				t.Fatal(err)
+			}
+			if restore(t, w, page, oldest) {
+				t.Fatal("the restore did not fail")
+			}
+			if revisionHolding(w, page, "The oldest text") == "" {
+				t.Error("the version is gone, and it was not restored")
+			}
+		})
+	}
+}
+
 // A restore by an agent keeps to the newest 50, as every other version does.
 func TestARestoreKeepsTheNewestVersionsOnly(t *testing.T) {
 	w := newEditWorld(t)
