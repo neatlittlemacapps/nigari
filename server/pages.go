@@ -933,7 +933,7 @@ func (s *Server) handleUpdatePage(w http.ResponseWriter, r *http.Request) {
 	// Snapshot a version-history entry on any content write (throttled inside).
 	if len(body.Content) > 0 {
 		u := requestUser(r)
-		s.snapshotRevision(id, u.ID, u.Name)
+		s.snapshotRevision(id, authorOf(u))
 	}
 	if metaChanged {
 		s.pagesChanged()

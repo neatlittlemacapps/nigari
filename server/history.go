@@ -22,21 +22,21 @@ const revisionKeep = 50                  // keep the newest N per page
 // snapshotRevision records the page's current title+content as a revision,
 // unless the newest revision is younger than revisionThrottle. Best-effort:
 // history is a convenience, never blocks the write path.
-func (s *Server) snapshotRevision(pageID, authorID, authorName string) {
+func (s *Server) snapshotRevision(pageID string, by revisionAuthor) {
 	var last string
 	if s.db.QueryRow(`SELECT created_at FROM page_revisions WHERE page_id = ? ORDER BY created_at DESC LIMIT 1`, pageID).Scan(&last) == nil {
 		if t, err := time.Parse(time.RFC3339Nano, last); err == nil && time.Since(t) < revisionThrottle {
 			return
 		}
 	}
-	s.snapshotRevisionNow(pageID, authorID, authorName)
+	s.snapshotRevisionNow(pageID, by)
 }
 
 // snapshotRevisionNow is snapshotRevision without the throttle, for a write
 // whose "before" must be restorable however soon it follows the last one: a
 // find-and-replace edit (cap_edits.go) a minute after another would otherwise
 // leave the state between them in no revision.
-func (s *Server) snapshotRevisionNow(pageID, authorID, authorName string) {
+func (s *Server) snapshotRevisionNow(pageID string, by revisionAuthor) {
 	var title, content string
 	if s.db.QueryRow(`SELECT title, content FROM pages WHERE id = ?`, pageID).Scan(&title, &content) != nil {
 		return
@@ -44,7 +44,7 @@ func (s *Server) snapshotRevisionNow(pageID, authorID, authorName string) {
 	if strings.TrimSpace(content) == "" || content == "[]" {
 		return // don't snapshot an empty doc
 	}
-	if s.addRevision(pageID, authorID, authorName, title, content) == nil {
+	if s.addRevision(pageID, by, title, content) == nil {
 		s.pruneRevisions(pageID)
 	}
 }
@@ -61,7 +61,7 @@ func (s *Server) snapshotRevisionNow(pageID, authorID, authorName string) {
 //
 // It does not prune. The version being restored may be the oldest, and must
 // still be there if the restore fails; the caller prunes once it is done.
-func (s *Server) snapshotBeforeRestore(pageID, authorID, authorName string) error {
+func (s *Server) snapshotBeforeRestore(pageID string, by revisionAuthor) error {
 	var title, content string
 	if err := s.db.QueryRow(`SELECT title, content FROM pages WHERE id = ?`, pageID).Scan(&title, &content); err != nil {
 		return err
@@ -74,12 +74,12 @@ func (s *Server) snapshotBeforeRestore(pageID, authorID, authorName string) erro
 		pageID, title, content).Scan(&kept); err != nil || kept {
 		return err
 	}
-	return s.addRevision(pageID, authorID, authorName, title, content)
+	return s.addRevision(pageID, by, title, content)
 }
 
-func (s *Server) addRevision(pageID, authorID, authorName, title, content string) error {
-	_, err := s.db.Exec(`INSERT INTO page_revisions (id, page_id, created_at, author_id, author_name, title, content) VALUES (?, ?, ?, ?, ?, ?, ?)`,
-		newID(), pageID, now(), authorID, authorName, title, content)
+func (s *Server) addRevision(pageID string, by revisionAuthor, title, content string) error {
+	_, err := s.db.Exec(`INSERT INTO page_revisions (id, page_id, created_at, author_id, author_name, author_kind, title, content) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+		newID(), pageID, now(), by.id, by.name, by.kind, title, content)
 	return err
 }
 
@@ -91,10 +91,16 @@ func (s *Server) pruneRevisions(pageID string) {
 }
 
 type revisionJSON struct {
-	ID         string `json:"id"`
-	CreatedAt  string `json:"createdAt"`
+	ID        string `json:"id"`
+	CreatedAt string `json:"createdAt"`
+	// '' for text an agent added at the end, which names no account.
+	AuthorID   string `json:"authorId"`
 	AuthorName string `json:"authorName"`
 	Title      string `json:"title"`
+	// "human", "agent" or "unknown" (writtenBy).
+	By string `json:"by"`
+	// The newest version, when the page's text has not changed since.
+	Current bool `json:"current,omitempty"`
 }
 
 func (s *Server) handleListRevisions(w http.ResponseWriter, r *http.Request) {
@@ -103,22 +109,33 @@ func (s *Server) handleListRevisions(w http.ResponseWriter, r *http.Request) {
 		httpError(w, 404, "page not found")
 		return
 	}
-	rows, err := s.db.Query(`SELECT id, created_at, author_name, title FROM page_revisions WHERE page_id = ? ORDER BY created_at DESC`, pageID)
+	rows, err := s.db.Query(`SELECT id, created_at, author_id, author_name, author_kind, title FROM page_revisions WHERE page_id = ? ORDER BY created_at DESC`, pageID)
 	if err != nil {
 		httpError(w, 500, err.Error())
 		return
 	}
-	defer rows.Close()
 	list := []revisionJSON{}
 	for rows.Next() {
 		var x revisionJSON
-		rows.Scan(&x.ID, &x.CreatedAt, &x.AuthorName, &x.Title)
+		var kind string
+		if err := rows.Scan(&x.ID, &x.CreatedAt, &x.AuthorID, &x.AuthorName, &kind, &x.Title); err != nil {
+			rows.Close()
+			httpError(w, 500, err.Error())
+			return
+		}
+		x.By = writtenBy(kind)
 		list = append(list, x)
+	}
+	rows.Close() // drain first: a single DB connection
+	if len(list) > 0 {
+		s.db.QueryRow(`SELECT r.content = p.content FROM page_revisions r JOIN pages p ON p.id = r.page_id WHERE r.id = ?`, list[0].ID).Scan(&list[0].Current)
 	}
 	writeJSON(w, list)
 }
 
-// handleGetRevision returns a single revision's full content.
+// handleGetRevision returns a single revision's full content, in the shape this
+// instance's pages have: a version from before the conversion is stored in the
+// old editor's, which the new one cannot draw. It is what a restore would store.
 func (s *Server) handleGetRevision(w http.ResponseWriter, r *http.Request) {
 	pageID := r.PathValue("id")
 	if !s.canReadReq(r, pageID) {
@@ -136,7 +153,7 @@ func (s *Server) handleGetRevision(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, map[string]any{
-		"title": title, "content": json.RawMessage(content), "createdAt": createdAt, "authorName": author,
+		"title": title, "content": json.RawMessage(s.storeBodyString(content)), "createdAt": createdAt, "authorName": author,
 	})
 }
 
@@ -160,7 +177,7 @@ func (s *Server) handleRestoreRevision(w http.ResponseWriter, r *http.Request) {
 		httpError(w, 500, err.Error())
 		return
 	}
-	if err := s.snapshotBeforeRestore(pageID, u.ID, u.Name); err != nil {
+	if err := s.snapshotBeforeRestore(pageID, authorOf(u)); err != nil {
 		httpError(w, 500, err.Error())
 		return
 	}

@@ -46,6 +46,7 @@ export class NigariProvider {
   private ws: WebSocket | null = null;
   private closed = false;
   private everSynced = false;
+  private ownCopy = false;
   private reconnectAttempt = 0;
   private onSynced: (isNew: boolean) => void;
   private onReset: () => void;
@@ -146,6 +147,16 @@ export class NigariProvider {
           return; // keepalive traffic; receiving it is all the watchdog needs
         }
         if ('isNew' in msg) {
+          // A reader who filled an empty document has a copy of their own
+          // (server/collab.go). If a writer began the real one while this
+          // socket was down, its text would come in beside that copy and every
+          // line would stand here twice (#1698): load the page again instead.
+          if (this.ownCopy && msg.isNew !== true) {
+            ws.onmessage = null;
+            this.replaced();
+            return;
+          }
+          this.ownCopy = msg.ownCopy === true;
           // isNew only counts for the very first sync; after a reconnect the
           // local doc already has state and must not be re-seeded.
           if (!this.everSynced) this.isNew = msg.isNew === true;

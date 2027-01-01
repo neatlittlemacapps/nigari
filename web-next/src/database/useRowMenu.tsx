@@ -60,6 +60,7 @@ export type RowMenuOptions = {
     /** The browser would not take the link. */
     copyFailed: () => void;
     duplicate: (row: DrawnRow) => void;
+    history: (row: DrawnRow, at: HTMLElement) => void;
     trash: (row: DrawnRow, at: HTMLElement) => void;
   };
 };
@@ -102,6 +103,7 @@ export function useRowMenu(options: RowMenuOptions): { menu: TableProps<DrawnRow
         target.close();
         act.duplicate(row);
       },
+      history: () => target.close(() => act.history(row, at)),
       moveToTrash: () => target.close(() => act.trash(row, at)),
     };
     const label = (a: RowAction) => (a.id === 'favorite' && favorites.includes(row.id) ? t('Remove from favourites') : LABELS[a.id]());
@@ -176,5 +178,6 @@ const LABELS: Record<(typeof ROW_ACTIONS)[number]['id'], () => string> = {
   favorite: () => t('Add to favourites'),
   copyLink: () => t('Copy link'),
   duplicate: () => t('Duplicate'),
+  history: () => t('Version history'),
   moveToTrash: () => t('Move to trash'),
 };

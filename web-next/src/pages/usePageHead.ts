@@ -35,7 +35,9 @@ export type PageHead = HeadValues & {
   /** What went wrong with an upload, or with something set for the page; said
    *  until something is changed. */
   error: string;
-  say: (error: string) => void;
+  /** In its place, that something was done: an earlier version is back. */
+  note: string;
+  say: (text: string, note?: boolean) => void;
   /** Not sent, and tried again. */
   stuck: boolean;
   /** Why something was refused; '' when nothing was. */
@@ -110,7 +112,8 @@ export function usePageHead(id: string, page: PageMeta | null): PageHead {
   useEffect(() => {
     if (moved) move(null);
   }, [moved]);
-  const [error, say] = useState('');
+  const [said, setSaid] = useState({ text: '', note: false });
+  const say = useCallback((text: string, note = false) => setSaid((s) => (s.text === text && s.note === note ? s : { text, note })), []);
   const change = useCallback(
     (patch: HeadPatch) => {
       say('');
@@ -118,7 +121,7 @@ export function usePageHead(id: string, page: PageMeta | null): PageHead {
       for (const f of FIELDS) if (patch[f] !== undefined) delete now.current.missed[f];
       changeHead(id, patch, database);
     },
-    [id, database],
+    [id, database, say],
   );
   const [describing, setDescribing] = useState(false);
   const describe = useCallback(
@@ -129,5 +132,5 @@ export function usePageHead(id: string, page: PageMeta | null): PageHead {
     [change],
   );
   const read = useMemo(() => valuesOf(page), [page]);
-  return { ...read, ...(since.of === page ? since.patch : {}), ...(page ? unsavedHead(id) : {}), workspaceId: (host.listed(id) ?? page)?.workspaceId ?? '', change, follow, typing, moved, move, describing, describe, setDescribing, error, say, ...headTrouble(id) };
+  return { ...read, ...(since.of === page ? since.patch : {}), ...(page ? unsavedHead(id) : {}), workspaceId: (host.listed(id) ?? page)?.workspaceId ?? '', change, follow, typing, moved, move, describing, describe, setDescribing, error: said.note ? '' : said.text, note: said.note ? said.text : '', say,...headTrouble(id) };
 }

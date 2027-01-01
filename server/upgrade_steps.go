@@ -31,6 +31,7 @@ func upgradeSteps() []*goose.Migration {
 		goose.NewGoMigration(6, &goose.GoFunc{RunTx: mcpTasksTable}, nil),
 		goose.NewGoMigration(7, &goose.GoFunc{RunTx: databaseTemplatesIndex}, nil),
 		goose.NewGoMigration(8, &goose.GoFunc{RunTx: liveDocGenerations}, nil),
+		goose.NewGoMigration(9, &goose.GoFunc{RunTx: revisionAuthorKind}, nil),
 	}
 }
 
@@ -428,6 +429,30 @@ func liveDocGenerations(ctx context.Context, tx *sql.Tx) error {
 	}
 	if _, err := tx.Exec(`UPDATE pages SET live_gen = doc_gen, doc_base = doc_gen`); err != nil {
 		return fmt.Errorf("backfill live_gen and doc_base: %w", err)
+	}
+	return nil
+}
+
+// revisionAuthorKind is step 9 (spec 037): a version keeps whether a person or
+// an agent wrote it (revision_by.go).
+//
+// For the versions there are already, only an agent's can be told: the log has
+// an entry for its write right after the version that write left. The actions
+// are those that leave a version; an agent that ticked a property seconds after
+// somebody typed wrote nothing. Every other version stays empty (unknown): a
+// save from the editor and a script's over REST both left no entry.
+func revisionAuthorKind(ctx context.Context, tx *sql.Tx) error {
+	if err := ensureColumn(tx, "page_revisions", "author_kind", `author_kind TEXT NOT NULL DEFAULT ''`); err != nil {
+		return fmt.Errorf("migrate page_revisions.author_kind: %w", err)
+	}
+	// At most 50 versions a page, each looked up through idx_audit_page.
+	if _, err := tx.Exec(`UPDATE page_revisions SET author_kind = 'agent'
+		WHERE (author_id = '' AND author_name = 'agent') OR EXISTS (
+			SELECT 1 FROM audit_log a WHERE a.page_id = page_revisions.page_id
+			AND a.actor_type = 'agent' AND a.actor_id = page_revisions.author_id
+			AND a.action IN ('write_content', 'edit_content', 'revisions', 'embed_database', 'set_view', 'delete_view')
+			AND julianday(a.created_at) - julianday(page_revisions.created_at) BETWEEN 0 AND 10.0 / 86400)`); err != nil {
+		return fmt.Errorf("backfill page_revisions.author_kind: %w", err)
 	}
 	return nil
 }

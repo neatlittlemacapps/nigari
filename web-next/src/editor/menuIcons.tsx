@@ -37,6 +37,7 @@ export const MENU_ICONS = {
   // In its own menu (spec 037).
   description: I.DescriptionIcon,
   toComments: I.ToCommentsIcon,
+  versionHistory: I.HistoryIcon,
   visibility: I.LockIcon,
   fullWidth: I.FullWidthIcon,
   // A database's groups (spec 035, actions/group.ts).

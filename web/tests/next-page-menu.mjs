@@ -123,7 +123,7 @@ await withNextFixture(async ({ browser, base, owner }) => {
     // ——— the menu, by keyboard ———
     await bar(page).focus();
     await page.keyboard.press('Enter');
-    await offers(page, ['Add a description', 'To the comments', 'Full width', 'Move to trash'], 'a document');
+    await offers(page, ['Add a description', 'To the comments', 'Version history', 'Full width', 'Move to trash'], 'a document');
     await shot(page, 'menu');
     await page.keyboard.press('Escape');
     await closed(page);
@@ -131,7 +131,7 @@ await withNextFixture(async ({ browser, base, owner }) => {
 
     // ——— the description: its field has the focus; taken away again ———
     await bar(page).click();
-    await offers(page, ['Add a description', 'To the comments', 'Full width', 'Move to trash'], 'a document');
+    await offers(page, ['Add a description', 'To the comments', 'Version history', 'Full width', 'Move to trash'], 'a document');
     await pick(page, 'Add a description');
     await focused(description, 'the description is ready to type in');
     await page.keyboard.type('What we do.');
@@ -269,7 +269,7 @@ await withNextFixture(async ({ browser, base, owner }) => {
     await page.getByText('The text of Apollo.').waitFor();
     await shot(page, 'peek');
     await bar(page).last().click();
-    await offers(page, ['Add a description', 'To the comments', 'Full width', 'Move to trash'], 'a row');
+    await offers(page, ['Add a description', 'To the comments', 'Version history', 'Full width', 'Move to trash'], 'a row');
     await pick(page, 'Move to trash');
     await side.waitFor({ state: 'detached' });
     await saved(row.id, (p) => p.trashed, true);
@@ -346,7 +346,7 @@ await withNextFixture(async ({ browser, base, owner }) => {
     await own.click();
     await eventually(async () => assert.equal(await own.getAttribute('aria-pressed'), 'true'));
     await bar(p).click();
-    await offers(p, ['To the comments'], 'a reader’s menu');
+    await offers(p, ['To the comments', 'Version history'], 'a reader’s menu');
     await shot(p, 'reader');
     await p.keyboard.press('Escape');
     await go(p, db.id, 'Projects');
@@ -368,7 +368,7 @@ await withNextFixture(async ({ browser, base, owner }) => {
     await p.getByText('The text of Phoned.').waitFor();
     for (const name of ['Favourite', 'Private']) assert.equal(await p.getByRole('button', { name, exact: true }).count(), 0, `${name} is in the menu`);
     await bar(p).tap();
-    await offers(p, ['Add a description', 'To the comments', 'Add to favourites', 'Make it private', 'Full width', 'Move to trash'], 'on a phone');
+    await offers(p, ['Add a description', 'To the comments', 'Version history', 'Add to favourites', 'Make it private', 'Full width', 'Move to trash'], 'on a phone');
     await p.getByRole('dialog').getByText('Phoned', { exact: true }).waitFor();
     await shot(p, 'phone-menu');
     await pick(p, 'Make it private');

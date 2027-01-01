@@ -8,7 +8,7 @@ import { Field } from '../../ui/Field';
 import { OnDemand } from '../../ui/OnDemand';
 import { OptionList, optionId } from '../../ui/OptionList';
 import { SymbolGlyph } from '../../ui/IconPicker';
-import { usePageId, usePages } from './pageContext';
+import { useIsVersion, usePageId, usePages } from './pageContext';
 import { ownEvents } from './embedEvents';
 import { defaultEmbedView, newEmbedLocal } from '../../../../web/src/embedViews';
 
@@ -37,6 +37,7 @@ export function DatabaseEmbed({ attributes, children, element, editor }: PlateEl
   const { collectionId = '', local: stored = '' } = element as DatabaseElement;
   const pages = usePages();
   const page = usePageId();
+  const version = useIsVersion();
   // A reader's own tab: shown, never stored.
   const [mine, setMine] = useState<string | null>(null);
   const local = mine ?? stored;
@@ -53,7 +54,21 @@ export function DatabaseEmbed({ attributes, children, element, editor }: PlateEl
     body = null;
   } else {
     const db = pages.find((p) => p.id === collectionId && p.type === 'collection' && !p.trashed);
-    body = db ? (
+    body = version ? (
+      // Its rows are pages of their own, as they are today: drawn here they
+      // would pass for how they were (spec 037, FR-006), and be edited too.
+      <div className="flex flex-col gap-50 rounded-lg border-(length:--border-width-hairline) border-border-default px-200 py-150">
+        {db && (
+          <span className="flex items-center gap-100 text-md font-button">
+            <span aria-hidden="true" className="flex">
+              <SymbolGlyph value={db.icon || '🗃️'} />
+            </span>
+            {db.title || t('Untitled')}
+          </span>
+        )}
+        <span className="text-sm text-text-muted">{t('A database stands here. A version does not keep what was in it.')}</span>
+      </div>
+    ) : db ? (
       <OnDemand failed={<Alert>{t('This database could not be loaded. Reload the page and try again.')}</Alert>}>
         <EmbeddedDatabase
           // Another database picked by somebody else: nothing of the one before.

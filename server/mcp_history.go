@@ -13,14 +13,14 @@ import (
 // and undo its own changes is a different colleague from one that writes
 // blind.
 
-// mcpPageHistory lists the revisions of a page. On top of author and time, the
-// audit trail says whether a HUMAN or an AGENT caused the change — exactly the
+// mcpPageHistory lists the revisions of a page. On top of author and time, each
+// says whether a HUMAN or an AGENT caused the change (writtenBy) — exactly the
 // distinction you need in order to trust automated edits.
 func (s *Server) mcpPageHistory(pageID string, limit int) (string, error) {
 	if limit <= 0 || limit > 100 {
 		limit = 20
 	}
-	rows, err := s.db.Query(`SELECT id, created_at, author_id, author_name, title, LENGTH(content)
+	rows, err := s.db.Query(`SELECT id, created_at, author_name, author_kind, title, LENGTH(content)
 		FROM page_revisions WHERE page_id = ? ORDER BY created_at DESC LIMIT ?`, pageID, limit)
 	if err != nil {
 		return "", err
@@ -34,40 +34,17 @@ func (s *Server) mcpPageHistory(pageID string, limit int) (string, error) {
 		By        string `json:"by"` // "human" | "agent" | "unknown"
 	}
 	var out []rev
-	type raw struct {
-		r        rev
-		authorID string
-	}
-	var list []raw
 	for rows.Next() {
 		var r rev
-		var authorID string
-		if err := rows.Scan(&r.ID, &r.CreatedAt, &authorID, &r.Author, &r.Title, &r.Size); err != nil {
+		var kind string
+		if err := rows.Scan(&r.ID, &r.CreatedAt, &r.Author, &kind, &r.Title, &r.Size); err != nil {
 			rows.Close()
 			return "", err
 		}
-		list = append(list, raw{r, authorID})
-	}
-	rows.Close() // drain first — a single DB connection
-
-	for _, it := range list {
-		r := it.r
-		// The audit trail knows whether the write came in through MCP. Mind the
-		// order in time: a revision saves the state BEFORE the change and carries
-		// that change's timestamp; the audit entry follows shortly after. So we look
-		// for the NEXT entry by the same author, not the previous one — otherwise
-		// everything would stay "unknown".
-		var actorType string
-		err := s.db.QueryRow(`SELECT actor_type FROM audit_log
-			WHERE page_id = ? AND actor_id = ? AND created_at >= ? AND `+notACommentAct+`
-			ORDER BY created_at ASC LIMIT 1`, pageID, it.authorID, r.CreatedAt).Scan(&actorType)
-		if err != nil || actorType == "" {
-			r.By = "unknown" // from before the audit trail, or not attributable
-		} else {
-			r.By = actorType
-		}
+		r.By = writtenBy(kind)
 		out = append(out, r)
 	}
+	rows.Close() // drain first — a single DB connection
 	if out == nil {
 		out = []rev{}
 	}
@@ -106,7 +83,7 @@ func (s *Server) mcpRestoreRevision(u *user, pageID, revID string) (string, erro
 		revID, pageID).Scan(&title, &content); err != nil {
 		return "", fmt.Errorf("revision %q not found on page %s", revID, pageID)
 	}
-	if err := s.snapshotBeforeRestore(pageID, u.ID, u.Name); err != nil {
+	if err := s.snapshotBeforeRestore(pageID, agentFor(u)); err != nil {
 		return "", err
 	}
 	change, _, err := s.replaceOutside(pageID, `UPDATE pages SET title = ?, content = ?, updated_at = ?, `+bumpDocGen+` WHERE id = ?`,

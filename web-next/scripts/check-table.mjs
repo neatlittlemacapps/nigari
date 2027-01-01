@@ -104,11 +104,16 @@ try {
 
   // Dates, in the account's time zone and clock.
   globalThis.document = { documentElement: { lang: 'en' } };
-  const { formatDay, formatMoment, daysUntil, setFormatPrefs } = await import(join(tmp, 'format.mjs'));
+  const { formatDay, formatDayAndTime, formatMoment, daysUntil, setFormatPrefs } = await import(join(tmp, 'format.mjs'));
   const at = Date.parse('2026-12-12T20:00:00Z');
   setFormatPrefs({ timeZone: 'Asia/Tokyo', clock: '24' });
   check('a moment in the zone and clock set', formatMoment('2026-12-12T20:00:00Z'), 'Dec 13, 2026, 05:00');
   check('today is the zone\'s', daysUntil('2026-12-12', at), -1);
+  // A page's versions by day (spec 037): `at` is 05:00 on the 13th in Tokyo.
+  check('hours ago, over midnight', formatDayAndTime('2026-12-12T14:59:00Z', at), { day: 'Yesterday', time: '23:59' });
+  check('the same day there', formatDayAndTime('2026-12-12T15:10:00Z', at), { day: 'Today', time: '00:10' });
+  check('before that, its date', formatDayAndTime('2026-12-10T20:00:00Z', at).day, 'December 11');
+  check('another year, with the year', formatDayAndTime('2025-12-31T10:00:00Z', at).day, 'December 31, 2025');
   setFormatPrefs({ timeZone: 'America/New_York', clock: '24' });
   check('and another\'s', daysUntil('2026-12-12', at), 0);
   check('a day is that day in every zone', formatDay('2026-12-12', at), 'Dec 12');

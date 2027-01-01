@@ -376,8 +376,9 @@ func (s *Server) keepRefusedShapeCopy(pageID string, u *user, content string) {
 	var revID, newest, created string
 	s.db.QueryRow(`SELECT id, content, created_at FROM page_revisions WHERE page_id = ? ORDER BY created_at DESC LIMIT 1`, pageID).Scan(&revID, &newest, &created)
 	if revID != "" && converted != "" && created > converted && !s.bodyFitsInstance([]byte(newest)) {
-		s.db.Exec(`UPDATE page_revisions SET content = ?, created_at = ?, author_id = ?, author_name = ? WHERE id = ?`,
-			content, now(), u.ID, u.Name, revID)
+		by := authorOf(u)
+		s.db.Exec(`UPDATE page_revisions SET content = ?, created_at = ?, author_id = ?, author_name = ?, author_kind = ? WHERE id = ?`,
+			content, now(), by.id, by.name, by.kind, revID)
 		return
 	}
 	s.keepRefusedCopy(pageID, u, content)

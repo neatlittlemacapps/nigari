@@ -200,6 +200,11 @@ function sendFile(path: string, file: File, onProgress: (share: number) => void)
  *  it says and the fields it asks for, and nothing else of the database. */
 export type PublicForm = { title: string; icon: string; formTitle?: string; formDesc?: string; formSubmit?: string; schema: PropDef[] };
 
+/** A kept version of a page (GET /api/pages/{id}/revisions). `authorName` is
+ *  the account it was saved as: an agent's is the person's it belongs to.
+ *  `current`: the page's text has not changed since. */
+export type Revision = { id: string; createdAt: string; authorId: string; authorName: string; title: string; by: 'human' | 'agent' | 'unknown'; current?: boolean };
+
 /** A page found by its text (GET /api/search). */
 export type SearchResult = { id: string; title: string; icon: string; snippet: string };
 
@@ -295,6 +300,12 @@ export const api = {
   publicForm: (token: string) => send<PublicForm>('GET', `/api/public/form/${encodeURIComponent(token)}`),
   answerPublicForm: (token: string, title: string, props: Record<string, unknown>) => send<unknown>('POST', `/api/public/form/${encodeURIComponent(token)}/submit`, { title, props }),
   uploadToPublicForm: (token: string, file: File, onProgress: (share: number) => void) => sendFile(`/api/public/form/${encodeURIComponent(token)}/upload`, file, onProgress),
+  /** A page's versions, newest first, without their text. */
+  revisions: (pageId: string) => send<Revision[]>('GET', `/api/pages/${encodeURIComponent(pageId)}/revisions`),
+  /** One of them with its text, in the shape the page's own has. */
+  revision: (pageId: string, id: string) => send<{ title: string; content: unknown }>('GET', `/api/pages/${encodeURIComponent(pageId)}/revisions/${encodeURIComponent(id)}`),
+  /** Puts its text back; what is there now is kept as a version first. */
+  restoreRevision: (pageId: string, id: string) => send<unknown>('POST', `/api/pages/${encodeURIComponent(pageId)}/revisions/${encodeURIComponent(id)}/restore`),
   comments: (pageId: string) => send<Comment[]>('GET', `/api/pages/${encodeURIComponent(pageId)}/comments`),
   /** How many open ones each page of a workspace has; none is not listed. */
   commentCounts: (workspaceId: string) => send<{ [pageId: string]: number }>('GET', `/api/comment-counts?workspaceId=${encodeURIComponent(workspaceId)}`),

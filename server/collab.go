@@ -41,7 +41,7 @@ import (
 //	1 = awareness update (relayed, never persisted)
 //	2 = client snapshot: [2][8-byte BE seq][full-state update]
 //
-// Text frames (server→client) are JSON: {"isNew":bool,"gen":n}, {"synced":true},
+// Text frames (server→client) are JSON: {"isNew":bool,"gen":n,"ownCopy":bool}, {"synced":true},
 // {"snapshotRequest":seq}. gen is the document generation (docgen.go); a
 // client connecting with ?gen= of a replaced document is closed with 4001.
 const (
@@ -104,6 +104,10 @@ type collabConn struct {
 	// now, the same check every incoming update frame gets. It reads the
 	// database: never call it under room.mu.
 	mayWrite func() bool
+
+	// ownCopy, guarded by the room's mu: a reader who came to a document
+	// nobody had filled yet and filled it on their own screen alone (#1698).
+	ownCopy bool
 }
 
 // collabJoins numbers connections as they arrive (collabConn.joined).
@@ -571,6 +575,7 @@ func (s *Server) handleCollab(w http.ResponseWriter, r *http.Request) {
 	}
 
 	room := s.collab.join(pageID, conn)
+	mayFill := conn.mayWrite()
 
 	// Load persisted state and enqueue the initial replay under room.mu, so no
 	// concurrent update is missed (it is either in this read or delivered live
@@ -633,9 +638,17 @@ func (s *Server) handleCollab(w http.ResponseWriter, r *http.Request) {
 	isNew := !haveState && len(updates) == 0
 	// Only one client seeds a brand-new doc from pages.content, so concurrent
 	// first opens can't duplicate the seeded content.
+	//
+	// Never a reader: what they send is dropped below, so with the role in
+	// their hands the next person found an empty page, and saved what they typed
+	// there over the stored text (#1698). A reader is still told that it is new,
+	// or they would see nothing until a writer comes; what they fill in is a copy
+	// of their own, which persistUpdate ends when the document really begins.
 	if isNew {
 		if room.seeded || room.seedConn != nil {
 			isNew = false
+		} else if !mayFill {
+			conn.ownCopy = true
 		} else {
 			room.seedConn = conn
 		}
@@ -644,7 +657,7 @@ func (s *Server) handleCollab(w http.ResponseWriter, r *http.Request) {
 	// The generation the replayed document contains, not that of the stored
 	// body: while an outside write is still on its way, the editor's autosave
 	// must name the older one and be told to wait (doc_catching_up).
-	hello, _ := json.Marshal(map[string]any{"isNew": isNew, "gen": live})
+	hello, _ := json.Marshal(map[string]any{"isNew": isNew, "gen": live, "ownCopy": conn.ownCopy})
 	conn.enqueue(outMsg{websocket.MessageText, hello})
 	if snapshot != nil {
 		conn.enqueue(outMsg{websocket.MessageBinary, append([]byte{frameUpdate}, snapshot...)})
@@ -729,13 +742,31 @@ func (s *Server) persistUpdate(ctx context.Context, room *collabRoom, conn *coll
 	if _, ok := room.conns[conn]; !ok {
 		return
 	}
-	room.seeded = true
+	// Somebody with a copy of their own (handleCollab) who was allowed to write
+	// since: their change builds on a copy the server never had. They load the
+	// page again and join as a writer.
+	if conn.ownCopy {
+		delete(room.conns, conn)
+		conn.shutdown(closeReset, "document reset")
+		return
+	}
 	room.seq++
 	seq := room.seq
 	if _, err := s.db.Exec(`INSERT INTO yjs_updates (page_id, seq, data) VALUES (?, ?, ?)`, room.pageID, seq, payload); err != nil {
 		log.Printf("collab persist %s: %v", room.pageID, err)
 		room.seq--
 		return
+	}
+	// Only now that it is stored: a change that was not must leave readers what
+	// they are looking at, and the page to be filled by the next to come.
+	room.seeded = true
+	// The document has begun. Readers with a copy of their own would get the
+	// same text a second time, so they load the page again and join it.
+	for c := range room.conns {
+		if c.ownCopy {
+			delete(room.conns, c)
+			c.shutdown(closeReset, "document reset")
+		}
 	}
 	room.pending++
 	room.broadcastLocked(conn, outMsg{websocket.MessageBinary, data})

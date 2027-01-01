@@ -40,7 +40,7 @@ function inZone(style: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
 }
 
 /** Today for the reader, as its midnight on UTC's calendar, where every day
- *  has 24 hours. */
+ *  has 24 hours. The day of any other instant as well. */
 function today(now: number): number {
   const parts = inZone({ year: 'numeric', month: 'numeric', day: 'numeric', calendar: 'gregory', numberingSystem: 'latn' }).formatToParts(now);
   const part = (type: string) => Number(parts.find((p) => p.type === type)?.value);
@@ -176,6 +176,22 @@ export function formatMoment(iso: string): string {
   const at = new Date(iso);
   if (Number.isNaN(at.getTime())) return '';
   return inZone({ day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12 }).format(at);
+}
+
+/** An instant's day in the reader's zone, as a list is divided into days:
+ *  "Today", "Yesterday", "28 December", the year only when it is not this
+ *  one. And its time of day, "11:48". */
+export function formatDayAndTime(iso: string, now = Date.now()): { day: string; time: string } {
+  const at = new Date(iso).getTime();
+  if (Number.isNaN(at)) return { day: '', time: '' };
+  const midnight = today(at);
+  const ago = (today(now) - midnight) / 86400000;
+  const sameYear = new Date(midnight).getUTCFullYear() === new Date(today(now)).getUTCFullYear();
+  const day =
+    ago === 0 || ago === 1
+      ? sentenceCase(new Intl.RelativeTimeFormat(locale(), { numeric: 'auto' }).format(-ago, 'day'))
+      : dateFormat({ day: 'numeric', month: 'long', timeZone: 'UTC', ...(!sameYear && { year: 'numeric' }) }).format(midnight);
+  return { day, time: inZone({ hour: '2-digit', minute: '2-digit', hour12 }).format(at) };
 }
 
 /** A number in the reader's language: 1,234.5 or 1.234,5. Six decimals, as

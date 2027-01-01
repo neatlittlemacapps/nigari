@@ -24,6 +24,7 @@ export type PageAction = {
     | 'newDatabaseInside'
     | 'description'
     | 'comments'
+    | 'versionHistory'
     | 'favourite'
     | 'visibility'
     | 'openInNewTab'
@@ -52,6 +53,8 @@ export const PAGE_ACTIONS: readonly PageAction[] = [
   { id: 'newDatabaseInside', fn: 'newDatabase', group: 'add', in: ['sidebar'], changes: true },
   { id: 'description', fn: 'description', group: 'about', in: ['page'], changes: true },
   { id: 'comments', fn: 'toComments', group: 'about', in: ['page'] },
+  // Changes nothing by itself: a reader may look too.
+  { id: 'versionHistory', fn: 'versionHistory', group: 'about', in: ['page'] },
   { id: 'favourite', fn: 'favourite', group: 'keep', in: ['sidebar', 'page'], bar: true },
   { id: 'visibility', fn: 'visibility', group: 'keep', in: ['page'], changes: true, bar: true },
   { id: 'openInNewTab', fn: 'openInNewTab', group: 'keep', in: ['sidebar'] },
@@ -66,7 +69,6 @@ export const PAGE_ACTIONS: readonly PageAction[] = [
 /** What web/'s two page menus have that these leave for a later slice of spec
  *  037, and why. An entry without a reason fails check-editor.mjs. */
 export const PAGE_LEFT_OUT: readonly { id: string; reason: string }[] = [
-  { id: 'versionHistory', reason: 'Spec 037, slice 4: the history screen.' },
   { id: 'shareToWeb', reason: 'Spec 037, slice 5: the share panel.' },
   { id: 'saveAsTemplate', reason: 'Spec 037, slice 6: templates.' },
   { id: 'importFile', reason: 'Spec 037, slice 8: in and out.' },
@@ -85,7 +87,7 @@ export type PageMenuFor = {
   /** At the top of its workspace already: nowhere higher to move it. */
   topLevel: boolean;
   /** A database: its rows are made in it, not as pages inside it here; it has
-   *  no comments and no width of its own. */
+   *  no text, and so no comments, versions or width of its own. */
   collection: boolean;
   /** Another workspace this person may write in. */
   elsewhere?: boolean;
@@ -109,7 +111,7 @@ export function pageMenuSections(page: PageMenuFor): PageAction[][] {
       !(a.id === 'moveToTop' && page.topLevel) &&
       !(a.id === 'moveToWorkspace' && !page.elsewhere) &&
       !(a.id === 'comments' && (page.collection || !page.comments)) &&
-      !(a.id === 'fullWidth' && page.collection) &&
+      !((a.id === 'fullWidth' || a.id === 'versionHistory') && page.collection) &&
       !(a.group === 'add' && page.collection),
   );
   return GROUPS.map((g) => fits.filter((a) => a.group === g)).filter((s) => s.length > 0);

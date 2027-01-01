@@ -169,7 +169,7 @@ export function PageHead({ head, canEdit, level, isPrivate, shared, naming, onNa
         />
       )}
       {parts ? <parts.TagsPart head={head} tags={tags} finger={finger} onColour={onTagColour} /> : (canEdit || tags.length > 0) && kept(chips)}
-      {said && <Alert>{said}</Alert>}
+      {said ? <Alert>{said}</Alert> : head.note && <Alert tone="note">{head.note}</Alert>}
     </div>
   );
 }

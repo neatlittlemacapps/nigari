@@ -143,7 +143,7 @@ func (s *Server) editPageContent(u *user, pageID string, req editRequest) ([]int
 	// The state before the edit goes into the history, whatever the throttle
 	// says — two edits a minute apart must not leave the one between them in no
 	// revision.
-	s.snapshotRevisionNow(pageID, u.ID, u.Name)
+	s.snapshotRevisionNow(pageID, authorOf(u))
 
 	// Written only if nothing else wrote in between: the generation catches an
 	// outside write, updated_at an editor's autosave. A quote applied to text

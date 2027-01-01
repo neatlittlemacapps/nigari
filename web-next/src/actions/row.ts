@@ -8,9 +8,9 @@ import type { DrawnKind } from './view';
 // list is web/src/actions/rowActions.ts, which check-editor.mjs compares.
 
 export type RowAction = {
-  id: 'open' | 'openIn' | 'rename' | 'editProperty' | 'comment' | 'addRowBelow' | 'addSubItem' | 'move' | 'moveToColumn' | 'moveToLane' | 'moveToDate' | 'changeEnds' | 'favorite' | 'copyLink' | 'duplicate' | 'moveToTrash';
+  id: 'open' | 'openIn' | 'rename' | 'editProperty' | 'comment' | 'addRowBelow' | 'addSubItem' | 'move' | 'moveToColumn' | 'moveToLane' | 'moveToDate' | 'changeEnds' | 'favorite' | 'copyLink' | 'duplicate' | 'history' | 'moveToTrash';
   fn: MenuFunction;
-  group: 'open' | 'edit' | 'place' | 'copy' | 'danger';
+  group: 'open' | 'edit' | 'place' | 'copy' | 'about' | 'danger';
   /** A choice among values: drawn as a submenu. */
   choice?: true;
   /** Changes the row or the database: not for a person who may only read. */
@@ -43,6 +43,7 @@ export const ROW_ACTIONS: readonly RowAction[] = [
   { id: 'favorite', fn: 'favourite', group: 'copy' },
   { id: 'copyLink', fn: 'copyLink', group: 'copy' },
   { id: 'duplicate', fn: 'duplicate', group: 'copy', changes: true },
+  { id: 'history', fn: 'versionHistory', group: 'about' },
   { id: 'moveToTrash', fn: 'delete', group: 'danger', changes: true },
 ];
 
@@ -52,9 +53,8 @@ export const ROW_LEFT_OUT: readonly { id: string; reason: string }[] = [
   { id: 'saveAsTemplate', reason: 'Templates come with group 4 of #1215.' },
   { id: 'export', reason: 'Export comes with group 4 of #1215.' },
   { id: 'share', reason: 'Sharing comes with group 4 of #1215.' },
-  { id: 'history', reason: 'Page history comes with group 4 of #1215.' },
 ];
 
 /** The menu in its sections. */
 export const rowMenu = (canWrite: boolean, tree: boolean, kind: DrawnKind = 'table'): RowAction[][] =>
-  (['open', 'edit', 'place', 'copy', 'danger'] as const).map((g) => ROW_ACTIONS.filter((a) => a.group === g && (canWrite || !a.changes) && (tree || !a.tree) && (!a.only || a.only.includes(kind)))).filter((s) => s.length > 0);
+  (['open', 'edit', 'place', 'copy', 'about', 'danger'] as const).map((g) => ROW_ACTIONS.filter((a) => a.group === g && (canWrite || !a.changes) && (tree || !a.tree) && (!a.only || a.only.includes(kind)))).filter((s) => s.length > 0);
