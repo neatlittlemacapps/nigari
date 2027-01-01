@@ -775,5 +775,22 @@
   "Loading Material icons…": "Cargando iconos de Material…",
   "Path": "Ruta",
   "Change icon": "Cambiar icono",
-  "Gradient {n}": "Degradado {n}"
+  "Gradient {n}": "Degradado {n}",
+  "Favourite": "Favorito",
+  "Private": "Privado",
+  "More actions": "Más acciones",
+  "Add a description": "Añadir una descripción",
+  "Remove description": "Eliminar descripción",
+  "To the comments": "A los comentarios",
+  "Make it private": "Hacer privado",
+  "Make it visible to the workspace": "Hacer visible en el espacio de trabajo",
+  "Full width": "Ancho completo",
+  "Move to workspace": "Mover a espacio de trabajo",
+  "Move “{title}” to “{name}”?": "¿Mover «{title}» a «{name}»?",
+  "Everyone in “{name}” can then see it, with the pages inside it. People who are only in “{from}” no longer can.": "Todos en «{name}» podrán verla, con las páginas que contiene. Quienes solo están en «{from}» ya no podrán.",
+  "It stays private: in “{name}” only its owner and that workspace’s admins can see it. The pages inside it go along.": "Sigue siendo privada: en «{name}» solo la ven su propietario y los administradores de ese espacio de trabajo. Las páginas que contiene van con ella.",
+  "Moved to “{name}”": "Movido a «{name}»",
+  "Private: only its owner and this workspace’s admins can see it.": "Privada: solo la ven su propietario y los administradores de este espacio de trabajo.",
+  "Visibility not saved": "Visibilidad no guardada",
+  "Page width not saved": "Ancho de página no guardado"
 }

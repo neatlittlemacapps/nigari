@@ -24,7 +24,15 @@ export type PageHead = HeadValues & {
    *  focus and is gone, so what stands in its place takes it. */
   moved: Moved;
   move: (what: Moved) => void;
-  /** What went wrong with an upload; said until something is changed. */
+  /** The description was asked for, and nothing is written yet: its field shows
+   *  empty. */
+  describing: boolean;
+  /** Offers the field, or takes the description away with it. */
+  describe: (on: boolean) => void;
+  /** As above, and leaves what is written. */
+  setDescribing: (on: boolean) => void;
+  /** What went wrong with an upload, or with something set for the page; said
+   *  until something is changed. */
   error: string;
   say: (error: string) => void;
   /** Not sent, and tried again. */
@@ -111,6 +119,14 @@ export function usePageHead(id: string, page: PageMeta | null): PageHead {
     },
     [id, database],
   );
+  const [describing, setDescribing] = useState(false);
+  const describe = useCallback(
+    (on: boolean) => {
+      setDescribing(on);
+      if (!on) change({ description: '' });
+    },
+    [change],
+  );
   const read = useMemo(() => valuesOf(page), [page]);
-  return { ...read, ...(since.of === page ? since.patch : {}), ...(page ? unsavedHead(id) : {}), workspaceId: page?.workspaceId ?? '', change, follow, typing, moved, move, error, say, ...headTrouble(id) };
+  return { ...read, ...(since.of === page ? since.patch : {}), ...(page ? unsavedHead(id) : {}), workspaceId: page?.workspaceId ?? '', change, follow, typing, moved, move, describing, describe, setDescribing, error, say, ...headTrouble(id) };
 }

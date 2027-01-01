@@ -33,6 +33,12 @@ export const MENU_ICONS = {
   favourite: I.StarIcon,
   openInNewTab: I.OpenInNewTabIcon,
   moveToTop: I.MoveToTopIcon,
+  moveToWorkspace: I.MoveToWorkspaceIcon,
+  // In its own menu (spec 037).
+  description: I.DescriptionIcon,
+  toComments: I.ToCommentsIcon,
+  visibility: I.LockIcon,
+  fullWidth: I.FullWidthIcon,
   // A database's groups (spec 035, actions/group.ts).
   groupBy: I.GroupIcon,
   period: I.PeriodIcon,
@@ -71,8 +77,8 @@ export const MENU_ICONS = {
   endDate: I.EndDateIcon,
   quickFilters: I.QuickFiltersIcon,
   subItems: I.SubItemsIcon,
-  lockViews: I.LockIcon,
-  unlockViews: I.UnlockIcon,
+  lockViews: I.LockViewsIcon,
+  unlockViews: I.UnlockViewsIcon,
   addView: I.NewViewIcon,
   viewSettings: I.ViewSettingsIcon,
   chartSettings: I.ChartSettingsIcon,

@@ -1,7 +1,8 @@
-import type { Workspace } from '../api';
+import type { PageMeta, Workspace } from '../api';
 import { LANGUAGES, pickLanguage, t } from '../i18n';
 import { setTheme, themeChoice, type ThemeChoice } from '../theme';
 import { Fragment } from 'react';
+import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { Menu, MenuItem, MenuSeparator, MenuSubmenu } from '../ui/Menu';
 import { MenuIcon } from '../editor/menuIcons';
 import type { PageAction } from '../actions/page';
@@ -148,39 +149,96 @@ export function PersonMenu({
   );
 }
 
-const PAGE_LABELS: Record<Exclude<PageAction['id'], 'favourite'>, () => string> = {
+/** What a page is now: what an item that turns something on or off says. */
+export type PageState = { favourite: boolean; private?: boolean; described?: boolean; fullWidth?: boolean };
+
+const PAGE_LABELS: Record<PageAction['id'], (is: PageState) => string> = {
   addInside: () => t('Add a page inside'),
   newDatabaseInside: () => t('New database inside'),
+  description: (is) => (is.described ? t('Remove description') : t('Add a description')),
+  comments: () => t('To the comments'),
+  favourite: (is) => (is.favourite ? t('Remove from favourites') : t('Add to favourites')),
+  visibility: (is) => (is.private ? t('Make it visible to the workspace') : t('Make it private')),
   openInNewTab: () => t('Open in new tab'),
   rename: () => t('Rename'),
   duplicate: () => t('Duplicate'),
   moveToTop: () => t('Move to top level'),
+  moveToWorkspace: () => t('Move to workspace'),
+  fullWidth: () => t('Full width'),
   trash: () => t('Move to trash'),
 };
 
-/** A page's menu (T023): the row's ⋯, a right-click on the row, or Shift+F10
- *  on it. Headed by the page's title, so a sheet on a phone says which page
+export type PageMenuProps = Omit<Common, 'onClose'> & {
+  /** How it closed; nothing when an item ran. */
+  onClose: (by?: 'escape' | 'outside' | 'other') => void;
+  /** Its accessible name. */
+  label: string;
+  /** Which page it is for, where that does not show beside it. */
+  title?: string;
+  sections: PageAction[][];
+  is: PageState;
+  /** Where the page can go: the other workspaces this person may write in. */
+  elsewhere?: readonly Workspace[];
+  /** `to`: the workspace chosen. */
+  onRun: (id: PageAction['id'], to?: Workspace) => void;
+};
+
+/** A page's menu (T023): in the sidebar the row's ⋯, a right-click on the row,
+ *  or Shift+F10 on it; on the page itself the ⋯ of its top bar (spec 037,
+ *  T009). Headed by the page's title, so a sheet on a phone says which page
  *  it is for. */
-export function PageMenu({ title, sections, favourite, onRun, ...m }: Common & { title: string; sections: PageAction[][]; favourite: boolean; onRun: (id: PageAction['id']) => void }) {
+export function PageMenu({ label, title, sections, is, elsewhere = [], onRun, ...m }: PageMenuProps) {
+  const run = (id: PageAction['id'], to?: Workspace) => () => {
+    m.onClose();
+    onRun(id, to);
+  };
   return (
-    <Menu open={m.open} sheet={m.sheet} label={t('Page actions')} title={title} backLabel={t('Back')} anchor={m.anchor} onClose={m.onClose} onClosed={m.onClosed}>
+    <Menu open={m.open} sheet={m.sheet} label={label} title={title} backLabel={t('Back')} anchor={m.anchor} onClose={m.onClose} onClosed={m.onClosed}>
       {sections.map((section, i) => (
         <Fragment key={section[0].group}>
           {i > 0 && <MenuSeparator />}
-          {section.map((a) => (
-            <MenuItem
-              key={a.id}
-              icon={<MenuIcon fn={a.fn} />}
-              label={a.id === 'favourite' ? (favourite ? t('Remove from favourites') : t('Add to favourites')) : PAGE_LABELS[a.id]()}
-              danger={a.group === 'danger'}
-              onClick={() => {
-                m.onClose();
-                onRun(a.id);
-              }}
-            />
-          ))}
+          {section.map((a) =>
+            a.choice ? (
+              <MenuSubmenu key={a.id} id={a.id} icon={<MenuIcon fn={a.fn} />} label={PAGE_LABELS[a.id](is)} long>
+                {elsewhere.map((w) => (
+                  <MenuItem key={w.id} icon={<WorkspaceMark ws={w} />} label={w.name} onClick={run(a.id, w)} />
+                ))}
+              </MenuSubmenu>
+            ) : (
+              <MenuItem
+                key={a.id}
+                icon={<MenuIcon fn={a.fn} />}
+                label={PAGE_LABELS[a.id](is)}
+                danger={a.group === 'danger'}
+                {...(a.id === 'fullWidth' ? { checked: !!is.fullWidth, multiple: true } : {})}
+                onClick={run(a.id)}
+              />
+            ),
+          )}
         </Fragment>
       ))}
     </Menu>
+  );
+}
+
+/** Asked before a page goes to another workspace: what changes for who can
+ *  see it (spec 037, FR-004). It can be moved back, so the answer is not red. */
+export function MoveQuestion({ open, page, from, to, touch, onMove, onCancel }: { open: boolean; page: PageMeta; from: string; to: Workspace; touch: boolean; onMove: () => void; onCancel: () => void }) {
+  const { name } = to;
+  return (
+    <ConfirmDialog
+      open={open}
+      touch={touch}
+      title={t('Move “{title}” to “{name}”?', { title: page.title || t('Untitled'), name })}
+      body={
+        page.visibility === 'private'
+          ? t('It stays private: in “{name}” only its owner and that workspace’s admins can see it. The pages inside it go along.', { name })
+          : t('Everyone in “{name}” can then see it, with the pages inside it. People who are only in “{from}” no longer can.', { name, from })
+      }
+      confirmLabel={t('Move')}
+      cancelLabel={t('Cancel')}
+      onCancel={onCancel}
+      onConfirm={onMove}
+    />
   );
 }

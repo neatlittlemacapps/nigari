@@ -220,14 +220,23 @@ export const menu = Object.fromEntries(Object.entries(MENU_ICONS).map(([k, C]) =
   check('every page action has its icon', PAGE_ACTIONS.filter((a) => !menu[a.fn]).map((a) => a.id), []);
   check('every page action left out names its reason', PAGE_LEFT_OUT.filter((a) => !a.reason?.trim()).map((a) => a.id), []);
   check('nothing is both in the menu and left out', PAGE_LEFT_OUT.filter((l) => PAGE_ACTIONS.some((a) => a.id === l.id)).map((l) => l.id), []);
-  const writer = { canWrite: true, topLevel: false, collection: false };
-  check('a page inside another: every action, trash last', ids(pageMenuSections(writer)), [['addInside', 'newDatabaseInside'], ['favourite', 'openInNewTab'], ['rename', 'duplicate', 'moveToTop'], ['trash']]);
+  const writer = { place: 'sidebar', canWrite: true, topLevel: false, collection: false };
+  check('a page inside another: every action, trash last', ids(pageMenuSections(writer)), [['addInside', 'newDatabaseInside'], ['favourite', 'openInNewTab'], ['rename', 'duplicate'], ['moveToTop'], ['trash']]);
+  check('another workspace to write in: it can go there', ids(pageMenuSections({ ...writer, elsewhere: true })).at(-2), ['moveToTop', 'moveToWorkspace']);
+  // Its own menu, the ⋯ in its top bar (spec 037, T009).
+  const own = { ...writer, place: 'page', comments: true };
+  check('a page’s own menu: what its top bar does not show', ids(pageMenuSections(own)), [['description', 'comments'], ['fullWidth'], ['trash']]);
+  check('on a phone the bar’s buttons step into it', ids(pageMenuSections({ ...own, narrow: true })), [['description', 'comments'], ['favourite', 'visibility'], ['fullWidth'], ['trash']]);
+  check('a database’s own menu: no comments, no width', ids(pageMenuSections({ ...own, collection: true })), [['description'], ['trash']]);
+  check('a reader’s: nothing that changes the page', ids(pageMenuSections({ ...own, canWrite: false, narrow: true })), [['comments'], ['favourite']]);
+  check('a text that did not load: no comments to go to', ids(pageMenuSections({ ...own, comments: false }))[0], ['description']);
+  check('every page action stands in a menu', PAGE_ACTIONS.filter((a) => !a.in.length).map((a) => a.id), []);
   check('a page at the top: no move to the top', ids(pageMenuSections({ ...writer, topLevel: true })), [['addInside', 'newDatabaseInside'], ['favourite', 'openInNewTab'], ['rename', 'duplicate'], ['trash']]);
   check('a database: no page or database added inside', ids(pageMenuSections({ ...writer, collection: true }))[0], ['favourite', 'openInNewTab']);
   check('a reader: nothing that changes the page (FR-006)', ids(pageMenuSections({ ...writer, canWrite: false })), [['favourite', 'openInNewTab']]);
   check(
     'no page group of more than 3 without a submenu (Content actions)',
-    [writer, { ...writer, topLevel: true }].flatMap((p) => pageMenuSections(p)).filter((s) => s.length > 3).length,
+    [{ ...writer, elsewhere: true }, { ...own, narrow: true }].flatMap((p) => pageMenuSections(p)).filter((s) => s.length > 3).length,
     0,
   );
 

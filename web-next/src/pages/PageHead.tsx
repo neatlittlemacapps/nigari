@@ -1,4 +1,5 @@
-import { useEffect, useReducer, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useReducer, useRef, type ReactNode } from 'react';
+import { LockIcon } from '../editor/icons';
 import { t } from '../i18n';
 import { usePhone, useTouch } from '../router';
 import { Alert } from '../ui/Alert';
@@ -74,6 +75,9 @@ export type PageHeadProps = {
   canEdit: boolean;
   /** 2 beside another page, whose title is the screen's heading. */
   level: 1 | 2;
+  /** Only its owner and the workspace's admins see it: said under the title, to
+   *  whoever reads it, as a phone's top bar has no lock. */
+  isPrivate: boolean;
   /** The title takes the focus: a page just made. */
   naming?: boolean;
   onNamed?: () => void;
@@ -81,15 +85,14 @@ export type PageHeadProps = {
   onEnter: () => void;
 };
 
-export function PageHead({ head, canEdit, level, naming, onNamed, onEnter }: PageHeadProps) {
+export function PageHead({ head, canEdit, level, isPrivate, naming, onNamed, onEnter }: PageHeadProps) {
   const [tagColours, onTagColour] = useTagColours(head.workspaceId, head.say);
   const parts = useParts(canEdit);
   const touch = useTouch();
   const phone = usePhone();
   const finger = touch || phone;
   const title = useRef<HTMLTextAreaElement>(null);
-  // Asked for, and nothing written yet.
-  const [describing, setDescribing] = useState(false);
+  const { describing, setDescribing } = head;
   // A field that goes while it is typed in says no goodbye (blur).
   const { typing } = head;
   useEffect(() => () => typing(null), [typing]);
@@ -131,9 +134,17 @@ export function PageHead({ head, canEdit, level, naming, onNamed, onEnter }: Pag
         onFocus={() => head.typing('title')}
         onBlur={() => head.typing(null)}
       />
+      {isPrivate && (
+        <p className="m-0 flex items-center gap-100 text-sm text-text-muted">
+          <span className="flex shrink-0">
+            <LockIcon />
+          </span>
+          {t('Private: only its owner and this workspace’s admins can see it.')}
+        </p>
+      )}
       {canEdit &&
         missing &&
-        (parts ? <parts.Adders head={head} finger={finger} describing={describing} onDescribe={() => setDescribing(true)} /> : kept(null))}
+        (parts ? <parts.Adders head={head} finger={finger} describing={describing} onDescribe={() => head.describe(true)} /> : kept(null))}
       {(description || (canEdit && describing)) && (
         <HeadField
           kind="description"

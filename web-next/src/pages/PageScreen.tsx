@@ -8,10 +8,12 @@ import { Alert } from '../ui/Alert';
 import { AvatarStack } from '../ui/Avatar';
 import { Button } from '../ui/Button';
 import { OnDemand } from '../ui/OnDemand';
+import { PageActions } from './PageActions';
 import { PageCover, PageHead } from './PageHead';
 import { PagePath } from './PagePath';
 import { headConfirmed } from './unsavedHead';
 import { usePageHead } from './usePageHead';
+import { usePageSettings } from './usePageSettings';
 import * as I from '../editor/icons';
 import type { CommentMarks } from '../editor/commentsContext';
 import type { OutlineEntry } from '../comments/outline';
@@ -83,6 +85,8 @@ export function PageScreen({ id, me, lead, database, properties, peek, commentin
   const [reading, setReading] = useState(0);
   const head = usePageHead(id, page);
   const { title } = head;
+  const settings = usePageSettings(id, page, head.say);
+  const { fullWidth } = settings;
   const [canEdit, setCanEdit] = useState(false);
   const [error, setError] = useState('');
   // Bumped when the document was replaced from outside: load it again.
@@ -186,6 +190,13 @@ export function PageScreen({ id, me, lead, database, properties, peek, commentin
   // A database opened by its address before the sidebar knew what it was.
   if (page && collection && database) return <>{database(page, canEdit)}</>;
 
+  const openComments = () => {
+    // From the top bar, the page's own box (web/'s rule); on a phone not
+    // focused, which would raise the keyboard over the comments the sheet was
+    // opened to read (audit).
+    setFocus(canEdit && !touch ? '' : null);
+    setPanel(true);
+  };
   const people = [{ key: me.id, name: me.name || me.email, picture: me.avatar }, ...peers.map((p) => ({ key: p.id, name: p.name, picture: p.avatar }))];
   const saveLabel = save === 'saving' ? t('Saving…') : save === 'failed' ? t('Not saved') : t('Saved');
   // One landmark `main` on the screen: beside a table that is the table's.
@@ -193,7 +204,7 @@ export function PageScreen({ id, me, lead, database, properties, peek, commentin
   return (
     <>
       <header className="sticky top-0 z-(--layer-sticky) shrink-0 border-b-(length:--border-width-hairline) border-border-default bg-surface-default">
-        <div data-peek-bar={!!peek || undefined} className="mx-auto flex h-comments-panel-top max-w-page-width items-center gap-200 px-300 data-peek-bar:max-w-full data-peek-bar:px-200">
+        <div data-peek-bar={!!peek || undefined} data-wide={fullWidth || undefined} className="mx-auto flex h-comments-panel-top max-w-page-width items-center gap-200 px-300 data-wide:max-w-full data-peek-bar:max-w-full data-peek-bar:px-200">
           {peek ? (
             <span className="mr-auto flex shrink-0 gap-50">
               <Button emphasis="low" size={touch ? 'finger' : 'md'} icon={<CloseIcon />} label={t('Close')} onClick={peek.onClose} />
@@ -228,22 +239,14 @@ export function PageScreen({ id, me, lead, database, properties, peek, commentin
               // table would bring every menu icon into the first load.
               icon={<I.CommentIcon />}
               aria-label={openCount > 0 ? plural(openCount, 'Comments, {n} open', 'Comments, {n} open') : t('Comments')}
-              onClick={() => {
-                if (panel) setPanel(false);
-                else {
-                  // From the top bar, the page's own box (web/'s rule); on a
-                  // phone not focused, which would raise the keyboard over
-                  // the comments the sheet was opened to read (audit).
-                  setFocus(canEdit && !touch ? '' : null);
-                  setPanel(true);
-                }
-              }}
+              onClick={() => (panel ? setPanel(false) : openComments())}
             >
               {/* The count alone on a phone: the word took the title's room
                   ("Launch p…" at 390 px, audit). */}
               {touch ? (openCount > 0 ? String(openCount) : null) : openCount > 0 ? `${t('Comments')} ${openCount}` : t('Comments')}
             </Button>
           )}
+          {page && <PageActions page={page} title={title} canEdit={canEdit} head={head} settings={settings} onComments={editing ? openComments : undefined} onTrashed={peek?.onClose} />}
         </div>
       </header>
       {/* The panel takes its width from the page on a desktop (C1), and a
@@ -258,8 +261,8 @@ export function PageScreen({ id, me, lead, database, properties, peek, commentin
       >
       <Body>
       {page && <PageCover head={head} canEdit={canEdit} />}
-      <div ref={column} data-touch={touch || undefined} className="mx-auto flex max-w-page-width flex-col gap-300 px-comments-panel-page-gutter py-400 data-touch:pl-400">
-        {page && <PageHead head={head} canEdit={canEdit} level={peek ? 2 : 1} onEnter={() => column.current && toText(column.current)} />}
+      <div ref={column} data-touch={touch || undefined} data-wide={fullWidth || undefined} className="mx-auto flex max-w-page-width flex-col gap-300 px-comments-panel-page-gutter py-400 data-touch:pl-400 data-wide:max-w-full">
+        {page && <PageHead head={head} canEdit={canEdit} level={peek ? 2 : 1} isPrivate={settings.private} onEnter={() => column.current && toText(column.current)} />}
         {page && properties?.(page, canEdit, head.follow)}
         {error && <Alert>{error}</Alert>}
         {saveError && <Alert>{saveError}</Alert>}

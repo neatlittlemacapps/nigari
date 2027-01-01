@@ -141,9 +141,12 @@ export function Shell({
   // A refused New page: said over the screen, where it was pressed or
   // whence the drawer closed (code review: said in the sidebar, it hid in a
   // closed drawer or a folded sidebar). Gone with the next try or screen.
-  const [error, setError] = useState('');
+  // The same place says what was done where the screen does not show it (a
+  // page moved to another workspace).
+  const [said, setSaid] = useState<{ text: string; note?: boolean }>({ text: '' });
+  const setError = useCallback((text: string) => setSaid({ text }), []);
   const where = route.name === 'page' ? route.id : '';
-  useEffect(() => setError(''), [where]);
+  useEffect(() => setError(''), [where, setError]);
   const collapseButton = useRef<HTMLButtonElement>(null);
   const expandButton = useRef<HTMLButtonElement>(null);
   const openButton = useRef<HTMLButtonElement>(null);
@@ -247,6 +250,11 @@ export function Shell({
     current: currentId,
     reload,
     setError,
+    setNote: (text) => {
+      // Said over the screen, which the drawer covers.
+      setDrawer(false);
+      setSaid({ text, note: true });
+    },
     onMade: (id, parentId, type) => {
       setDrawer(false);
       navigate(pagePath(id));
@@ -342,7 +350,7 @@ export function Shell({
   const loadFailed = useCallback((message: string) => {
     setDrawer(false);
     setError(message);
-  }, []);
+  }, [setError]);
   const searchUnavailable = () => {
     showSearch(false);
     // Unmounted, so the next Ctrl+K tries again and says so again.
@@ -439,10 +447,10 @@ export function Shell({
       const p = byId.get(id);
       return p && !p.trashed && p.workspaceId === workspace?.id ? [p] : [];
     });
-  const said = error || notice;
-  const alert = said ? (
+  const message = said.text || notice;
+  const alert = message ? (
     <div className="px-300 pt-200">
-      <Alert>{said}</Alert>
+      <Alert tone={said.note ? 'note' : 'danger'}>{message}</Alert>
     </div>
   ) : null;
   // What a database asks of the app, on a page of its own or in a document.
@@ -604,7 +612,7 @@ export function Shell({
           </nav>
         )}
         {alert}
-        <PageSurroundings pages={pages} byId={byId}><DatabaseHostProvider value={host}>{screen}</DatabaseHostProvider></PageSurroundings>
+        <PageSurroundings pages={pages} byId={byId} favorites={favorites} commands={commands}><DatabaseHostProvider value={host}>{screen}</DatabaseHostProvider></PageSurroundings>
         </div>
       </div>
     </>

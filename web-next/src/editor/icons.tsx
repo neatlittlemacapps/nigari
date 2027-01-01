@@ -269,9 +269,10 @@ export const EditIcon = () => (
 
 // A page's commands in the sidebar (spec 034, slice 3); rename is a
 // comment's edit, duplicate and move to trash the block's.
-export const StarIcon = () => (
+/** `filled`: the page is a favourite (its top bar). */
+export const StarIcon = ({ filled }: { filled?: boolean } = {}) => (
   <Icon>
-    <path d="M12 3l2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z" />
+    <path fill={filled ? 'currentColor' : undefined} d="M12 3l2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z" />
   </Icon>
 );
 export const OpenInNewTabIcon = () => (
@@ -460,14 +461,54 @@ export const QuickFiltersIcon = () => (
     <path d="M13 3L5 14h6l-1 7 8-11h-6z" />
   </Icon>
 );
+// A keyhole, as in web/: the plain lock is a page's privacy, and the two must
+// not look alike.
+export const LockViewsIcon = () => (
+  <Icon>
+    <path d="M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4M12 16h.01" />
+  </Icon>
+);
+export const UnlockViewsIcon = () => (
+  <Icon>
+    <path d="M5 11h14v10H5zM8 11V7a4 4 0 0 1 7.5-2M12 16h.01" />
+  </Icon>
+);
+// A page's own menu and top bar (spec 037, slice 3).
 export const LockIcon = () => (
   <Icon>
     <path d="M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4" />
   </Icon>
 );
-export const UnlockIcon = () => (
+export const OpenLockIcon = () => (
   <Icon>
     <path d="M5 11h14v10H5zM8 11V7a4 4 0 0 1 7.5-2" />
+  </Icon>
+);
+export const MoreIcon = () => (
+  <Icon>
+    {/* Rounder than the stroke: as single points they looked switched off
+        beside the star and the lock. */}
+    <path d="M4.25 12a.75.75 0 1 0 1.5 0a.75.75 0 1 0-1.5 0M11.25 12a.75.75 0 1 0 1.5 0a.75.75 0 1 0-1.5 0M18.25 12a.75.75 0 1 0 1.5 0a.75.75 0 1 0-1.5 0" />
+  </Icon>
+);
+export const DescriptionIcon = () => (
+  <Icon>
+    <path d="M4 6h16M4 12h10M4 18h13" />
+  </Icon>
+);
+export const ToCommentsIcon = () => (
+  <Icon>
+    <path d="M15 4H4v11l3-3h8zM18 9h3v11l-3-3h-8v-2" />
+  </Icon>
+);
+export const FullWidthIcon = () => (
+  <Icon>
+    <path d="M2 12h20M6 8l-4 4 4 4M18 8l4 4-4 4" />
+  </Icon>
+);
+export const MoveToWorkspaceIcon = () => (
+  <Icon>
+    <path d="M13 4h5a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-5M4 12h11M11 8l4 4-4 4" />
   </Icon>
 );
 export const NewViewIcon = () => (

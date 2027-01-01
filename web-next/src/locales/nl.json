@@ -775,5 +775,22 @@
   "Loading Material icons…": "Material-pictogrammen laden…",
   "Path": "Pad",
   "Change icon": "Pictogram wijzigen",
-  "Gradient {n}": "Verloop {n}"
+  "Gradient {n}": "Verloop {n}",
+  "Favourite": "Favoriet",
+  "Private": "Privé",
+  "More actions": "Meer acties",
+  "Add a description": "Beschrijving toevoegen",
+  "Remove description": "Beschrijving verwijderen",
+  "To the comments": "Naar de opmerkingen",
+  "Make it private": "Privé maken",
+  "Make it visible to the workspace": "Zichtbaar maken voor de werkruimte",
+  "Full width": "Volledige breedte",
+  "Move to workspace": "Naar werkruimte verplaatsen",
+  "Move “{title}” to “{name}”?": "“{title}” naar “{name}” verplaatsen?",
+  "Everyone in “{name}” can then see it, with the pages inside it. People who are only in “{from}” no longer can.": "Iedereen in “{name}” kan de pagina dan zien, met de pagina’s erin. Wie alleen in “{from}” zit, kan dat niet meer.",
+  "It stays private: in “{name}” only its owner and that workspace’s admins can see it. The pages inside it go along.": "De pagina blijft privé: in “{name}” zien alleen de eigenaar en de beheerders van die werkruimte haar. De pagina’s erin gaan mee.",
+  "Moved to “{name}”": "Verplaatst naar “{name}”",
+  "Private: only its owner and this workspace’s admins can see it.": "Privé: alleen de eigenaar en de beheerders van deze werkruimte kunnen deze pagina zien.",
+  "Visibility not saved": "Zichtbaarheid niet opgeslagen",
+  "Page width not saved": "Paginabreedte niet opgeslagen"
 }
