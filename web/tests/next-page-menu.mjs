@@ -334,8 +334,10 @@ await withNextFixture(async ({ browser, base, owner }) => {
     await go(p, phoned.id, 'Phoned');
     await p.getByText('The text of Phoned.').waitFor();
     for (const name of ['Favourite', 'Private']) assert.equal(await p.getByRole('button', { name, exact: true }).count(), 0, `${name} is in the menu`);
-    const box = await bar(p).boundingBox();
-    assert(box.width >= 44 && box.height >= 44, `the ⋯ can be hit with a finger (${box.width}×${box.height})`);
+    for (const button of [bar(p), p.getByRole('button', { name: /^Comments/ })]) {
+      const box = await button.boundingBox();
+      assert(box.width >= 44 && box.height >= 44, `the bar can be used with a finger (${box.width}×${box.height})`);
+    }
     await bar(p).tap();
     await offers(p, ['Add a description', 'To the comments', 'Add to favourites', 'Make it private', 'Full width', 'Move to trash'], 'on a phone');
     await p.getByRole('dialog').getByText('Phoned', { exact: true }).waitFor();

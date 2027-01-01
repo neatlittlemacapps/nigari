@@ -233,18 +233,22 @@ export function PageScreen({ id, me, lead, database, properties, peek, commentin
             <Button
               ref={commentsButton}
               emphasis="low"
-              size={peek && touch ? 'finger' : 'sm'}
+              size={touch ? 'finger' : 'sm'}
               pressed={panel}
               // The comment function's icon (menuIcons.tsx), named directly: the
               // table would bring every menu icon into the first load.
               icon={<I.CommentIcon />}
-              aria-label={openCount > 0 ? plural(openCount, 'Comments, {n} open', 'Comments, {n} open') : t('Comments')}
               onClick={() => (panel ? setPanel(false) : openComments())}
-            >
-              {/* The count alone on a phone: the word took the title's room
-                  ("Launch p…" at 390 px, audit). */}
-              {touch ? (openCount > 0 ? String(openCount) : null) : openCount > 0 ? `${t('Comments')} ${openCount}` : t('Comments')}
-            </Button>
+              // The count alone on a phone: the word took the title's room
+              // ("Launch p…" at 390 px, audit). With none open it is an icon
+              // button, as wide as it is high: 34 px was too narrow for a finger.
+              {...(touch && !openCount
+                ? { label: t('Comments') }
+                : {
+                    'aria-label': openCount > 0 ? plural(openCount, 'Comments, {n} open', 'Comments, {n} open') : t('Comments'),
+                    children: touch ? String(openCount) : openCount > 0 ? `${t('Comments')} ${openCount}` : t('Comments'),
+                  })}
+            />
           )}
           {page && <PageActions page={page} title={title} canEdit={canEdit} head={head} settings={settings} onComments={editing ? openComments : undefined} onTrashed={peek?.onClose} />}
         </div>
