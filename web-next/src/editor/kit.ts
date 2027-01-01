@@ -65,6 +65,11 @@ const QuotePlugin = createPlatePlugin({
   ],
 });
 
+/** How a struck word is stored: as the current editor and every reader on the
+ *  server have it, not under Plate's own `strikethrough` (#1702). That lost
+ *  the line on a shared page, in an export and in a converted page. */
+export const STRIKE = 'strike';
+
 /** Which blocks can be in a list or indented: the text blocks. */
 const TEXT_BLOCKS = [KEYS.p, 'h1', 'h2', 'h3', KEYS.blockquote, KEYS.codeBlock, KEYS.toggle];
 
@@ -198,7 +203,7 @@ export const editorPlugins = [
   BoldPlugin.configure({ inputRules: [BoldRules.markdown()] }).withComponent(N.Bold),
   ItalicPlugin.configure({ inputRules: [ItalicRules.markdown()] }).withComponent(N.Italic),
   UnderlinePlugin.withComponent(N.Underline),
-  StrikethroughPlugin.configure({ inputRules: [StrikethroughRules.markdown()] }).withComponent(N.Strike),
+  StrikethroughPlugin.configure({ node: { type: STRIKE }, inputRules: [StrikethroughRules.markdown()] }).withComponent(N.Strike),
   CodePlugin.configure({ inputRules: [CodeRules.markdown()] }).withComponent(N.InlineCode),
 
   // Last, around every other plugin's Tab (its priority says so too).

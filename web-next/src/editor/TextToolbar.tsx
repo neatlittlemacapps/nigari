@@ -9,6 +9,7 @@ import { Field } from '../ui/Field';
 import { Button, type ButtonSize } from '../ui/Button';
 import * as I from './icons';
 import { safeHref } from './href';
+import { STRIKE } from './kit';
 
 // The text toolbar (spec 033, T037). On a computer it floats over a
 // selection: the marks, and a link. On a phone (mockup frame 5, owner's C3)
@@ -21,10 +22,10 @@ const MARKS: Mark[] = [
   { key: KEYS.bold, label: () => t('Bold'), icon: <I.BoldIcon /> },
   { key: KEYS.italic, label: () => t('Italic'), icon: <I.ItalicIcon /> },
   { key: KEYS.underline, label: () => t('Underline'), icon: <I.UnderlineIcon /> },
-  { key: KEYS.strikethrough, label: () => t('Strikethrough'), icon: <I.StrikeIcon /> },
+  { key: STRIKE, label: () => t('Strikethrough'), icon: <I.StrikeIcon /> },
   { key: KEYS.code, label: () => t('Code'), icon: <I.InlineCodeIcon /> },
 ];
-const PHONE_MARKS = new Set<string>([KEYS.bold, KEYS.italic, KEYS.strikethrough]);
+const PHONE_MARKS = new Set<string>([KEYS.bold, KEYS.italic, STRIKE]);
 
 function selectionRect(): DOMRect | null {
   const sel = window.getSelection();

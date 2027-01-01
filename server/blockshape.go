@@ -536,9 +536,9 @@ func (c *plateConverter) block(b map[string]any, depth int) []any {
 	for k := range b {
 		switch k {
 		case "id", "type", "props", "content", "children":
-		case "columnIds":
+		case "columnIds", "columnOwn":
 			if typ == "columns" {
-				continue // the columns' ids (fromElement), read below
+				continue // the columns' ids (fromElement), read below; the other is the readers'
 			}
 			return keep("unknown key " + strconv.Quote(k))
 		default:
@@ -1108,7 +1108,13 @@ func fromElement(el map[string]any) map[string]any {
 		special := false
 		ids := make([]any, len(kids))
 		hasIDs := false
-		for _, raw := range kids {
+		// How many of a column's nested blocks are its first block's own (what a
+		// toggle folds), where others beside it follow them: from the nesting
+		// alone a reader cannot tell which are which (the public page).
+		own := make([]any, len(kids))
+		hasOwn := false
+		for i, raw := range kids {
+			own[i] = 0
 			col, _ := raw.(map[string]any)
 			inner, _ := col["children"].([]any)
 			tree := fromElements(inner)
@@ -1136,8 +1142,15 @@ func fromElement(el map[string]any) map[string]any {
 			}
 			head, _ := tree[0].(map[string]any)
 			rest, _ := head["children"].([]any)
+			if len(rest) > 0 {
+				own[i] = len(rest)
+				hasOwn = true
+			}
 			head["children"] = append(rest, tree[1:]...)
 			cols = append(cols, head)
+		}
+		if hasOwn {
+			b["columnOwn"] = own
 		}
 		if special {
 			// A prop, so a Markdown edit, which cannot carry it, refuses the
@@ -1345,7 +1358,13 @@ func toInline(kids []any) []any {
 			text, _ := m["text"].(string)
 			styles := map[string]any{}
 			for k, v := range m {
-				if k != "text" {
+				switch k {
+				case "text":
+				case "strikethrough":
+					// The new editor's own name for it until #1702; every reader
+					// knows BlockNote's.
+					styles["strike"] = v
+				default:
 					styles[k] = v
 				}
 			}

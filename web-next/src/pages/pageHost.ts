@@ -21,6 +21,12 @@ export type PageHost = {
   /** May make it private, or open again: its owner and the admins of its
    *  workspace, to whom a private page stays open (#1693). */
   mayHide: (page: PageMeta) => boolean;
+  /** Whether a public link is live, where this tab knows it newer than the
+   *  list or the page has it: nothing tells of a link made or ended, and a
+   *  row is in no list. */
+  sharedNow: (id: string) => boolean | undefined;
+  /** A link was made or ended here, or the server just said how it is. */
+  onShared: (id: string, shared: boolean) => void;
   /** This person's favourite pages. */
   favorites: readonly string[];
   /** Makes it a favourite, or no longer. What goes wrong is said by the page

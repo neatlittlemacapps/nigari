@@ -17,6 +17,9 @@ type publicBlock struct {
 	Props    map[string]any  `json:"props"`
 	Content  json.RawMessage `json:"content"`
 	Children []publicBlock   `json:"children"`
+	// A layout's: how many of each column's nested blocks belong to its first
+	// block (blockshape.go). Absent: none.
+	ColumnOwn []int `json:"columnOwn"`
 }
 
 func publicColor(value any) string {
@@ -145,7 +148,8 @@ func renderPublicBlocks(out *strings.Builder, blocks []publicBlock, document *pu
 			}
 			start := ""
 			if tag == "ol" {
-				if n := intProp(b.Props, "start", 1); n > 1 && n < 1000000 {
+				// The new editor's listStart, or BlockNote's start.
+				if n := intProp(b.Props, "listStart", intProp(b.Props, "start", 1)); n > 1 && n < 1000000 {
 					start = ` start="` + strconv.Itoa(n) + `"`
 				}
 			}
@@ -287,12 +291,22 @@ func renderPublicBlock(out *strings.Builder, b publicBlock, document *publicRend
 	case "columns", "columnList":
 		n := columnCount(b.Props)
 		out.WriteString(`<div class="cols" data-count="` + strconv.Itoa(n) + `"` + columnsStyle(b.Props, n) + `>`)
-		for _, col := range b.Children {
+		for i, col := range b.Children {
 			out.WriteString(`<div>`)
 			if b.Type == "columnList" {
 				renderPublicBlocks(out, col.Children, document)
 			} else {
-				renderPublicBlocks(out, []publicBlock{col}, document)
+				// A column is its first block holding the rest of the column,
+				// which stands beside it, not under it (as export.go has it).
+				// Drawn as its children, every block after the first was
+				// indented behind a line.
+				own := 0
+				if i < len(b.ColumnOwn) {
+					own = min(max(b.ColumnOwn[i], 0), len(col.Children))
+				}
+				rest := col.Children[own:]
+				col.Children = col.Children[:own]
+				renderPublicBlocks(out, append([]publicBlock{col}, rest...), document)
 			}
 			out.WriteString(`</div>`)
 		}

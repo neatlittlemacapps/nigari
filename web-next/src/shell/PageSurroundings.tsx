@@ -1,4 +1,4 @@
-import { useMemo, useRef, type ReactNode } from 'react';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
 import type { PageMeta, Workspace } from '../api';
 import { PageHostProvider, type PageHost } from '../pages/pageHost';
 import { ancestors } from './pageTree';
@@ -23,6 +23,8 @@ export function PageSurroundings({ me, workspaces, pages, byId, favorites, comma
   // for what it shows.
   const now = useRef(commands);
   now.current = commands;
+  // `of`: the list it was newer than. The next one knows it itself.
+  const [sharing, setSharing] = useState<Readonly<Record<string, { on: boolean; of: PageMeta[] | null }>>>({});
   const parentOf = useMemo(() => new Map((pages ?? []).flatMap((p) => (p.parentId ? [[p.id, p.parentId] as [string, string]] : []))), [pages]);
   const host = useMemo<PageHost>(
     () => ({
@@ -31,11 +33,17 @@ export function PageSurroundings({ me, workspaces, pages, byId, favorites, comma
       above: ({ parentId }) => (parentId ? [parentId, ...ancestors(parentOf, parentId)] : []).flatMap((id) => byId.get(id) ?? []).reverse(),
       databaseOf: ({ parentId }) => (parentId && byId.get(parentId)?.type === 'collection' ? parentId : undefined),
       mayHide: (page) => page.ownerId === me || workspaces.find((w) => w.id === (byId.get(page.id) ?? page).workspaceId)?.role === 'admin',
+      sharedNow: (id) => (sharing[id] && (!byId.has(id) || sharing[id].of === pages) ? sharing[id].on : undefined),
+      onShared: (id, on) => {
+        setSharing((s) => ({ ...s, [id]: { on, of: pages } }));
+        // The sidebar's mark, and every place that reads the list.
+        if (byId.has(id)) now.current.reload();
+      },
       favorites,
       onFavourite: (id, say) => now.current.favourite(id, say),
       onTrash: (page, say) => now.current.trash(page, say),
     }),
-    [pages, byId, parentOf, favorites, workspaces, me],
+    [pages, byId, parentOf, favorites, workspaces, me, sharing],
   );
   return <PageHostProvider value={host}>{children}</PageHostProvider>;
 }

@@ -60,7 +60,7 @@ import { Tree, type TreeNode } from '../src/ui/Tree';
 import { Drawer } from '../src/ui/Drawer';
 import { Peek } from '../src/ui/Peek';
 import { PropertyList } from '../src/ui/PropertyList';
-import { AddLine, ColourList, PanelAction, PanelSection, PanelStep, PLUS, SelectSetting, Setting } from '../src/ui/PanelParts';
+import { AddLine, ColourList, PanelAction, PanelButtons, PanelInput, PanelNote, PanelSection, PanelStep, PLUS, SelectSetting, Setting } from '../src/ui/PanelParts';
 import { SortList } from '../src/ui/SortList';
 import { NavRow } from '../src/ui/NavRow';
 import { SearchBox, type SearchRow } from '../src/ui/SearchBox';
@@ -625,6 +625,7 @@ function PartsDemo({ finger = false, onLast }: { finger?: boolean; onLast: (what
   const at = finger ? ' on a phone' : '';
   const [type, setType] = useState('b');
   const [several, setSeveral] = useState(['o1']);
+  const [secret, setSecret] = useState('');
   const [hue, setHue] = useState<'gray' | 'orange' | 'blue'>('blue');
   const [step, setStep] = useState<'list' | 'one'>('list');
   const [open, setOpen] = useState(false);
@@ -648,6 +649,29 @@ function PartsDemo({ finger = false, onLast }: { finger?: boolean; onLast: (what
           <PanelStep label="Sub-group" value={LONG} finger={finger} onClick={() => onLast('step lanes')} />
           <PanelAction icon={DOT} label="Duplicate property" finger={finger} onClick={() => onLast('duplicate')} />
           <PanelAction icon={DOT} label="Delete property" tone="danger" finger={finger} onClick={() => onLast('delete')} />
+          <PanelNote>Anyone with this link can view this page (read-only).</PanelNote>
+          <PanelInput
+            label={`Address${at}`}
+            value="https://nigari.example.com/public/4f9c2ab1e07d3856c2f1a904bb73e5d81c6a"
+            finger={finger}
+            action={
+              <Button size={finger ? 'finger' : 'md'} onClick={() => onLast('copy')}>
+                Copy link
+              </Button>
+            }
+          />
+          <Setting label="Password (optional)" finger={finger}>
+            <PanelInput label={`Password${at}`} secret value={secret} finger={finger} onChange={setSecret} onEnter={() => onLast('enter')} />
+          </Setting>
+          <PanelNote tone="danger">{`Sharing failed${at}`}</PanelNote>
+          <PanelButtons>
+            <Button size={finger ? 'finger' : 'sm'} onClick={() => onLast('new link')}>
+              New link
+            </Button>
+            <Button size={finger ? 'finger' : 'sm'} tone="destructive" onClick={() => onLast('stop')}>
+              Stop sharing
+            </Button>
+          </PanelButtons>
         </PanelSection>
       </div>
       <Button ref={button} size={finger ? 'finger' : 'sm'} onClick={() => setOpen(true)}>

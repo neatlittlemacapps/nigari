@@ -46,7 +46,8 @@ export function usePageSettings(id: string, page: PageMeta | null, say: (error: 
   // Not a list that came while a change is on its way, which may be from
   // before it; the change brings a list of its own.
   const [sending, setSending] = useState(0);
-  const listed = usePageHost().listed(id);
+  const host = usePageHost();
+  const listed = host.listed(id);
   const seen = useRef(listed);
   const shown = useRef(now);
   shown.current = now;
@@ -59,6 +60,16 @@ export function usePageSettings(id: string, page: PageMeta | null, say: (error: 
     if (there.private !== shown.current.private) add({ private: there.private });
     if (there.fullWidth !== shown.current.fullWidth) add({ fullWidth: there.fullWidth });
   }, [listed, sending, add]);
+
+  // A row read again after this tab shared it: what was just read is newer, as
+  // somebody else may have stopped it. A page in the list has the list for it.
+  const sharedNow = host.sharedNow(id);
+  const read = useRef(page);
+  useEffect(() => {
+    if (page === read.current) return;
+    read.current = page;
+    if (page && !listed && sharedNow !== undefined && sharedNow !== !!page.shared) host.onShared(id, !!page.shared);
+  }, [page, listed, sharedNow, host, id]);
 
   // One after the other: pressed twice, the second has to arrive last. Once
   // the last has answered, what shows is what the server has confirmed, never
@@ -86,7 +97,7 @@ export function usePageSettings(id: string, page: PageMeta | null, say: (error: 
   };
   return {
     ...now,
-    shared: !!(listed ?? page)?.shared,
+    shared: sharedNow ?? !!(listed ?? page)?.shared,
     togglePrivate: () => set({ private: !now.private }, () => api.setVisibility(id, now.private ? 'workspace' : 'private'), t('Visibility not saved')),
     // null takes the value away: the normal width is no value at all, as web/
     // leaves it.

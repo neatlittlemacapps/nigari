@@ -509,6 +509,12 @@ something, `tone="danger"` for Delete; `icon` null under lines without one), `Pa
 its own: its name, its value, an arrow) and `AddLine` ("+ Option", a button that
 becomes the field for the name). `finger` makes every line 44px high.
 
+For words and what is typed there: `PanelNote` (a line of text; `live` where it
+says what just happened, `tone="danger"` for what went wrong), `PanelInput` (a
+line of text, `secret` for a password; without `onChange` an address to copy,
+selected as it is entered, with the button for it as `action`) and
+`PanelButtons` (what the panel can do, side by side).
+
 ## Checkbox
 
 A box to tick, from Base UI's checkbox: Space toggles it, `data-checked`

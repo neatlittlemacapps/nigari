@@ -150,7 +150,7 @@ export function PersonMenu({
 }
 
 /** What a page is now: what an item that turns something on or off says. */
-export type PageState = { favourite: boolean; private?: boolean; described?: boolean; fullWidth?: boolean };
+export type PageState = { favourite: boolean; private?: boolean; shared?: boolean; described?: boolean; fullWidth?: boolean };
 
 const PAGE_LABELS: Record<PageAction['id'], (is: PageState) => string> = {
   addInside: () => t('Add a page inside'),
@@ -160,6 +160,7 @@ const PAGE_LABELS: Record<PageAction['id'], (is: PageState) => string> = {
   versionHistory: () => t('Version history'),
   favourite: (is) => (is.favourite ? t('Remove from favourites') : t('Add to favourites')),
   visibility: (is) => (is.private ? t('Make it visible to the workspace') : t('Make it private')),
+  shareToWeb: (is) => (is.shared ? t('Shared') : t('Share to web (read-only link)')),
   openInNewTab: () => t('Open in new tab'),
   rename: () => t('Rename'),
   duplicate: () => t('Duplicate'),

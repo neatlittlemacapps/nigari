@@ -225,11 +225,11 @@ export const menu = Object.fromEntries(Object.entries(MENU_ICONS).map(([k, C]) =
   check('another workspace to write in: it can go there', ids(pageMenuSections({ ...writer, elsewhere: true })).at(-2), ['moveToTop', 'moveToWorkspace']);
   // Its own menu, the ⋯ in its top bar (spec 037, T009).
   const own = { ...writer, place: 'page', comments: true, mayHide: true };
-  check('somebody else’s page: not to be made private (#1693)', ids(pageMenuSections({ ...own, mayHide: false, narrow: true }))[1], ['favourite']);
+  check('somebody else’s page: not to be made private (#1693)', ids(pageMenuSections({ ...own, mayHide: false, narrow: true }))[1], ['favourite', 'shareToWeb']);
   check('a page’s own menu: what its top bar does not show', ids(pageMenuSections(own)), [['description', 'comments', 'versionHistory'],['fullWidth'], ['trash']]);
-  check('on a phone the bar’s buttons step into it', ids(pageMenuSections({ ...own, narrow: true })), [['description', 'comments', 'versionHistory'],['favourite', 'visibility'], ['fullWidth'], ['trash']]);
+  check('on a phone the bar’s buttons step into it', ids(pageMenuSections({ ...own, narrow: true })), [['description', 'comments', 'versionHistory'],['favourite', 'visibility', 'shareToWeb'], ['fullWidth'], ['trash']]);
   check('a database’s own menu: no comments, no versions, no width', ids(pageMenuSections({ ...own, collection: true })), [['description'], ['trash']]);
-  check('a reader’s: nothing that changes the page', ids(pageMenuSections({ ...own, canWrite: false, narrow: true })), [['comments', 'versionHistory'], ['favourite']]);
+  check('a reader’s: nothing that changes the page', ids(pageMenuSections({ ...own, canWrite: false, narrow: true })), [['comments', 'versionHistory'], ['favourite', 'shareToWeb']]);
   check('a text that did not load: no comments to go to', ids(pageMenuSections({ ...own, comments: false }))[0], ['description', 'versionHistory']);
   check('every page action stands in a menu', PAGE_ACTIONS.filter((a) => !a.in.length).map((a) => a.id), []);
   check('a page at the top: no move to the top', ids(pageMenuSections({ ...writer, topLevel: true })), [['addInside', 'newDatabaseInside'], ['favourite', 'openInNewTab'], ['rename', 'duplicate'], ['trash']]);
@@ -254,20 +254,20 @@ export const menu = Object.fromEntries(Object.entries(MENU_ICONS).map(([k, C]) =
   check('views locked: a group is not hidden, folding still works', groupMenu(false).flat().map((a) => a.id), ['collapseAll', 'expandAll']);
   const theirRow = (await load('../web/src/actions/rowActions.ts')).ROW_ACTIONS.map((a) => a.id);
   check('every row action of the current frontend is here or left out', theirRow.filter((id) => ![...ROW_ACTIONS, ...ROW_LEFT_OUT].some((a) => a.id === id)), []);
-  check('a reader of a row: nothing that changes it', ids(rowMenu(false, true)), [['open', 'openIn'], ['favorite', 'copyLink'], ['history']]);
+  check('a reader of a row: nothing that changes it', ids(rowMenu(false, true)), [['open', 'openIn'], ['favorite', 'copyLink'], ['share', 'history']]);
   check('no sub-item offered where none are drawn', rowMenu(true, false).flat().filter((a) => a.tree).length, 0);
-  check('a card’s menu: to another column or lane, and no place to choose', ids(rowMenu(true, false, 'board')), [['open', 'openIn'], ['rename', 'comment'], ['moveToColumn', 'moveToLane'], ['favorite', 'copyLink', 'duplicate'], ['history'],['moveToTrash']]);
-  check('a reader of a card: nothing that changes it', ids(rowMenu(false, false, 'board')), [['open', 'openIn'], ['favorite', 'copyLink'], ['history']]);
+  check('a card’s menu: to another column or lane, and no place to choose', ids(rowMenu(true, false, 'board')), [['open', 'openIn'], ['rename', 'comment'], ['moveToColumn', 'moveToLane'], ['favorite', 'copyLink', 'duplicate'], ['share', 'history'], ['moveToTrash']]);
+  check('a reader of a card: nothing that changes it', ids(rowMenu(false, false, 'board')), [['open', 'openIn'], ['favorite', 'copyLink'], ['share', 'history']]);
   check('no row group of more than 3 without a submenu (Content actions)', DRAWN_KINDS.flatMap((kind) => rowMenu(true, true, kind)).filter((s) => s.length > 3).length, 0);
 
   check('a list’s menu: a table’s, without sub-items', ids(rowMenu(true, false, 'list')), ids(rowMenu(true, false, 'table')));
-  check('a gallery’s menu: its options, and no place to choose', ids(rowMenu(true, false, 'gallery')), [['open', 'openIn'], ['rename', 'editProperty', 'comment'], ['favorite', 'copyLink', 'duplicate'], ['history'],['moveToTrash']]);
+  check('a gallery’s menu: its options, and no place to choose', ids(rowMenu(true, false, 'gallery')), [['open', 'openIn'], ['rename', 'editProperty', 'comment'], ['favorite', 'copyLink', 'duplicate'], ['share', 'history'], ['moveToTrash']]);
 
-  check('a calendar’s menu: to another date, and no other place', ids(rowMenu(true, false, 'calendar')), [['open', 'openIn'], ['rename', 'comment'], ['moveToDate'], ['favorite', 'copyLink', 'duplicate'], ['history'],['moveToTrash']]);
-  check('a reader of a calendar: nothing that changes it', ids(rowMenu(false, false, 'calendar')), [['open', 'openIn'], ['favorite', 'copyLink'], ['history']]);
-  check('a timeline’s menu: its bar to another date, and each end of it', ids(rowMenu(true, false, 'timeline')), [['open', 'openIn'], ['rename', 'comment'], ['moveToDate', 'changeEnds'], ['favorite', 'copyLink', 'duplicate'], ['history'],['moveToTrash']]);
-  check('the rows behind a chart’s part: a list’s menu, and no place to choose', ids(rowMenu(true, false, 'chart')), [['open', 'openIn'], ['rename', 'editProperty', 'comment'], ['favorite', 'copyLink', 'duplicate'], ['history'],['moveToTrash']]);
-  check('a reader of a timeline: nothing that changes it', ids(rowMenu(false, false, 'timeline')), [['open', 'openIn'], ['favorite', 'copyLink'], ['history']]);
+  check('a calendar’s menu: to another date, and no other place', ids(rowMenu(true, false, 'calendar')), [['open', 'openIn'], ['rename', 'comment'], ['moveToDate'], ['favorite', 'copyLink', 'duplicate'], ['share', 'history'], ['moveToTrash']]);
+  check('a reader of a calendar: nothing that changes it', ids(rowMenu(false, false, 'calendar')), [['open', 'openIn'], ['favorite', 'copyLink'], ['share', 'history']]);
+  check('a timeline’s menu: its bar to another date, and each end of it', ids(rowMenu(true, false, 'timeline')), [['open', 'openIn'], ['rename', 'comment'], ['moveToDate', 'changeEnds'], ['favorite', 'copyLink', 'duplicate'], ['share', 'history'], ['moveToTrash']]);
+  check('the rows behind a chart’s part: a list’s menu, and no place to choose', ids(rowMenu(true, false, 'chart')), [['open', 'openIn'], ['rename', 'editProperty', 'comment'], ['favorite', 'copyLink', 'duplicate'], ['share', 'history'], ['moveToTrash']]);
+  check('a reader of a timeline: nothing that changes it', ids(rowMenu(false, false, 'timeline')), [['open', 'openIn'], ['favorite', 'copyLink'], ['share', 'history']]);
 
   // ---- A view's actions (spec 035, T045).
   check('which date is a calendar’s to choose', DRAWN_KINDS.filter((kind) => viewMenu(kind).flat().some((a) => a.id === 'dateProperty')), ['calendar']);

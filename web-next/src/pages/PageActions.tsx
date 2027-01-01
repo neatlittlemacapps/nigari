@@ -9,12 +9,14 @@ import { Button } from '../ui/Button';
 import { OnDemand } from '../ui/OnDemand';
 import { usePageHost } from './pageHost';
 import { usePageHistory } from './usePageHistory';
+import { usePageShare } from './usePageShare';
 import type { PageHead } from './usePageHead';
 import type { PageSettings } from './usePageSettings';
 
 // The end of a page's top bar (spec 037, T009, T010), as web/ has it:
-// favourite, private, and the ⋯ that holds everything else this page can do,
-// drawn from actions/page.ts. On a phone the two step into the ⋯, where their
+// favourite, private, shared to the web, and the ⋯ that holds everything else
+// this page can do, drawn from actions/page.ts. On a phone the three step into
+// the ⋯, where their
 // labels say what they do. The same on a document, a database and a row, on a
 // screen of its own and beside another.
 //
@@ -50,6 +52,9 @@ export function PageActions({ page, title, canEdit, head, settings, onComments, 
     return () => void (here.current = false);
   }, []);
   const history = usePageHistory({ canEdit, say: head.say });
+  const share = usePageShare({ canEdit, say: head.say });
+  const globe = useRef<HTMLButtonElement>(null);
+  const openShare = (at: HTMLElement | null) => at && share.open({ id: page.id }, at, settings.shared);
   const size = touch ? 'finger' : 'sm';
   const mayHide = canEdit && host.mayHide(page);
   const sections = pageMenuSections({ place: 'page', canWrite: canEdit, mayHide, topLevel: !page.parentId, collection: page.type === 'collection', narrow, comments: !!onComments });
@@ -62,6 +67,7 @@ export function PageActions({ page, title, canEdit, head, settings, onComments, 
     versionHistory: () => menu.close(() => history.open({ id: page.id, title }, () => button.current)),
     favourite: () => host.onFavourite(page.id, head.say),
     visibility: settings.togglePrivate,
+    shareToWeb: () => menu.close(() => openShare(button.current)),
     fullWidth: settings.toggleFullWidth,
     // As the list has it: it may have moved since it was read.
     trash: () => void host.onTrash(host.listed(page.id) ?? page, head.say).then((went) => went && here.current && onTrashed?.()),
@@ -75,6 +81,19 @@ export function PageActions({ page, title, canEdit, head, settings, onComments, 
               beside aria-pressed, says it twice (web/'s review). */}
           <Button emphasis="low" size={size} pressed={favourite} icon={<I.StarIcon filled={favourite} />} label={t('Favourite')} onClick={does.favourite} />
           {mayHide && <Button emphasis="low" size={size} pressed={settings.private} icon={settings.private ? <I.LockIcon /> : <I.OpenLockIcon />} label={t('Private')} onClick={does.visibility} />}
+          {/* Opens a panel, so nothing that is on or off: a live link shows in
+              the accent, and in its name. */}
+          <Button
+            ref={globe}
+            emphasis="low"
+            tone={settings.shared ? 'primary' : 'neutral'}
+            size={size}
+            icon={<I.ShareIcon />}
+            label={settings.shared ? t('Shared') : t('Share to web (read-only link)')}
+            aria-haspopup="dialog"
+            aria-expanded={share.for === page.id}
+            onClick={() => openShare(globe.current)}
+          />
         </>
       )}
       {/* A reader of a database has nothing in it. */}
@@ -109,12 +128,13 @@ export function PageActions({ page, title, canEdit, head, settings, onComments, 
             label={t('More actions')}
             title={touch ? title || t('Untitled') : undefined}
             sections={sections}
-            is={{ favourite, private: settings.private, fullWidth: settings.fullWidth, described: !!head.description || head.describing }}
+            is={{ favourite, private: settings.private, shared: settings.shared, fullWidth: settings.fullWidth, described: !!head.description || head.describing }}
             onRun={(id) => does[id]?.()}
           />
         </OnDemand>
       )}
       {history.box}
+      {share.box}
     </span>
   );
 }

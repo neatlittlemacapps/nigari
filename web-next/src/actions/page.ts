@@ -27,6 +27,7 @@ export type PageAction = {
     | 'versionHistory'
     | 'favourite'
     | 'visibility'
+    | 'shareToWeb'
     | 'openInNewTab'
     | 'rename'
     | 'duplicate'
@@ -57,6 +58,8 @@ export const PAGE_ACTIONS: readonly PageAction[] = [
   { id: 'versionHistory', fn: 'versionHistory', group: 'about', in: ['page'] },
   { id: 'favourite', fn: 'favourite', group: 'keep', in: ['sidebar', 'page'], bar: true },
   { id: 'visibility', fn: 'visibility', group: 'keep', in: ['page'], changes: true, bar: true },
+  // A reader sees how it is shared, and cannot change it.
+  { id: 'shareToWeb', fn: 'shareToWeb', group: 'keep', in: ['page'], bar: true },
   { id: 'openInNewTab', fn: 'openInNewTab', group: 'keep', in: ['sidebar'] },
   { id: 'rename', fn: 'edit', group: 'change', in: ['sidebar'], changes: true },
   { id: 'duplicate', fn: 'duplicate', group: 'change', in: ['sidebar'], changes: true },
@@ -69,7 +72,6 @@ export const PAGE_ACTIONS: readonly PageAction[] = [
 /** What web/'s two page menus have that these leave for a later slice of spec
  *  037, and why. An entry without a reason fails check-editor.mjs. */
 export const PAGE_LEFT_OUT: readonly { id: string; reason: string }[] = [
-  { id: 'shareToWeb', reason: 'Spec 037, slice 5: the share panel.' },
   { id: 'saveAsTemplate', reason: 'Spec 037, slice 6: templates.' },
   { id: 'importFile', reason: 'Spec 037, slice 8: in and out.' },
   { id: 'exportMarkdown', reason: 'Spec 037, slice 8: in and out.' },

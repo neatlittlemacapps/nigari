@@ -296,6 +296,11 @@ export const api = {
   formShared: (collectionId: string) => send<{ shared: boolean }>('GET', `/api/collections/${encodeURIComponent(collectionId)}/form-share`),
   shareForm: (collectionId: string) => send<{ url: string }>('POST', `/api/collections/${encodeURIComponent(collectionId)}/form-share`, {}),
   revokeForm: (collectionId: string) => send<unknown>('DELETE', `/api/collections/${encodeURIComponent(collectionId)}/form-share`),
+  /** A page's public link: a new one, and the last ends (spec 037). The
+   *  address is absolute where the instance has one of its own; the server
+   *  keeps a hash of it, so it is given this once. */
+  sharePage: (id: string, expiresInDays: number, password: string) => send<{ url: string }>('POST', `/api/pages/${encodeURIComponent(id)}/share`, { expiresInDays, password }),
+  unsharePage: (id: string) => send<unknown>('DELETE', `/api/pages/${encodeURIComponent(id)}/share`),
   /** The visitor's side of it, without an account. */
   publicForm: (token: string) => send<PublicForm>('GET', `/api/public/form/${encodeURIComponent(token)}`),
   answerPublicForm: (token: string, title: string, props: Record<string, unknown>) => send<unknown>('POST', `/api/public/form/${encodeURIComponent(token)}/submit`, { title, props }),

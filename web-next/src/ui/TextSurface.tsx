@@ -1,5 +1,5 @@
 import { forwardRef } from 'react';
-import { PlateContent, type PlateContentProps } from 'platejs/react';
+import { PlateContent, useEditorReadOnly, type PlateContentProps } from 'platejs/react';
 
 // The text you write in (spec 033, T034): Plate's editable area with the
 // page's text look. The page itself is the editing surface, so it shows no
@@ -48,5 +48,8 @@ function Placeholder({ attributes, children }: PlaceholderProps) {
 }
 
 export const TextSurface = forwardRef<HTMLDivElement, TextSurfaceProps>(function TextSurface(props, ref) {
-  return <PlateContent ref={ref} {...props} renderPlaceholder={Placeholder} className="pb-600 font-sans text-text-default outline-none" />;
+  // Slate makes it a textbox only where it can be typed in. To read, it was a
+  // plain element, whose name assistive technology ignores (#1703).
+  const role = useEditorReadOnly() ? { role: 'group' } : {};
+  return <PlateContent ref={ref} {...role} {...props} renderPlaceholder={Placeholder} className="pb-600 font-sans text-text-default outline-none" />;
 });
