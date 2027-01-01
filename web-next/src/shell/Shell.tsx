@@ -611,7 +611,7 @@ export function Shell({
           </nav>
         )}
         {alert}
-        <PageSurroundings pages={pages} byId={byId} favorites={favorites} commands={commands}><DatabaseHostProvider value={host}>{screen}</DatabaseHostProvider></PageSurroundings>
+        <PageSurroundings me={me.id} workspaces={workspaces} pages={pages} byId={byId} favorites={favorites} commands={commands}><DatabaseHostProvider value={host}>{screen}</DatabaseHostProvider></PageSurroundings>
         </div>
       </div>
     </>

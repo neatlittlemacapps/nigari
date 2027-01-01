@@ -421,7 +421,7 @@ globe, and **⋯** (*More*).
 | **To the comments** | not on a collection | always *opens* the comments panel |
 | **Version history** | always | the revision list; see [History](history-and-audit.md) |
 | **Show comments** / **Hide comments** | narrow screens only, and not on a collection | toggles the panel |
-| **Make it private** / **Make it visible to the workspace** | narrow screens only | the same as the lock icon |
+| **Make it private** / **Make it visible to the workspace** | narrow screens only, on your own pages or as a workspace admin | the same as the lock icon |
 | **Share to web (read-only link)** | narrow screens only | the same as the globe |
 | **Import (.md / .zip)** | you can edit | reads a Markdown file or a zip; see [Import and export](import-export.md) |
 | **Markdown (.md)** | always | downloads this page as Markdown |
@@ -462,7 +462,7 @@ looking at, so what you print is the table, board or calendar as arranged.
 ## Privacy and sharing, in one line each
 
 The **lock** toggles a page between *Visible to the workspace* and
-*Private (only you)*, and the setting is inherited by everything under it. The
+*Private (only you)*. Only the page's owner and the workspace admins have it, and the setting is inherited by everything under it. The
 **globe** opens the menu where **Create link** mints a read-only link anyone can
 open without signing in, with an optional expiry (*Never*, *In 1 day*,
 *In 7 days*, *In 30 days*) and an optional password, and **Stop sharing**

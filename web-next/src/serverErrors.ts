@@ -23,6 +23,10 @@ export function serverMessage(code: string, status: number, fallback: string, da
       return t('Restore “{title}” first: this page belongs inside it, and it is still in the trash.', {
         title: (typeof data.parent === 'string' && data.parent) || t('Untitled'),
       });
+    // Somebody else's page (#1693): its button is not offered, but the role
+    // may have changed since the page was opened.
+    case 'private_not_yours':
+      return t('Only the page’s owner or a workspace admin can make it private.');
     // A table's calculation per column (spec 035).
     case 'invalid_view_calculation':
       return t('This calculation cannot be used: a table can sum, average or show the minimum or maximum of a number, formula or rollup, and show the earliest or latest of a date, so the view was not saved.');

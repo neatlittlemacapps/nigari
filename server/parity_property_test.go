@@ -52,6 +52,8 @@ var groupFilterParam = url.QueryEscape(`[{"property":"status","op":"group_is_not
 var parityActs = []parityAct{
 	{"read", "GET", "/api/pages/%s", "", "get_page", `{"page_id":"%s"}`, false},
 	{"rename", "PATCH", "/api/pages/%s", `{"title":"Renamed"}`, "update_page", `{"page_id":"%s","title":"Renamed"}`, false},
+	// Only the owner and the admins may make a page private (#1693).
+	{"make private", "PATCH", "/api/pages/%s", `{"visibility":"private"}`, "update_page", `{"page_id":"%s","visibility":"private"}`, false},
 	{"comment", "POST", "/api/pages/%s/comments", `{"body":"A comment"}`, "comments", `{"page_id":"%s","action":"add","body":"A comment"}`, false},
 	// Editing a comment and reacting to one (spec 017): each page carries a
 	// comment "c<page id>" written by the credential's holder (see

@@ -53,6 +53,10 @@ export function serverMessage(code: string, fallback: string, data?: ErrorData):
         title: (typeof data?.parent === 'string' && (data.parent as string)) || t('Untitled'),
       });
 
+    // ---- making somebody else's page private (#1693) ----
+    case 'private_not_yours':
+      return t('Only the page’s owner or a workspace admin can make it private.');
+
     // ---- a property's visibility on a row's page (spec 015) ----
     case 'form_upload_limit':
       return t('Too many files were sent from here. Wait a minute, then try again.');

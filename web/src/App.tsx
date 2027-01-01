@@ -1204,6 +1204,7 @@ export default function App() {
     (workspaceId: string) => workspaces.find((w) => w.id === workspaceId)?.role !== 'viewer',
     [workspaces],
   );
+  const isAdminOf = useCallback((workspaceId: string) => workspaces.find((w) => w.id === workspaceId)?.role === 'admin', [workspaces]);
   const canEditCurrent = useMemo(() => {
     if (!currentId) return true;
     const page = pagesById.get(currentId);
@@ -1436,6 +1437,7 @@ export default function App() {
               user={me.user}
               theme={theme}
               canEdit={canEditCurrent}
+              isAdminOf={isAdminOf}
               favorite={favorites.includes(currentId)}
               tagColors={tagColors}
               onSetTagColor={setTagColor}
@@ -1460,6 +1462,7 @@ export default function App() {
                 user={me.user}
                 theme={theme}
                 canEdit={canEditPeek}
+                isAdminOf={isAdminOf}
                 favorite={favorites.includes(peek.id)}
                 tagColors={tagColors}
                 onSetTagColor={setTagColor}

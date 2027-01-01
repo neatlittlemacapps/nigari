@@ -18,6 +18,9 @@ export type PageHost = {
   above: (page: Placed) => PageMeta[];
   /** The database it is a row of. */
   databaseOf: (page: Placed) => string | undefined;
+  /** May make it private, or open again: its owner and the admins of its
+   *  workspace, to whom a private page stays open (#1693). */
+  mayHide: (page: PageMeta) => boolean;
   /** This person's favourite pages. */
   favorites: readonly string[];
   /** Makes it a favourite, or no longer. What goes wrong is said by the page

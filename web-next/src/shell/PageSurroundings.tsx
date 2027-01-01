@@ -1,5 +1,5 @@
 import { useMemo, useRef, type ReactNode } from 'react';
-import type { PageMeta } from '../api';
+import type { PageMeta, Workspace } from '../api';
 import { PageHostProvider, type PageHost } from '../pages/pageHost';
 import { ancestors } from './pageTree';
 import type { PageCommands } from './usePageCommands';
@@ -8,6 +8,9 @@ import type { PageCommands } from './usePageCommands';
 // shell's page list.
 
 type Props = {
+  /** Who is signed in. */
+  me: string;
+  workspaces: readonly Workspace[];
   pages: PageMeta[] | null;
   byId: ReadonlyMap<string, PageMeta>;
   favorites: readonly string[];
@@ -15,7 +18,7 @@ type Props = {
   children: ReactNode;
 };
 
-export function PageSurroundings({ pages, byId, favorites, commands, children }: Props) {
+export function PageSurroundings({ me, workspaces, pages, byId, favorites, commands, children }: Props) {
   // The commands are new on every draw of the shell; a page is drawn anew only
   // for what it shows.
   const now = useRef(commands);
@@ -27,11 +30,12 @@ export function PageSurroundings({ pages, byId, favorites, commands, children }:
       listed: (id) => byId.get(id),
       above: ({ parentId }) => (parentId ? [parentId, ...ancestors(parentOf, parentId)] : []).flatMap((id) => byId.get(id) ?? []).reverse(),
       databaseOf: ({ parentId }) => (parentId && byId.get(parentId)?.type === 'collection' ? parentId : undefined),
+      mayHide: (page) => page.ownerId === me || workspaces.find((w) => w.id === (byId.get(page.id) ?? page).workspaceId)?.role === 'admin',
       favorites,
       onFavourite: (id, say) => now.current.favourite(id, say),
       onTrash: (page, say) => now.current.trash(page, say),
     }),
-    [pages, byId, parentOf, favorites],
+    [pages, byId, parentOf, favorites, workspaces, me],
   );
   return <PageHostProvider value={host}>{children}</PageHostProvider>;
 }

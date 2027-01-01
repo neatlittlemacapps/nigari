@@ -200,6 +200,25 @@ func (s *Server) canWrite(userID, pageID string) bool {
 	return role != "" && role != "viewer"
 }
 
+// errPrivateNotYours refuses to make somebody else's page private.
+var errPrivateNotYours = coded("private_not_yours", "Only the page's owner or a workspace admin can make it private.")
+
+// checkMakePrivate allows a page to be made private by those a private page is
+// open to: its owner and the admins of the workspace it is (or is going to be)
+// in. Anybody who could write on it was allowed to, and from then on the page
+// was out of their own reach, with no way to take it back (#1693). REST and MCP
+// both ask here.
+func (s *Server) checkMakePrivate(userID, pageID, wsID string) error {
+	var owner string
+	if err := s.db.QueryRow(`SELECT owner_id FROM pages WHERE id = ?`, pageID).Scan(&owner); err != nil {
+		return err
+	}
+	if owner == userID || s.isWorkspaceAdmin(userID, wsID) {
+		return nil
+	}
+	return errPrivateNotYours
+}
+
 // canReadReq / canWriteReq are canRead / canWrite PLUS the request's API-token
 // workspace scope. Every REST handler that reaches a page by an id taken from
 // the request MUST use these (not the bare canRead/canWrite), otherwise a

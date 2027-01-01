@@ -206,7 +206,8 @@ subtree below it inherits that**. Private applies to database rows too: a
 private row is missing from other people's row lists entirely, not merely
 greyed out.
 
-The lock in the page header switches between the two, and its tooltip says which
+The lock in the page header switches between the two. It is there on your own
+pages, and on every page for a workspace admin. Its tooltip says which
 way round you are: *Private (only you): click to share with the workspace*, or
 *Visible to the workspace: click to make it private*. On a narrow window the
 lock moves into the ⋯ menu, where it is spelled out as *Make it private* /
