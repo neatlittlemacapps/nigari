@@ -230,6 +230,8 @@ export function PageScreen({ id, me, lead, database, properties, peek, commentin
             />
           )}
           {editing && (
+            // A long title gives way, not the button: it was 18 px wide (audit).
+            <span className="flex shrink-0">
             <Button
               ref={commentsButton}
               emphasis="low"
@@ -249,6 +251,7 @@ export function PageScreen({ id, me, lead, database, properties, peek, commentin
                     children: touch ? String(openCount) : openCount > 0 ? `${t('Comments')} ${openCount}` : t('Comments'),
                   })}
             />
+            </span>
           )}
           {page && <PageActions page={page} title={title} canEdit={canEdit} head={head} settings={settings} onComments={editing ? openComments : undefined} onTrashed={peek?.onClose} />}
         </div>

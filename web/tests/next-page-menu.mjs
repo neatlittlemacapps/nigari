@@ -96,6 +96,8 @@ await withNextFixture(async ({ browser, base, owner }) => {
   const stays = await doc('Stays private');
   await patch(stays.id, { visibility: 'private' });
   const phoned = await doc('Phoned');
+  const LONG = 'A title somebody wrote as a whole sentence, which takes more than one line';
+  const long = await doc(LONG);
   const twice = await doc('Twice');
   const other = await make({ title: 'Other table', type: 'collection' });
   await ok(await api.put(`${base}/api/collections/${other.id}`, { data: { schema: [], views: [{ id: 'v', name: 'All', type: 'table', openIn: 'side_peek' }] } }), 'a view that opens rows beside it');
@@ -331,13 +333,16 @@ await withNextFixture(async ({ browser, base, owner }) => {
 
   async function aPhone() {
     const { context: c, page: p } = await at(owner, { ...phone, colorScheme: 'dark' });
-    await go(p, phoned.id, 'Phoned');
-    await p.getByText('The text of Phoned.').waitFor();
-    for (const name of ['Favourite', 'Private']) assert.equal(await p.getByRole('button', { name, exact: true }).count(), 0, `${name} is in the menu`);
-    for (const button of [bar(p), p.getByRole('button', { name: /^Comments/ })]) {
+    // A long title gives way to the buttons, not they to it.
+    await go(p, long.id, LONG);
+    await p.getByText(`The text of ${LONG}.`).waitFor();
+    for (const button of [p.getByRole('button', { name: 'Open sidebar' }), p.getByRole('button', { name: /^Comments/ }), bar(p)]) {
       const box = await button.boundingBox();
       assert(box.width >= 44 && box.height >= 44, `the bar can be used with a finger (${box.width}×${box.height})`);
     }
+    await go(p, phoned.id, 'Phoned');
+    await p.getByText('The text of Phoned.').waitFor();
+    for (const name of ['Favourite', 'Private']) assert.equal(await p.getByRole('button', { name, exact: true }).count(), 0, `${name} is in the menu`);
     await bar(p).tap();
     await offers(p, ['Add a description', 'To the comments', 'Add to favourites', 'Make it private', 'Full width', 'Move to trash'], 'on a phone');
     await p.getByRole('dialog').getByText('Phoned', { exact: true }).waitFor();
