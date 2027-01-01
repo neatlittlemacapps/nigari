@@ -10,7 +10,9 @@ const glyph = (icon: string): ReactNode => (icon ? <SymbolGlyph value={icon} /> 
 /** Where a page is, for its top bar (spec 037, T005): the pages above it, and
  *  its own icon and title as they are typed. */
 export function PagePath({ page, title, icon }: { page: Placed; title: string; icon: string }) {
-  const above = usePageHost().above(page);
+  const host = usePageHost();
+  // As the list has it: it may have moved since it was read (code review).
+  const above = host.above(host.listed(page.id) ?? page);
   return (
     <Breadcrumbs
       label={t('Path')}

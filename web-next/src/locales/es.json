@@ -791,6 +791,7 @@
   "It stays private: in “{name}” only its owner and that workspace’s admins can see it. The pages inside it go along.": "Sigue siendo privada: en «{name}» solo la ven su propietario y los administradores de ese espacio de trabajo. Las páginas que contiene van con ella.",
   "Moved to “{name}”": "Movido a «{name}»",
   "Private: only its owner and this workspace’s admins can see it.": "Privada: solo la ven su propietario y los administradores de este espacio de trabajo.",
+  "Private in this workspace, but shared to the web: anyone with the link can still read it.": "Privada en este espacio de trabajo, pero compartida en la web: cualquiera con el enlace puede seguir leyéndola.",
   "Visibility not saved": "Visibilidad no guardada",
   "Page width not saved": "Ancho de página no guardado"
 }

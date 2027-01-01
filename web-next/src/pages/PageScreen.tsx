@@ -262,7 +262,7 @@ export function PageScreen({ id, me, lead, database, properties, peek, commentin
       <Body>
       {page && <PageCover head={head} canEdit={canEdit} />}
       <div ref={column} data-touch={touch || undefined} data-wide={fullWidth || undefined} className="mx-auto flex max-w-page-width flex-col gap-300 px-comments-panel-page-gutter py-400 data-touch:pl-400 data-wide:max-w-full">
-        {page && <PageHead head={head} canEdit={canEdit} level={peek ? 2 : 1} isPrivate={settings.private} onEnter={() => column.current && toText(column.current)} />}
+        {page && <PageHead head={head} canEdit={canEdit} level={peek ? 2 : 1} isPrivate={settings.private} shared={settings.shared} onEnter={() => column.current && toText(column.current)} />}
         {page && properties?.(page, canEdit, head.follow)}
         {error && <Alert>{error}</Alert>}
         {saveError && <Alert>{saveError}</Alert>}

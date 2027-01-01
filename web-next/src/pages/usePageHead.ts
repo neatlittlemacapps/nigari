@@ -14,6 +14,7 @@ import { changeHead, headTrouble, listenHeads, unsavedHead } from './unsavedHead
 export type HeadValues = Required<HeadPatch>;
 export type PageHead = HeadValues & {
   /** '' until the page is read. */
+  /** Where it is now: a page can move to another while it is open. */
   workspaceId: string;
   change: (patch: HeadPatch) => void;
   /** The page's title changed elsewhere (a row, in its table). */
@@ -128,5 +129,5 @@ export function usePageHead(id: string, page: PageMeta | null): PageHead {
     [change],
   );
   const read = useMemo(() => valuesOf(page), [page]);
-  return { ...read, ...(since.of === page ? since.patch : {}), ...(page ? unsavedHead(id) : {}), workspaceId: page?.workspaceId ?? '', change, follow, typing, moved, move, describing, describe, setDescribing, error, say, ...headTrouble(id) };
+  return { ...read, ...(since.of === page ? since.patch : {}), ...(page ? unsavedHead(id) : {}), workspaceId: (host.listed(id) ?? page)?.workspaceId ?? '', change, follow, typing, moved, move, describing, describe, setDescribing, error, say, ...headTrouble(id) };
 }

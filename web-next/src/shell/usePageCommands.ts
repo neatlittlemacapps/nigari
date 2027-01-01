@@ -36,14 +36,15 @@ export type PageCommands = {
 
 type Deps = {
   pages: PageMeta[] | null;
-  favorites: string[];
+  toggleFavorite: (id: string) => Promise<unknown>;
   workspace: Workspace | undefined;
   /** The page on screen. */
   current: string | undefined;
   reload: () => void;
   setError: (message: string) => void;
-  /** Something was done that the screen does not show by itself. */
-  setNote: (message: string) => void;
+  /** How something ended that the screen does not show by itself, also from
+   *  the drawer, which covers the screen and closes for it. */
+  announce: (message: string, failed?: boolean) => void;
   /** A page was made: open it, its title ready to type on a desktop. */
   onMade: (id: string, parentId: string | null, type: PageMeta['type']) => void;
   /** Rename was chosen: the row's title becomes a field. */
@@ -113,16 +114,17 @@ export function usePageCommands(d: Deps): PageCommands {
 
   const favourite = (id: string, say = d.setError) => {
     say('');
-    void attempt(api.favourite(id, !d.favorites.includes(id)), say);
+    void attempt(d.toggleFavorite(id), say);
   };
 
   const trash = ({ id, parentId: up }: Placed, say = d.setError) => {
     say('');
+    const from = location.pathname;
     return attempt(
       api.trashPage(id).then(() => {
         // The page on screen went, or the page it is under: its parent
-        // (still here) or home, as web/ does.
-        if (d.current && (d.current === id || ancestors(parentOf, d.current).includes(id))) {
+        // (still here) or home, as web/ does. Not from a page opened since.
+        if (location.pathname === from && d.current && (d.current === id || ancestors(parentOf, d.current).includes(id))) {
           navigate(up && byId.get(up) && !byId.get(up)!.trashed ? pagePath(up) : '/', true);
         }
       }),
@@ -176,7 +178,7 @@ export function usePageCommands(d: Deps): PageCommands {
     trash,
     moveTo: (id, to) => {
       d.setError('');
-      void attempt(api.moveToWorkspace(id, to.id)).then((went) => went && d.setNote(t('Moved to “{name}”', { name: to.name })));
+      void attempt(api.moveToWorkspace(id, to.id), (why) => d.announce(why, true)).then((went) => went && d.announce(t('Moved to “{name}”', { name: to.name })));
     },
     add,
     rename: (id, title) => {

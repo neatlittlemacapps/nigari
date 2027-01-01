@@ -92,9 +92,15 @@ await withNextFixture(async ({ browser, base, owner }) => {
   const rowTwo = await doc('Gemini', { parentId: db.id });
   const moving = await doc('Moving');
   const inside = await doc('Inside', { parentId: moving.id });
+  const under = await doc('Under', { parentId: plan.id });
   const stays = await doc('Stays private');
   await patch(stays.id, { visibility: 'private' });
   const phoned = await doc('Phoned');
+  const twice = await doc('Twice');
+  const other = await make({ title: 'Other table', type: 'collection' });
+  await ok(await api.put(`${base}/api/collections/${other.id}`, { data: { schema: [], views: [{ id: 'v', name: 'All', type: 'table', openIn: 'side_peek' }] } }), 'a view that opens rows beside it');
+  const first = await doc('First', { parentId: other.id });
+  const second = await doc('Second', { parentId: other.id });
   const lab = await ok(await api.post(`${base}/api/workspaces`, { data: { name: 'Lab' } }), 'a second workspace');
   const rea = { name: 'Rea Der', email: 'rea@example.test', password: 'next-editor-test-2' };
   const cole = { name: 'Cole League', email: 'cole@example.test', password: 'next-editor-test-3' };
@@ -284,6 +290,20 @@ await withNextFixture(async ({ browser, base, owner }) => {
     // It was on screen: the sidebar goes along.
     await nav.getByRole('button', { name: /Lab/ }).first().waitFor();
 
+    // From under another page: its path leaves that one behind, and its tags
+    // take their colours where it is now.
+    await patch(under.id, { tags: ['launch'] });
+    await go(page, under.id, 'Under');
+    const path = page.getByRole('navigation', { name: 'Path' });
+    await path.getByRole('link', { name: 'Plan' }).waitFor();
+    const row = nav.getByRole('treeitem', { name: 'Under', exact: true });
+    await row.waitFor();
+    const colours = page.waitForRequest((r) => r.url().includes(`/api/tag-colors?workspace=${lab.id}`));
+    await ask(row);
+    await dialog.getByRole('button', { name: 'Move', exact: true }).click();
+    await path.getByRole('link', { name: 'Plan' }).waitFor({ state: 'detached' });
+    await colours;
+
     // A private page is asked about in its own words.
     await go(page, stays.id, 'Stays private');
     await ask(nav.getByRole('treeitem', { name: 'Stays private', exact: true }));
@@ -345,6 +365,92 @@ await withNextFixture(async ({ browser, base, owner }) => {
     await c.close();
   }
 
+  // What the code review found, each as it went wrong.
+  async function pressedTwice() {
+    const { context: c, page: p } = await at(owner, desktop);
+    await go(p, twice.id, 'Twice');
+    await p.getByText('The text of Twice.').waitFor();
+    const lockHere = p.getByRole('button', { name: 'Private', exact: true });
+    const starHere = p.getByRole('button', { name: 'Favourite', exact: true });
+    // Private pressed twice while nothing gets through: not private after it.
+    let held = [];
+    const hold = (route) => (['PATCH', 'POST', 'DELETE'].includes(route.request().method()) ? void held.push(route) : route.fallback());
+    await c.route(`**/api/pages/${twice.id}`, hold);
+    await lockHere.click();
+    await p.getByText(/^Private:/).waitFor();
+    await lockHere.click();
+    await p.getByText(/^Private:/).waitFor({ state: 'detached' });
+    for (let n = 0; n < 2; n++) {
+      await eventually(async () => assert.equal(held.length, 1, 'one after the other'));
+      const route = held.pop();
+      await route.abort();
+    }
+    await p.getByRole('alert').getByText(/^Visibility not saved/).waitFor();
+    await p.waitForTimeout(300);
+    assert.equal(await lockHere.getAttribute('aria-pressed'), 'false', 'nothing was saved, so it is not private');
+    assert.equal(await p.getByText(/^Private:/).count(), 0);
+    await c.unroute(`**/api/pages/${twice.id}`);
+    // The star: each press answers at once, and the second undoes the first.
+    held = [];
+    await c.route(`**/api/favorites/${twice.id}`, hold);
+    await starHere.click();
+    await eventually(async () => assert.equal(await starHere.getAttribute('aria-pressed'), 'true', 'before the server answered'));
+    await starHere.click();
+    await eventually(async () => assert.equal(await starHere.getAttribute('aria-pressed'), 'false'));
+    const methods = [];
+    for (let n = 0; n < 2; n++) {
+      await eventually(async () => assert.equal(held.length, 1));
+      const route = held.pop();
+      methods.push(route.request().method());
+      await route.continue();
+    }
+    assert.deepEqual(methods, ['POST', 'DELETE']);
+    await eventually(async () => assert(!(await (await api.get(`${base}/api/favorites`)).json()).includes(twice.id)));
+    // A public link outlives being private, and the page says so.
+    await ok(await api.post(`${base}/api/pages/${twice.id}/share`, { data: {} }), 'a public link');
+    await p.reload();
+    await lockHere.click();
+    await p.getByText('Private in this workspace, but shared to the web: anyone with the link can still read it.').waitFor();
+    await c.close();
+  }
+
+  /** A row on its way to the trash, and another opened meanwhile. */
+  async function anotherRowMeanwhile() {
+    const { context: c, page: p } = await at(owner, desktop);
+    await p.goto(`${base}/p/${other.id}?peek=${first.id}`);
+    await p.getByText('The text of First.').waitFor();
+    let held;
+    await c.route(`**/api/pages/${first.id}`, (route) => (route.request().method() === 'DELETE' ? void (held = route) : route.fallback()));
+    await bar(p).last().click();
+    await pick(p, 'Move to trash');
+    await eventually(async () => assert(held, 'on its way'));
+    await p.getByRole('main').first().getByText('Second', { exact: true }).click();
+    await p.getByText('The text of Second.').waitFor();
+    assert.equal(new URL(p.url()).search, `?peek=${second.id}`, 'the second row stands beside the table');
+    await held.continue();
+    await saved(first.id, (x) => x.trashed, true);
+    await p.waitForTimeout(500);
+    assert.equal(await p.getByText('The text of Second.').count(), 1, 'the row opened since stays');
+    await c.close();
+  }
+
+  /** Refused from a phone's drawer: the drawer makes way for the reason. */
+  async function refusedOnAPhone() {
+    const { context: c, page: p } = await at(owner, phone);
+    await go(p, twice.id, 'Twice');
+    await c.route(`**/api/pages/${phoned.id}`, (route) => (route.request().method() === 'PATCH' ? route.fulfill({ status: 400, contentType: 'application/json', body: '{"error":"this subtree stays here"}' }) : route.fallback()));
+    await p.getByRole('button', { name: 'Open sidebar' }).tap();
+    const row = p.getByRole('treeitem', { name: 'Phoned', exact: true }).last();
+    await row.focus();
+    await p.keyboard.press('Shift+F10');
+    await p.getByRole('menuitem', { name: 'Move to workspace' }).tap();
+    await p.getByRole('menuitem', { name: 'Lab' }).tap();
+    await p.getByRole('button', { name: 'Move', exact: true }).tap();
+    await p.getByRole('alert').getByText('this subtree stays here').waitFor();
+    await eventually(async () => assert.equal(await p.getByRole('treeitem').count(), 0, 'the drawer is closed'));
+    await c.close();
+  }
+
   async function withoutTheMenu() {
     const { context: c, page: p } = await at(owner, desktop);
     await c.route(/\/assets\/menus-[^/]*\.js$/, (route) => route.abort());
@@ -357,7 +463,8 @@ await withNextFixture(async ({ browser, base, owner }) => {
   // Each on a screen and pages of its own, side by side; the one desktop
   // window goes from one to the next.
   await Promise.all([aReader(), aPhone(), withoutTheMenu(), aDocument()]);
-  await notForAColleague();
+  await Promise.all([pressedTwice(), anotherRowMeanwhile(), notForAColleague()]);
+  await refusedOnAPhone();
   await inTheTrash();
   await aDatabase();
   await toAnotherWorkspace();

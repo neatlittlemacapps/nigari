@@ -78,6 +78,7 @@ export default function DatabaseScreen({ page, canEdit, lead, naming, onNamed }:
       canEdit={canEdit}
       level={1}
       isPrivate={settings.private}
+      shared={settings.shared}
       naming={naming}
       onNamed={onNamed}
       // Its views are what comes after the title: the open one's tab, or on a

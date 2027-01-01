@@ -24,6 +24,8 @@ export type Shelf = {
   /** null until the first answer. */
   pages: PageMeta[] | null;
   favorites: string[];
+  /** Shows at once; rejects with the server's refusal, taken back. */
+  toggleFavorite: (id: string) => Promise<unknown>;
   workspaces: Workspace[];
   /** The first load failed: the sidebar says so rather than show nothing. */
   failed: boolean;
@@ -132,5 +134,36 @@ export function useShelf(): Shelf {
     [reload],
   );
   const shown = useMemo(() => pages && written(pages, drafts), [pages, drafts]);
-  return { pages: shown, favorites, workspaces, failed, reload };
+
+  // A star answers at once, and a second press undoes the first whatever the
+  // connection (code review: until the list was read again it did not change,
+  // and both presses asked for the same). Laid over the list until the last
+  // press has its answer; refused, the list shows again as it was.
+  const [starred, setStarred] = useState<ReadonlyMap<string, boolean>>(new Map());
+  const stars = useRef(new Map<string, number>());
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
+  const shownFavorites = useMemo(
+    () => (starred.size ? [...favorites.filter((id) => starred.get(id) !== false), ...[...starred].flatMap(([id, on]) => (on && !favorites.includes(id) ? [id] : []))] : favorites),
+    [favorites, starred],
+  );
+  const toggleFavorite = (id: string) => {
+    const on = !shownFavorites.includes(id);
+    const press = (stars.current.get(id) ?? 0) + 1;
+    stars.current.set(id, press);
+    setStarred((cur) => new Map(cur).set(id, on));
+    const sent = queue.current
+      .then(() => api.favourite(id, on))
+      .then(() => setFavorites((cur) => (on === cur.includes(id) ? cur : on ? [...cur, id] : cur.filter((f) => f !== id))))
+      .finally(() => {
+        if (stars.current.get(id) !== press) return;
+        setStarred((cur) => {
+          const rest = new Map(cur);
+          rest.delete(id);
+          return rest;
+        });
+      });
+    queue.current = sent.catch(() => {});
+    return sent;
+  };
+  return { pages: shown, favorites: shownFavorites, toggleFavorite, workspaces, failed, reload };
 }

@@ -1,4 +1,4 @@
-import { lazy, useRef, useState } from 'react';
+import { lazy, useEffect, useRef, useState } from 'react';
 import { pageMenuSections, type PageAction } from '../actions/page';
 import type { PageMeta } from '../api';
 import { useMenu } from '../database/useMenu';
@@ -41,6 +41,13 @@ export function PageActions({ page, title, canEdit, head, settings, onComments, 
   const button = useRef<HTMLButtonElement>(null);
   const menu = useMenu<true>();
   const [used, setUsed] = useState(false);
+  // Still on the screen: a row opened beside the table while this one was on
+  // its way to the trash is not the one to close (code review).
+  const here = useRef(true);
+  useEffect(() => {
+    here.current = true;
+    return () => void (here.current = false);
+  }, []);
   const size = touch ? 'finger' : 'sm';
   const sections = pageMenuSections({ place: 'page', canWrite: canEdit, topLevel: !page.parentId, collection: page.type === 'collection', narrow, comments: !!onComments });
 
@@ -53,7 +60,7 @@ export function PageActions({ page, title, canEdit, head, settings, onComments, 
     visibility: settings.togglePrivate,
     fullWidth: settings.toggleFullWidth,
     // As the list has it: it may have moved since it was read.
-    trash: () => void host.onTrash(host.listed(page.id) ?? page, head.say).then((went) => went && onTrashed?.()),
+    trash: () => void host.onTrash(host.listed(page.id) ?? page, head.say).then((went) => went && here.current && onTrashed?.()),
   };
 
   return (

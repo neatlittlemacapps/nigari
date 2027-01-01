@@ -118,7 +118,7 @@ export function Shell({
   // the workspace, whose tags are others.
   const [notesMode, setNotesMode] = useState(settings.notesMode);
   const drawerForm = touch || narrow;
-  const { pages, favorites, workspaces, failed, reload } = useShelf();
+  const { pages, favorites, toggleFavorite, workspaces, failed, reload } = useShelf();
   const [wsId, setWsId] = useState(settings.workspace);
   const workspace = workspaces.find((w) => w.id === wsId) ?? workspaces[0];
   const [collapsed, setCollapsed] = useState(settings.sidebarCollapsed);
@@ -245,15 +245,14 @@ export function Shell({
   };
   const commands = usePageCommands({
     pages,
-    favorites,
+    toggleFavorite,
     workspace,
     current: currentId,
     reload,
     setError,
-    setNote: (text) => {
-      // Said over the screen, which the drawer covers.
+    announce: (text, failed) => {
       setDrawer(false);
-      setSaid({ text, note: true });
+      setSaid({ text, note: !failed });
     },
     onMade: (id, parentId, type) => {
       setDrawer(false);

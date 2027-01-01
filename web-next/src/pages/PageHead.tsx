@@ -78,6 +78,8 @@ export type PageHeadProps = {
   /** Only its owner and the workspace's admins see it: said under the title, to
    *  whoever reads it, as a phone's top bar has no lock. */
   isPrivate: boolean;
+  /** It has a public link, which being private does not end: said with it. */
+  shared: boolean;
   /** The title takes the focus: a page just made. */
   naming?: boolean;
   onNamed?: () => void;
@@ -85,7 +87,7 @@ export type PageHeadProps = {
   onEnter: () => void;
 };
 
-export function PageHead({ head, canEdit, level, isPrivate, naming, onNamed, onEnter }: PageHeadProps) {
+export function PageHead({ head, canEdit, level, isPrivate, shared, naming, onNamed, onEnter }: PageHeadProps) {
   const [tagColours, onTagColour] = useTagColours(head.workspaceId, head.say);
   const parts = useParts(canEdit);
   const touch = useTouch();
@@ -139,7 +141,7 @@ export function PageHead({ head, canEdit, level, isPrivate, naming, onNamed, onE
           <span className="flex shrink-0">
             <LockIcon />
           </span>
-          {t('Private: only its owner and this workspace’s admins can see it.')}
+          {shared ? t('Private in this workspace, but shared to the web: anyone with the link can still read it.') : t('Private: only its owner and this workspace’s admins can see it.')}
         </p>
       )}
       {canEdit &&

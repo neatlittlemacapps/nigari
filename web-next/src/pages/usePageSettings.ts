@@ -14,6 +14,8 @@ import { usePageHost } from './pageHost';
 
 export type Settings = { private: boolean; fullWidth: boolean };
 export type PageSettings = Settings & {
+  /** Somebody can read it through a public link, private or not. */
+  shared: boolean;
   togglePrivate: () => void;
   toggleFullWidth: () => void;
 };
@@ -34,6 +36,9 @@ export function usePageSettings(id: string, page: PageMeta | null, say: (error: 
     setSince((s) => ({ of, patch: s.of === of ? { ...s.patch, ...patch } : patch }));
   }, []);
   const now = { ...settingsOf(page), ...(since.of === page ? since.patch : {}) };
+  /** As the server last had it, from a reading, a saved change or the list. */
+  const confirmed = useRef({ of: page, is: settingsOf(page) });
+  if (confirmed.current.of !== page) confirmed.current = { of: page, is: settingsOf(page) };
 
   // Changed elsewhere: as a newer page list has it. Held against what shows
   // here, not against the list before: that one may never have had this
@@ -50,29 +55,41 @@ export function usePageSettings(id: string, page: PageMeta | null, say: (error: 
     seen.current = listed;
     if (sending || !was || !listed || was === listed) return;
     const there = settingsOf(listed);
+    confirmed.current.is = there;
     if (there.private !== shown.current.private) add({ private: there.private });
     if (there.fullWidth !== shown.current.fullWidth) add({ fullWidth: there.fullWidth });
   }, [listed, sending, add]);
 
-  // One after the other: pressed twice, the second has to arrive last.
+  // One after the other: pressed twice, the second has to arrive last. Once
+  // the last has answered, what shows is what the server has confirmed, never
+  // what showed when it was pressed: pressed twice while nothing got through,
+  // the page said it was private and was not (code review).
   const queue = useRef<Promise<unknown>>(Promise.resolve());
-  const set = (patch: Partial<Settings>, back: Partial<Settings>, send: () => Promise<unknown>, failed: string) => {
+  const waiting = useRef(0);
+  const set = (patch: Partial<Settings>, send: () => Promise<unknown>, failed: string) => {
     say('');
     add(patch);
+    waiting.current++;
     setSending((n) => n + 1);
     queue.current = queue.current
       .then(send)
-      .catch((e: unknown) => {
-        add(back);
-        say(`${failed}: ${(e instanceof Error && e.message) || t('Something went wrong. Try again.')}`);
-      })
-      .then(() => setSending((n) => n - 1));
+      .then(
+        () => {
+          confirmed.current.is = { ...confirmed.current.is, ...patch };
+        },
+        (e: unknown) => say(`${failed}: ${(e instanceof Error && e.message) || t('Something went wrong. Try again.')}`),
+      )
+      .then(() => {
+        if (--waiting.current === 0) add(confirmed.current.is);
+        setSending((n) => n - 1);
+      });
   };
   return {
     ...now,
-    togglePrivate: () => set({ private: !now.private }, { private: now.private }, () => api.setVisibility(id, now.private ? 'workspace' : 'private'), t('Visibility not saved')),
+    shared: !!(listed ?? page)?.shared,
+    togglePrivate: () => set({ private: !now.private }, () => api.setVisibility(id, now.private ? 'workspace' : 'private'), t('Visibility not saved')),
     // null takes the value away: the normal width is no value at all, as web/
     // leaves it.
-    toggleFullWidth: () => set({ fullWidth: !now.fullWidth }, { fullWidth: now.fullWidth }, () => api.setValue(id, '_fullWidth', now.fullWidth ? null : true), t('Page width not saved')),
+    toggleFullWidth: () => set({ fullWidth: !now.fullWidth }, () => api.setValue(id, '_fullWidth', now.fullWidth ? null : true), t('Page width not saved')),
   };
 }
