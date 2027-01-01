@@ -49,6 +49,10 @@ export type PageMeta = {
   trashed: boolean;
   type: 'doc' | 'collection';
   workspaceId: string;
+  /** 'private': only its owner and the workspace's admins see it. */
+  visibility?: 'workspace' | 'private';
+  /** A row's values, and what a page keeps of its looks (`_fullWidth`). */
+  props?: Record<string, unknown>;
   isTemplate: boolean;
   /** The page it sits under; empty at the top of a workspace. */
   parentId?: string;
@@ -75,8 +79,6 @@ export type HeadPatch = { title?: string; icon?: string; cover?: string; descrip
  *  (spec 033, data-model.md), which this editor does not open. */
 export type Page = PageMeta & {
   content: unknown;
-  /** A row's values. */
-  props?: Record<string, unknown>;
   docGen?: number;
 };
 
@@ -218,6 +220,9 @@ export const api = {
    *  level) and a place among its pages. */
   updatePage: (id: string, patch: HeadPatch & { parentId?: string | null; position?: number }) =>
     send<PageMeta>('PATCH', `/api/pages/${encodeURIComponent(id)}`, patch),
+  setVisibility: (id: string, visibility: 'workspace' | 'private') => send<unknown>('PATCH', `/api/pages/${encodeURIComponent(id)}`, { visibility }),
+  /** To the top of another workspace, with every page under it. */
+  moveToWorkspace: (id: string, workspaceId: string) => send<unknown>('PATCH', `/api/pages/${encodeURIComponent(id)}`, { workspaceId }),
   /** The colours chosen for a workspace's tags, by the tag in lower case. */
   tagColours: (workspaceId: string) => send<Record<string, string>>('GET', `/api/tag-colors?workspace=${encodeURIComponent(workspaceId)}`),
   /** 'default': back to the colour every tag has by itself. */

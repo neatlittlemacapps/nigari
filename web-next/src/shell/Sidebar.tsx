@@ -15,10 +15,11 @@ import { tagsOf } from './notes';
 import { formatNumber } from '../format';
 import { pageGlyph } from './pageGlyph';
 import { pageMenuSections } from '../actions/page';
-import type { PageCommands } from './usePageCommands';
+import type { PageCommand, PageCommands } from './usePageCommands';
 
 const PersonMenu = lazy(() => import('./menus').then((m) => ({ default: m.PersonMenu })));
 const PageMenu = lazy(() => import('./menus').then((m) => ({ default: m.PageMenu })));
+const MoveQuestion = lazy(() => import('./menus').then((m) => ({ default: m.MoveQuestion })));
 const Trash = lazy(() => import('./Trash'));
 
 // The sidebar (spec 034, T010; mockup C1), the same on a desktop and inside
@@ -162,7 +163,12 @@ export function Sidebar(props: SidebarProps) {
     if (!expanded.includes(id)) change([...expanded, id]);
     commands.add(id, type);
   };
-  const run = (action: Parameters<PageCommands['run']>[0], id: string) => (action === 'addInside' ? add(id) : action === 'newDatabaseInside' ? add(id, 'collection') : commands.run(action, id));
+  // Where the page in the menu can go, and the move that is asked about: asked
+  // once the menu has closed, which holds the focus until then.
+  const elsewhere = workspaces.filter((w) => w.id !== menuPage?.workspaceId && w.role !== 'viewer');
+  const asking = useRef<{ page: PageMeta; to: Workspace } | null>(null);
+  const [moving, setMoving] = useState<{ page: PageMeta; to: Workspace; open: boolean } | null>(null);
+  const run = (action: PageCommand, id: string) => (action === 'addInside' ? add(id) : action === 'newDatabaseInside' ? add(id, 'collection') : commands.run(action, id));
   const rowTools = {
     expanded,
     onExpandedChange: change,
@@ -323,10 +329,15 @@ export function Sidebar(props: SidebarProps) {
           <PageMenu
             open={menu.open}
             sheet={touch}
+            label={t('Page actions')}
             title={menuPage.title || t('Untitled')}
-            sections={pageMenuSections({ canWrite, topLevel: !menuPage.parentId, collection: menuPage.type === 'collection' })}
-            favourite={favorites.includes(menu.id)}
-            onRun={(action) => run(action, menu.id)}
+            sections={pageMenuSections({ place: 'sidebar', canWrite, topLevel: !menuPage.parentId, collection: menuPage.type === 'collection', elsewhere: elsewhere.length > 0 })}
+            is={{ favourite: favorites.includes(menu.id) }}
+            elsewhere={elsewhere}
+            onRun={(action, to) => {
+              if (to) asking.current = { page: menuPage, to };
+              else run(action as PageCommand, menu.id);
+            }}
             anchor={() => (menu.at.isConnected ? menu.at.getBoundingClientRect() : null)}
             onClose={() => setMenu((m) => m && { ...m, open: false })}
             onClosed={() => {
@@ -335,6 +346,28 @@ export function Sidebar(props: SidebarProps) {
               const at = menu.at.closest('[role="treeitem"]') as HTMLElement | null;
               if (!document.activeElement || document.activeElement === document.body) at?.focus();
               setMenu(null);
+              // Once the row has the focus: the question gives it back there.
+              if (asking.current) setMoving({ ...asking.current, open: true });
+              asking.current = null;
+            }}
+          />
+        </OnDemand>
+      )}
+      {moving && (
+        <OnDemand
+          onFailed={() => {
+            setMoving(null);
+            props.onLoadFailed(menuFailed());
+          }}
+        >
+          <MoveQuestion
+            {...moving}
+            from={workspace?.name ?? ''}
+            touch={touch}
+            onCancel={() => setMoving({ ...moving, open: false })}
+            onMove={() => {
+              setMoving({ ...moving, open: false });
+              commands.moveTo(moving.page.id, moving.to);
             }}
           />
         </OnDemand>

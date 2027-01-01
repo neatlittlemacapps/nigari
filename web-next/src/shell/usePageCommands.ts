@@ -2,6 +2,7 @@ import { api, type PageMeta, type Workspace } from '../api';
 import { t } from '../i18n';
 import { navigate, pagePath } from '../router';
 import type { PageAction } from '../actions/page';
+import type { Placed } from '../pages/pageHost';
 import type { TreePlace } from '../ui/Tree';
 import { ancestors } from './pageTree';
 
@@ -10,8 +11,18 @@ import { ancestors } from './pageTree';
 // a refusal is said over the screen in the server's words (serverErrors.ts),
 // and the tree is loaded again either way, so it shows what the server holds.
 
+/** What the sidebar's menu runs by itself: where a page goes takes an answer
+ *  first (moveTo), and the rest is the page's own menu's. */
+export type PageCommand = Exclude<PageAction['id'], 'moveToWorkspace' | 'description' | 'comments' | 'visibility' | 'fullWidth'>;
+
 export type PageCommands = {
-  run: (action: PageAction['id'], id: string) => void;
+  run: (action: PageCommand, id: string) => void;
+  /** `say`: where a refusal is said; over the screen without it. */
+  favourite: (id: string, say?: (error: string) => void) => void;
+  /** Also a page the list does not hold, a database's row. */
+  trash: (page: Placed, say?: (error: string) => void) => Promise<boolean>;
+  /** To the top of another workspace, with what is under it. */
+  moveTo: (id: string, workspace: Workspace) => void;
   /** A page made inside another (the row's +), or at the top (New page);
    *  or a database (New database). */
   add: (parentId: string | null, type?: PageMeta['type']) => void;
@@ -25,12 +36,15 @@ export type PageCommands = {
 
 type Deps = {
   pages: PageMeta[] | null;
-  favorites: string[];
+  toggleFavorite: (id: string) => Promise<unknown>;
   workspace: Workspace | undefined;
   /** The page on screen. */
   current: string | undefined;
   reload: () => void;
   setError: (message: string) => void;
+  /** How something ended that the screen does not show by itself, also from
+   *  the drawer, which covers the screen and closes for it. */
+  announce: (message: string, failed?: boolean) => void;
   /** A page was made: open it, its title ready to type on a desktop. */
   onMade: (id: string, parentId: string | null, type: PageMeta['type']) => void;
   /** Rename was chosen: the row's title becomes a field. */
@@ -71,14 +85,14 @@ export function usePageCommands(d: Deps): PageCommands {
   const byId = new Map(pages.map((p) => [p.id, p]));
   const parentOf = new Map(pages.flatMap((p) => (p.parentId ? [[p.id, p.parentId] as [string, string]] : [])));
 
-  const attempt = (work: Promise<unknown>): Promise<boolean> =>
+  const attempt = (work: Promise<unknown>, say = d.setError): Promise<boolean> =>
     work.then(
       () => {
         d.reload();
         return true;
       },
       (e: unknown) => {
-        d.setError(message(e));
+        say(message(e));
         d.reload();
         return false;
       },
@@ -98,16 +112,35 @@ export function usePageCommands(d: Deps): PageCommands {
     );
   };
 
-  const run = (action: PageAction['id'], id: string) => {
+  const favourite = (id: string, say = d.setError) => {
+    say('');
+    void attempt(d.toggleFavorite(id), say);
+  };
+
+  const trash = ({ id, parentId: up }: Placed, say = d.setError) => {
+    say('');
+    const from = location.pathname;
+    return attempt(
+      api.trashPage(id).then(() => {
+        // The page on screen went, or the page it is under: its parent
+        // (still here) or home, as web/ does. Not from a page opened since.
+        if (location.pathname === from && d.current && (d.current === id || ancestors(parentOf, d.current).includes(id))) {
+          navigate(up && byId.get(up) && !byId.get(up)!.trashed ? pagePath(up) : '/', true);
+        }
+      }),
+      say,
+    );
+  };
+
+  const run = (action: PageCommand, id: string) => {
     d.setError('');
-    const page = byId.get(id);
     switch (action) {
       case 'addInside':
         return add(id);
       case 'newDatabaseInside':
         return add(id, 'collection');
       case 'favourite':
-        return void attempt(api.favourite(id, !d.favorites.includes(id)));
+        return favourite(id);
       case 'openInNewTab':
         return d.onOpenInNewTab(id);
       case 'rename':
@@ -119,16 +152,7 @@ export function usePageCommands(d: Deps): PageCommands {
         return void move(id, null, roots.length ? (roots[roots.length - 1].position ?? 0) + 1 : 1);
       }
       case 'trash':
-        return void attempt(
-          api.trashPage(id).then(() => {
-            // The page on screen went, or the page it is under: its parent
-            // (still here) or home, as web/ does.
-            if (d.current && (d.current === id || ancestors(parentOf, d.current).includes(id))) {
-              const up = page?.parentId;
-              navigate(up && byId.get(up) && !byId.get(up)!.trashed ? pagePath(up) : '/', true);
-            }
-          }),
-        );
+        return void trash({ id, parentId: byId.get(id)?.parentId });
     }
   };
 
@@ -150,6 +174,12 @@ export function usePageCommands(d: Deps): PageCommands {
 
   return {
     run,
+    favourite,
+    trash,
+    moveTo: (id, to) => {
+      d.setError('');
+      void attempt(api.moveToWorkspace(id, to.id), (why) => d.announce(why, true)).then((went) => went && d.announce(t('Moved to “{name}”', { name: to.name })));
+    },
     add,
     rename: (id, title) => {
       d.setError('');

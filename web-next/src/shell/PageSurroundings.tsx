@@ -1,7 +1,8 @@
-import { useMemo, type ReactNode } from 'react';
+import { useMemo, useRef, type ReactNode } from 'react';
 import type { PageMeta } from '../api';
 import { PageHostProvider, type PageHost } from '../pages/pageHost';
 import { ancestors } from './pageTree';
+import type { PageCommands } from './usePageCommands';
 
 // What a page's head asks of the app (spec 037, pages/pageHost.ts), from the
 // shell's page list.
@@ -9,10 +10,16 @@ import { ancestors } from './pageTree';
 type Props = {
   pages: PageMeta[] | null;
   byId: ReadonlyMap<string, PageMeta>;
+  favorites: readonly string[];
+  commands: PageCommands;
   children: ReactNode;
 };
 
-export function PageSurroundings({ pages, byId, children }: Props) {
+export function PageSurroundings({ pages, byId, favorites, commands, children }: Props) {
+  // The commands are new on every draw of the shell; a page is drawn anew only
+  // for what it shows.
+  const now = useRef(commands);
+  now.current = commands;
   const parentOf = useMemo(() => new Map((pages ?? []).flatMap((p) => (p.parentId ? [[p.id, p.parentId] as [string, string]] : []))), [pages]);
   const host = useMemo<PageHost>(
     () => ({
@@ -20,8 +27,11 @@ export function PageSurroundings({ pages, byId, children }: Props) {
       listed: (id) => byId.get(id),
       above: ({ parentId }) => (parentId ? [parentId, ...ancestors(parentOf, parentId)] : []).flatMap((id) => byId.get(id) ?? []).reverse(),
       databaseOf: ({ parentId }) => (parentId && byId.get(parentId)?.type === 'collection' ? parentId : undefined),
+      favorites,
+      onFavourite: (id, say) => now.current.favourite(id, say),
+      onTrash: (page, say) => now.current.trash(page, say),
     }),
-    [pages, byId, parentOf],
+    [pages, byId, parentOf, favorites],
   );
   return <PageHostProvider value={host}>{children}</PageHostProvider>;
 }

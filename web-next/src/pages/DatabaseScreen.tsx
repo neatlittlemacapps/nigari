@@ -9,10 +9,12 @@ import type { PageMeta } from '../api';
 import { t } from '../i18n';
 import { TopBar } from '../shell/TopBar';
 import { Tabs } from '../ui/Tabs';
+import { PageActions } from './PageActions';
 import { PageCover, PageHead } from './PageHead';
 import { PagePath } from './PagePath';
 import RowPeek from './RowPeek';
 import { usePageHead } from './usePageHead';
+import { usePageSettings } from './usePageSettings';
 
 // A database's own screen (spec 035, slice 3, T012, T016, T017): its head, its
 // views, and the open one as a table whose values are edited in place
@@ -35,6 +37,7 @@ export default function DatabaseScreen({ page, canEdit, lead, naming, onNamed }:
   // As it was when the screen opened; what changes since, the head follows.
   const [opened] = useState(page);
   const head = usePageHead(id, opened);
+  const settings = usePageSettings(id, opened, head.say);
   const { title } = head;
   const { me } = useDatabaseHost();
   const name = title || t('Untitled');
@@ -68,12 +71,14 @@ export default function DatabaseScreen({ page, canEdit, lead, naming, onNamed }:
 
   const main = useRef<HTMLElement>(null);
   const viewButton = useRef<HTMLDivElement>(null);
-  const bar = <TopBar lead={lead} wide path={<PagePath page={page} title={title} icon={head.icon} />} />;
+  const bar = <TopBar lead={lead} wide path={<PagePath page={page} title={title} icon={head.icon} />} end={<PageActions page={page} title={title} canEdit={canEdit} head={head} settings={settings} />} />;
   const top = (
     <PageHead
       head={head}
       canEdit={canEdit}
       level={1}
+      isPrivate={settings.private}
+      shared={settings.shared}
       naming={naming}
       onNamed={onNamed}
       // Its views are what comes after the title: the open one's tab, or on a

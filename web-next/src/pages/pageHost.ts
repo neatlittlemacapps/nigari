@@ -18,6 +18,14 @@ export type PageHost = {
   above: (page: Placed) => PageMeta[];
   /** The database it is a row of. */
   databaseOf: (page: Placed) => string | undefined;
+  /** This person's favourite pages. */
+  favorites: readonly string[];
+  /** Makes it a favourite, or no longer. What goes wrong is said by the page
+   *  itself (`say`), which may stand over the shell's own messages. */
+  onFavourite: (id: string, say: (error: string) => void) => void;
+  /** To the trash; answers whether it went. The page on screen gives way to
+   *  the one above it. */
+  onTrash: (page: Placed, say: (error: string) => void) => Promise<boolean>;
 };
 
 const Host = createContext<PageHost | null>(null);

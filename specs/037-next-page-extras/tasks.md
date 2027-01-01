@@ -50,12 +50,12 @@ the switch".
 
 **Independent Test**: do everything the menu offers on a document, a row's page and a database, by keyboard and on a phone.
 
-- [ ] T009 [US1] [ui] **One list of page actions.** `web-next/src/actions/page.ts`: each action names the menus it stands in (R6); the page's ⋯ is drawn from it, with description, comments, full width and Move to trash now, and the rest as their slices arrive.
-- [ ] T010 [US1] [ui] **Favourite and private in the top bar.** As `web/` has them; on a narrow screen they step into the menu; a page says that it is private and to whom (US3.4).
-- [ ] T011 [US1] [ui] **Full width.** The page's `_fullWidth` value, documents only, shown in both frontends (FR-003).
-- [ ] T012 [US1] [ui] **Move to another workspace.** In the sidebar's page menu, to workspaces the person may write in, after being told what changes for who can see it (FR-004); `moveToWorkspace` leaves `PAGE_LEFT_OUT`.
-- [ ] T013 [P] [US1] [i18n] **Strings of the menu and top bar** in `web-next/src/locales/{de,es,nl}.json`.
-- [ ] T014 [US1] [test] **Browser tests of the menu.** `web/tests/next-page-menu.mjs`: the independent test, a reader, a peek, 390 px; the list compared with `web/`'s by `web/scripts/check-content-actions.mjs`.
+- [x] T009 [US1] [ui] **One list of page actions.** `web-next/src/actions/page.ts`: each action names the menus it stands in (R6); the page's ⋯ is drawn from it, with description, comments, full width and Move to trash now, and the rest as their slices arrive.
+- [x] T010 [US1] [ui] **Favourite and private in the top bar.** As `web/` has them; on a narrow screen they step into the menu; a page says that it is private and to whom (US3.4).
+- [x] T011 [US1] [ui] **Full width.** The page's `_fullWidth` value, documents only, shown in both frontends (FR-003).
+- [x] T012 [US1] [ui] **Move to another workspace.** In the sidebar's page menu, to workspaces the person may write in, after being told what changes for who can see it (FR-004); `moveToWorkspace` leaves `PAGE_LEFT_OUT`.
+- [x] T013 [P] [US1] [i18n] **Strings of the menu and top bar** in `web-next/src/locales/{de,es,nl}.json`.
+- [x] T014 [US1] [test] **Browser tests of the menu.** `web/tests/next-page-menu.mjs`: the independent test, a reader, a peek, 390 px; the list compared with `web/`'s by `web/scripts/check-content-actions.mjs`.
 
 **Checkpoint**: slice 3 pull request.
 

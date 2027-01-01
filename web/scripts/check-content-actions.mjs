@@ -30,6 +30,10 @@
 // <RowMenuItems place="boardCard"> in BoardView.tsx, which has no menu
 // items of its own.
 //
+// A page's actions are listed in the new frontend (web-next/src/actions/page.ts,
+// spec 037): nothing web/'s two page menus offer may be missing there without
+// a reason. That its own menus draw the list is check-editor.mjs's.
+//
 // A self-test runs first on lists that must fail: a check that finds nothing
 // because it broke is worse than no check.
 
@@ -48,6 +52,7 @@ const reasonsBundle = join(tmp, 'propertyActionReasons.mjs');
 const rowBundle = join(tmp, 'rowActions.mjs');
 const rowReasonsBundle = join(tmp, 'rowActionReasons.mjs');
 const groupBundle = join(tmp, 'groupActions.mjs');
+const pageBundle = join(tmp, 'page.mjs');
 const ROW_PLACES = ['table', 'boardCard'];
 
 /** Where a row choice is drawn when not by the renderer. */
@@ -130,6 +135,63 @@ function rowListFailures(actions, sectionsOf, SUBMENU_ABOVE, reasons) {
   return fails;
 }
 
+/** A page's actions in web-next/ (spec 037, T014): each function of web/'s two
+ *  page menus, and the action of web-next/src/actions/page.ts that does it,
+ *  there or on its list of what waits for a later slice. Goes with web/ at the
+ *  switch (#1213). */
+const PAGE_MENUS = [
+  ['components/Editor.tsx', "label={t('More actions')}"],
+  ['components/SidebarMenus.tsx', "label={t('Page actions')}"],
+];
+const PAGE_FNS = {
+  openInNewTab: 'openInNewTab',
+  favorite: 'favourite',
+  duplicate: 'duplicate',
+  newCollection: 'newDatabaseInside',
+  moveToTopLevel: 'moveToTop',
+  moveTo: 'moveToWorkspace',
+  showFiles: 'filesInSubtree',
+  saveAsTemplate: 'saveAsTemplate',
+  exportMarkdown: 'exportMarkdown',
+  moveToTrash: 'trash',
+  description: 'description',
+  toComments: 'comments',
+  // The bar's Comments button, which web/ moves into the menu on a phone;
+  // web-next/ keeps the button there, and the menu's own way to them.
+  commentsPanel: 'comments',
+  versionHistory: 'versionHistory',
+  visibility: 'visibility',
+  shareToWeb: 'shareToWeb',
+  importFile: 'importFile',
+  fullWidth: 'fullWidth',
+  exportHtml: 'exportHtml',
+  print: 'print',
+};
+
+/** The functions a menu of web/ draws: from its label to the </Menu> that
+ *  closes it. */
+function menuFns(text, label) {
+  const from = text.indexOf(label);
+  const to = text.indexOf('</Menu>', from);
+  if (from < 0 || to < 0) return [];
+  return [...text.slice(from, to).matchAll(/<Menu(?:Item|CheckboxItem|RadioItem|Submenu|Values)\s[^>]*?\bfn="(\w+)"/g)].map((m) => m[1]);
+}
+
+/** Nothing web/'s page menus offer is missing from web-next/ unsaid. */
+function pageFailures(actions, leftOut, read) {
+  const fails = [];
+  const known = new Set([...actions, ...leftOut].map((a) => a.id));
+  for (const [file, label] of PAGE_MENUS) {
+    const fns = menuFns(stripComments(read(file)), label);
+    if (fns.length < 8) fails.push(`pages: ${file}: only ${fns.length} actions found in the menu ${label}; the check reads it wrong`);
+    for (const fn of fns) {
+      if (!PAGE_FNS[fn]) fails.push(`pages: ${file} offers ${fn}, which PAGE_FNS here does not name`);
+      else if (!known.has(PAGE_FNS[fn])) fails.push(`pages: ${file} offers ${fn}; ${PAGE_FNS[fn]} is neither in PAGE_ACTIONS nor in PAGE_LEFT_OUT (web-next/src/actions/page.ts)`);
+    }
+  }
+  return fails;
+}
+
 const PLACES = ['rowPage', 'view'];
 const MENUS = { rowPage: 'components/RowProperties.tsx', view: 'components/TableColumnHead.tsx' };
 // A choice only one place has is drawn by a file of its own, which that place
@@ -188,6 +250,11 @@ try {
       [join(src, 'actions/groupActions.ts'), '--bundle', '--format=esm', '--outfile=' + groupBundle],
       { stdio: ['ignore', 'ignore', 'pipe'] },
     );
+    execFileSync(
+      join(web, 'node_modules/esbuild/bin/esbuild'),
+      [join(web, '../web-next/src/actions/page.ts'), '--bundle', '--format=esm', '--outfile=' + pageBundle],
+      { stdio: ['ignore', 'ignore', 'pipe'] },
+    );
   } catch (e) {
     console.error(String(e.stderr ?? e));
     process.exit(1);
@@ -234,6 +301,21 @@ try {
   ];
   for (const [name, read] of broken) {
     if (rowRenderFailures(rows.ROW_ACTIONS, read).length === 0) {
+      console.error(`  ✗ self-test "${name}" passed; the check is broken`);
+      process.exit(1);
+    }
+  }
+  // A page's actions: one missing, one new in web/, a menu that is not found.
+  const { PAGE_ACTIONS, PAGE_LEFT_OUT } = await import(pageBundle);
+  const without = (list, id) => list.filter((a) => a.id !== id);
+  const pageBroken = [
+    ['an action gone from the page list', without(PAGE_ACTIONS, 'moveToWorkspace'), PAGE_LEFT_OUT, real],
+    ['an action left out unsaid', PAGE_ACTIONS, without(PAGE_LEFT_OUT, 'print'), real],
+    ['a new action in web/', PAGE_ACTIONS, PAGE_LEFT_OUT, (f) => real(f).replace('fn="duplicate"', 'fn="somethingNew"')],
+    ['a menu by another name', PAGE_ACTIONS, PAGE_LEFT_OUT, (f) => real(f).replace("label={t('Page actions')}", "label={t('Other')}")],
+  ];
+  for (const [name, actions, leftOut, read] of pageBroken) {
+    if (pageFailures(actions, leftOut, read).length === 0) {
       console.error(`  ✗ self-test "${name}" passed; the check is broken`);
       process.exit(1);
     }
@@ -293,14 +375,17 @@ try {
   // ---- the groups of a grouped table ----
   failures.push(...groupFailures(groups.GROUP_ACTIONS, groups.groupMenuSections, groups.SUBMENU_ABOVE, (f) => readFileSync(join(src, f), 'utf8')));
 
+  // ---- a page's actions in web-next/ ----
+  failures.push(...pageFailures(PAGE_ACTIONS, PAGE_LEFT_OUT, real));
+
   if (failures.length) {
     for (const f of failures) console.error(`  ✗ ${f}`);
-    console.error(`\n  FAILED — a menu of a property does not follow its action list (src/actions/propertyActions.ts).`);
+    console.error(`\n  FAILED — a menu does not follow its content's action list (src/actions/; web-next/src/actions/page.ts for a page).`);
     process.exit(1);
   }
   const shape = PLACES.map((p) => `${p} ${menuSections(p).map((s) => (s.submenu ? `[${s.actions.length}▸]` : s.actions.length)).join('|')}`).join(', ');
   const rowShape = ROW_PLACES.map((p) => `${p} ${rows.rowMenuSections(p).map((s) => (s.submenu ? `[${s.actions.length}▸]` : s.actions.length)).join('|')}`).join(', ');
-  console.log(`  content actions: properties ${PROPERTY_ACTIONS.length} actions; ${shape}; rows ${rows.ROW_ACTIONS.length} actions; ${rowShape}; groups ${groups.GROUP_ACTIONS.length} actions`);
+  console.log(`  content actions: properties ${PROPERTY_ACTIONS.length} actions; ${shape}; rows ${rows.ROW_ACTIONS.length} actions; ${rowShape}; groups ${groups.GROUP_ACTIONS.length} actions; pages (web-next) ${PAGE_ACTIONS.length} actions, ${PAGE_LEFT_OUT.length} left for later`);
 } finally {
   rmSync(tmp, { recursive: true, force: true });
 }
