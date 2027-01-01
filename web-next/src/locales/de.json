@@ -824,5 +824,6 @@
   "for {name}": "für {name}",
   "nigari keeps the newest 50 versions of a page.": "nigari bewahrt die neuesten 50 Versionen einer Seite auf.",
   "unknown": "unbekannt",
-  "This version is stored for the current editor and cannot be shown here.": "Diese Version ist für den aktuellen Editor gespeichert und kann hier nicht gezeigt werden."
+  "This version is stored for the current editor and cannot be shown here.": "Diese Version ist für den aktuellen Editor gespeichert und kann hier nicht gezeigt werden.",
+  "by {name} or an agent": "von {name} oder einem Agenten"
 }

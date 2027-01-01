@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api, ApiError, type Revision } from '../api';
 import { MenuIcon } from '../editor/menuIcons';
 import VersionBody from '../editor/VersionBody';
@@ -26,6 +26,8 @@ export type HistoryProps = {
   page: { id: string; title: string };
   canEdit: boolean;
   onClose: () => void;
+  /** A restore that failed after the screen was left. */
+  onFailed: (why: string) => void;
   /** Its text is the page's again. */
   onRestored: () => void;
   returnTo: () => HTMLElement | null | undefined;
@@ -36,9 +38,16 @@ type Shown = { title: string; content: unknown } | 'gone' | 'failed';
 const nameOf = (v: Revision) => (v.by === 'agent' ? t('Agent') : v.authorName || t('unknown'));
 /** Text an agent added at the end names no account but "agent". */
 const forWhom = (v: Revision) => (v.by === 'agent' && v.authorId ? v.authorName : '');
+const byLine = (v: Revision, whom: string | undefined) => {
+  if (whom) return t('by an agent, for {name}', { name: whom });
+  if (v.by === 'agent') return t('by an agent');
+  if (!v.authorName) return t('unknown');
+  // From before versions kept it: whose account, and no more than that.
+  return v.by === 'unknown' ? t('by {name} or an agent', { name: v.authorName }) : t('by {name}', { name: v.authorName });
+};
 const gone = (e: unknown) => e instanceof ApiError && e.status === 404;
 
-export default function History({ page, canEdit, onClose, onRestored, returnTo }: HistoryProps) {
+export default function History({ page, canEdit, onClose, onFailed, onRestored, returnTo }: HistoryProps) {
   const phone = usePhone();
   const touch = useTouch() || phone;
   const [list, setList] = useState<Revision[] | null>(null);
@@ -50,6 +59,13 @@ export default function History({ page, canEdit, onClose, onRestored, returnTo }
   const [asking, setAsking] = useState(false);
   const [restoring, setRestoring] = useState(false);
   const [error, setError] = useState('');
+  const here = useRef(true);
+  useEffect(() => {
+    here.current = true;
+    return () => {
+      here.current = false;
+    };
+  }, []);
 
   const load = useCallback(() => {
     setFailed(false);
@@ -97,9 +113,14 @@ export default function History({ page, canEdit, onClose, onRestored, returnTo }
     setRestoring(true);
     setError('');
     api.restoreRevision(page.id, version.id).then(onRestored, (e) => {
+      const why = `${t('Restoring failed')}: ${(e instanceof Error && e.message) || t('Something went wrong. Try again.')}`;
+      // Somebody who left meanwhile is told where they are now.
+      if (!here.current) return onFailed(why);
       setRestoring(false);
+      // Back to the one it was about, if another was chosen meanwhile.
+      setChosen(version.id);
       if (gone(e)) setShown((s) => ({ ...s, [version.id]: 'gone' }));
-      else setError(`${t('Restoring failed')}: ${(e instanceof Error && e.message) || t('Something went wrong. Try again.')}`);
+      else setError(why);
     });
   };
 
@@ -107,7 +128,7 @@ export default function History({ page, canEdit, onClose, onRestored, returnTo }
   const when = version && formatDayAndTime(version.createdAt);
   const heading = when ? `${when.day}, ${when.time}` : '';
   const whom = version && forWhom(version);
-  const by = version && (whom ? t('by an agent, for {name}', { name: whom }) : version.by === 'agent' ? t('by an agent') : version.authorName ? t('by {name}', { name: version.authorName }) : t('unknown'));
+  const by = version && byLine(version, whom);
   const ready = view && typeof view === 'object';
   const restoreButton = version && canEdit && !version.current && ready && (
     <Button emphasis="high" tone="primary" size={size} disabled={restoring} focusableWhenDisabled onClick={() => setAsking(true)}>

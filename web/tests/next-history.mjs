@@ -340,6 +340,28 @@ await withNextFixture(
       await p.getByRole('alertdialog').getByRole('button', { name: 'Restore', exact: true }).click();
       await screen(p).getByText(/^Restoring failed: /).waitFor();
       assert.equal(await text(trouble.id), 'Third');
+      // The same, but left before the answer came: it is said on the page.
+      await c.unroute(`${one(newest.id)}/restore`);
+      let answer;
+      await c.route(`${one(newest.id)}/restore`, async (r) => {
+        await new Promise((go) => (answer = go));
+        await r.fulfill({ status: 500, contentType: 'application/json', body: '{"error":"disk full"}' });
+      });
+      await restore(p).click();
+      await p.getByRole('alertdialog').getByRole('button', { name: 'Restore', exact: true }).click();
+      await eventually(async () => assert(answer));
+      await p.keyboard.press('Escape');
+      await screen(p).waitFor({ state: 'detached' });
+      answer();
+      await p.getByText(/^Restoring failed: /).waitFor();
+
+      // A version from before it was kept who wrote it claims no person.
+      await c.route(`**/api/pages/${trouble.id}/revisions`, async (r) => {
+        const got = await r.fetch();
+        await r.fulfill({ response: got, json: (await got.json()).map((v) => ({ ...v, by: 'unknown' })) });
+      });
+      await open(p);
+      await screen(p).getByText(`by ${owner.name} or an agent`, { exact: true }).waitFor();
       await c.close();
 
       const { context: d, page: q } = await at(owner, desktop);

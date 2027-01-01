@@ -824,5 +824,6 @@
   "for {name}": "voor {name}",
   "nigari keeps the newest 50 versions of a page.": "nigari bewaart de nieuwste 50 versies van een pagina.",
   "unknown": "onbekend",
-  "This version is stored for the current editor and cannot be shown here.": "Deze versie is opgeslagen voor de huidige editor en kan hier niet worden getoond."
+  "This version is stored for the current editor and cannot be shown here.": "Deze versie is opgeslagen voor de huidige editor en kan hier niet worden getoond.",
+  "by {name} or an agent": "door {name} of een agent"
 }

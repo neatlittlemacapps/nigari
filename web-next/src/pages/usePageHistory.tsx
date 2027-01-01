@@ -33,8 +33,11 @@ export function usePageHistory({ canEdit, say, onRestored }: { canEdit: boolean;
           {...opened}
           canEdit={canEdit}
           onClose={close}
+          onFailed={say}
           onRestored={() => {
-            close();
+            // Another page's may be open by now: on a slow line somebody
+            // leaves, and opens the next, before the answer comes.
+            setOpened((now) => (now === opened ? null : now));
             say(t('Version restored'), true);
             onRestored?.();
           }}

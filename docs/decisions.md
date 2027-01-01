@@ -16,8 +16,8 @@ so text typed in the morning was listed as their agent's of the afternoon.
 - **The code that writes a version records it** (`author_kind`, upgrade step 9).
   A write with an API token counts as an agent's, as in the activity log.
 - Versions from before the upgrade are marked as an agent's only where the log
-  shows its write within ten seconds. The others read *unknown*, not a name that
-  may be wrong.
+  shows its write within ten seconds. The others read *unknown* over MCP and "by Ann or an
+  agent" on the screen, rather than naming a person who may not have typed it.
 - **Turned down**: a shorter window on the log. A script's save over REST is not
   logged at all, and an agent at work beside a person falls inside any window.
 
