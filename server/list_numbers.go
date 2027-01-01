@@ -9,6 +9,8 @@ import "strconv"
 // goes on (web-next/src/editor/listStart.ts). Every reader counts with
 // listCounter: each had its own way, and a printed list began at 1.
 
+const numberedItem = "numberedListItem"
+
 // numberingProps are the fields that say how an item is numbered.
 var numberingProps = []string{"start", "listStart", "listRestart", "listRestartPolite"}
 
@@ -24,7 +26,7 @@ type listCounter struct {
 // worked out, and an edit from outside may have taken the item before it away.
 // It does tell that the new editor counted over a bullet, as BlockNote does not.
 func (c *listCounter) next(typ string, props map[string]any) int {
-	if typ != "numberedListItem" {
+	if typ != numberedItem {
 		c.before = 0
 		if !isListType(typ) {
 			c.last = 0
@@ -47,17 +49,40 @@ func (c *listCounter) next(typ string, props map[string]any) int {
 	return n
 }
 
-// numberIn is a list number among the props, 0 when there is none to use.
-// Blocks read from Markdown hold an int, stored ones a float64.
-func numberIn(props map[string]any, key string) int {
-	n, ok := props[key].(int)
-	if !ok {
-		n = intProp(props, key, 0)
+// numbersOf is the number each of n blocks of a level shows.
+func numbersOf(n int, block func(i int) (typ string, props map[string]any)) []int {
+	out := make([]int, n)
+	var c listCounter
+	for i := range out {
+		out[i] = c.next(block(i))
 	}
+	return out
+}
+
+// listNumber is n where a list can have that number, else 0.
+func listNumber(n int) int {
 	if n < 1 || n >= 1000000 {
 		return 0
 	}
 	return n
+}
+
+// numberIn is a list number among the props, 0 when there is none to use.
+// Blocks just read from Markdown hold an int, stored ones a float64.
+func numberIn(props map[string]any, key string) int {
+	if n, ok := props[key].(int); ok {
+		return listNumber(n)
+	}
+	return listNumber(intProp(props, key, 0))
+}
+
+// markdownNumber is the number a list item is written with in Markdown.
+func markdownNumber(digits string) int {
+	n, err := strconv.Atoi(digits)
+	if err != nil {
+		return 0
+	}
+	return listNumber(n)
 }
 
 // startAttr is the attribute of an <ol> whose first item has this number.
@@ -77,70 +102,73 @@ func valueAttr(before, n int) string {
 	return ""
 }
 
-// markdownStart is the props of a numbered item read from Markdown, where the
-// first item of a list gives its start ("7. " begins at seven). nil otherwise:
-// "1." says nothing, and the numbers after the first are not read, as people
-// and agents write every item as "1.".
-func markdownStart(digits string) map[string]any {
-	n, err := strconv.Atoi(digits)
-	if err != nil || n < 2 || n >= 1000000 {
-		return nil
-	}
-	return map[string]any{"start": n}
-}
-
-// numbersOf is the number each of n blocks of a level shows.
-func numbersOf(n int, block func(i int) (typ string, props map[string]any)) []int {
-	out := make([]int, n)
-	var c listCounter
-	for i := range out {
-		out[i] = c.next(block(i))
-	}
-	return out
-}
-
-// writtenNumbers is the number an edit's Markdown gives each block of a level,
-// 0 for one that follows another numbered item.
-func writtenNumbers(n int, block func(i int) (typ string, props map[string]any)) []int {
-	out := numbersOf(n, block)
-	for i := n - 1; i > 0; i-- {
-		if out[i-1] > 0 {
-			out[i] = 0
+// carryNumbering gives the blocks that an edit's Markdown was read into their
+// numbering: what the old blocks stored, as far as the edit left the numbers
+// alone. shown holds the number each old block had in the text, above that of
+// the block before them all.
+//
+//   - A list's first item starts where the edit says.
+//   - A later item counts on, whatever number it is written with: an agent that
+//     adds or removes an item seldom renumbers the rest, and Markdown does not
+//     read those numbers either. An old item that began anew in the middle is
+//     the exception: its restart goes with the number it was shown with, so an
+//     item put in above it does not take it over, and changes with that number.
+func carryNumbering(old []mdBlock, edited []*mBlock, shown []int, above int) {
+	prev := above
+	for i, n := range edited {
+		if i < len(old) && len(n.Children) > 0 {
+			kids := old[i].Children
+			carryNumbering(kids, n.Children, numbersOf(len(kids), func(k int) (string, map[string]any) { return kids[k].Type, kids[k].Props }), 0)
+		}
+		if n.Type != numberedItem {
+			prev = 0
+			continue
+		}
+		n.Props = nil
+		same := i < len(old) && old[i].Type == numberedItem && shown[i] == n.number
+		switch {
+		case same:
+			n.Props = numberingOf(old[i].Props, prev > 0)
+		case prev == 0:
+			if n.number > 1 {
+				n.Props = map[string]any{"start": n.number}
+			}
+		case n.number != prev+1 && restartsAt(old, shown, n.number, i, len(old) == len(edited)):
+			n.Props = map[string]any{"listRestart": n.number, "listStart": n.number}
+		}
+		if same {
+			prev = shown[i]
+		} else if prev == 0 || numberIn(n.Props, "listRestart") > 0 {
+			prev = max(n.number, 1)
+		} else {
+			prev++
 		}
 	}
-	return out
 }
 
-// storedBlock reads a block for numbersOf out of a decoded list.
-func storedBlock(blocks []any) func(i int) (string, map[string]any) {
-	return func(i int) (string, map[string]any) {
-		b, _ := blocks[i].(map[string]any)
-		props, _ := b["props"].(map[string]any)
-		return str(b["type"]), props
-	}
-}
-
-// carryNumbering keeps how an item is numbered through an edit of its text,
-// which goes through Markdown and brings back a bare `start`. shown is the
-// number the Markdown gave the item, written the one the edit gives it, 0 for
-// a later item of its list, whose number is not read. Another number than the
-// one shown is the edit's own, and it stays.
-func carryNumbering(o, n map[string]any, shown, written int) {
-	if o["type"] != "numberedListItem" || n["type"] != "numberedListItem" || written > 0 && written != shown {
-		return
-	}
-	op, _ := o["props"].(map[string]any)
-	np, _ := n["props"].(map[string]any)
-	if np == nil {
-		np = map[string]any{}
-	}
+// numberingOf copies the numbering fields, nil when there are none. On a later
+// item of a list a `start` says nothing, and is not kept.
+func numberingOf(props map[string]any, later bool) map[string]any {
+	var out map[string]any
 	for _, k := range numberingProps {
-		delete(np, k)
-		if v, ok := op[k]; ok {
-			np[k] = v
+		if v, ok := props[k]; ok && !(later && k == "start") {
+			if out == nil {
+				out = map[string]any{}
+			}
+			out[k] = v
 		}
 	}
-	if len(np) > 0 {
-		n["props"] = np
+	return out
+}
+
+// restartsAt tells whether a later item written with the number n begins anew:
+// an old item did at that number, or, with no item added or removed, the old
+// item in its place did at another.
+func restartsAt(old []mdBlock, shown []int, n, place int, inPlace bool) bool {
+	for i, o := range old {
+		if numberIn(o.Props, "listRestart") > 0 && (shown[i] == n || inPlace && i == place && n > 0) {
+			return true
+		}
 	}
+	return false
 }

@@ -16,6 +16,9 @@ type mBlock struct {
 	Props    map[string]any `json:"props,omitempty"`
 	Content  any            `json:"content,omitempty"`
 	Children []*mBlock      `json:"children,omitempty"`
+	// number is the one a numbered item was written with, 0 for none usable.
+	// Not stored: an edit compares it with the one shown (carryNumbering).
+	number int
 }
 
 func inlineText(text string, styles map[string]any) map[string]any {
@@ -220,9 +223,10 @@ func mdLinesToBlocks(lines []string) []*mBlock {
 		if level > 0 {
 			siblings = &listStack[level-1].Children
 		}
-		// Only a list's first item says where it starts (markdownStart).
-		if n := len(*siblings); b.Type == "numberedListItem" && n > 0 && (*siblings)[n-1].Type == b.Type {
-			b.Props = nil
+		// Only a list's first item says where it starts, and "1." says nothing:
+		// people and agents write every item as "1.".
+		if n := len(*siblings); b.number > 1 && (n == 0 || (*siblings)[n-1].Type != b.Type) {
+			b.Props = map[string]any{"start": b.number}
 		}
 		*siblings = append(*siblings, b)
 		listStack = append(listStack, b)
@@ -384,7 +388,7 @@ func mdLinesToBlocks(lines []string) []*mBlock {
 			continue
 		}
 		if m := numberedRe.FindStringSubmatch(trimmed); m != nil {
-			appendBlock(&mBlock{Type: "numberedListItem", Props: markdownStart(m[1]), Content: parseInline(m[2])}, level)
+			appendBlock(&mBlock{Type: "numberedListItem", number: markdownNumber(m[1]), Content: parseInline(m[2])}, level)
 			continue
 		}
 		if strings.HasPrefix(trimmed, "> ") {

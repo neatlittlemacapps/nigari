@@ -2,6 +2,7 @@ package server
 
 import (
 	"fmt"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -71,6 +72,7 @@ func TestAnEditOfANumberedItemKeepsItsNumber(t *testing.T) {
 	u := &user{ID: uid, Name: "Test"}
 	ws := s.firstWorkspaceOf(t, uid)
 	plateInstance(s)
+	madeID := regexp.MustCompile(`"[0-9a-f]{32}"`) // a block the edit added
 	edit := func(name, before, old, new, want string) {
 		t.Helper()
 		page := s.makePage(t, ws, uid, "", name, `{}`)
@@ -81,7 +83,7 @@ func TestAnEditOfANumberedItemKeepsItsNumber(t *testing.T) {
 			t.Errorf("%s: %v %s", name, err, out)
 			return
 		}
-		if got, want := pageBody(t, s, page), `{"format":"plate","blocks":[`+want+`]}`; canonJSON([]byte(got)) != canonJSON([]byte(want)) {
+		if got, want := madeID.ReplaceAllString(pageBody(t, s, page), `"new"`), `{"format":"plate","blocks":[`+want+`]}`; canonJSON([]byte(got)) != canonJSON([]byte(want)) {
 			t.Errorf("%s:\n got %s\nwant %s", name, got, want)
 		}
 	}
@@ -96,6 +98,17 @@ func TestAnEditOfANumberedItemKeepsItsNumber(t *testing.T) {
 	one, seven := numbered("a", "One", ""), `,"listRestart":7,"listStart":7`
 	edit("a restart in the middle", one+`,`+numbered("b", "Seven", seven), "7. Seven", "7. Siete", one+`,`+numbered("b", "Siete", seven))
 	edit("the whole of that list", one+`,`+numbered("b", "Seven", seven), "1. One\\n7. Seven", "1. Uno\\n7. Siete", numbered("a", "Uno", "")+`,`+numbered("b", "Siete", seven))
+	// The restart stays with its item when another is put in above it, goes when
+	// the edit counts on, and takes the number the edit gives it.
+	middle := one + `,` + numbered("b", "Seven", seven)
+	edit("an item above a restart", middle, "1. One\\n7. Seven", "1. One\\n2. New\\n7. Seven\\n8. Eight",
+		one+`,`+numbered("b", "New", "")+`,`+numbered("new", "Seven", seven)+`,`+numbered("new", "Eight", ""))
+	edit("a restart taken back", middle, "1. One\\n7. Seven", "1. One\\n2. Seven", one+`,`+numbered("b", "Seven", ""))
+	edit("another restart", middle, "7. Seven", "5. Seven", one+`,`+numbered("b", "Seven", `,"listRestart":5,"listStart":5`))
+	edit("the same, quoted alone, counting on", middle, "7. Seven", "2. Seven", one+`,`+numbered("b", "Seven", ""))
+	// Removing an item leaves a gap in the numbers that means nothing.
+	edit("a gap", one+`,`+numbered("b", "Two", `,"listStart":2`)+`,`+numbered("c", "Three", `,"listStart":3`),
+		"1. One\\n2. Two\\n3. Three", "1. One\\n3. Three", one+`,`+numbered("b", "Three", ""))
 
 	first, second := `,"listRestart":3,"listStart":3`, `,"listStart":4`
 	for _, c := range []struct{ name, old, new, want string }{

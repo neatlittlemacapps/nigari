@@ -303,7 +303,11 @@ func applyEdit(blocks []json.RawMessage, e pageEdit, idx int, allowRemovals bool
 		}
 		nt.WriteString(text[pos:end])
 
-		replacement, err := convertRegion(nt.String(), blocks[rg.first:rg.last+1], shown[rg.first:rg.last+1])
+		above := 0
+		if rg.first > 0 {
+			above = shown[rg.first-1]
+		}
+		replacement, err := convertRegion(nt.String(), blocks[rg.first:rg.last+1], shown[rg.first:rg.last+1], above)
 		if err != nil {
 			return nil, 0, err
 		}
@@ -340,13 +344,15 @@ func blocksOverlapping(spans []blockSpan, a, b int) (int, int) {
 // convertRegion turns the edited Markdown of a run of blocks back into blocks,
 // handing the old blocks' ids to the new ones in order, so that an edit inside
 // one paragraph keeps the paragraph — and the comments anchored to it. shown
-// holds the number each old block had in the text (numbersOf).
-func convertRegion(md string, old []json.RawMessage, shown []int) ([]json.RawMessage, error) {
+// holds the number each old block had in the text, above that of the block
+// before them (numbersOf).
+func convertRegion(md string, old []json.RawMessage, shown []int, above int) ([]json.RawMessage, error) {
 	// Blocks that render to nothing (an empty paragraph between two quoted
 	// ones) do not come back from the Markdown, so they take no id: otherwise
 	// every id after one would land on the wrong block.
 	var keep []json.RawMessage
-	var keptNumber []int
+	var kept []mdBlock
+	var keptShown []int
 	for i, raw := range old {
 		var b mdBlock
 		json.Unmarshal(raw, &b)
@@ -354,11 +360,12 @@ func convertRegion(md string, old []json.RawMessage, shown []int) ([]json.RawMes
 		renderBlocks(&sb, []mdBlock{b}, 0)
 		if sb.Len() > 0 {
 			keep = append(keep, raw)
-			keptNumber = append(keptNumber, shown[i])
+			kept = append(kept, b)
+			keptShown = append(keptShown, shown[i])
 		}
 	}
 	nb := mdToBlocks(md)
-	written := writtenNumbers(len(nb), func(i int) (string, map[string]any) { return nb[i].Type, nb[i].Props })
+	carryNumbering(kept, nb, keptShown, above)
 	out := make([]json.RawMessage, 0, len(nb))
 	for i, b := range nb {
 		raw, err := json.Marshal(b)
@@ -366,7 +373,7 @@ func convertRegion(md string, old []json.RawMessage, shown []int) ([]json.RawMes
 			return nil, err
 		}
 		if i < len(keep) {
-			raw = carryIDs(keep[i], raw, keptNumber[i], written[i])
+			raw = carryIDs(keep[i], raw)
 		}
 		out = append(out, raw)
 	}
@@ -374,13 +381,13 @@ func convertRegion(md string, old []json.RawMessage, shown []int) ([]json.RawMes
 }
 
 // carryIDs copies the id of the old block, and of its children by position,
-// onto the new one, and how it is numbered (carryNumbering).
-func carryIDs(oldRaw, newRaw json.RawMessage, shown, written int) json.RawMessage {
+// onto the new one.
+func carryIDs(oldRaw, newRaw json.RawMessage) json.RawMessage {
 	var o, n map[string]any
 	if json.Unmarshal(oldRaw, &o) != nil || json.Unmarshal(newRaw, &n) != nil {
 		return newRaw
 	}
-	carryIDsMap(o, n, shown, written)
+	carryIDsMap(o, n)
 	out, err := json.Marshal(n)
 	if err != nil {
 		return newRaw
@@ -388,21 +395,19 @@ func carryIDs(oldRaw, newRaw json.RawMessage, shown, written int) json.RawMessag
 	return out
 }
 
-func carryIDsMap(o, n map[string]any, shown, written int) {
+func carryIDsMap(o, n map[string]any) {
 	if id, ok := o["id"].(string); ok && id != "" {
 		n["id"] = id
 	}
 	carryCalloutLook(o, n)
-	carryNumbering(o, n, shown, written)
 	carryLayoutIDs(o, n)
 	oc, _ := o["children"].([]any)
 	nc, _ := n["children"].([]any)
-	had, has := numbersOf(len(oc), storedBlock(oc)), writtenNumbers(len(nc), storedBlock(nc))
 	for i := 0; i < len(oc) && i < len(nc); i++ {
 		om, ok1 := oc[i].(map[string]any)
 		nm, ok2 := nc[i].(map[string]any)
 		if ok1 && ok2 {
-			carryIDsMap(om, nm, had[i], has[i])
+			carryIDsMap(om, nm)
 		}
 	}
 }
@@ -523,8 +528,8 @@ var editableProps = map[string]bool{
 	// keeps the exact value while the alert stays the same.
 	"tone": true,
 	// How a numbered item is numbered (numberingProps): the Markdown shows the
-	// number, and carryIDs keeps the fields. The new editor stores listStart on
-	// every item after the first, so none of them could be edited.
+	// number, and carryNumbering keeps the fields. The new editor stores
+	// listStart on every item after the first, so none of them could be edited.
 	"start": true, "listStart": true, "listRestart": true, "listRestartPolite": true,
 }
 
