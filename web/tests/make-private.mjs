@@ -40,5 +40,21 @@ await withFixture(async ({ context, api, base, workspace }) => {
   await page.getByRole('button', { name: 'Private', exact: true }).click();
   await eventually(async () => (await (await theirs.request.get(`${base}/api/pages/${members.id}`)).json()).visibility === 'private');
 
+  // An admin who is one no longer still has the button on the page they had
+  // open. Refused, it goes back and says why: left closed, it would call a page
+  // private that everybody can read.
+  const dee = randomUUID();
+  const { id } = await api('POST', '/api/users', { name: 'Dee Moted', email: 'dee@example.test', password: dee, workspaces: [{ id: workspace.id, role: 'admin' }] });
+  const hers = await context.browser().newContext({ viewport: { width: 1200, height: 900 }, locale: 'en-US' });
+  assert.ok((await hers.request.fetch(`${base}/api/login`, { method: 'POST', data: { email: 'dee@example.test', password: dee } })).ok());
+  const open = await hers.newPage();
+  await open.goto(`${base}/p/${admins.id}`);
+  const lock = open.getByRole('button', { name: 'Private', exact: true });
+  await lock.waitFor();
+  await api('PATCH', `/api/workspaces/${workspace.id}/members/${id}`, { role: 'member' });
+  await lock.click();
+  await open.getByText('Only the page’s owner or a workspace admin can make it private.').first().waitFor();
+  assert.equal(await lock.getAttribute('aria-pressed'), 'false', 'the padlock is open again');
+
   console.log('Padlock: a page’s owner and the admins have it, a colleague does not, wide and narrow.');
 });

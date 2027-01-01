@@ -739,7 +739,12 @@ function PageHeader({
   const togglePrivate = () => {
     const next = visibility === 'private' ? 'workspace' : 'private';
     setVisibility(next);
-    api.updatePage(pageId, { visibility: next }).catch(() => toastError(t('Visibility not saved')));
+    // Refused, the padlock goes back: left closed, it says that a page is
+    // private which everybody can still read.
+    api.updatePage(pageId, { visibility: next }).catch((e) => {
+      setVisibility(visibility);
+      toastError(e instanceof ApiError && e.code ? e.message : t('Visibility not saved'));
+    });
   };
 
   // One request at a time: two in flight can answer out of order and leave the
