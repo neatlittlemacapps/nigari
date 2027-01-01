@@ -185,6 +185,40 @@ func TestAReaderWhoOpensAPageFirstDoesNotKeepItEmpty(t *testing.T) {
 	}
 }
 
+// A token for reading only changed a page through its live document: REST
+// refuses one by the method of the request, and a socket opens with a GET.
+func TestAReadOnlyTokenWritesNothingIntoALiveDocument(t *testing.T) {
+	s := testServer(t)
+	owner, _ := signedIn(t, s, "owner@example.test")
+	page := s.makePage(t, s.firstWorkspaceOf(t, owner), owner, "", "Plans", `{}`)
+	srv := httptest.NewServer(s)
+	defer srv.Close()
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	for _, c := range []struct {
+		scope string
+		want  int
+	}{{"read", 0}, {"write", 1}} {
+		ws, _, err := websocket.Dial(ctx, "ws"+strings.TrimPrefix(srv.URL, "http")+"/collab/"+page, &websocket.DialOptions{
+			HTTPHeader: http.Header{"Authorization": []string{"Bearer " + mcpToken(t, s, owner, c.scope)}},
+		})
+		if err != nil {
+			t.Fatalf("%s: dial: %v", c.scope, err)
+		}
+		if _, err := readUntilSynced(ws); err != nil {
+			t.Fatalf("%s: a token may follow along: %v", c.scope, err)
+		}
+		if err := ws.Write(ctx, websocket.MessageBinary, []byte{frameUpdate, 0, 0}); err != nil {
+			t.Fatal(err)
+		}
+		// Handled by the time the server has answered the close.
+		ws.Close(websocket.StatusNormalClosure, "")
+		if got := yjsRowCount(s, page); got != c.want {
+			t.Errorf("a token to %s stored %d changes, want %d", c.scope, got, c.want)
+		}
+	}
+}
+
 // An open editor kept receiving every edit after its reader lost the page:
 // writes were checked per frame, what arrives was not.
 func TestAnEditorClosesWhenItsReaderLosesThePage(t *testing.T) {

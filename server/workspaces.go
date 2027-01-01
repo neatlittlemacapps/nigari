@@ -235,6 +235,11 @@ func (s *Server) canReadReq(r *http.Request, pageID string) bool {
 }
 
 func (s *Server) canWriteReq(r *http.Request, pageID string) bool {
+	// auth refuses a read-only token by the request's method. A live document's
+	// socket opens with a GET, and every change came in through it.
+	if requestUser(r).TokenScope == "read" {
+		return false
+	}
 	if !s.canWrite(requestUser(r).ID, pageID) {
 		return false
 	}
