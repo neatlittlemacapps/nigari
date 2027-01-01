@@ -77,11 +77,11 @@ the switch".
 
 **Independent Test**: share a page with a password and an expiry, open it signed out on a phone, stop sharing, and find the link dead.
 
-- [ ] T022 [US3] [ui] **The share panel.** From the globe, and a row's menu: link and copy, expiry, password, new link, stop, by the rules of `wiki/sharing.md`; a live link is replaced only after a question (FR-007); a browser that cannot copy shows the address to select; a reader sees what holds.
-- [ ] T023 [US3] [ui] **A shared page is marked** in the top bar and the sidebar.
-- [ ] T024 [US3] [backend] **The public page shows every block of the new editor.** Each kind checked through the share link on a converted instance, and what is missing repaired (FR-008); nothing else of the workspace reachable.
-- [ ] T025 [P] [US3] [i18n] **Strings of sharing and its errors** in `web-next/src/locales/{de,es,nl}.json`.
-- [ ] T026 [US3] [test] **Tests of sharing.** `web/tests/next-share.mjs`: the independent test, a page already shared, a reader, 390 px; Go for the public page's blocks. `/security-review` before the pull request.
+- [x] T022 [US3] [ui] **The share panel.** From the globe, and a row's menu: link and copy, expiry, password, new link, stop, by the rules of `wiki/sharing.md`; a live link is replaced only after a question (FR-007); a browser that cannot copy shows the address to select; a reader sees what holds.
+- [x] T023 [US3] [ui] **A shared page is marked** in the top bar and the sidebar.
+- [x] T024 [US3] [backend] **The public page shows every block of the new editor.** Each kind checked through the share link on a converted instance, and what is missing repaired (FR-008); nothing else of the workspace reachable.
+- [x] T025 [P] [US3] [i18n] **Strings of sharing and its errors** in `web-next/src/locales/{de,es,nl}.json`.
+- [x] T026 [US3] [test] **Tests of sharing.** `web/tests/next-share.mjs`: the independent test, a page already shared, a reader, 390 px; Go for the public page's blocks. `/security-review` before the pull request.
 
 **Checkpoint**: slice 5 pull request.
 

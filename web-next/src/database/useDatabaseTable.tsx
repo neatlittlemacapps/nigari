@@ -35,6 +35,7 @@ import { hasValue, isLong } from './Value';
 import { inOrder, tableColumns, viewQuery } from './viewQuery';
 import { t } from '../i18n';
 import { usePageHistory } from '../pages/usePageHistory';
+import { usePageShare } from '../pages/usePageShare';
 import { closePeek, follow, navigate, pagePath, useNarrow, usePeek, usePhone } from '../router';
 import { Alert } from '../ui/Alert';
 import { Button } from '../ui/Button';
@@ -121,6 +122,7 @@ export function useDatabaseTable({ id, name, source, chosen, onPick, scopeOf, ca
   const [said, setSaid] = useState<Said | null>(null);
   const refuse = useCallback((text: string) => setSaid({ text }), []);
   const history = usePageHistory({ canEdit, say: (text, note) => setSaid({ text, note }) });
+  const share = usePageShare({ canEdit, say: refuse });
   const { config, personal: loaded, failed, reload: reloadConfig, addOption, changeSchema, changeView, changeViews, lockViews } = source;
   const personal = usePersonal(id, loaded, () => refuse(t('Your change to this view was not saved')));
   const views = config?.views;
@@ -515,6 +517,7 @@ export function useDatabaseTable({ id, name, source, chosen, onPick, scopeOf, ca
           },
           (err) => refuse(reason(err)),
         ),
+      share: (row, at) => share.open({ id: row.id }, at),
       history: (row, at) => history.open({ id: row.id, title: row.title }, () => (at.isConnected ? at : null)),
       trash: (row, at) => {
         // The table moves it to the line that takes this one's place.
@@ -831,6 +834,7 @@ export function useDatabaseTable({ id, name, source, chosen, onPick, scopeOf, ca
     <>
       {rowMenu.box}
       {history.box}
+      {share.box}
       {viewsUi.boxes}
       {isTable && calculations.box}
       {maySchema && properties.boxes}

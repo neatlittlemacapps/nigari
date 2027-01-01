@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode, type Ref } from 'react';
 import { Radio } from '@base-ui/react/radio';
 import { RadioGroup } from '@base-ui/react/radio-group';
 import { cva } from 'class-variance-authority';
@@ -15,6 +15,9 @@ import { ChoiceEditor, EditorPanel, LineEditor } from './ValueEditor';
 //   many, or where several can hold at once;
 // - ColourList: one of the nine hues, each with its name;
 // - PanelAction: a line that does something: Duplicate, Delete, New;
+// - PanelNote: a line of text that explains, or says what just happened;
+// - PanelInput: text typed here, or an address to copy, with a button beside it;
+// - PanelButtons: what the whole panel can do, side by side;
 // - PanelStep: a setting with a step of its own: its name, its value, an arrow;
 // - AddLine: "+ Option", a button that becomes the field for its name.
 //
@@ -195,6 +198,65 @@ export function PanelAction({ icon, label, name, tone = 'default', finger = fals
     </button>
   );
 }
+
+// ---- Words, a line of text and buttons (spec 037, T022) ----
+
+const note = cva('m-0 text-sm', { variants: { tone: { muted: 'text-text-muted', danger: 'text-danger' } } });
+
+/** `live`: read out when it changes. An error is read out at once. */
+export function PanelNote({ tone = 'muted', live = false, children }: { tone?: 'muted' | 'danger'; live?: boolean; children: ReactNode }) {
+  return (
+    <p role={tone === 'danger' ? 'alert' : live ? 'status' : undefined} className={note({ tone })}>
+      {children}
+    </p>
+  );
+}
+
+export type PanelInputProps = {
+  label: string;
+  value: string;
+  /** A password for something else than this account: no browser fills it in. */
+  secret?: boolean;
+  finger?: boolean;
+  /** Beside it. */
+  action?: ReactNode;
+  inputRef?: Ref<HTMLInputElement>;
+  /** Without it, it is there to be copied, and selected as it is entered. */
+  onChange?: (value: string) => void;
+  onEnter?: () => void;
+};
+
+const input = cva(
+  'w-full min-w-0 rounded-input border-(length:--border-width-hairline) border-border-strong bg-surface-default px-input-padding-x font-sans text-text-default focus:border-accent-default focus:outline-none',
+  // 16px under a finger: below that iOS zooms the page to the field.
+  { variants: { finger: { true: 'h-button-height-finger text-lg', false: 'h-button-height-md text-sm' } } },
+);
+
+export function PanelInput({ label, value, secret, finger = false, action, inputRef, onChange, onEnter }: PanelInputProps) {
+  return (
+    <div className="flex items-center gap-100">
+      <input
+        ref={inputRef}
+        type={secret ? 'password' : 'text'}
+        autoComplete={secret ? 'new-password' : 'off'}
+        readOnly={!onChange}
+        aria-label={label}
+        value={value}
+        className={input({ finger })}
+        onFocus={(e) => !onChange && e.currentTarget.select()}
+        onChange={(e) => onChange?.(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key !== 'Enter' || !onEnter) return;
+          e.preventDefault();
+          onEnter();
+        }}
+      />
+      {action}
+    </div>
+  );
+}
+
+export const PanelButtons = ({ children }: { children: ReactNode }) => <div className="flex flex-wrap gap-100 pt-50">{children}</div>;
 
 export type PanelStepProps = { label: string; /** What is chosen there now. */ value: string; finger?: boolean; returned?: boolean; onClick: () => void };
 

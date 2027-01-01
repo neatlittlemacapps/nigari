@@ -13,7 +13,7 @@ import { ancestors } from './pageTree';
 
 /** What the sidebar's menu runs by itself: where a page goes takes an answer
  *  first (moveTo), and the rest is the page's own menu's. */
-export type PageCommand = Exclude<PageAction['id'], 'moveToWorkspace' | 'description' | 'comments' | 'visibility' | 'fullWidth'>;
+export type PageCommand = Exclude<PageAction['id'], 'moveToWorkspace' | 'description' | 'comments' | 'visibility' | 'shareToWeb' | 'fullWidth'>;
 
 export type PageCommands = {
   run: (action: PageCommand, id: string) => void;
@@ -32,6 +32,8 @@ export type PageCommands = {
    *  closes to show it. */
   restore: (id: string) => Promise<boolean>;
   deleteForever: (id: string) => Promise<boolean>;
+  /** Reads the page list again: something changed that nothing tells of. */
+  reload: () => void;
 };
 
 type Deps = {
@@ -189,5 +191,6 @@ export function usePageCommands(d: Deps): PageCommands {
     drop,
     restore: (id) => attempt(api.restorePage(id)),
     deleteForever: (id) => attempt(api.deleteForever(id)),
+    reload: d.reload,
   };
 }

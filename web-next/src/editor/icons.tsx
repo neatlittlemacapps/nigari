@@ -484,6 +484,13 @@ export const OpenLockIcon = () => (
     <path d="M5 11h14v10H5zM8 11V7a4 4 0 0 1 7.5-2" />
   </Icon>
 );
+/** Shared to the web, or to be: a globe, as web/ has it. */
+export const ShareIcon = () => (
+  <Icon>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M3 12h18M12 3c3 2.5 4 5.5 4 9s-1 6.500-4 9c-3-2.500-4-5.500-4-9s1-6.500 4-9" />
+  </Icon>
+);
 export const MoreIcon = () => (
   <Icon>
     {/* Rounder than the stroke: as single points they looked switched off

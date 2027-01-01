@@ -39,6 +39,7 @@ export const MENU_ICONS = {
   toComments: I.ToCommentsIcon,
   versionHistory: I.HistoryIcon,
   visibility: I.LockIcon,
+  shareToWeb: I.ShareIcon,
   fullWidth: I.FullWidthIcon,
   // A database's groups (spec 035, actions/group.ts).
   groupBy: I.GroupIcon,

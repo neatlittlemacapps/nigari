@@ -368,7 +368,7 @@ await withNextFixture(async ({ browser, base, owner }) => {
     await p.getByText('The text of Phoned.').waitFor();
     for (const name of ['Favourite', 'Private']) assert.equal(await p.getByRole('button', { name, exact: true }).count(), 0, `${name} is in the menu`);
     await bar(p).tap();
-    await offers(p, ['Add a description', 'To the comments', 'Version history', 'Add to favourites', 'Make it private', 'Full width', 'Move to trash'], 'on a phone');
+    await offers(p, ['Add a description', 'To the comments', 'Version history', 'Add to favourites', 'Make it private', 'Share to web (read-only link)', 'Full width', 'Move to trash'], 'on a phone');
     await p.getByRole('dialog').getByText('Phoned', { exact: true }).waitFor();
     await shot(p, 'phone-menu');
     await pick(p, 'Make it private');

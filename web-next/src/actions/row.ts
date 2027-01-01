@@ -8,7 +8,7 @@ import type { DrawnKind } from './view';
 // list is web/src/actions/rowActions.ts, which check-editor.mjs compares.
 
 export type RowAction = {
-  id: 'open' | 'openIn' | 'rename' | 'editProperty' | 'comment' | 'addRowBelow' | 'addSubItem' | 'move' | 'moveToColumn' | 'moveToLane' | 'moveToDate' | 'changeEnds' | 'favorite' | 'copyLink' | 'duplicate' | 'history' | 'moveToTrash';
+  id: 'open' | 'openIn' | 'rename' | 'editProperty' | 'comment' | 'addRowBelow' | 'addSubItem' | 'move' | 'moveToColumn' | 'moveToLane' | 'moveToDate' | 'changeEnds' | 'favorite' | 'copyLink' | 'duplicate' | 'share' | 'history' | 'moveToTrash';
   fn: MenuFunction;
   group: 'open' | 'edit' | 'place' | 'copy' | 'about' | 'danger';
   /** A choice among values: drawn as a submenu. */
@@ -43,6 +43,7 @@ export const ROW_ACTIONS: readonly RowAction[] = [
   { id: 'favorite', fn: 'favourite', group: 'copy' },
   { id: 'copyLink', fn: 'copyLink', group: 'copy' },
   { id: 'duplicate', fn: 'duplicate', group: 'copy', changes: true },
+  { id: 'share', fn: 'shareToWeb', group: 'about' },
   { id: 'history', fn: 'versionHistory', group: 'about' },
   { id: 'moveToTrash', fn: 'delete', group: 'danger', changes: true },
 ];
@@ -52,7 +53,6 @@ export const ROW_ACTIONS: readonly RowAction[] = [
 export const ROW_LEFT_OUT: readonly { id: string; reason: string }[] = [
   { id: 'saveAsTemplate', reason: 'Templates come with group 4 of #1215.' },
   { id: 'export', reason: 'Export comes with group 4 of #1215.' },
-  { id: 'share', reason: 'Sharing comes with group 4 of #1215.' },
 ];
 
 /** The menu in its sections. */

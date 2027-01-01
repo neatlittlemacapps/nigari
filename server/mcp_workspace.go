@@ -346,9 +346,7 @@ func (s *Server) mcpSharePage(r requestBase, pageID string, expiresInDays int, p
 	if password != "" {
 		pwHash = tokenHash(token + ":" + password)
 	}
-	s.db.Exec(`DELETE FROM share_links WHERE page_id = ? AND mode != 'form'`, pageID)
-	if _, err := s.db.Exec(`INSERT INTO share_links (token_hash, page_id, created_at, expires_at, password_hash) VALUES (?, ?, ?, ?, ?)`,
-		tokenHash(token), pageID, now(), expiresAt, pwHash); err != nil {
+	if err := s.replaceShareLink(pageID, token, expiresAt, pwHash); err != nil {
 		return "", err
 	}
 	out, err := json.Marshal(map[string]any{
