@@ -30,6 +30,9 @@ export type Shelf = {
   /** The first load failed: the sidebar says so rather than show nothing. */
   failed: boolean;
   reload: () => void;
+  /** Another number once the list was read again. `pages` is also a new list
+   *  for each letter typed in a title. */
+  read: number;
 };
 
 /** The pages with these changes in them; the same list where none is in it. */
@@ -38,6 +41,7 @@ const written = (pages: PageMeta[], changes: ReadonlyMap<string, HeadPatch>): Pa
 
 export function useShelf(): Shelf {
   const [pages, setPages] = useState<PageMeta[] | null>(null);
+  const [read, setRead] = useState(0);
   const [favorites, setFavorites] = useState<string[]>([]);
   const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
   const [failed, setFailed] = useState(false);
@@ -57,6 +61,7 @@ export function useShelf(): Shelf {
         if (n !== seq.current) return;
         loading.current = false;
         setPages(p);
+        setRead(n);
         setFavorites(f);
         // The same answer keeps the old list, so nothing that depends on it
         // draws again for a mere change of window.
@@ -165,5 +170,5 @@ export function useShelf(): Shelf {
     queue.current = sent.catch(() => {});
     return sent;
   };
-  return { pages: shown, favorites: shownFavorites, toggleFavorite, workspaces, failed, reload };
+  return { pages: shown, favorites: shownFavorites, toggleFavorite, workspaces, failed, reload, read };
 }

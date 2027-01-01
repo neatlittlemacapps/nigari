@@ -10,7 +10,7 @@ import { useKeepCaretClear } from './keepCaretClear';
 import { useSelectionNow } from './selectionNow';
 import { PageInfoProvider } from './blocks/pageContext';
 import { shortcutsInTextOnly } from './blocks/embedEvents';
-import { editorPlugins, forgetLeaving, markLeaving, setMenuOpen } from './kit';
+import { OLD_STRIKE, STRIKE, editorPlugins, forgetLeaving, markLeaving, setMenuOpen } from './kit';
 import { Paragraph } from './nodes';
 import { newId } from './ids';
 import { connect, disconnect, emptyValue, seed, yjsPlugin, type CursorData } from './yjs';
@@ -173,7 +173,10 @@ function Live({ provider, seedBlocks, storedBlocks, hadContent, me, canEdit, pho
     // Once, with the document in the editor: a page #1364 damaged gets its
     // ids back before anyone edits it (repairIds.ts). A reader's change
     // would not be accepted, so only an editor that may write repairs.
-    if (canEdit) repairIds(editor, storedBlocks);
+    if (canEdit) {
+      repairIds(editor, storedBlocks);
+      renameStrikes(editor);
+    }
     onOutline(outline(editor.children));
     setConnected(true);
     return () => {
@@ -218,6 +221,21 @@ function repairIds(editor: PlateEditor, stored: Value | null) {
       for (const r of repairs) {
         if (r.dropMark) editor.tf.unsetNodes('_id', { at: r.path });
         if (r.id) editor.tf.setNodes({ id: r.id }, { at: r.path });
+      }
+    });
+  });
+}
+
+/** A word struck before #1702 gets the name the toolbar and the server know, or
+ *  the button could not take its line away. As a repair, not as an edit. */
+function renameStrikes(editor: PlateEditor) {
+  const old = [...editor.api.nodes({ at: [], match: (n) => OLD_STRIKE in n })];
+  if (old.length === 0) return;
+  YHistoryEditor.withoutSaving(editor as never, () => {
+    editor.tf.withoutNormalizing(() => {
+      for (const [, at] of old) {
+        editor.tf.setNodes({ [STRIKE]: true }, { at });
+        editor.tf.unsetNodes(OLD_STRIKE, { at });
       }
     });
   });

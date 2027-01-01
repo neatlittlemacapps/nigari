@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"regexp"
 	"sort"
@@ -1165,7 +1166,12 @@ func (s *Server) handleSharePage(w http.ResponseWriter, r *http.Request) {
 		ExpiresInDays int    `json:"expiresInDays"`
 		Password      string `json:"password"`
 	}
-	decodeJSON(w, r, &body)
+	// No body is no options. One that cannot be read asked for something: read
+	// as none, it published the page without its password (#1705).
+	if err := decodeJSON(w, r, &body); err != nil && !errors.Is(err, io.EOF) {
+		httpError(w, 400, "bad request")
+		return
+	}
 	var expiresAt any
 	if body.ExpiresInDays > 0 {
 		expiresAt = time.Now().UTC().AddDate(0, 0, body.ExpiresInDays).Format(time.RFC3339Nano)
@@ -1181,15 +1187,30 @@ func (s *Server) handleSharePage(w http.ResponseWriter, r *http.Request) {
 	if body.Password != "" {
 		pwHash = tokenHash(token + ":" + body.Password)
 	}
-	// One live read-share per page: replace any existing read link so a re-share
-	// with a new expiry/password doesn't leave the old token valid. Form-shares
-	// (mode='form') are independent and left untouched.
-	s.db.Exec(`DELETE FROM share_links WHERE page_id = ? AND mode != 'form'`, pageID)
-	if _, err := s.db.Exec(`INSERT INTO share_links (token_hash, page_id, created_at, expires_at, password_hash) VALUES (?, ?, ?, ?, ?)`, tokenHash(token), pageID, now(), expiresAt, pwHash); err != nil {
+	if err := s.replaceShareLink(pageID, token, expiresAt, pwHash); err != nil {
 		httpError(w, 500, err.Error())
 		return
 	}
 	writeJSON(w, map[string]string{"token": token, "url": s.publicShareBase(r) + "/public/" + token})
+}
+
+// replaceShareLink makes this the page's one live read link, so a re-share with
+// a new expiry or password does not leave the old token valid. Both or neither:
+// a failure leaves the old link as it was. Form links (mode='form') are
+// independent and left untouched. Used by REST and MCP.
+func (s *Server) replaceShareLink(pageID, token string, expiresAt, pwHash any) error {
+	tx, err := s.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if _, err := tx.Exec(`DELETE FROM share_links WHERE page_id = ? AND mode != 'form'`, pageID); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(`INSERT INTO share_links (token_hash, page_id, created_at, expires_at, password_hash) VALUES (?, ?, ?, ?, ?)`, tokenHash(token), pageID, now(), expiresAt, pwHash); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 func (s *Server) handleUnsharePage(w http.ResponseWriter, r *http.Request) {
@@ -1198,7 +1219,12 @@ func (s *Server) handleUnsharePage(w http.ResponseWriter, r *http.Request) {
 		httpError(w, 403, "forbidden")
 		return
 	}
-	s.db.Exec(`DELETE FROM share_links WHERE page_id = ? AND mode != 'form'`, pageID)
+	// Said, not swallowed: answered with ok, the page was called private while
+	// its link still opened it (#1705).
+	if _, err := s.db.Exec(`DELETE FROM share_links WHERE page_id = ? AND mode != 'form'`, pageID); err != nil {
+		httpError(w, 500, err.Error())
+		return
+	}
 	writeJSON(w, map[string]bool{"ok": true})
 }
 

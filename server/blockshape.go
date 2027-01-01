@@ -1110,7 +1110,9 @@ func fromElement(el map[string]any) map[string]any {
 		hasIDs := false
 		// How many of a column's nested blocks are its first block's own (what a
 		// toggle folds), where others beside it follow them: from the nesting
-		// alone a reader cannot tell which are which (the public page).
+		// alone a reader cannot tell which are which (the public page). "None"
+		// is said for a first block that is otherwise taken to hold them
+		// (holdsItsChildren); a plain layout reads as it always did.
 		own := make([]any, len(kids))
 		hasOwn := false
 		for i, raw := range kids {
@@ -1142,10 +1144,9 @@ func fromElement(el map[string]any) map[string]any {
 			}
 			head, _ := tree[0].(map[string]any)
 			rest, _ := head["children"].([]any)
-			if len(rest) > 0 {
-				own[i] = len(rest)
-				hasOwn = true
-			}
+			own[i] = len(rest)
+			hp, _ := head["props"].(map[string]any)
+			hasOwn = hasOwn || len(rest) > 0 || len(tree) > 1 && holdsItsChildren(str(head["type"]), hp)
 			head["children"] = append(rest, tree[1:]...)
 			cols = append(cols, head)
 		}

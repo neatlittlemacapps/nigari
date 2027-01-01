@@ -246,6 +246,61 @@ await withNextFixture(
       await c.close();
     }
 
+    async function onABadLine() {
+      const slow = await make({ title: 'Slow' });
+      const early = await make({ title: 'Early' });
+      const { context: c, page: p } = await at(owner, desktop);
+      // ——— the list that knows of the link does not come, and a title is
+      // typed: no news about the link ———
+      await go(p, slow.id, 'Slow');
+      const list = /\/api\/pages(\?.*)?$/;
+      await p.route(list, (r) => r.abort());
+      await globe(p).click();
+      await button(p, 'Create link').click();
+      await address(p).waitFor();
+      await p.keyboard.press('Escape');
+      await panel(p).waitFor({ state: 'detached' });
+      await p.getByRole('textbox', { name: 'Title', exact: true }).last().click();
+      await p.keyboard.type('er');
+      await inSidebar(p, 'er').waitFor();
+      await globe(p, 'Shared').waitFor({ timeout: 1000 });
+      await p.unroute(list);
+
+      // ——— closed before the answer came, which is a question: said ———
+      await go(p, early.id, 'Early');
+      await globe(p).click();
+      await button(p, 'Create link').waitFor();
+      const theirs = await share(early.id);
+      let answer;
+      const held = new Promise((r) => (answer = r));
+      await p.route(`**/api/pages/${early.id}`, async (r) => (await held, r.continue()));
+      await button(p, 'Create link').click();
+      await p.keyboard.press('Escape');
+      await panel(p).waitFor({ state: 'detached' });
+      answer();
+      await p.getByText('This page is already shared. No new link was made.').waitFor();
+      assert.equal(await opens(theirs), 200);
+      await c.close();
+    }
+
+    async function struckBefore() {
+      const old = await make({ title: 'Struck' });
+      await write(old.id, [{ type: 'p', id: 's', children: [{ text: 'kept ' }, { text: 'gone', strikethrough: true }] }]);
+      // A reader changes nothing, and sees the line all the same.
+      const line = (p) => p.getByText('gone', { exact: true }).evaluate((el) => !!el.closest('s, del'));
+      const { context: theirs, page: reader } = await at(rea, desktop);
+      await go(reader, old.id, 'Struck');
+      assert.equal(await line(reader), true, 'a reader sees it struck');
+      await theirs.close();
+      const { context: c, page: p } = await at(owner, desktop);
+      await go(p, old.id, 'Struck');
+      assert.equal(await line(p), true);
+      await p.getByText('gone', { exact: true }).dblclick();
+      await p.getByRole('button', { name: 'Strikethrough', exact: true }).click();
+      await eventually(async () => assert.deepEqual((await stored(old.id)).content.blocks[0].children, [{ text: 'kept gone' }], 'the button takes the line away'));
+      await c.close();
+    }
+
     async function byAReader() {
       await share(phoned.id);
       const { context: c, page: p } = await at(rea, desktop);
@@ -275,6 +330,14 @@ await withNextFixture(
       await cell.click();
       await p.getByRole('heading', { level: 2 }).getByRole('textbox', { name: 'Title', exact: true }).waitFor();
       await globe(p, 'Shared').click();
+      // One address for both panels; replaced elsewhere, it is not offered.
+      assert.equal(await address(p).inputValue(), link);
+      await p.keyboard.press('Escape');
+      await panel(p).waitFor({ state: 'detached' });
+      await share(row.id);
+      await globe(p, 'Shared').click();
+      await address(p).waitFor({ state: 'detached' });
+      await panel(p).getByText('This page is shared publicly. Its address was only shown when the link was made.').waitFor();
       await button(p, 'Stop sharing').click();
       await button(p, 'Create link').waitFor();
       await p.keyboard.press('Escape');
@@ -323,7 +386,7 @@ await withNextFixture(
       await c.close();
     }
 
-    const results = await Promise.allSettled([sharedAndStopped(), sharedElsewhere(), byAReader(), ofARow(), onAPhone()]);
+    const results = await Promise.allSettled([sharedAndStopped(), sharedElsewhere(), byAReader(), ofARow(), onAPhone(), onABadLine(), struckBefore()]);
     const failed = results.filter((r) => r.status === 'rejected').map((r) => r.reason.stack);
     assert.deepEqual(failed, [], failed.join('\n\n'));
     assert.deepEqual(errors, [], 'no page error');

@@ -15,8 +15,13 @@ import (
 // without an account gets.
 func sharedPlate(t *testing.T, blocks string) string {
 	t.Helper()
+	return sharedContent(t, `{"format":"plate","blocks":`+blocks+`}`)
+}
+
+func sharedContent(t *testing.T, content string) string {
+	t.Helper()
 	s, token, _ := shareFixture(t)
-	if _, err := s.db.Exec(`UPDATE pages SET content=? WHERE id='shared-page'`, `{"format":"plate","blocks":`+blocks+`}`); err != nil {
+	if _, err := s.db.Exec(`UPDATE pages SET content=? WHERE id='shared-page'`, content); err != nil {
 		t.Fatal(err)
 	}
 	r := publicRequest(s, "GET", "/public/"+token, "", nil)
@@ -72,6 +77,27 @@ func TestAColumnsBlocksStandBesideEachOtherOnAPublicPage(t *testing.T) {
 	inside, after, _ := strings.Cut(got, "</details>")
 	if !strings.Contains(inside, "Inside") || strings.Contains(inside, "After") || !strings.Contains(after, "After") {
 		t.Errorf("a toggle at the top of a column folds the wrong blocks:\n%s", got)
+	}
+	got = sharedPlate(t, columns(`{"type":"toggle","id":"a","children":[{"text":"Fold"}]},`+p("c", "After")))
+	if _, after, _ := strings.Cut(got, "</details>"); !strings.Contains(after, "After") {
+		t.Errorf("an empty toggle folds the block after it:\n%s", got)
+	}
+}
+
+// A page of the current editor does not say which of a column's nested blocks
+// are its first block's: what a toggle folds stays folded for a visitor.
+func TestACurrentEditorsToggleStaysFoldedInAColumn(t *testing.T) {
+	column := func(typ string) string {
+		return sharedContent(t, `[{"type":"columns","id":"g","props":{"count":2},"children":[`+
+			`{"type":"`+typ+`","id":"a","props":{},"content":[{"type":"text","text":"Head","styles":{}}],"children":[{"type":"paragraph","id":"b","props":{},"content":[{"type":"text","text":"Nested","styles":{}}],"children":[]}]},`+
+			`{"type":"paragraph","id":"r","props":{},"content":[],"children":[]}]}]`)
+	}
+	got := column("toggleListItem")
+	if inside, _, _ := strings.Cut(got, "</details>"); !strings.Contains(inside, "Nested") {
+		t.Errorf("the folded text stands in the open:\n%s", got)
+	}
+	if got := column("paragraph"); strings.Contains(got, "public-children") {
+		t.Errorf("the second block of a column is drawn under its first:\n%s", got)
 	}
 }
 

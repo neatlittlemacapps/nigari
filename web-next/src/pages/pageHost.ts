@@ -8,6 +8,9 @@ import type { PageMeta } from '../api';
 
 export type Placed = { id: string; parentId?: string };
 
+/** A link made here, and what it was made with. */
+export type MadeLink = { url: string; days: string; password: string };
+
 export type PageHost = {
   /** Every page the list holds, for the tags in use. */
   pages: readonly PageMeta[];
@@ -27,6 +30,11 @@ export type PageHost = {
   sharedNow: (id: string) => boolean | undefined;
   /** A link was made or ended here, or the server just said how it is. */
   onShared: (id: string, shared: boolean) => void;
+  /** The public link this tab made for a page: the server gives an address
+   *  once. One for every panel, or a row's menu offers the address that the
+   *  row's own page just replaced. */
+  linkMade: (id: string) => MadeLink | undefined;
+  onLinkMade: (id: string, link: MadeLink | undefined) => void;
   /** This person's favourite pages. */
   favorites: readonly string[];
   /** Makes it a favourite, or no longer. What goes wrong is said by the page

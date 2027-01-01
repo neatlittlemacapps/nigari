@@ -118,7 +118,7 @@ export function Shell({
   // the workspace, whose tags are others.
   const [notesMode, setNotesMode] = useState(settings.notesMode);
   const drawerForm = touch || narrow;
-  const { pages, favorites, toggleFavorite, workspaces, failed, reload } = useShelf();
+  const { pages, favorites, toggleFavorite, workspaces, failed, reload, read } = useShelf();
   const [wsId, setWsId] = useState(settings.workspace);
   const workspace = workspaces.find((w) => w.id === wsId) ?? workspaces[0];
   const [collapsed, setCollapsed] = useState(settings.sidebarCollapsed);
@@ -611,7 +611,7 @@ export function Shell({
           </nav>
         )}
         {alert}
-        <PageSurroundings me={me.id} workspaces={workspaces} pages={pages} byId={byId} favorites={favorites} commands={commands}><DatabaseHostProvider value={host}>{screen}</DatabaseHostProvider></PageSurroundings>
+        <PageSurroundings me={me.id} workspaces={workspaces} pages={pages} read={read} byId={byId} favorites={favorites} commands={commands}><DatabaseHostProvider value={host}>{screen}</DatabaseHostProvider></PageSurroundings>
         </div>
       </div>
     </>

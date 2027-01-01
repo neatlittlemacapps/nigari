@@ -20,9 +20,6 @@ import { usePageHost } from './pageHost';
 // one is shut out. Somebody else may have shared it since the panel opened, so
 // the server is asked once more before the first link, too.
 
-/** A link made here, and what it was made with. */
-export type MadeLink = { url: string; days: string; password: string };
-
 export type ShareProps = {
   page: { id: string };
   /** Whether it is, as far as the screen knows. */
@@ -31,8 +28,6 @@ export type ShareProps = {
   /** What it hangs under, and the focus goes back to. */
   from: { current: HTMLElement };
   canEdit: boolean;
-  made: MadeLink | undefined;
-  onMade: (link: MadeLink | undefined) => void;
   onClose: () => void;
   onClosed: () => void;
   say: (text: string) => void;
@@ -47,8 +42,9 @@ const DAYS = () => [
 
 const why = (failed: string, e: unknown) => `${failed}: ${(e instanceof Error && e.message) || t('Something went wrong. Try again.')}`;
 
-export default function Share({ page: { id }, shared: known, open, from, canEdit, made, onMade, onClose, onClosed, say }: ShareProps) {
+export default function Share({ page: { id }, shared: known, open, from, canEdit, onClose, onClosed, say }: ShareProps) {
   const host = usePageHost();
+  const made = host.linkMade(id);
   const touch = useTouch();
   const [shared, setShared] = useState<boolean | undefined>(known);
   const [error, setError] = useState('');
@@ -63,14 +59,14 @@ export default function Share({ page: { id }, shared: known, open, from, canEdit
   const makeButton = useRef<HTMLButtonElement>(null);
 
   // Told to what may be another screen by then: the answer still holds.
-  const tell = useRef({ host, onMade, say, open });
-  tell.current = { host, onMade, say, open };
+  const tell = useRef({ host, say, open });
+  tell.current = { host, say, open };
   const settle = useCallback(
     (on: boolean, was: boolean | undefined) => {
       setShared(on);
       if (on !== was) tell.current.host.onShared(id, on);
       // Ended, or run out: its address opens nothing any more.
-      if (!on) tell.current.onMade(undefined);
+      if (!on) tell.current.host.onLinkMade(id, undefined);
     },
     [id],
   );
@@ -83,8 +79,14 @@ export default function Share({ page: { id }, shared: known, open, from, canEdit
   const acted = useRef(false);
   const ask = useCallback(() => {
     setError('');
-    api.page(id).then(
-      (p) => acted.current || settle(!!p.shared, known),
+    const link = tell.current.host.linkMade(id);
+    Promise.all([api.page(id), link ? api.linkOpens(link.url) : true]).then(
+      ([p, opens]) => {
+        if (acted.current) return;
+        // Shared, by another link than the one made here.
+        if (!opens) tell.current.host.onLinkMade(id, undefined);
+        settle(!!p.shared, known);
+      },
       (e: unknown) => acted.current || fail(why(t('Loading failed'), e)),
     );
   }, [id, known, settle, fail]);
@@ -122,11 +124,12 @@ export default function Share({ page: { id }, shared: known, open, from, canEdit
     act(t('Sharing failed'), async () => {
       if (!replace && (await api.page(id)).shared) {
         settle(true, shared);
-        return setAsking(true);
+        // Closed meanwhile, there is nobody to ask: said instead.
+        return tell.current.open ? setAsking(true) : tell.current.say(t('This page is already shared. No new link was made.'));
       }
       const { url } = await api.sharePage(id, Number(days), password);
       // Absolute where the instance has an address of its own.
-      onMade({ url: new URL(url, location.origin).href, days, password });
+      tell.current.host.onLinkMade(id, { url: new URL(url, location.origin).href, days, password });
       settle(true, shared);
       next.current = 'copy';
     });

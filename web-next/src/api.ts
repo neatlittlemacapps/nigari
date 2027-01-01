@@ -300,6 +300,9 @@ export const api = {
    *  address is absolute where the instance has one of its own; the server
    *  keeps a hash of it, so it is given this once. */
   sharePage: (id: string, expiresInDays: number, password: string) => send<{ url: string }>('POST', `/api/pages/${encodeURIComponent(id)}/share`, { expiresInDays, password }),
+  /** Whether a page's address still opens something, asked as a visitor: a
+   *  link replaced elsewhere leaves the page shared, and this address dead. */
+  linkOpens: (url: string) => fetch(`/api/public/${encodeURIComponent(url.split('/').pop()!)}`, { method: 'HEAD' }).then((res) => res.status !== 404),
   unsharePage: (id: string) => send<unknown>('DELETE', `/api/pages/${encodeURIComponent(id)}/share`),
   /** The visitor's side of it, without an account. */
   publicForm: (token: string) => send<PublicForm>('GET', `/api/public/form/${encodeURIComponent(token)}`),

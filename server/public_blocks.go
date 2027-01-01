@@ -18,8 +18,20 @@ type publicBlock struct {
 	Content  json.RawMessage `json:"content"`
 	Children []publicBlock   `json:"children"`
 	// A layout's: how many of each column's nested blocks belong to its first
-	// block (blockshape.go). Absent: none.
+	// block (blockshape.go). Absent: none, or all of them (holdsItsChildren).
 	ColumnOwn []int `json:"columnOwn"`
+}
+
+// holdsItsChildren: what is nested under this block is part of it, a toggle's
+// folded text or a list item's own list. At the top of a column of the current
+// editor, which nests the rest of a column under its first block, that cannot
+// be told from the blocks after it; folded text must not come out in the open.
+func holdsItsChildren(typ string, props map[string]any) bool {
+	switch typ {
+	case "toggleListItem", "bulletListItem", "numberedListItem", "checkListItem":
+		return true
+	}
+	return truthy(props["isToggleable"])
 }
 
 func publicColor(value any) string {
@@ -303,6 +315,8 @@ func renderPublicBlock(out *strings.Builder, b publicBlock, document *publicRend
 				own := 0
 				if i < len(b.ColumnOwn) {
 					own = min(max(b.ColumnOwn[i], 0), len(col.Children))
+				} else if len(b.ColumnOwn) == 0 && holdsItsChildren(col.Type, col.Props) {
+					own = len(col.Children)
 				}
 				rest := col.Children[own:]
 				col.Children = col.Children[:own]

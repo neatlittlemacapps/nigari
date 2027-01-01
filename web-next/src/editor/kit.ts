@@ -69,6 +69,10 @@ const QuotePlugin = createPlatePlugin({
  *  server have it, not under Plate's own `strikethrough` (#1702). That lost
  *  the line on a shared page, in an export and in a converted page. */
 export const STRIKE = 'strike';
+/** What this editor stored before that. Still drawn, as in a version or for a
+ *  reader, and renamed once somebody who may edit opens the page (Editor.tsx). */
+export const OLD_STRIKE = 'strikethrough';
+const OldStrikePlugin = createPlatePlugin({ key: 'oldStrike', node: { type: OLD_STRIKE, isLeaf: true } });
 
 /** Which blocks can be in a list or indented: the text blocks. */
 const TEXT_BLOCKS = [KEYS.p, 'h1', 'h2', 'h3', KEYS.blockquote, KEYS.codeBlock, KEYS.toggle];
@@ -204,6 +208,7 @@ export const editorPlugins = [
   ItalicPlugin.configure({ inputRules: [ItalicRules.markdown()] }).withComponent(N.Italic),
   UnderlinePlugin.withComponent(N.Underline),
   StrikethroughPlugin.configure({ node: { type: STRIKE }, inputRules: [StrikethroughRules.markdown()] }).withComponent(N.Strike),
+  OldStrikePlugin.withComponent(N.Strike),
   CodePlugin.configure({ inputRules: [CodeRules.markdown()] }).withComponent(N.InlineCode),
 
   // Last, around every other plugin's Tab (its priority says so too).

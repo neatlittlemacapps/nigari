@@ -846,6 +846,7 @@
   "Only people who can edit this page can share it or stop sharing it.": "Solo quien puede editar esta página puede compartirla o dejar de compartirla.",
   "Share to web (read-only link)": "Compartir en la web (enlace de solo lectura)",
   "Share to web": "Compartir en la web",
+  "This page is already shared. No new link was made.": "Esta página ya está compartida. No se creó ningún enlace nuevo.",
   "Expires": "Caduca",
   "The old link stops working for everyone who has it.": "El enlace anterior deja de funcionar para todos los que lo tienen.",
   "Sharing could not be loaded. Reload the page and try again.": "No se pudo cargar el panel para compartir. Vuelve a cargar la página e inténtalo de nuevo."
