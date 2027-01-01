@@ -223,6 +223,9 @@ await withNextFixture(async ({ browser, base, owner }) => {
     await go(p, own.id, 'Cole’s own');
     await lock.click();
     await eventually(async () => assert.equal((await (await theirs.request.get(`${base}/api/pages/${own.id}`)).json()).visibility, 'private', 'their own page'));
+    // An admin has it on a member's page too, and the page stays open to them.
+    await go(page, own.id, 'Cole’s own');
+    await page.getByRole('button', { name: 'Private', exact: true, pressed: true }).waitFor();
     await go(p, spare.id, 'Spare');
     await spareRow.waitFor();
     assert.equal(await p.getByRole('treeitem', { name: 'Plan', exact: true }).count(), 0);
