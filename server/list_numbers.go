@@ -102,10 +102,32 @@ func valueAttr(before, n int) string {
 	return ""
 }
 
+// numberedAbove is the place of the nearest numbered item before block i at its
+// level, over bullets and ticks alone, or -1. Looking back, not counting from
+// the top, keeps a long list linear.
+func numberedAbove(i int, typ func(i int) string) int {
+	for i--; i >= 0 && isListType(typ(i)); i-- {
+		if typ(i) == numberedItem {
+			return i
+		}
+	}
+	return -1
+}
+
+// startsAt is the props of a list's first item that is written with the number
+// n. "1." says nothing, except below a bullet or a tick that other numbers
+// stand above (interrupted): the new editor would count on from those.
+func startsAt(n int, interrupted bool) map[string]any {
+	if n > 1 || n == 1 && interrupted {
+		return map[string]any{"start": n}
+	}
+	return nil
+}
+
 // carryNumbering gives the blocks that an edit's Markdown was read into their
 // numbering: what the old blocks stored, as far as the edit left the numbers
-// alone. shown holds the number each old block had in the text, above that of
-// the block before them all.
+// alone. shown holds the number each old block had in the text; above has
+// counted the blocks before them.
 //
 //   - A list's first item starts where the edit says.
 //   - A later item counts on, whatever number it is written with: an agent that
@@ -113,36 +135,24 @@ func valueAttr(before, n int) string {
 //     read those numbers either. An old item that began anew in the middle is
 //     the exception: its restart goes with the number it was shown with, so an
 //     item put in above it does not take it over, and changes with that number.
-func carryNumbering(old []mdBlock, edited []*mBlock, shown []int, above int) {
-	prev := above
+func carryNumbering(old []mdBlock, edited []*mBlock, shown []int, above listCounter) {
 	for i, n := range edited {
 		if i < len(old) && len(n.Children) > 0 {
 			kids := old[i].Children
-			carryNumbering(kids, n.Children, numbersOf(len(kids), func(k int) (string, map[string]any) { return kids[k].Type, kids[k].Props }), 0)
+			carryNumbering(kids, n.Children, numbersOf(len(kids), func(k int) (string, map[string]any) { return kids[k].Type, kids[k].Props }), listCounter{})
 		}
-		if n.Type != numberedItem {
-			prev = 0
-			continue
-		}
-		n.Props = nil
-		same := i < len(old) && old[i].Type == numberedItem && shown[i] == n.number
-		switch {
-		case same:
-			n.Props = numberingOf(old[i].Props, prev > 0)
-		case prev == 0:
-			if n.number > 1 {
-				n.Props = map[string]any{"start": n.number}
+		if n.Type == numberedItem {
+			n.Props = nil
+			switch {
+			case i < len(old) && old[i].Type == numberedItem && shown[i] == n.number:
+				n.Props = numberingOf(old[i].Props, above.before > 0)
+			case above.before == 0:
+				n.Props = startsAt(n.number, above.last > 0)
+			case n.number != above.before+1 && restartsAt(old, shown, n.number, i, len(old) == len(edited)):
+				n.Props = map[string]any{"listRestart": n.number, "listStart": n.number}
 			}
-		case n.number != prev+1 && restartsAt(old, shown, n.number, i, len(old) == len(edited)):
-			n.Props = map[string]any{"listRestart": n.number, "listStart": n.number}
 		}
-		if same {
-			prev = shown[i]
-		} else if prev == 0 || numberIn(n.Props, "listRestart") > 0 {
-			prev = max(n.number, 1)
-		} else {
-			prev++
-		}
+		above.next(n.Type, n.Props)
 	}
 }
 

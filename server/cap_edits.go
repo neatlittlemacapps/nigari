@@ -303,9 +303,12 @@ func applyEdit(blocks []json.RawMessage, e pageEdit, idx int, allowRemovals bool
 		}
 		nt.WriteString(text[pos:end])
 
-		above := 0
-		if rg.first > 0 {
-			above = shown[rg.first-1]
+		var above listCounter
+		if at := numberedAbove(rg.first, func(i int) string { return parsed[i].Type }); at >= 0 {
+			above.last = shown[at]
+			if at == rg.first-1 {
+				above.before = shown[at]
+			}
 		}
 		replacement, err := convertRegion(nt.String(), blocks[rg.first:rg.last+1], shown[rg.first:rg.last+1], above)
 		if err != nil {
@@ -344,9 +347,9 @@ func blocksOverlapping(spans []blockSpan, a, b int) (int, int) {
 // convertRegion turns the edited Markdown of a run of blocks back into blocks,
 // handing the old blocks' ids to the new ones in order, so that an edit inside
 // one paragraph keeps the paragraph — and the comments anchored to it. shown
-// holds the number each old block had in the text, above that of the block
-// before them (numbersOf).
-func convertRegion(md string, old []json.RawMessage, shown []int, above int) ([]json.RawMessage, error) {
+// holds the number each old block had in the text, above has counted the blocks
+// before them (carryNumbering).
+func convertRegion(md string, old []json.RawMessage, shown []int, above listCounter) ([]json.RawMessage, error) {
 	// Blocks that render to nothing (an empty paragraph between two quoted
 	// ones) do not come back from the Markdown, so they take no id: otherwise
 	// every id after one would land on the wrong block.

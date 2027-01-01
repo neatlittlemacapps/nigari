@@ -41,6 +41,7 @@ func TestAMarkdownListStartsAtItsFirstNumber(t *testing.T) {
 	for md, want := range map[string]string{
 		"3. Third\n4. Fourth\n\nBetween\n\n1. First\n2. Second": `[3,0,-,0,0]`,
 		"1. One\n1. Two\n\n5. Three":                            `[0,0,0]`,
+		"1. One\n- A bullet\n1. One again\n2. Two":              `[0,-,1,0]`,
 		"- A bullet\n7) Seventh\n- Another\n99999999. Too high": `[-,7,-,0]`,
 	} {
 		var got []string
@@ -106,6 +107,9 @@ func TestAnEditOfANumberedItemKeepsItsNumber(t *testing.T) {
 	edit("a restart taken back", middle, "1. One\\n7. Seven", "1. One\\n2. Seven", one+`,`+numbered("b", "Seven", ""))
 	edit("another restart", middle, "7. Seven", "5. Seven", one+`,`+numbered("b", "Seven", `,"listRestart":5,"listStart":5`))
 	edit("the same, quoted alone, counting on", middle, "7. Seven", "2. Seven", one+`,`+numbered("b", "Seven", ""))
+	// The new editor counts on over a bullet, unless the item says "1.".
+	dot := `{"type":"p","id":"x","indent":1,"listStyleType":"disc","children":[{"text":"Dot"}]}`
+	edit("one again after a bullet", one+`,`+dot+`,`+numbered("c", "C", `,"listStart":2`), "2. C", "1. C", one+`,`+dot+`,`+numbered("c", "C", `,"start":1`))
 	// Removing an item leaves a gap in the numbers that means nothing.
 	edit("a gap", one+`,`+numbered("b", "Two", `,"listStart":2`)+`,`+numbered("c", "Three", `,"listStart":3`),
 		"1. One\\n2. Two\\n3. Three", "1. One\\n3. Three", one+`,`+numbered("b", "Three", ""))

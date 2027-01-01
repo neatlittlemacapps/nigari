@@ -223,10 +223,14 @@ func mdLinesToBlocks(lines []string) []*mBlock {
 		if level > 0 {
 			siblings = &listStack[level-1].Children
 		}
-		// Only a list's first item says where it starts, and "1." says nothing:
-		// people and agents write every item as "1.".
-		if n := len(*siblings); b.number > 1 && (n == 0 || (*siblings)[n-1].Type != b.Type) {
-			b.Props = map[string]any{"start": b.number}
+		// Only a list's first item says where it starts: people and agents write
+		// every item as "1.".
+		if b.Type == numberedItem {
+			n := len(*siblings)
+			at := numberedAbove(n, func(i int) string { return (*siblings)[i].Type })
+			if at < 0 || at < n-1 {
+				b.Props = startsAt(b.number, at >= 0)
+			}
 		}
 		*siblings = append(*siblings, b)
 		listStack = append(listStack, b)
