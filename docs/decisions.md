@@ -7,6 +7,20 @@ entries are not edited away.
 
 ---
 
+## 2027-01-01 — A version keeps whether a person or an agent wrote it
+
+Issue #1699, spec 037 slice 4. The list over MCP read it from the activity log,
+which has no entry for a save from the editor. It took the author's next entry,
+so text typed in the morning was listed as their agent's of the afternoon.
+
+- **The code that writes a version records it** (`author_kind`, upgrade step 9).
+  A write with an API token counts as an agent's, as in the activity log.
+- Versions from before the upgrade are marked as an agent's only where the log
+  shows its write within ten seconds. The others read *unknown*, not a name that
+  may be wrong.
+- **Turned down**: a shorter window on the log. A script's save over REST is not
+  logged at all, and an agent at work beside a person falls inside any window.
+
 ## 2027-01-01 — Only a page's owner and the workspace admins make it private
 
 Issue #1693. Any member could make a colleague's page private. A private page is

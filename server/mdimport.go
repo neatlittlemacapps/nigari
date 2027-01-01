@@ -543,7 +543,7 @@ func (s *Server) appendMarkdownToPage(pageID, md string) error {
 		return err
 	}
 	// Record a version-history snapshot of the appended state (throttled).
-	s.snapshotRevision(pageID, "", "agent") // Autor unbekannt -> get_page_history meldet "unknown"
+	s.snapshotRevision(pageID, namelessAgent)
 	// Subscribers hear about an append like any other change to the body. It
 	// used to fire nothing, so a hook watching a page missed every line an
 	// agent added to it (#47).

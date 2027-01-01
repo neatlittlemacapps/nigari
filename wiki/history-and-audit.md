@@ -151,8 +151,10 @@ exactly like a page with only 20 revisions. The dialog in the browser has no
 limit at all and shows every kept revision.
 
 A **read-only** API token may list and get but is refused a restore. The
-human/agent column comes from the activity log below: a revision written before
-that trail existed, or one that cannot be attributed, reads as *unknown*.
+human/agent column is kept with the revision: *agent* for a write over MCP or
+with an API token, *human* for one from the interface. A revision from before
+nigari kept this reads *agent* where the activity log shows an agent's write
+right after it, and *unknown* otherwise.
 
 **A restore over MCP is itself an activity-log entry**, filed under the tool name
 `revisions` with the account's name and *(MCP)* after it. An agent putting a page

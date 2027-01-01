@@ -102,7 +102,7 @@ func (s *Server) mcpReplaceContent(u *user, pageID, md string) (string, error) {
 	// Save the OLD state first, then overwrite. Without this a change made by an
 	// agent would be beyond recovery — and get_page_history would stay empty even
 	// though the agent just replaced half the page.
-	s.snapshotRevision(pageID, u.ID, u.Name)
+	s.snapshotRevision(pageID, agentFor(u))
 	// The bodies before and after this write, for the editor that applies it:
 	// what it changes is the difference between the two (outside_write.go).
 	change, n, err := s.replaceOutside(pageID, `UPDATE pages SET content = ?, updated_at = ?, `+bumpDocGen+` WHERE id = ? AND trashed_at IS NULL`,
@@ -127,7 +127,7 @@ func (s *Server) mcpPrependMarkdown(u *user, pageID, md string) (string, error) 
 	if len(blocks) == 0 {
 		return "", fmt.Errorf("markdown is empty")
 	}
-	s.snapshotRevision(pageID, u.ID, u.Name) // save the old state first, see mcpReplaceContent
+	s.snapshotRevision(pageID, agentFor(u)) // save the old state first, see mcpReplaceContent
 	tx, err := s.db.Begin()
 	if err != nil {
 		return "", err
@@ -425,7 +425,7 @@ func (s *Server) mcpEmbedDatabase(u *user, pageID, databaseID, viewID string) (s
 		return "", err
 	}
 	block := string(blockJSON)
-	s.snapshotRevision(pageID, u.ID, u.Name)
+	s.snapshotRevision(pageID, agentFor(u))
 	// appendBlockJSON hands the write to the open editors itself.
 	if err := s.appendBlockJSON(pageID, block); err != nil {
 		return "", err

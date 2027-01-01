@@ -149,8 +149,6 @@ func (s *Server) keepRefusedCopy(pageID string, u *user, content string) {
 	if newest == content {
 		return
 	}
-	s.db.Exec(`INSERT INTO page_revisions (id, page_id, created_at, author_id, author_name, title, content) VALUES (?, ?, ?, ?, ?, ?, ?)`,
-		newID(), pageID, now(), u.ID, u.Name, title, content)
-	s.db.Exec(`DELETE FROM page_revisions WHERE page_id = ? AND id NOT IN (
-		SELECT id FROM page_revisions WHERE page_id = ? ORDER BY created_at DESC LIMIT ?)`, pageID, pageID, revisionKeep)
+	s.addRevision(pageID, authorOf(u), title, content)
+	s.pruneRevisions(pageID)
 }

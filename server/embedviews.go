@@ -287,7 +287,7 @@ func (s *Server) changeEmbedViews(u *user, pageID, embedID string, e *embedState
 	if _, _, _, err := mutate(e.viewID, cloneViews(e.views)); err != nil {
 		return "", err
 	}
-	s.snapshotRevision(pageID, u.ID, u.Name)
+	s.snapshotRevision(pageID, agentFor(u)) // only MCP tools come here
 	tx, err := s.db.Begin()
 	if err != nil {
 		return "", err
