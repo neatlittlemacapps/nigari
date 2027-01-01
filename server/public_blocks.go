@@ -160,10 +160,7 @@ func renderPublicBlocks(out *strings.Builder, blocks []publicBlock, document *pu
 			}
 			start := ""
 			if tag == "ol" {
-				// The new editor's listStart, or BlockNote's start.
-				if n := intProp(b.Props, "listStart", intProp(b.Props, "start", 1)); n > 1 && n < 1000000 {
-					start = ` start="` + strconv.Itoa(n) + `"`
-				}
+				start = startAttr(b.Props)
 			}
 			out.WriteString("<" + tag + start + ">")
 			j := i

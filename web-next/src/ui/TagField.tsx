@@ -35,7 +35,10 @@ export type TagFieldProps = {
   labels: { field: string; placeholder: string; suggestions: string; colour: string; changeColour: string; remove: (tag: string) => string; back: string };
 };
 
-const input = cva('w-editor-table-cell-min-width min-w-0 rounded-sm border-(length:--border-width-hairline) border-transparent bg-transparent px-100 font-sans text-text-default outline-none placeholder:text-text-muted hover:bg-hover focus:border-accent-default', {
+// As wide as what stands in it, its hint too, and never narrower than it was:
+// one width for all cut the German hint off on a phone (#1706). A browser that
+// cannot size a field by its text gives it its own width, which is wider.
+const input = cva('field-sizing-content min-w-editor-table-cell-min-width max-w-full rounded-sm border-(length:--border-width-hairline) border-transparent bg-transparent px-100 font-sans text-text-default outline-none placeholder:text-text-muted hover:bg-hover focus:border-accent-default', {
   // 16px on a phone: iOS zooms into a field with smaller text.
   variants: { finger: { true: 'h-button-height-finger text-lg', false: 'h-button-height-sm text-sm' } },
 });

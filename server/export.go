@@ -140,10 +140,13 @@ func renderBlocksMarked(b *strings.Builder, blocks []mdBlock, depth int, mark fu
 		if mark != nil {
 			mark(i)
 		}
-		if blk.Type == "numberedListItem" {
-			num++
-		} else {
+		switch {
+		case blk.Type != "numberedListItem":
 			num = 0
+		case num == 0:
+			num = listStart(blk.Props)
+		default:
+			num++
 		}
 		switch blk.Type {
 		case "heading":

@@ -385,6 +385,7 @@ func carryIDsMap(o, n map[string]any) {
 		n["id"] = id
 	}
 	carryCalloutLook(o, n)
+	carryNumbering(o, n)
 	carryLayoutIDs(o, n)
 	oc, _ := o["children"].([]any)
 	nc, _ := n["children"].([]any)
@@ -512,6 +513,10 @@ var editableProps = map[string]bool{
 	// A callout's background (spec 033): its alert says it, and carryIDs
 	// keeps the exact value while the alert stays the same.
 	"tone": true,
+	// How a numbered item is numbered (numberingProps): the Markdown shows the
+	// number, and carryIDs keeps the fields. The new editor stores listStart on
+	// every item after the first, so none of them could be edited.
+	"start": true, "listStart": true, "listRestart": true, "listRestartPolite": true,
 }
 
 // Props whose value is the default: present on most blocks the editor stores,

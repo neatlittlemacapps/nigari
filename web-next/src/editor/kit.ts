@@ -28,6 +28,7 @@ import { AudioPlugin, FilePlugin, ImagePlugin, VideoPlugin } from '@platejs/medi
 import { LinkPlugin } from '@platejs/link/react';
 import { CodeBlockPlugin, CodeLinePlugin } from '@platejs/code-block/react';
 import { CodeBlockRules } from '@platejs/code-block';
+import { ListStartPlugin } from './listStart';
 import * as N from './nodes';
 import { Callout } from './blocks/Callout';
 import { Toc } from './blocks/Toc';
@@ -174,6 +175,7 @@ export const editorPlugins = [
     render: { aboveNodes: N.ListWrapper, belowNodes: () => undefined },
     inputRules: [BulletedListRules.markdown(), OrderedListRules.markdown(), TaskListRules.markdown()],
   }),
+  ListStartPlugin,
   TogglePlugin.withComponent(N.Toggle),
 
   // Slice 3's blocks (spec 033, T046–T053), each drawn by its file in blocks/.

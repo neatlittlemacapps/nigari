@@ -129,7 +129,7 @@ func renderBlocksHTML(b *strings.Builder, blocks []mdBlock) {
 			i = j
 		case blk.Type == "numberedListItem":
 			j := i
-			b.WriteString("<ol>")
+			b.WriteString("<ol" + startAttr(blk.Props) + ">")
 			for j < len(blocks) && blocks[j].Type == "numberedListItem" {
 				renderListItemHTML(b, blocks[j])
 				j++

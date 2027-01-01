@@ -183,7 +183,7 @@ var (
 	headingRe  = regexp.MustCompile(`^(#{1,6})\s+(.*)$`)
 	checkRe    = regexp.MustCompile(`^[-*+]\s+\[([ xX])\]\s+(.*)$`)
 	bulletRe   = regexp.MustCompile(`^[-*+]\s+(.*)$`)
-	numberedRe = regexp.MustCompile(`^\d+[.)]\s+(.*)$`)
+	numberedRe = regexp.MustCompile(`^(\d+)[.)]\s+(.*)$`)
 	imageRe    = regexp.MustCompile(`^!\[([^\]]*)\]\(([^)]+)\)\s*$`)
 	// Opening fence: 3+ backticks + arbitrary info string (only the first
 	// token is used as the language). Closing fence: backticks only.
@@ -216,12 +216,15 @@ func mdLinesToBlocks(lines []string) []*mBlock {
 			level = len(listStack)
 		}
 		listStack = listStack[:level]
-		if level == 0 {
-			blocks = append(blocks, b)
-		} else {
-			parent := listStack[level-1]
-			parent.Children = append(parent.Children, b)
+		siblings := &blocks
+		if level > 0 {
+			siblings = &listStack[level-1].Children
 		}
+		// Only a list's first item says where it starts (markdownStart).
+		if n := len(*siblings); b.Type == "numberedListItem" && n > 0 && (*siblings)[n-1].Type == b.Type {
+			b.Props = nil
+		}
+		*siblings = append(*siblings, b)
 		listStack = append(listStack, b)
 	}
 
@@ -381,7 +384,7 @@ func mdLinesToBlocks(lines []string) []*mBlock {
 			continue
 		}
 		if m := numberedRe.FindStringSubmatch(trimmed); m != nil {
-			appendBlock(&mBlock{Type: "numberedListItem", Content: parseInline(m[1])}, level)
+			appendBlock(&mBlock{Type: "numberedListItem", Props: markdownStart(m[1]), Content: parseInline(m[2])}, level)
 			continue
 		}
 		if strings.HasPrefix(trimmed, "> ") {

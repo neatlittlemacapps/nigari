@@ -286,7 +286,7 @@ block type of its own, which is why it exports as a plain heading (below).
 
 **Bullet**, **Numbered**, **Check** and **Toggle** list items. All four nest with
 Tab. A check list item carries a real checkbox that anyone with write access can
-tick. A numbered list started with `7. ` begins at seven.
+tick. A numbered list started with `7. ` begins at seven, in exports and in print too.
 
 A **Toggle List** item hides its children until you open it; an empty one shows
 *Empty toggle. Click to add a block.*
