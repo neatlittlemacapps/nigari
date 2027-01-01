@@ -7,6 +7,20 @@ entries are not edited away.
 
 ---
 
+## 2027-01-01 — Only a page's owner and the workspace admins make it private
+
+Issue #1693. Any member could make a colleague's page private. A private page is
+open to its owner and the admins only, so the member lost it on the spot, could
+not undo it, and the owner was not told.
+
+- **Those a private page stays open to are those who may make it private**, over
+  REST and MCP through one function. The button is not offered to others.
+- An agent that moves a page and makes it private in one call is judged by the
+  workspace the page goes to, before the move.
+- Making a page visible again needed no rule: who cannot see it cannot change it.
+- **Turned down**: a warning first. It would leave a button whose only effect, for
+  that person, is to lose the page.
+
 ## 2026-12-31 — A page may open about 25 ms slower for its head
 
 Spec 037, slice 2 (T008). SC-005 says opening a page does not become measurably

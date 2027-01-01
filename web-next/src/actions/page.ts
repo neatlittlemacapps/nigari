@@ -80,6 +80,8 @@ export type PageMenuFor = {
   place: PagePlace;
   /** The person may change it: their role in its workspace is not viewer. */
   canWrite: boolean;
+  /** They may make it private: it is theirs, or they are an admin there. */
+  mayHide?: boolean;
   /** At the top of its workspace already: nowhere higher to move it. */
   topLevel: boolean;
   /** A database: its rows are made in it, not as pages inside it here; it has
@@ -103,6 +105,7 @@ export function pageMenuSections(page: PageMenuFor): PageAction[][] {
       a.in.includes(page.place) &&
       (page.canWrite || !a.changes) &&
       !(a.bar && page.place === 'page' && !page.narrow) &&
+      !(a.id === 'visibility' && !page.mayHide) &&
       !(a.id === 'moveToTop' && page.topLevel) &&
       !(a.id === 'moveToWorkspace' && !page.elsewhere) &&
       !(a.id === 'comments' && (page.collection || !page.comments)) &&

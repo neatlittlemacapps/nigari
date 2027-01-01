@@ -224,7 +224,8 @@ export const menu = Object.fromEntries(Object.entries(MENU_ICONS).map(([k, C]) =
   check('a page inside another: every action, trash last', ids(pageMenuSections(writer)), [['addInside', 'newDatabaseInside'], ['favourite', 'openInNewTab'], ['rename', 'duplicate'], ['moveToTop'], ['trash']]);
   check('another workspace to write in: it can go there', ids(pageMenuSections({ ...writer, elsewhere: true })).at(-2), ['moveToTop', 'moveToWorkspace']);
   // Its own menu, the ⋯ in its top bar (spec 037, T009).
-  const own = { ...writer, place: 'page', comments: true };
+  const own = { ...writer, place: 'page', comments: true, mayHide: true };
+  check('somebody else’s page: not to be made private (#1693)', ids(pageMenuSections({ ...own, mayHide: false, narrow: true }))[1], ['favourite']);
   check('a page’s own menu: what its top bar does not show', ids(pageMenuSections(own)), [['description', 'comments'], ['fullWidth'], ['trash']]);
   check('on a phone the bar’s buttons step into it', ids(pageMenuSections({ ...own, narrow: true })), [['description', 'comments'], ['favourite', 'visibility'], ['fullWidth'], ['trash']]);
   check('a database’s own menu: no comments, no width', ids(pageMenuSections({ ...own, collection: true })), [['description'], ['trash']]);

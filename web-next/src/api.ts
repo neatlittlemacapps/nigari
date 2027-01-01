@@ -49,6 +49,8 @@ export type PageMeta = {
   trashed: boolean;
   type: 'doc' | 'collection';
   workspaceId: string;
+  /** Who made it. */
+  ownerId?: string;
   /** 'private': only its owner and the workspace's admins see it. */
   visibility?: 'workspace' | 'private';
   /** A row's values, and what a page keeps of its looks (`_fullWidth`). */

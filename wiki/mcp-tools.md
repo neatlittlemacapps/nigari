@@ -768,7 +768,7 @@ Metadata and place, in one tool. Only the fields you pass change.
 | `icon` | string | no |
 | `cover` | string | no |
 | `description` | string | no |
-| `visibility` | string | no: `workspace` or `private` |
+| `visibility` | string | no: `workspace` or `private`; `private` only for the page's owner and workspace admins |
 | `tags` | array of string | no |
 | `parent_id` | string | no: `""` moves to the top level |
 | `workspace_id` | string | no |
@@ -811,7 +811,9 @@ is checked before the page moves. A page that is already in that place is
 answered "already … nothing moved";
 `page settings apply to documents only`; `a page cannot be its own parent`; `cannot move a page into its own subtree`;
 `a page can only be re-parented within its own workspace`;
-`visibility must be "workspace" or "private"`.
+`visibility must be "workspace" or "private"`;
+`Only the page's owner or a workspace admin can make it private.`, which is asked
+before anything else in the call is done.
 
 ### write_content
 

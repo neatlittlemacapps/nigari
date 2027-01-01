@@ -648,6 +648,12 @@ func (s *Server) handleUpdatePage(w http.ResponseWriter, r *http.Request) {
 			httpError(w, 400, "visibility must be 'workspace' or 'private'")
 			return
 		}
+		if v == "private" {
+			if err := s.checkMakePrivate(requestUser(r).ID, id, s.pageWorkspace(id)); err != nil {
+				httpErrorFrom(w, 403, err)
+				return
+			}
+		}
 		sets = append(sets, "visibility = ?")
 		args = append(args, v)
 		metaChanged = true

@@ -49,7 +49,8 @@ export function PageActions({ page, title, canEdit, head, settings, onComments, 
     return () => void (here.current = false);
   }, []);
   const size = touch ? 'finger' : 'sm';
-  const sections = pageMenuSections({ place: 'page', canWrite: canEdit, topLevel: !page.parentId, collection: page.type === 'collection', narrow, comments: !!onComments });
+  const mayHide = canEdit && host.mayHide(page);
+  const sections = pageMenuSections({ place: 'page', canWrite: canEdit, mayHide, topLevel: !page.parentId, collection: page.type === 'collection', narrow, comments: !!onComments });
 
   const does: Partial<Record<PageAction['id'], () => void>> = {
     // Once the menu is gone: until then it holds the focus, which the field
@@ -70,7 +71,7 @@ export function PageActions({ page, title, canEdit, head, settings, onComments, 
           {/* Their names stay as they are: a name that changed with the state,
               beside aria-pressed, says it twice (web/'s review). */}
           <Button emphasis="low" size={size} pressed={favourite} icon={<I.StarIcon filled={favourite} />} label={t('Favourite')} onClick={does.favourite} />
-          {canEdit && <Button emphasis="low" size={size} pressed={settings.private} icon={settings.private ? <I.LockIcon /> : <I.OpenLockIcon />} label={t('Private')} onClick={does.visibility} />}
+          {mayHide && <Button emphasis="low" size={size} pressed={settings.private} icon={settings.private ? <I.LockIcon /> : <I.OpenLockIcon />} label={t('Private')} onClick={does.visibility} />}
         </>
       )}
       {/* A reader of a database has nothing in it. */}

@@ -89,8 +89,8 @@
       ],
       "takenAt": {
         "web/src/components/Sidebar.tsx": "85f70bf8bd09",
-        "web/src/components/Editor.tsx": "b7ef2dec4a8b",
-        "web/src/App.tsx": "439318dfd70e",
+        "web/src/components/Editor.tsx": "01dc9d74ff95",
+        "web/src/App.tsx": "a71589909461",
         "web/src/tokens.css": "3acafa4a945a",
         "web/src/theme.css": "3feaedbcede5"
       }
@@ -154,7 +154,7 @@
         }
       ],
       "takenAt": {
-        "web/src/components/Editor.tsx": "b7ef2dec4a8b",
+        "web/src/components/Editor.tsx": "01dc9d74ff95",
         "web/src/tokens.css": "3acafa4a945a",
         "web/src/theme.css": "3feaedbcede5"
       }
@@ -700,7 +700,7 @@
       ],
       "takenAt": {
         "server/public.go": "cbfeead97f66",
-        "web/src/components/Editor.tsx": "b7ef2dec4a8b",
+        "web/src/components/Editor.tsx": "01dc9d74ff95",
         "web/src/tokens.css": "3acafa4a945a",
         "web/src/theme.css": "3feaedbcede5"
       }
@@ -839,7 +839,7 @@
       ],
       "takenAt": {
         "web/src/components/AgentConnect.tsx": "f782d67997ca",
-        "server/mcp.go": "8f887e8d06d6",
+        "server/mcp.go": "425203d03449",
         "web/src/tokens.css": "3acafa4a945a",
         "web/src/theme.css": "3feaedbcede5"
       },

@@ -179,6 +179,7 @@ the table below than the API alone would suggest.
 | edit a page, upload, move, trash, restore | no | yes | yes |
 | write a comment, resolve one, add a `note` | no | yes | yes |
 | create a public share link | no | yes | yes |
+| make a page private | no | their own | yes |
 | read other people's private pages | no | no | **yes** |
 | see the member list | API only | API only | yes |
 | add, remove or re-role members | no | no | yes |
@@ -267,7 +268,9 @@ Each entry offers one of:
 
 ## Private pages
 
-Every page is either visible to the workspace or **private**. The padlock in the
+Every page is either visible to the workspace or **private**. A page's owner and
+the workspace admins can make it private; nobody else is offered the padlock, and
+the server refuses it, over the API and MCP too. The padlock in the
 page header switches between them; its tooltip says **Private (only you): click
 to share with the workspace** or **Visible to the workspace: click to make it
 private**. On a narrow window the same action sits in the ⋯ menu as **Make it
@@ -293,8 +296,9 @@ What private means exactly:
 Two consequences that surprise people:
 
 **A page keeps its owner when somebody else edits it.** Ownership is set once, at
-creation. If a colleague marks a page private that you created, it stays yours
-and becomes invisible to them unless they are a workspace admin.
+creation. So a colleague who has written most of a page still cannot make it
+private: that is for you and the workspace admins, the people a private page stays
+open to.
 
 **Private pages stay behind when you leave.** Removing a member, or leaving
 yourself, is interrupted with the count: *"You have 3 private page(s) here. They

@@ -311,7 +311,8 @@ would have no parent in the list. Trashed pages are included, marked
 
 `POST /api/pages` takes `parentId`, `title`, `type`, `props` and `workspaceId`.
 `PATCH` accepts `title`, `icon`, `cover`, `content`, `props`, `propsPatch`,
-`parentId`, `position`, `visibility` (`"workspace"` or `"private"`),
+`parentId`, `position`, `visibility` (`"workspace"` or `"private"`; only the page's
+owner and workspace admins may set `"private"`, anyone else gets 403 `private_not_yours`),
 `isTemplate`, `tags`, `description` and `workspaceId`. Five things about it are
 worth knowing before you write a script:
 

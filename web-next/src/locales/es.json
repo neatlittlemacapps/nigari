@@ -793,5 +793,6 @@
   "Private: only its owner and this workspace’s admins can see it.": "Privada: solo la ven su propietario y los administradores de este espacio de trabajo.",
   "Private in this workspace, but shared to the web: anyone with the link can still read it.": "Privada en este espacio de trabajo, pero compartida en la web: cualquiera con el enlace puede seguir leyéndola.",
   "Visibility not saved": "Visibilidad no guardada",
-  "Page width not saved": "Ancho de página no guardado"
+  "Page width not saved": "Ancho de página no guardado",
+  "Only the page’s owner or a workspace admin can make it private.": "Solo el propietario de la página o un administrador del espacio de trabajo puede hacerla privada."
 }

@@ -793,5 +793,6 @@
   "Private: only its owner and this workspace’s admins can see it.": "Privé: alleen de eigenaar en de beheerders van deze werkruimte kunnen deze pagina zien.",
   "Private in this workspace, but shared to the web: anyone with the link can still read it.": "Privé in deze werkruimte, maar gedeeld op het web: iedereen met de link kan deze pagina nog lezen.",
   "Visibility not saved": "Zichtbaarheid niet opgeslagen",
-  "Page width not saved": "Paginabreedte niet opgeslagen"
+  "Page width not saved": "Paginabreedte niet opgeslagen",
+  "Only the page’s owner or a workspace admin can make it private.": "Alleen de eigenaar van de pagina of een beheerder van de werkruimte kan de pagina privé maken."
 }

@@ -105,6 +105,9 @@ export interface EditorProps {
   /** Whether this person may write what a workspace holds; an embedded
    *  database's properties are offered only to them (spec 014, R9). */
   canWriteWorkspace?: (workspaceId: string) => boolean;
+  /** Whether this person is an admin of a workspace: they and a page's owner
+   *  may make it private (#1693). */
+  isAdminOf?: (workspaceId: string) => boolean;
 }
 
 export default function Editor(props: EditorProps) {
@@ -450,6 +453,7 @@ function PageHeader({
   favorite,
   user,
   canEdit,
+  isAdminOf,
   tagColors,
   onSetTagColor,
   onMenu,
@@ -729,6 +733,9 @@ function PageHeader({
     return () => cancelAnimationFrame(raf);
   }, [pageId]);
 
+  // Those a private page is open to. Anybody else would lock themselves out of
+  // it with the button, so it is not offered, and the server refuses it (#1693).
+  const mayHide = canEdit && (page.ownerId === user.id || !!isAdminOf?.(page.workspaceId));
   const togglePrivate = () => {
     const next = visibility === 'private' ? 'workspace' : 'private';
     setVisibility(next);
@@ -1015,14 +1022,16 @@ function PageHeader({
             label={t('Favorite')}
             onClick={() => onToggleFavorite(pageId)}
           />
-          <Button
-            emphasis="low"
-            pressed={visibility === 'private'}
-            className="topbar-wide-only"
-            icon={visibility === 'private' ? <Lock size={17} /> : <LockOpen size={17} />}
-            label={t('Private')}
-            onClick={togglePrivate}
-          />
+          {mayHide && (
+            <Button
+              emphasis="low"
+              pressed={visibility === 'private'}
+              className="topbar-wide-only"
+              icon={visibility === 'private' ? <Lock size={17} /> : <LockOpen size={17} />}
+              label={t('Private')}
+              onClick={togglePrivate}
+            />
+          )}
           <div className="share-wrap" ref={shareWrapRef}>
             {/* Opens the share panel, so not a toggle: a live link shows in
                 the primary tone. */}
@@ -1161,9 +1170,11 @@ function PageHeader({
                   </MenuItem>
                 )}
                 {/* One icon both ways (spec 010, FR-004): the label says the state. */}
-                <MenuItem fn="visibility" onClick={togglePrivate}>
-                  {visibility === 'private' ? t('Make it visible to the workspace') : t('Make it private')}
-                </MenuItem>
+                {mayHide && (
+                  <MenuItem fn="visibility" onClick={togglePrivate}>
+                    {visibility === 'private' ? t('Make it visible to the workspace') : t('Make it private')}
+                  </MenuItem>
+                )}
                 <MenuItem fn="shareToWeb" opensDialog onClick={openShare}>
                   {t('Share to web (read-only link)')}
                 </MenuItem>

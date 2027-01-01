@@ -316,7 +316,7 @@ The icons, left to right:
 | speech bubble | **Show comments** / **Hide comments** | opens the comment panel; carries the number of open comments. Not shown on a collection: its *rows* carry comments, not the collection itself |
 | panel | **Show structure** / **Hide structure** | the structure panel (see below) |
 | star | **Add to favorites** / **Remove from favorites** | |
-| padlock | **Private (only you): click to share with the workspace** / **Visible to the workspace: click to make it private** | see [Permissions](permissions.md) |
+| padlock | **Private (only you): click to share with the workspace** / **Visible to the workspace: click to make it private** | on your own pages, or as a workspace admin; see [Permissions](permissions.md) |
 | globe | **Share to web (read-only link)** | see below |
 | **⋯** | **More** | everything below |
 

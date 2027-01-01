@@ -204,6 +204,27 @@ await withNextFixture(async ({ browser, base, owner }) => {
     await go(p, spare.id, 'Spare');
     const spareRow = p.getByRole('treeitem', { name: 'Spare', exact: true });
     await spareRow.waitFor();
+    // Somebody else's page is not theirs to make private (#1693): they would
+    // be the first it is closed to. Their own is.
+    await p.getByRole('button', { name: 'Favourite', exact: true }).waitFor();
+    const lock = p.getByRole('button', { name: 'Private', exact: true });
+    assert.equal(await lock.count(), 0, 'no Private on a colleague’s page');
+    await p.setViewportSize(phone.viewport);
+    await bar(p).click();
+    await menu(p).waitFor();
+    await eventually(async () => assert((await names(p)).some((n) => /favourite/i.test(n)), 'the bar’s buttons are in the menu'));
+    assert.deepEqual((await names(p)).filter((n) => /private/i.test(n)), [], 'nor in the menu on a phone');
+    await p.keyboard.press('Escape');
+    await closed(p);
+    await p.setViewportSize(desktop.viewport);
+    const refused = await theirs.request.patch(`${base}/api/pages/${spare.id}`, { data: { visibility: 'private' } });
+    assert.equal(refused.status(), 403, 'and the server refuses it');
+    const own = await ok(await theirs.request.post(`${base}/api/pages`, { data: { workspaceId: ws.id, title: 'Cole’s own' } }), 'a page of their own');
+    await go(p, own.id, 'Cole’s own');
+    await lock.click();
+    await eventually(async () => assert.equal((await (await theirs.request.get(`${base}/api/pages/${own.id}`)).json()).visibility, 'private', 'their own page'));
+    await go(p, spare.id, 'Spare');
+    await spareRow.waitFor();
     assert.equal(await p.getByRole('treeitem', { name: 'Plan', exact: true }).count(), 0);
     // Who only reads in the other workspace is not offered it.
     await spareRow.click({ button: 'right' });

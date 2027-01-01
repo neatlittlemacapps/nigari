@@ -219,7 +219,7 @@ var mcpTools = []map[string]any{
 				"icon":         map[string]any{"type": "string", "description": "Emoji, \"lucide:Name\", \"mdi:Name\" or an image URL"},
 				"cover":        map[string]any{"type": "string", "description": "Image URL or \"gradient:linear-gradient(...)\""},
 				"description":  map[string]any{"type": "string", "description": descHint},
-				"visibility":   map[string]any{"type": "string", "description": "\"workspace\" (everyone in the workspace) or \"private\" (only you)"},
+				"visibility":   map[string]any{"type": "string", "description": "\"workspace\" (everyone in the workspace) or \"private\" (only the page's owner and the workspace admins, who are also the only ones who may set it)"},
 				"tags":         map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "Replaces all tags on the page"},
 				"parent_id":    map[string]any{"type": "string", "description": "Move under this page. Pass \"\" to move it to the top level."},
 				"workspace_id": map[string]any{"type": "string", "description": "Move the page and its whole sub-tree into this workspace. Takes precedence over parent_id."},
@@ -1203,6 +1203,17 @@ func (s *Server) mcpCallAsk(u *user, name string, rawArgs json.RawMessage, publi
 			// their own. Order matters: move first, so a failed move does not leave
 			// a half-renamed page behind.
 			done := []string{}
+			// Asked before the move, for the workspace it goes to: refused
+			// after it, the page would have moved behind an error.
+			if args.Visibility == "private" {
+				ws := args.WorkspaceID
+				if ws == "" {
+					ws = s.pageWorkspace(args.PageID)
+				}
+				if err := s.checkMakePrivate(userID, args.PageID, ws); err != nil {
+					return "", err
+				}
+			}
 			// args.ParentID != nil covers "" too — that is a move to the top level,
 			// and it has to be distinguishable from not asking for a move at all.
 			placing := args.After != "" || args.Before != ""
