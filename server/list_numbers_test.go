@@ -71,6 +71,32 @@ func TestAnEditOfANumberedItemKeepsItsNumber(t *testing.T) {
 	u := &user{ID: uid, Name: "Test"}
 	ws := s.firstWorkspaceOf(t, uid)
 	plateInstance(s)
+	edit := func(name, before, old, new, want string) {
+		t.Helper()
+		page := s.makePage(t, ws, uid, "", name, `{}`)
+		if _, err := s.db.Exec(`UPDATE pages SET content = ? WHERE id = ?`, `{"format":"plate","blocks":[`+before+`]}`, page); err != nil {
+			t.Fatal(err)
+		}
+		if out, err := callTool(t, s, u, "write_content", `{"page_id":"`+page+`","mode":"edit","edits":[{"old":"`+old+`","new":"`+new+`"}]}`); err != nil {
+			t.Errorf("%s: %v %s", name, err, out)
+			return
+		}
+		if got, want := pageBody(t, s, page), `{"format":"plate","blocks":[`+want+`]}`; canonJSON([]byte(got)) != canonJSON([]byte(want)) {
+			t.Errorf("%s:\n got %s\nwant %s", name, got, want)
+		}
+	}
+	// A list that starts at 1 has no number of its own: another one is the
+	// edit's all the same, and was dropped without a word (review).
+	edit("a start it did not have", numbered("a", "First", ""), "1. First", "5. First", numbered("a", "First", `,"start":5`))
+	// Typed as "5. " in the editor.
+	polite := `,"listRestartPolite":5,"listStart":5`
+	edit("a typed start, back to one", numbered("a", "First", polite), "5. First", "1. First", numbered("a", "First", ""))
+	edit("a typed start, kept", numbered("a", "First", polite), "First", "Other", numbered("a", "Other", polite))
+	// Begins anew in the middle of its list.
+	one, seven := numbered("a", "One", ""), `,"listRestart":7,"listStart":7`
+	edit("a restart in the middle", one+`,`+numbered("b", "Seven", seven), "7. Seven", "7. Siete", one+`,`+numbered("b", "Siete", seven))
+	edit("the whole of that list", one+`,`+numbered("b", "Seven", seven), "1. One\\n7. Seven", "1. Uno\\n7. Siete", numbered("a", "Uno", "")+`,`+numbered("b", "Siete", seven))
+
 	first, second := `,"listRestart":3,"listStart":3`, `,"listStart":4`
 	for _, c := range []struct{ name, old, new, want string }{
 		{"a later item", "Fourth", "Later", numbered("a", "Third", first) + `,` + numbered("b", "Later", second)},
@@ -79,16 +105,32 @@ func TestAnEditOfANumberedItemKeepsItsNumber(t *testing.T) {
 		{"another number", "3. Third", "6. Third", numbered("a", "Third", `,"start":6`) + `,` + numbered("b", "Fourth", second)},
 		{"back to one", "3. Third", "1. Third", numbered("a", "Third", "") + `,` + numbered("b", "Fourth", second)},
 	} {
-		page := s.makePage(t, ws, uid, "", c.name, `{}`)
-		if _, err := s.db.Exec(`UPDATE pages SET content = ? WHERE id = ?`, `{"format":"plate","blocks":[`+numbered("a", "Third", first)+`,`+numbered("b", "Fourth", second)+`]}`, page); err != nil {
-			t.Fatal(err)
+		edit(c.name, numbered("a", "Third", first)+`,`+numbered("b", "Fourth", second), c.old, c.new, c.want)
+	}
+}
+
+// The exports and the shared page number a list of the new editor as the
+// editor does, also where it begins anew in the middle, goes on over a bullet,
+// or lost its first item to a write from outside, which leaves the numbers
+// the editor had worked out behind.
+func TestEveryReaderCountsAsTheNewEditorDoes(t *testing.T) {
+	bullet := `{"type":"p","id":"x","indent":1,"listStyleType":"disc","children":[{"text":"Dot"}]}`
+	for _, c := range []struct{ name, blocks, markdown, ol, li string }{
+		{"anew in the middle", numbered("a", "A", "") + `,` + numbered("b", "B", `,"listRestart":7,"listStart":7`) + `,` + numbered("c", "C", `,"listStart":8`),
+			"1. A\n7. B\n8. C\n\n", "<ol>", `value="7"`},
+		{"over a bullet", numbered("a", "A", `,"listRestartPolite":4,"listStart":4`) + `,` + bullet + `,` + numbered("c", "C", `,"listStart":5`),
+			"4. A\n- Dot\n5. C\n\n", `<ol start="5">`, ""},
+		{"its first item gone", numbered("b", "B", `,"listStart":2`) + `,` + numbered("c", "C", `,"listStart":3`),
+			"1. B\n2. C\n\n", "<ol>", ""},
+	} {
+		body := `{"format":"plate","blocks":[` + c.blocks + `]}`
+		if got := blocksToMarkdown([]byte(body)); got != c.markdown {
+			t.Errorf("%s, as Markdown: got %q want %q", c.name, got, c.markdown)
 		}
-		if out, err := callTool(t, s, u, "write_content", `{"page_id":"`+page+`","mode":"edit","edits":[{"old":"`+c.old+`","new":"`+c.new+`"}]}`); err != nil {
-			t.Errorf("%s: %v %s", c.name, err, out)
-			continue
-		}
-		if got, want := pageBody(t, s, page), `{"format":"plate","blocks":[`+c.want+`]}`; canonJSON([]byte(got)) != canonJSON([]byte(want)) {
-			t.Errorf("%s:\n got %s\nwant %s", c.name, got, want)
+		for reader, got := range map[string]string{"the export": blocksToHTML([]byte(body)), "the shared page": sharedContent(t, body)} {
+			if !strings.Contains(got, c.ol) || !strings.Contains(got, c.li) || strings.Contains(got, "value=") != (c.li != "") {
+				t.Errorf("%s, %s: %s", c.name, reader, got)
+			}
 		}
 	}
 }

@@ -87,7 +87,7 @@ await withNextFixture(async ({ browser, base, owner }) => {
   await page.getByText('Ninth', { exact: true }).waitFor();
   await eventually(async () => assert.deepEqual(await numbers(page), more, 'after a reload'));
 
-  // ——— the version from before that ———
+  // ——— the version from before all that ———
   await page.getByRole('button', { name: 'More actions', exact: true }).last().click();
   await page.getByRole('menuitem', { name: 'Version history', exact: true }).click();
   await page.getByRole('dialog').getByText('Between', { exact: true }).waitFor();
@@ -96,6 +96,22 @@ await withNextFixture(async ({ browser, base, owner }) => {
   // ——— what leaves nigari ———
   const markdown = await (await api.get(`${base}/api/export/${made.id}`)).text();
   for (const line of ['3. Third', '4. Fourth', '5. Fifth', '7. Seventh', '2. Under it', '8. Eighth', '9. Ninth', '1. First', '2. Second']) assert(markdown.includes(line), `"${line}" in\n${markdown}`);
+
+  // ——— what stood between two lists goes: the second counts on, as it does in
+  // the current editor, and the exports say the same ———
+  const joined = await ok(await api.post(`${base}/api/pages`, { data: { workspaceId: ws.id, title: 'Joined' } }), 'a page');
+  const blocks = [item('a', 'One'), para('b', 'Gone soon'), item('c', 'Seven', { start: 7 })];
+  await ok(await api.patch(`${base}/api/pages/${joined.id}`, { data: { content: { format: 'plate', blocks } } }), 'write');
+  await page.goto(`${base}/p/${joined.id}`);
+  await page.getByText('Gone soon', { exact: true }).waitFor();
+  await eventually(async () => assert.deepEqual(await numbers(page), ['1 One', '7 Seven']));
+  await page.getByText('Gone soon', { exact: true }).click();
+  await page.keyboard.press('End');
+  await page.keyboard.press('Shift+Home');
+  await page.keyboard.press('Backspace');
+  await page.keyboard.press('Backspace');
+  await eventually(async () => assert.deepEqual(await numbers(page), ['1 One', '2 Seven'], 'one list now'));
+  await eventually(async () => assert.match(await (await api.get(`${base}/api/export/${joined.id}`)).text(), /1\. One\n2\. Seven/));
   await context.close();
 });
 console.log('next-list-start: ok');

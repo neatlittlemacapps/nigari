@@ -151,6 +151,7 @@ func publicBlockAttrs(b publicBlock) string {
 	return attrs
 }
 func renderPublicBlocks(out *strings.Builder, blocks []publicBlock, document *publicRenderContext) {
+	numbers := numbersOf(len(blocks), func(i int) (string, map[string]any) { return blocks[i].Type, blocks[i].Props })
 	for i := 0; i < len(blocks); {
 		b := blocks[i]
 		if b.Type == "bulletListItem" || b.Type == "numberedListItem" || b.Type == "checkListItem" {
@@ -158,15 +159,15 @@ func renderPublicBlocks(out *strings.Builder, blocks []publicBlock, document *pu
 			if b.Type == "numberedListItem" {
 				tag = "ol"
 			}
-			start := ""
-			if tag == "ol" {
-				start = startAttr(b.Props)
-			}
-			out.WriteString("<" + tag + start + ">")
+			out.WriteString("<" + tag + startAttr(numbers[i]) + ">")
 			j := i
 			for j < len(blocks) && blocks[j].Type == b.Type {
 				item := blocks[j]
-				out.WriteString(`<li class="public-block"` + publicBlockAttrs(item) + `>`)
+				value := ""
+				if j > i {
+					value = valueAttr(numbers[j-1], numbers[j])
+				}
+				out.WriteString(`<li class="public-block"` + value + publicBlockAttrs(item) + `>`)
 				if b.Type == "checkListItem" {
 					checked := ""
 					if truthy(item.Props["checked"]) {
