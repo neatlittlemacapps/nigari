@@ -66,6 +66,8 @@ import { NavRow } from '../src/ui/NavRow';
 import { SearchBox, type SearchRow } from '../src/ui/SearchBox';
 import { ConfirmDialog } from '../src/ui/ConfirmDialog';
 import { DocTabs } from '../src/ui/DocTabs';
+import { FullScreen } from '../src/ui/FullScreen';
+import { VersionList, type VersionListProps } from '../src/ui/VersionList';
 import { NoteList } from '../src/ui/NoteList';
 import { OnDemand } from '../src/ui/OnDemand';
 import { Plate, usePlateEditor } from 'platejs/react';
@@ -480,6 +482,78 @@ function PeekDemo() {
             <TextArea label="The row's text" value={typed} onChange={(e) => setTyped(e.target.value)} />
           </div>
         </Peek>
+      )}
+    </>
+  );
+}
+
+const VERSIONS: VersionListProps['days'] = [
+  {
+    label: 'Today',
+    versions: [
+      { id: 'now', time: '14:20', who: 'Mila', tone: 'green', hint: 'The page now' },
+      { id: 'agent', time: '11:48', who: 'Agent', tone: 'blue', hint: 'for Mila' },
+    ],
+  },
+  { label: '28 December', versions: [{ id: 'long', time: '09:02', who: 'Maximiliane Oppenheimer-Schwarzenberg', tone: 'purple', hint: 'for somebody with a long name' }] },
+];
+
+function FullScreenDemo() {
+  const [form, setForm] = useState<'' | 'wide' | 'list' | 'version'>('');
+  const [on, setOn] = useState('agent');
+  const from = useRef<HTMLElement | null>(null);
+  const open = (next: 'wide' | 'list') => (e: { currentTarget: HTMLElement }) => {
+    from.current = e.currentTarget;
+    setForm(next);
+  };
+  const finger = form !== 'wide';
+  const list = (
+    <VersionList
+      days={VERSIONS}
+      current={on}
+      follow={!finger}
+      autoFocus
+      touch={finger}
+      onPick={(id) => {
+        setOn(id);
+        if (finger) setForm('version');
+      }}
+    />
+  );
+  return (
+    <>
+      <Button onClick={open('wide')}>Fill the window</Button>
+      <Button onClick={open('list')}>In two steps, on a phone</Button>
+      {form && (
+        <FullScreen
+          title="Version history"
+          note="A page with a title that is long enough to be cut off in the head of a screen"
+          closeLabel="Close"
+          onClose={() => setForm('')}
+          back={form === 'version' ? { label: 'Back to the versions', onBack: () => setForm('list') } : undefined}
+          returnTo={() => from.current}
+          touch={finger}
+          aside={form === 'version' ? undefined : list}
+          asideLabel="Versions"
+          asideFoot="The newest 50 versions are kept."
+          bodyLabel="The chosen version"
+          shows={on}
+          bar={<span className="mr-auto text-md font-button">Today, 11:48</span>}
+          foot={
+            form === 'version' && (
+              <Button emphasis="high" tone="primary" size="finger">
+                Restore this version
+              </Button>
+            )
+          }
+        >
+          {form !== 'list' && (
+            <>
+              <h2 className="m-0 font-mono text-xl font-button">Launch the website</h2>
+              <p className="m-0 text-lg leading-body">{LONG}</p>
+            </>
+          )}
+        </FullScreen>
       )}
     </>
   );
@@ -1827,6 +1901,23 @@ function Catalog() {
               }}
               closeLabel={(title) => `Close tab ${title}`}
             />
+          </div>
+        </Row>
+      </Section>
+
+      <Section id="full-screen" title="FullScreen">
+        <Row label="over the window, a list beside what was chosen; on a phone one after the other">
+          <FullScreenDemo />
+        </Row>
+      </Section>
+
+      <Section id="version-list" title="VersionList">
+        <Row label="by day, the one on the screen marked; a long name cut; with a finger's room">
+          <div className="w-popover-width bg-surface-sidebar p-100">
+            <VersionList days={VERSIONS} current="agent" follow onPick={(id) => setLast(`version ${id}`)} />
+          </div>
+          <div className="w-popover-width bg-surface-default p-100">
+            <VersionList days={VERSIONS} touch onPick={(id) => setLast(`version ${id}`)} />
           </div>
         </Row>
       </Section>

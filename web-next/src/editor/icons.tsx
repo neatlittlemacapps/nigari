@@ -496,6 +496,11 @@ export const DescriptionIcon = () => (
     <path d="M4 6h16M4 12h10M4 18h13" />
   </Icon>
 );
+export const HistoryIcon = () => (
+  <Icon>
+    <path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l4 2" />
+  </Icon>
+);
 export const ToCommentsIcon = () => (
   <Icon>
     <path d="M15 4H4v11l3-3h8zM18 9h3v11l-3-3h-8v-2" />

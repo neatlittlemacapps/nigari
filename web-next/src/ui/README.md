@@ -699,6 +699,25 @@ marked (`aria-current`). A tab closed from the keyboard hands focus to the
 tab that takes its place. Too many for the window, the row scrolls sideways.
 Not `Tabs`, which switch a panel under them: these are buttons between pages.
 
+## FullScreen
+
+A screen of its own over the whole window, for what needs all of it and is left
+again: a page's versions. A head with its name, what it is of (`note`) and
+Close; under it `aside`, a list to choose from with a line at its foot, beside
+`children`, what was chosen, with its own `bar`. On a phone the caller gives one
+of the two at a time and a `back`, which Escape takes too; `foot` holds the main
+action there. Tab stays inside, and the focus goes to `returnTo` when it closes.
+Not for a row of a database, which is `Peek`, nor a question (`ConfirmDialog`).
+
+## VersionList
+
+A page's versions under their days, newest first: who, at what time, and a
+quiet word at the end (`hint`). The one on the screen is marked
+(`aria-current`). One Tab stop; the arrow keys, Home and End go through all the
+days, and with `follow` show each version on the way, where it stands beside the
+list. `autoFocus` takes the focus when it appears. `touch` gives each a finger's
+room. Not `NoteList`, whose rows are links to pages.
+
 ## NoteList
 
 The notes of Notes mode: a card for each, its title (an icon before it if

@@ -6,14 +6,18 @@ import { api, type PageMeta } from '../../api';
 // pages (sub-pages, a page link, a database). The list is fetched once per
 // page screen, when the first such block is drawn, not by every block.
 
-type PageInfo = { pageId: string };
+type PageInfo = { pageId: string; version?: boolean };
 const Ctx = createContext<PageInfo>({ pageId: '' });
 
-export function PageInfoProvider({ pageId, children }: { pageId: string; children: ReactNode }) {
-  return <Ctx.Provider value={{ pageId }}>{children}</Ctx.Provider>;
+/** `version`: what is drawn is an earlier version of the page (spec 037). */
+export function PageInfoProvider({ pageId, version, children }: { pageId: string; version?: boolean; children: ReactNode }) {
+  return <Ctx.Provider value={{ pageId, version }}>{children}</Ctx.Provider>;
 }
 
 export const usePageId = () => useContext(Ctx).pageId;
+/** This is an earlier version of the page: a block that shows what is stored
+ *  elsewhere has nothing of that time to show. */
+export const useIsVersion = () => !!useContext(Ctx).version;
 
 let pages: Promise<PageMeta[]> | null = null;
 let at = 0;

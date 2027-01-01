@@ -77,7 +77,7 @@ await withNextFixture(async ({ browser, base, owner }) => {
   await menuFor('Brochure');
   assert.deepEqual(
     (await page.getByRole('menuitem').allInnerTexts()).map((x) => x.split('\n')[0]),
-    ['Open', 'Open in', 'Rename', 'Edit property', 'Comment', 'Add row below', 'Move', 'Add to favourites', 'Copy link', 'Duplicate', 'Move to trash'],
+    ['Open', 'Open in', 'Rename', 'Edit property', 'Comment', 'Add row below', 'Move', 'Add to favourites', 'Copy link', 'Duplicate', 'Version history', 'Move to trash'],
   );
   await item('Edit property').click();
   await item('Note').waitFor();

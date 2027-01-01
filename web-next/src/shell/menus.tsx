@@ -157,6 +157,7 @@ const PAGE_LABELS: Record<PageAction['id'], (is: PageState) => string> = {
   newDatabaseInside: () => t('New database inside'),
   description: (is) => (is.described ? t('Remove description') : t('Add a description')),
   comments: () => t('To the comments'),
+  versionHistory: () => t('Version history'),
   favourite: (is) => (is.favourite ? t('Remove from favourites') : t('Add to favourites')),
   visibility: (is) => (is.private ? t('Make it visible to the workspace') : t('Make it private')),
   openInNewTab: () => t('Open in new tab'),

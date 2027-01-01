@@ -63,13 +63,13 @@ the switch".
 
 **Independent Test**: change a page twice, open its history, look at the oldest version, restore it, then restore the state from before.
 
-- [ ] T015 [US2] [backend] **A version is read as the page would show it.** `handleGetRevision` answers the body converted to the instance's shape; `handleListRevisions` says whether a person or an agent wrote, from one function with `mcpPageHistory` (R3).
-- [ ] T016 [P] [US2] [test] **Go tests for reading versions.** An old version on a converted and an unconverted instance, person and agent on both doors, a page the caller may not read.
-- [ ] T017 [US2] [ui] **A body drawn without a connection.** The editor's blocks read-only from a given body (R4): no live document, no save, no comments; an embedded database's place says that a version does not hold its content (FR-006).
-- [ ] T018 [US2] [ui] **The history screen.** Version history in the page's and a row's menu opens it over the window, from a peek too: versions by day with time, author and agent mark, the chosen one beside them; arrow keys, previous and next; on a phone two steps. No versions, and one removed meanwhile, each say so.
-- [ ] T019 [US2] [ui] **Restoring from it.** The question names the time, says that the present text is kept first, and that the title stays where the version had another (R5); not offered to a reader.
-- [ ] T020 [P] [US2] [i18n] **Strings of history** in `web-next/src/locales/{de,es,nl}.json`.
-- [ ] T021 [US2] [test] **Browser tests of history.** `web/tests/next-history.mjs`: the independent test within four steps (SC-003), a version of the old editor, a second person with the page open, a reader, keyboard, 390 px.
+- [x] T015 [US2] [backend] **A version is read as the page would show it.** `handleGetRevision` answers the body converted to the instance's shape; `handleListRevisions` says whether a person or an agent wrote, from one function with `mcpPageHistory` (R3).
+- [x] T016 [P] [US2] [test] **Go tests for reading versions.** An old version on a converted and an unconverted instance, person and agent on both doors, a page the caller may not read.
+- [x] T017 [US2] [ui] **A body drawn without a connection.** The editor's blocks read-only from a given body (R4): no live document, no save, no comments; an embedded database's place says that a version does not hold its content (FR-006).
+- [x] T018 [US2] [ui] **The history screen.** Version history in the page's and a row's menu opens it over the window, from a peek too: versions by day with time, author and agent mark, the chosen one beside them; arrow keys, previous and next; on a phone two steps. No versions, and one removed meanwhile, each say so.
+- [x] T019 [US2] [ui] **Restoring from it.** The question names the time, says that the present text is kept first, and that the title stays where the version had another (R5); not offered to a reader.
+- [x] T020 [P] [US2] [i18n] **Strings of history** in `web-next/src/locales/{de,es,nl}.json`.
+- [x] T021 [US2] [test] **Browser tests of history.** `web/tests/next-history.mjs`: the independent test within four steps (SC-003), a version of the old editor, a second person with the page open, a reader, keyboard, 390 px.
 
 **Checkpoint**: slice 4 pull request (the core of #819, which stays open for the rest).
 

@@ -8,6 +8,7 @@ import { usePhone, useTouch } from '../router';
 import { Button } from '../ui/Button';
 import { OnDemand } from '../ui/OnDemand';
 import { usePageHost } from './pageHost';
+import { usePageHistory } from './usePageHistory';
 import type { PageHead } from './usePageHead';
 import type { PageSettings } from './usePageSettings';
 
@@ -48,6 +49,7 @@ export function PageActions({ page, title, canEdit, head, settings, onComments, 
     here.current = true;
     return () => void (here.current = false);
   }, []);
+  const history = usePageHistory({ canEdit, say: head.say });
   const size = touch ? 'finger' : 'sm';
   const mayHide = canEdit && host.mayHide(page);
   const sections = pageMenuSections({ place: 'page', canWrite: canEdit, mayHide, topLevel: !page.parentId, collection: page.type === 'collection', narrow, comments: !!onComments });
@@ -57,6 +59,7 @@ export function PageActions({ page, title, canEdit, head, settings, onComments, 
     // it opens takes. Where the description is taken away, the ⋯ has it again.
     description: () => (head.description || head.describing ? head.describe(false) : menu.close(() => head.describe(true))),
     comments: () => menu.close(onComments),
+    versionHistory: () => menu.close(() => history.open({ id: page.id, title }, () => button.current)),
     favourite: () => host.onFavourite(page.id, head.say),
     visibility: settings.togglePrivate,
     fullWidth: settings.toggleFullWidth,
@@ -111,6 +114,7 @@ export function PageActions({ page, title, canEdit, head, settings, onComments, 
           />
         </OnDemand>
       )}
+      {history.box}
     </span>
   );
 }

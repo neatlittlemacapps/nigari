@@ -34,6 +34,7 @@ import { childIds, keyOf, treeOf, type DrawnRow } from './rowOrder';
 import { hasValue, isLong } from './Value';
 import { inOrder, tableColumns, viewQuery } from './viewQuery';
 import { t } from '../i18n';
+import { usePageHistory } from '../pages/usePageHistory';
 import { closePeek, follow, navigate, pagePath, useNarrow, usePeek, usePhone } from '../router';
 import { Alert } from '../ui/Alert';
 import { Button } from '../ui/Button';
@@ -119,6 +120,7 @@ export function useDatabaseTable({ id, name, source, chosen, onPick, scopeOf, ca
   const narrow = useNarrow();
   const [said, setSaid] = useState<Said | null>(null);
   const refuse = useCallback((text: string) => setSaid({ text }), []);
+  const history = usePageHistory({ canEdit, say: (text, note) => setSaid({ text, note }) });
   const { config, personal: loaded, failed, reload: reloadConfig, addOption, changeSchema, changeView, changeViews, lockViews } = source;
   const personal = usePersonal(id, loaded, () => refuse(t('Your change to this view was not saved')));
   const views = config?.views;
@@ -513,6 +515,7 @@ export function useDatabaseTable({ id, name, source, chosen, onPick, scopeOf, ca
           },
           (err) => refuse(reason(err)),
         ),
+      history: (row, at) => history.open({ id: row.id, title: row.title }, () => (at.isConnected ? at : null)),
       trash: (row, at) => {
         // The table moves it to the line that takes this one's place.
         at.focus();
@@ -827,6 +830,7 @@ export function useDatabaseTable({ id, name, source, chosen, onPick, scopeOf, ca
   const boxes = (
     <>
       {rowMenu.box}
+      {history.box}
       {viewsUi.boxes}
       {isTable && calculations.box}
       {maySchema && properties.boxes}
