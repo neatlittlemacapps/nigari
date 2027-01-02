@@ -114,6 +114,7 @@ func blocksToHTML(content []byte) string {
 // renderBlocksHTML walks a block list, grouping consecutive list items of the
 // same kind into a single <ul>/<ol>.
 func renderBlocksHTML(b *strings.Builder, blocks []mdBlock) {
+	numbers := numbersOf(len(blocks), func(i int) (string, map[string]any) { return blocks[i].Type, blocks[i].Props })
 	i := 0
 	for i < len(blocks) {
 		blk := blocks[i]
@@ -122,16 +123,20 @@ func renderBlocksHTML(b *strings.Builder, blocks []mdBlock) {
 			j := i
 			b.WriteString("<ul>")
 			for j < len(blocks) && (blocks[j].Type == "bulletListItem" || blocks[j].Type == "checkListItem") {
-				renderListItemHTML(b, blocks[j])
+				renderListItemHTML(b, blocks[j], "")
 				j++
 			}
 			b.WriteString("</ul>")
 			i = j
 		case blk.Type == "numberedListItem":
 			j := i
-			b.WriteString("<ol>")
+			b.WriteString("<ol" + startAttr(numbers[i]) + ">")
 			for j < len(blocks) && blocks[j].Type == "numberedListItem" {
-				renderListItemHTML(b, blocks[j])
+				value := ""
+				if j > i {
+					value = valueAttr(numbers[j-1], numbers[j])
+				}
+				renderListItemHTML(b, blocks[j], value)
 				j++
 			}
 			b.WriteString("</ol>")
@@ -143,8 +148,8 @@ func renderBlocksHTML(b *strings.Builder, blocks []mdBlock) {
 	}
 }
 
-func renderListItemHTML(b *strings.Builder, blk mdBlock) {
-	b.WriteString("<li>")
+func renderListItemHTML(b *strings.Builder, blk mdBlock, value string) {
+	b.WriteString("<li" + value + ">")
 	if blk.Type == "checkListItem" {
 		if truthy(blk.Props["checked"]) {
 			b.WriteString(`<input type="checkbox" checked disabled> `)

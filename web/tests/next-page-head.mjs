@@ -354,6 +354,33 @@ await withNextFixture(async ({ browser, base, owner }) => {
     await c.close();
   }
 
+  // ——— a phone in German: the hint of the tag field is longer (#1706) ———
+  {
+    const c = await browser.newContext({ ...phone, locale: 'de-DE' });
+    assert((await c.request.post(`${base}/api/login`, { data: { email: owner.email, password: owner.password } })).ok());
+    const p = await c.newPage();
+    watch(p);
+    const ws = (await (await c.request.get(`${base}/api/workspaces`)).json())[0];
+    const made = await (await c.request.post(`${base}/api/pages`, { data: { workspaceId: ws.id, title: 'Neu' } })).json();
+    await p.goto(`${base}/p/${made.id}`);
+    const field = p.getByPlaceholder('+ Tag hinzufügen');
+    await field.waitFor();
+    // A placeholder that is cut off does not show in scrollWidth.
+    const [room, needs] = await field.evaluate((el) => {
+      const css = getComputedStyle(el);
+      const pen = document.createElement('canvas').getContext('2d');
+      pen.font = css.font;
+      // The box less its padding and border (clientWidth has no padding here).
+      const around = [css.paddingLeft, css.paddingRight, css.borderLeftWidth, css.borderRightWidth].reduce((sum, v) => sum + parseFloat(v), 0);
+      return [el.getBoundingClientRect().width - around, pen.measureText(el.placeholder).width];
+    });
+    assert(room >= needs - 0.5, `the hint fits: ${room} px for ${needs}`);
+    await shot(p, 'phone-german');
+    await field.fill('ein sehr langer Name für einen Tag, der nirgends in eine Zeile passt');
+    assert((await p.evaluate(() => document.documentElement.scrollWidth)) <= 390, 'a long tag stays on the page');
+    await c.close();
+  }
+
   // ——— its own part does not arrive: read and written all the same ———
   const without = await browser.newContext(desktop);
   await without.route(/\/assets\/HeadParts-[^/]*\.js$/, (route) => route.abort());

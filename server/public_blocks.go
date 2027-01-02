@@ -151,6 +151,7 @@ func publicBlockAttrs(b publicBlock) string {
 	return attrs
 }
 func renderPublicBlocks(out *strings.Builder, blocks []publicBlock, document *publicRenderContext) {
+	numbers := numbersOf(len(blocks), func(i int) (string, map[string]any) { return blocks[i].Type, blocks[i].Props })
 	for i := 0; i < len(blocks); {
 		b := blocks[i]
 		if b.Type == "bulletListItem" || b.Type == "numberedListItem" || b.Type == "checkListItem" {
@@ -158,18 +159,15 @@ func renderPublicBlocks(out *strings.Builder, blocks []publicBlock, document *pu
 			if b.Type == "numberedListItem" {
 				tag = "ol"
 			}
-			start := ""
-			if tag == "ol" {
-				// The new editor's listStart, or BlockNote's start.
-				if n := intProp(b.Props, "listStart", intProp(b.Props, "start", 1)); n > 1 && n < 1000000 {
-					start = ` start="` + strconv.Itoa(n) + `"`
-				}
-			}
-			out.WriteString("<" + tag + start + ">")
+			out.WriteString("<" + tag + startAttr(numbers[i]) + ">")
 			j := i
 			for j < len(blocks) && blocks[j].Type == b.Type {
 				item := blocks[j]
-				out.WriteString(`<li class="public-block"` + publicBlockAttrs(item) + `>`)
+				value := ""
+				if j > i {
+					value = valueAttr(numbers[j-1], numbers[j])
+				}
+				out.WriteString(`<li class="public-block"` + value + publicBlockAttrs(item) + `>`)
 				if b.Type == "checkListItem" {
 					checked := ""
 					if truthy(item.Props["checked"]) {

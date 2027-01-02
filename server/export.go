@@ -135,16 +135,12 @@ func renderBlocks(b *strings.Builder, blocks []mdBlock, depth int) {
 // against cannot drift apart.
 func renderBlocksMarked(b *strings.Builder, blocks []mdBlock, depth int, mark func(i int)) {
 	indent := strings.Repeat("    ", depth)
-	num := 0
+	var count listCounter
 	for i, blk := range blocks {
 		if mark != nil {
 			mark(i)
 		}
-		if blk.Type == "numberedListItem" {
-			num++
-		} else {
-			num = 0
-		}
+		num := count.next(blk.Type, blk.Props)
 		switch blk.Type {
 		case "heading":
 			level := intProp(blk.Props, "level", 1)

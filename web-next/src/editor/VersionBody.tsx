@@ -22,6 +22,9 @@ export default function VersionBody({ pageId, content }: { pageId: string; conte
       plugins: editorPlugins,
       components: { [KEYS.p]: Paragraph },
       value: body.shape === 'plate' ? body.blocks : undefined,
+      // As the live document is when it opens: the numbers of a list are
+      // worked out then (listStart.ts). A converted list read 1, 1, 1 (#1704).
+      shouldNormalizeEditor: true,
     });
     shortcutsInTextOnly(e);
     return e;

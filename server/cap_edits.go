@@ -276,6 +276,10 @@ func applyEdit(blocks []json.RawMessage, e pageEdit, idx int, allowRemovals bool
 		regionHits = append(regionHits, []int{h})
 	}
 
+	// What the agent was shown, counted over the whole page: a region alone
+	// does not know that its list goes on from the block above it.
+	shown := numbersOf(len(parsed), func(i int) (string, map[string]any) { return parsed[i].Type, parsed[i].Props })
+
 	for _, rg := range regions {
 		for i := rg.first; i <= rg.last; i++ {
 			if why := notEditable(blocks[i], parsed[i]); why != "" {
@@ -299,7 +303,14 @@ func applyEdit(blocks []json.RawMessage, e pageEdit, idx int, allowRemovals bool
 		}
 		nt.WriteString(text[pos:end])
 
-		replacement, err := convertRegion(nt.String(), blocks[rg.first:rg.last+1])
+		var above listCounter
+		if at := numberedAbove(rg.first, func(i int) string { return parsed[i].Type }); at >= 0 {
+			above.last = shown[at]
+			if at == rg.first-1 {
+				above.before = shown[at]
+			}
+		}
+		replacement, err := convertRegion(nt.String(), blocks[rg.first:rg.last+1], shown[rg.first:rg.last+1], above)
 		if err != nil {
 			return nil, 0, err
 		}
@@ -335,22 +346,29 @@ func blocksOverlapping(spans []blockSpan, a, b int) (int, int) {
 
 // convertRegion turns the edited Markdown of a run of blocks back into blocks,
 // handing the old blocks' ids to the new ones in order, so that an edit inside
-// one paragraph keeps the paragraph — and the comments anchored to it.
-func convertRegion(md string, old []json.RawMessage) ([]json.RawMessage, error) {
+// one paragraph keeps the paragraph — and the comments anchored to it. shown
+// holds the number each old block had in the text, above has counted the blocks
+// before them (carryNumbering).
+func convertRegion(md string, old []json.RawMessage, shown []int, above listCounter) ([]json.RawMessage, error) {
 	// Blocks that render to nothing (an empty paragraph between two quoted
 	// ones) do not come back from the Markdown, so they take no id: otherwise
 	// every id after one would land on the wrong block.
 	var keep []json.RawMessage
-	for _, raw := range old {
+	var kept []mdBlock
+	var keptShown []int
+	for i, raw := range old {
 		var b mdBlock
 		json.Unmarshal(raw, &b)
 		var sb strings.Builder
 		renderBlocks(&sb, []mdBlock{b}, 0)
 		if sb.Len() > 0 {
 			keep = append(keep, raw)
+			kept = append(kept, b)
+			keptShown = append(keptShown, shown[i])
 		}
 	}
 	nb := mdToBlocks(md)
+	carryNumbering(kept, nb, keptShown, above)
 	out := make([]json.RawMessage, 0, len(nb))
 	for i, b := range nb {
 		raw, err := json.Marshal(b)
@@ -512,6 +530,10 @@ var editableProps = map[string]bool{
 	// A callout's background (spec 033): its alert says it, and carryIDs
 	// keeps the exact value while the alert stays the same.
 	"tone": true,
+	// How a numbered item is numbered (numberingProps): the Markdown shows the
+	// number, and carryNumbering keeps the fields. The new editor stores
+	// listStart on every item after the first, so none of them could be edited.
+	"start": true, "listStart": true, "listRestart": true, "listRestartPolite": true,
 }
 
 // Props whose value is the default: present on most blocks the editor stores,

@@ -122,7 +122,7 @@ paragraph rather than being dropped.
 | --- | --- |
 | `# ` to `###### ` | a heading; levels 4 to 6 collapse to level 3 |
 | `- `, `* `, `+ ` | a bullet item |
-| `1. `, `1) ` | a numbered item |
+| `1. `, `1) ` | a numbered item; the first one's number is where the list starts |
 | `- [ ] `, `- [x] ` | a checklist item, unticked or ticked |
 | two spaces of indent | one level of list nesting (a tab counts as two spaces) |
 | `> ` | a quote |

@@ -16,6 +16,9 @@ type mBlock struct {
 	Props    map[string]any `json:"props,omitempty"`
 	Content  any            `json:"content,omitempty"`
 	Children []*mBlock      `json:"children,omitempty"`
+	// number is the one a numbered item was written with, 0 for none usable.
+	// Not stored: an edit compares it with the one shown (carryNumbering).
+	number int
 }
 
 func inlineText(text string, styles map[string]any) map[string]any {
@@ -183,7 +186,7 @@ var (
 	headingRe  = regexp.MustCompile(`^(#{1,6})\s+(.*)$`)
 	checkRe    = regexp.MustCompile(`^[-*+]\s+\[([ xX])\]\s+(.*)$`)
 	bulletRe   = regexp.MustCompile(`^[-*+]\s+(.*)$`)
-	numberedRe = regexp.MustCompile(`^\d+[.)]\s+(.*)$`)
+	numberedRe = regexp.MustCompile(`^(\d+)[.)]\s+(.*)$`)
 	imageRe    = regexp.MustCompile(`^!\[([^\]]*)\]\(([^)]+)\)\s*$`)
 	// Opening fence: 3+ backticks + arbitrary info string (only the first
 	// token is used as the language). Closing fence: backticks only.
@@ -216,12 +219,20 @@ func mdLinesToBlocks(lines []string) []*mBlock {
 			level = len(listStack)
 		}
 		listStack = listStack[:level]
-		if level == 0 {
-			blocks = append(blocks, b)
-		} else {
-			parent := listStack[level-1]
-			parent.Children = append(parent.Children, b)
+		siblings := &blocks
+		if level > 0 {
+			siblings = &listStack[level-1].Children
 		}
+		// Only a list's first item says where it starts: people and agents write
+		// every item as "1.".
+		if b.Type == numberedItem {
+			n := len(*siblings)
+			at := numberedAbove(n, func(i int) string { return (*siblings)[i].Type })
+			if at < 0 || at < n-1 {
+				b.Props = startsAt(b.number, at >= 0)
+			}
+		}
+		*siblings = append(*siblings, b)
 		listStack = append(listStack, b)
 	}
 
@@ -381,7 +392,7 @@ func mdLinesToBlocks(lines []string) []*mBlock {
 			continue
 		}
 		if m := numberedRe.FindStringSubmatch(trimmed); m != nil {
-			appendBlock(&mBlock{Type: "numberedListItem", Content: parseInline(m[1])}, level)
+			appendBlock(&mBlock{Type: "numberedListItem", number: markdownNumber(m[1]), Content: parseInline(m[2])}, level)
 			continue
 		}
 		if strings.HasPrefix(trimmed, "> ") {
