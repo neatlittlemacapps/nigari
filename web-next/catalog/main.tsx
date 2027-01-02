@@ -68,6 +68,8 @@ import { ConfirmDialog } from '../src/ui/ConfirmDialog';
 import { DocTabs } from '../src/ui/DocTabs';
 import { FullScreen } from '../src/ui/FullScreen';
 import { VersionList, type VersionListProps } from '../src/ui/VersionList';
+import { TemplateList, type TemplateCard } from '../src/ui/TemplateList';
+import { PlainText } from '../src/ui/PlainText';
 import { NoteList } from '../src/ui/NoteList';
 import { OnDemand } from '../src/ui/OnDemand';
 import { Plate, usePlateEditor } from 'platejs/react';
@@ -496,6 +498,21 @@ const VERSIONS: VersionListProps['days'] = [
     ],
   },
   { label: '28 December', versions: [{ id: 'long', time: '09:02', who: 'Maximiliane Oppenheimer-Schwarzenberg', tone: 'purple', hint: 'for somebody with a long name' }] },
+];
+
+const TEMPLATES: TemplateCard[] = [
+  {
+    id: 'brief',
+    title: 'Project brief',
+    icon: <SymbolGlyph value="🚀" />,
+    description: 'What we make, for whom, and by when: to be filled in before the first meeting, not after it.',
+    tags: [
+      { name: 'project', hue: 'blue', colour: 'blue' },
+      { name: 'planning', hue: 'green', colour: 'green' },
+    ],
+  },
+  { id: 'retro', title: 'Looking back', icon: DOT, tags: [] },
+  { id: 'long', title: 'A template with a title that is long enough to go on below, with averylongwordthatfitsnowhereonalineofthislist', icon: DOT, description: 'Short.', tags: [] },
 ];
 
 function FullScreenDemo() {
@@ -1437,6 +1454,11 @@ function Catalog() {
             <p className="text-sm text-text-muted">The panel of {tabValue}</p>
           </Tabs>
         </Row>
+        <Row label="on a phone, 44 px">
+          <Tabs label="Views on a phone" items={TAB_ITEMS} value={tabValue} onValueChange={setTabValue} finger>
+            <p className="text-sm text-text-muted">The panel of {tabValue}</p>
+          </Tabs>
+        </Row>
         <Row label="each with a menu, another at the end">
           <Tabs
             label="Views with menus"
@@ -1942,6 +1964,25 @@ function Catalog() {
           </div>
           <div className="w-popover-width bg-surface-default p-100">
             <VersionList days={VERSIONS} touch onPick={(id) => setLast(`version ${id}`)} />
+          </div>
+        </Row>
+      </Section>
+
+      <Section id="template-list" title="TemplateList">
+        <Row label="the one shown beside it marked; a long description cut, a long title; with a finger's room">
+          <div className="w-popover-width bg-surface-sidebar p-100">
+            <TemplateList label="Templates" templates={TEMPLATES} current="brief" follow onPick={(id) => setLast(`template ${id}`)} />
+          </div>
+          <div className="w-popover-width bg-surface-default p-100">
+            <TemplateList label="Templates on a phone" templates={TEMPLATES} touch onPick={(id) => setLast(`template ${id}`)} />
+          </div>
+        </Row>
+      </Section>
+
+      <Section id="plain-text" title="PlainText">
+        <Row label="lines and spaces as they are; a long line goes on below">
+          <div className="w-popover-width bg-surface-default p-150">
+            <PlainText text={'# Meeting notes\n\n- Who was there\n  - and who was not\n\n| Title | Status |\n| --- | --- |\n| A row with a name that is wider than this place | Done |'} />
           </div>
         </Row>
       </Section>

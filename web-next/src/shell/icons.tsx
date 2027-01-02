@@ -33,6 +33,14 @@ export const PageIcon = () => (
     <path d="M14 3v5h5M9 13h6M9 17h4" />
   </Icon>
 );
+/** A template, and saving one. */
+export const TemplateIcon = () => (
+  <Icon>
+    <rect x="3" y="3" width="18" height="6" rx="1" />
+    <rect x="3" y="13" width="9" height="8" rx="1" />
+    <rect x="16" y="13" width="5" height="8" rx="1" />
+  </Icon>
+);
 export const TrashIcon = () => (
   <Icon>
     <path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" />

@@ -41,6 +41,9 @@ export type TreeNode = {
   icon?: ReactNode;
   /** Muted, after the title: "Shared", "Collection". Already translated. */
   mark?: string;
+  /** What opening it does, where that is not showing it ("New page from this
+   *  template"): its tooltip, and read out after its name. */
+  hint?: string;
   /** Rows under it; none or empty is a leaf (no chevron). */
   children?: TreeNode[];
 };
@@ -239,6 +242,8 @@ export function Tree(props: TreeProps) {
           aria-selected={node.id === current}
           aria-current={node.id === current ? 'page' : undefined}
           aria-labelledby={node.mark ? `${nameId(node.id, 'title')} ${nameId(node.id, 'mark')}` : nameId(node.id, 'title')}
+          title={node.hint}
+          aria-description={node.hint}
           tabIndex={node.id === stop ? 0 : -1}
           ref={(el) => {
             if (el) els.current.set(node.id, el);

@@ -13,12 +13,14 @@ import { WorkspaceSwitcher } from './WorkspaceSwitcher';
 import { CollapseIcon, NewDatabaseIcon, NewPageIcon, SearchIcon, TagIcon, TrashIcon } from './icons';
 import { tagsOf } from './notes';
 import { formatNumber } from '../format';
-import { pageGlyph } from './pageGlyph';
+import { Plus } from '../editor/icons';
+import { pageGlyph, templateGlyph } from './pageGlyph';
 import { pageMenuSections } from '../actions/page';
 import type { PageCommand, PageCommands } from './usePageCommands';
 
 const PersonMenu = lazy(() => import('./menus').then((m) => ({ default: m.PersonMenu })));
 const PageMenu = lazy(() => import('./menus').then((m) => ({ default: m.PageMenu })));
+const TemplateMenu = lazy(() => import('./menus').then((m) => ({ default: m.TemplateMenu })));
 const MoveQuestion = lazy(() => import('./menus').then((m) => ({ default: m.MoveQuestion })));
 const Trash = lazy(() => import('./Trash'));
 
@@ -33,6 +35,12 @@ const Trash = lazy(() => import('./Trash'));
 // neither + nor drag, and the menu offers only what changes nothing (FR-006).
 // Trash sits at the foot, over the person.
 //
+// The workspace's templates (spec 037, T027) have a section of their own after
+// the pages, once there is one. As in web/, opening a row makes a page from
+// the template: work done in the template itself would be in every page made
+// from it later. Editing it is in the row's menu. A reader makes no page, and
+// opens the template to read it.
+//
 // Search (slice 4) opens the shell's search box, as Ctrl+K / ⌘K does.
 //
 // Left out until its slice, rather than shown and dead: the user menu's
@@ -45,6 +53,10 @@ const SEARCH_CHORD = IS_MAC ? '⌘K' : 'Ctrl K'; // i18n-ok: key names, the same
 
 export type SidebarProps = {
   pages: PageMeta[] | null;
+  /** This workspace's templates. */
+  templates: PageMeta[];
+  /** Opens the gallery, from this element. */
+  onGallery: (from: HTMLElement) => void;
   failed: boolean;
   favorites: string[];
   workspaces: Workspace[];
@@ -102,7 +114,7 @@ const toNode = (p: TreePage): TreeNode => ({
 });
 
 export function Sidebar(props: SidebarProps) {
-  const { pages, failed, favorites, workspaces, workspace, current, onOpen, touch } = props;
+  const { pages, templates, failed, favorites, workspaces, workspace, current, onOpen, touch } = props;
   const wsId = workspace?.id ?? '';
   const mode = workspace?.treeMode === 'mixed' ? 'mixed' : 'split';
   const tree = useMemo(() => pageTree(pages ?? [], wsId, mode), [pages, wsId, mode]);
@@ -193,6 +205,14 @@ export function Sidebar(props: SidebarProps) {
       if (title !== null) commands.rename(id, title.trim());
     },
   };
+
+  // The template whose menu is open, and the element it hangs from.
+  const [templateMenu, setTemplateMenu] = useState<{ id: string; title: string; at: HTMLElement; open: boolean } | null>(null);
+  const templateNodes = useMemo(
+    () => templates.map((p) => ({ id: p.id, title: p.title || t('Untitled'), icon: templateGlyph(p), hint: canWrite ? t('New page from this template') : undefined })),
+    [templates, canWrite],
+  );
+  const fromTemplate = (id: string) => void commands.fromTemplate(id);
 
   const mixed = mode === 'mixed';
   return (
@@ -292,6 +312,23 @@ export function Sidebar(props: SidebarProps) {
           <Tree label={t('Collections')} nodes={dbs} {...rowTools} />
         </Section>
       )}
+      {templates.length > 0 && (
+        <Section title={t('Templates')} count={templates.length} add={canWrite ? { label: t('New page from a template'), onAdd: props.onGallery, touch } : undefined}>
+          <Tree
+            label={t('Templates')}
+            nodes={templateNodes}
+            expanded={[]}
+            onExpandedChange={() => {}}
+            current={current}
+            touch={touch}
+            onOpen={canWrite ? fromTemplate : onOpen}
+            onAdd={canWrite ? fromTemplate : undefined}
+            addLabel={(title) => t('New page from the template “{title}”', { title })}
+            onMenu={canWrite ? (id, at) => setTemplateMenu({ id, title: templates.find((p) => p.id === id)?.title || t('Untitled'), at, open: true }) : undefined}
+            menuLabel={rowTools.menuLabel}
+          />
+        </Section>
+      )}
 
       <div className="mt-auto flex flex-col gap-50">
         <NavRow
@@ -331,7 +368,7 @@ export function Sidebar(props: SidebarProps) {
             sheet={touch}
             label={t('Page actions')}
             title={menuPage.title || t('Untitled')}
-            sections={pageMenuSections({ place: 'sidebar', canWrite, topLevel: !menuPage.parentId, collection: menuPage.type === 'collection', elsewhere: elsewhere.length > 0 })}
+            sections={pageMenuSections({ place: 'sidebar', canWrite, topLevel: !menuPage.parentId, inDatabase: pages?.find((p) => p.id === menuPage.parentId)?.type === 'collection', collection: menuPage.type === 'collection', elsewhere: elsewhere.length > 0 })}
             is={{ favourite: favorites.includes(menu.id) }}
             elsewhere={elsewhere}
             onRun={(action, to) => {
@@ -349,6 +386,32 @@ export function Sidebar(props: SidebarProps) {
               // Once the row has the focus: the question gives it back there.
               if (asking.current) setMoving({ ...asking.current, open: true });
               asking.current = null;
+            }}
+          />
+        </OnDemand>
+      )}
+      {templateMenu && (
+        <OnDemand
+          onFailed={() => {
+            setTemplateMenu(null);
+            props.onLoadFailed(menuFailed());
+          }}
+        >
+          <TemplateMenu
+            open={templateMenu.open}
+            sheet={touch}
+            title={templateMenu.title}
+            onRun={(action) => {
+              const { id } = templateMenu;
+              if (action === 'editTemplate') onOpen(id);
+              else if (action === 'removeTemplateFlag') void commands.removeTemplateFlag(id);
+              else void commands.trash(templates.find((p) => p.id === id) ?? { id });
+            }}
+            anchor={() => (templateMenu.at.isConnected ? templateMenu.at.getBoundingClientRect() : null)}
+            onClose={() => setTemplateMenu((m) => m && { ...m, open: false })}
+            onClosed={() => {
+              if (!document.activeElement || document.activeElement === document.body) (templateMenu.at.closest('[role="treeitem"]') as HTMLElement | null)?.focus();
+              setTemplateMenu(null);
             }}
           />
         </OnDemand>
@@ -387,14 +450,18 @@ export function Sidebar(props: SidebarProps) {
   );
 }
 
-/** A section's head, muted, its count beside it, over its tree. */
-function Section({ title, count, children }: { title: string; count?: number; children: ReactNode }) {
+/** A section's head, muted, its count beside it, over its tree. `add`: a + at
+ *  its end. */
+function Section({ title, count, add, children }: { title: string; count?: number; add?: { label: string; onAdd: (from: HTMLElement) => void; touch: boolean }; children: ReactNode }) {
   return (
     <section className="flex flex-col gap-50">
-      <h2 className="m-0 px-100 font-mono text-xs tracking-label text-text-muted uppercase">
-        {title}
-        {count !== undefined && <span> · {count}</span>}
-      </h2>
+      <div className="flex items-center justify-between">
+        <h2 className="m-0 px-100 font-mono text-xs tracking-label text-text-muted uppercase">
+          {title}
+          {count !== undefined && <span> · {count}</span>}
+        </h2>
+        {add && <Button emphasis="low" size={add.touch ? 'finger' : 'xs'} icon={<Plus />} label={add.label} onClick={(e) => add.onAdd(e.currentTarget as HTMLElement)} />}
+      </div>
       {children}
     </section>
   );

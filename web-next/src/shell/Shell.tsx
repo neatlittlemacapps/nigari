@@ -45,6 +45,8 @@ const Drawer = lazy(() => import('../ui/Drawer').then((m) => ({ default: m.Drawe
 // not arrive (offline, or a tab left open over a release) closes the box and
 // says so, rather than taking the whole app down (code review; ui/OnDemand).
 const Search = lazy(() => import('./Search'));
+// The template gallery (spec 037, T028), when it is opened.
+const TemplateGallery = lazy(() => import('./TemplateGallery'));
 // A database's screen: its table and editors are no part of reading a page.
 const DatabaseScreen = lazy(() => import('../pages/DatabaseScreen'));
 // The properties of a database's row on its page: a document never loads them.
@@ -65,6 +67,14 @@ const isSearchChord = (e: KeyboardEvent) =>
   !e.isComposing &&
   (e.key === 'k' || e.key === 'K' || (e.code === 'KeyK' && !/^[a-z]$/i.test(e.key)));
 
+/** T alone, web/'s key for the template gallery. Never while something is
+ *  typed, nor held down. */
+const isTemplateKey = (e: KeyboardEvent) => {
+  if (e.key !== 't' || e.ctrlKey || e.metaKey || e.altKey || e.repeat || e.isComposing) return false;
+  const at = document.activeElement;
+  return !(at instanceof HTMLElement && (at.isContentEditable || at.closest('input, textarea, select')));
+};
+
 /** The search box's own field has the focus: it is the one combobox in a
  *  dialog (the trash's field is not one). */
 const inSearchBox = (el: Element | null) => !!el && el.getAttribute('role') === 'combobox' && !!el.closest('[role="dialog"]');
@@ -77,8 +87,8 @@ const inSearchBox = (el: Element | null) => !!el && el.getAttribute('role') === 
  *  Nor is a row open over its database (ui/Peek): it is a page being read
  *  and written, and search opens over it as over any page. */
 const otherModalOpen = () =>
-  [...document.querySelectorAll('[role="dialog"]:not([data-peek]), [role="alertdialog"], [role="menu"]')].some(
-    (modal) => !(modal.getAttribute('role') === 'dialog' && (modal.querySelector('nav') || modal.querySelector('[role="combobox"]'))),
+  [...document.querySelectorAll('[role="dialog"]:not([data-peek], [data-drawer]), [role="alertdialog"], [role="menu"]')].some(
+    (modal) => !(modal.getAttribute('role') === 'dialog' && modal.querySelector('[role="combobox"]')),
   );
 
 export function Shell({
@@ -118,7 +128,7 @@ export function Shell({
   // the workspace, whose tags are others.
   const [notesMode, setNotesMode] = useState(settings.notesMode);
   const drawerForm = touch || narrow;
-  const { pages, favorites, toggleFavorite, workspaces, failed, reload, read } = useShelf();
+  const { pages, templates: allTemplates, favorites, toggleFavorite, workspaces, failed, reload, read } = useShelf();
   const [wsId, setWsId] = useState(settings.workspace);
   const workspace = workspaces.find((w) => w.id === wsId) ?? workspaces[0];
   const [collapsed, setCollapsed] = useState(settings.sidebarCollapsed);
@@ -143,10 +153,12 @@ export function Shell({
   // closed drawer or a folded sidebar). Gone with the next try or screen.
   // The same place says what was done where the screen does not show it (a
   // page moved to another workspace).
-  const [said, setSaid] = useState<{ text: string; note?: boolean }>({ text: '' });
+  // `at`: the address it was said at. A template trashed from its own page
+  // leads away from it, and its Undo is said on the page that comes.
+  const [said, setSaid] = useState<{ text: string; note?: boolean; action?: { label: string; run: () => void }; at?: string }>({ text: '' });
   const setError = useCallback((text: string) => setSaid({ text }), []);
   const where = route.name === 'page' ? route.id : '';
-  useEffect(() => setError(''), [where, setError]);
+  useEffect(() => setSaid((s) => (s.at === location.pathname ? s : { text: '' })), [where]);
   const collapseButton = useRef<HTMLButtonElement>(null);
   const expandButton = useRef<HTMLButtonElement>(null);
   const openButton = useRef<HTMLButtonElement>(null);
@@ -155,6 +167,7 @@ export function Shell({
   // button that undoes it, as the one pressed has left the page (code review).
   const toggled = useRef(false);
   const byId = useMemo(() => new Map((pages ?? []).map((p) => [p.id, p])), [pages]);
+  const templates = useMemo(() => allTemplates.filter((p) => p.workspaceId === workspace?.id), [allTemplates, workspace?.id]);
   const currentId = route.name === 'page' ? route.id : undefined;
   const meta = currentId ? byId.get(currentId) : undefined;
   // The document tabs (US8). Kept on any screen, drawn only beside a
@@ -209,12 +222,13 @@ export function Shell({
   useEffect(() => {
     if (currentId) settings.opened(currentId);
   }, [currentId]);
+  const listed = meta ?? allTemplates.find((p) => p.id === currentId);
   useEffect(() => {
-    if (meta && meta.workspaceId !== workspace?.id) pickWorkspace(meta.workspaceId);
+    if (listed && listed.workspaceId !== workspace?.id) pickWorkspace(listed.workspaceId);
     // Only when the page or its workspace changes: a switch the person made
     // with a page of another workspace on screen leaves that page (below).
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [meta?.id, meta?.workspaceId]);
+  }, [listed?.id, listed?.workspaceId]);
 
   const switchTo = (id: string) => {
     pickWorkspace(id);
@@ -245,15 +259,17 @@ export function Shell({
   };
   const commands = usePageCommands({
     pages,
+    templates: allTemplates,
     toggleFavorite,
     workspace,
     current: currentId,
     reload,
     setError,
-    announce: (text, failed) => {
-      setDrawer(false);
-      setSaid({ text, note: !failed });
+    announce: (text, failed, action) => {
+      if (text) setDrawer(false);
+      setSaid({ text, note: !failed, action, at: location.pathname });
     },
+    onOpen: open,
     onMade: (id, parentId, type) => {
       setDrawer(false);
       navigate(pagePath(id));
@@ -297,6 +313,17 @@ export function Shell({
     setSearchUsed(true);
     setSearch(on);
   };
+  // The template gallery: what it was opened from, which has the focus again
+  // once it closes. On a phone that left with the drawer: then its ☰.
+  const [gallery, setGallery] = useState<{ from: Element | null } | null>(null);
+  const showGallery = (from: Element | null) => {
+    setError('');
+    setDrawer(false);
+    setGallery({ from });
+  };
+  // A reader makes no page, so there is nothing to choose one for.
+  const mayUseTemplates = useRef(false);
+  mayUseTemplates.current = !!workspace && workspace.role !== 'viewer';
   const searchOpen = useRef(false);
   searchOpen.current = search;
   const tabsNow = useRef(tabs);
@@ -324,7 +351,12 @@ export function Shell({
         showSearch(!searchOpen.current);
         return;
       }
-      if (!holding.current) return;
+      if (!holding.current) {
+        if (!isTemplateKey(e) || !mayUseTemplates.current || searchOpen.current || otherModalOpen()) return;
+        e.preventDefault();
+        showGallery(document.activeElement);
+        return;
+      }
       if (inSearchBox(document.activeElement)) {
         holding.current = false;
         return;
@@ -373,6 +405,8 @@ export function Shell({
   const sidebar = (
     <Sidebar
       pages={pages}
+      templates={templates}
+      onGallery={showGallery}
       failed={failed}
       favorites={favorites}
       workspaces={workspaces}
@@ -448,14 +482,23 @@ export function Shell({
     });
   const message = said.text || notice;
   const alert = message ? (
-    <div className="px-300 pt-200">
-      <Alert tone={said.note ? 'note' : 'danger'}>{message}</Alert>
+    <div className="flex flex-wrap items-center gap-200 px-300 pt-200">
+      <div className="min-w-0 flex-auto">
+        <Alert tone={said.note ? 'note' : 'danger'}>{message}</Alert>
+      </div>
+      {said.action && (
+        <Button size={touch ? 'finger' : 'sm'} onClick={said.action.run}>
+          {said.action.label}
+        </Button>
+      )}
     </div>
   ) : null;
   // What a database asks of the app, on a page of its own or in a document.
   const [commenting, setCommenting] = useState<string | null>(null);
   const peekFrom = useRef<HTMLElement | null>(null);
   const mayWrite = (workspaceId: string | undefined) => !!workspaces.length && workspaces.find((w) => w.id === workspaceId)?.role !== 'viewer';
+  // A database that is a template is not in the page list.
+  const workspaceOf = (id: string) => (byId.get(id) ?? allTemplates.find((p) => p.id === id))?.workspaceId;
   const host: DatabaseHost = {
     me,
     rowsInNewTab,
@@ -472,8 +515,8 @@ export function Shell({
     commenting,
     onCommenting: () => setCommenting(null),
     // A viewer is offered no change the server would refuse.
-    mayWrite: (id) => mayWrite(byId.get(id)?.workspaceId),
-    workspaceOf: (id) => byId.get(id)?.workspaceId,
+    mayWrite: (id) => mayWrite(workspaceOf(id)),
+    workspaceOf,
     // Only a database's row has any. The page list knows what a page is in,
     // but for a few (RowPage's `listed`).
     properties: (page, canEdit, onTitle) => {
@@ -573,6 +616,22 @@ export function Shell({
         </aside>
       )}
       {searchBox}
+      {gallery && (
+        <OnDemand
+          onFailed={() => {
+            setGallery(null);
+            loadFailed(t('The templates could not be loaded. Reload the page and try again.'));
+          }}
+        >
+          <TemplateGallery
+            templates={templates}
+            workspace={workspace?.id ?? ''}
+            commands={commands}
+            onClose={() => setGallery(null)}
+            returnTo={() => (gallery.from instanceof HTMLElement && gallery.from.isConnected && gallery.from !== document.body ? gallery.from : openButton.current)}
+          />
+        </OnDemand>
+      )}
       {/* Between sidebar and page, fixed as the sidebar is: it scrolls on
           its own while the page keeps the window's scroll. As wide as the
           sidebar (mockup C3 drew 300 px): a token of its own changed

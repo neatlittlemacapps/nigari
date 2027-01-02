@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import { api, type PageMeta, type Workspace } from '../api';
 import { t } from '../i18n';
 import { navigate, pagePath } from '../router';
@@ -15,12 +16,22 @@ import { ancestors } from './pageTree';
  *  first (moveTo), and the rest is the page's own menu's. */
 export type PageCommand = Exclude<PageAction['id'], 'moveToWorkspace' | 'description' | 'comments' | 'visibility' | 'shareToWeb' | 'fullWidth'>;
 
+/** Says how something ended; '' takes back what was said. `action`: a way to
+ *  undo it. */
+export type Tell = (message: string, failed?: boolean, action?: { label: string; run: () => void }) => void;
+
 export type PageCommands = {
   run: (action: PageCommand, id: string) => void;
   /** `say`: where a refusal is said; over the screen without it. */
   favourite: (id: string, say?: (error: string) => void) => void;
-  /** Also a page the list does not hold, a database's row. */
-  trash: (page: Placed, say?: (error: string) => void) => Promise<boolean>;
+  /** Also a page the list does not hold, a database's row. Of a template,
+   *  `tell` says that it went and offers Undo (FR-010); over the screen
+   *  without it. */
+  trash: (page: Placed, say?: (error: string) => void, tell?: Tell) => Promise<boolean>;
+  /** Makes a page from a template and opens it; answers whether it did. */
+  fromTemplate: (id: string, tell?: Tell) => Promise<boolean>;
+  /** An ordinary page again. */
+  removeTemplateFlag: (id: string, tell?: Tell) => Promise<boolean>;
   /** To the top of another workspace, with what is under it. */
   moveTo: (id: string, workspace: Workspace) => void;
   /** A page made inside another (the row's +), or at the top (New page);
@@ -38,6 +49,7 @@ export type PageCommands = {
 
 type Deps = {
   pages: PageMeta[] | null;
+  templates: PageMeta[];
   toggleFavorite: (id: string) => Promise<unknown>;
   workspace: Workspace | undefined;
   /** The page on screen. */
@@ -46,7 +58,8 @@ type Deps = {
   setError: (message: string) => void;
   /** How something ended that the screen does not show by itself, also from
    *  the drawer, which covers the screen and closes for it. */
-  announce: (message: string, failed?: boolean) => void;
+  announce: Tell;
+  onOpen: (id: string) => void;
   /** A page was made: open it, its title ready to type on a desktop. */
   onMade: (id: string, parentId: string | null, type: PageMeta['type']) => void;
   /** Rename was chosen: the row's title becomes a field. */
@@ -56,6 +69,9 @@ type Deps = {
 };
 
 const message = (e: unknown) => (e instanceof Error && e.message) || t('Something went wrong. Try again.');
+
+/** Said of a template that went while it was offered. */
+export const templateGone = (title: string | undefined) => t('The template “{name}” is no longer there. Somebody may have moved it to the trash.', { name: title || t('Untitled') });
 
 /** A page's siblings in their order, the page itself left out. */
 function siblings(pages: PageMeta[], ws: string, parent: string | null, without: string): PageMeta[] {
@@ -119,22 +135,60 @@ export function usePageCommands(d: Deps): PageCommands {
     void attempt(d.toggleFavorite(id), say);
   };
 
-  const trash = ({ id, parentId: up }: Placed, say = d.setError) => {
+  const trash = ({ id, parentId: up }: Placed, say = d.setError, tell: Tell = d.announce) => {
     say('');
     const from = location.pathname;
-    return attempt(
-      api.trashPage(id).then(() => {
+    const template = d.templates.find((p) => p.id === id);
+    const back = () => void attempt(api.restorePage(id), (why) => tell(why, true)).then((is) => is && tell(''));
+    const went = attempt(
+      api.trashPage(id).then(async () => {
         // The page on screen went, or the page it is under: its parent
         // (still here) or home, as web/ does. Not from a page opened since.
-        if (location.pathname === from && d.current && (d.current === id || ancestors(parentOf, d.current).includes(id))) {
+        // What is under a template is in no list: the server knows.
+        const { current } = d;
+        const gone =
+          !!current &&
+          (current === id || ancestors(parentOf, current).includes(id) || (!!template && !byId.has(current) && (await api.page(current).then((p) => !!p.trashed, () => false))));
+        if (gone && location.pathname === from) {
           navigate(up && byId.get(up) && !byId.get(up)!.trashed ? pagePath(up) : '/', true);
         }
       }),
       say,
     );
+    if (!template) return went;
+    return went.then((is) => {
+      if (is) tell(t('“{name}” is in the trash.', { name: template.title || t('Untitled') }), false, { label: t('Undo'), run: back });
+      return is;
+    });
   };
 
-  const run = (action: PageCommand, id: string) => {
+  // Asked for again while it is being made, one page is enough.
+  const making = useRef(false);
+  const fromTemplate = async (id: string, tell: Tell = d.announce) => {
+    if (making.current) return false;
+    making.current = true;
+    tell('');
+    try {
+      // The server copies one from the trash as well, and what is in the trash
+      // is no template to start from: looked up first.
+      if (!(await api.templates()).some((p) => p.id === id)) {
+        tell(templateGone(d.templates.find((p) => p.id === id)?.title), true);
+        d.reload();
+        return false;
+      }
+      const made = await api.pageFromTemplate(id);
+      d.reload();
+      d.onOpen(made.id);
+      return true;
+    } catch (e) {
+      tell(`${t('The template could not be used')}: ${message(e)}`, true);
+      return false;
+    } finally {
+      making.current = false;
+    }
+  };
+
+  const run =(action: PageCommand, id: string) => {
     d.setError('');
     switch (action) {
       case 'addInside':
@@ -149,6 +203,8 @@ export function usePageCommands(d: Deps): PageCommands {
         return d.onRenaming(id);
       case 'duplicate':
         return void attempt(api.duplicatePage(id));
+      case 'saveAsTemplate':
+        return void attempt(api.saveAsTemplate(id), (why) => d.announce(`${t('Could not save as template')}: ${why}`, true)).then((is) => is && d.announce(t('Saved as template')));
       case 'moveToTop': {
         const roots = siblings(pages, ws, null, id);
         return void move(id, null, roots.length ? (roots[roots.length - 1].position ?? 0) + 1 : 1);
@@ -178,6 +234,11 @@ export function usePageCommands(d: Deps): PageCommands {
     run,
     favourite,
     trash,
+    fromTemplate,
+    removeTemplateFlag: (id, tell = d.announce) => {
+      tell('');
+      return attempt(api.removeTemplateFlag(id), (why) => tell(why, true));
+    },
     moveTo: (id, to) => {
       d.setError('');
       void attempt(api.moveToWorkspace(id, to.id), (why) => d.announce(why, true)).then((went) => went && d.announce(t('Moved to “{name}”', { name: to.name })));

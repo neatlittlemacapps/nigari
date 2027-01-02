@@ -215,6 +215,8 @@ export function PanelNote({ tone = 'muted', live = false, children }: { tone?: '
 export type PanelInputProps = {
   label: string;
   value: string;
+  /** Shown while it is empty. */
+  placeholder?: string;
   /** A password for something else than this account: no browser fills it in. */
   secret?: boolean;
   finger?: boolean;
@@ -227,12 +229,12 @@ export type PanelInputProps = {
 };
 
 const input = cva(
-  'w-full min-w-0 rounded-input border-(length:--border-width-hairline) border-border-strong bg-surface-default px-input-padding-x font-sans text-text-default focus:border-accent-default focus:outline-none',
+  'w-full min-w-0 rounded-input border-(length:--border-width-hairline) border-border-strong bg-surface-default px-input-padding-x font-sans text-text-default placeholder:text-text-muted focus:border-accent-default focus:outline-none',
   // 16px under a finger: below that iOS zooms the page to the field.
   { variants: { finger: { true: 'h-button-height-finger text-lg', false: 'h-button-height-md text-sm' } } },
 );
 
-export function PanelInput({ label, value, secret, finger = false, action, inputRef, onChange, onEnter }: PanelInputProps) {
+export function PanelInput({ label, value, placeholder, secret, finger = false, action, inputRef, onChange, onEnter }: PanelInputProps) {
   return (
     <div className="flex items-center gap-100">
       <input
@@ -241,6 +243,7 @@ export function PanelInput({ label, value, secret, finger = false, action, input
         autoComplete={secret ? 'new-password' : 'off'}
         readOnly={!onChange}
         aria-label={label}
+        placeholder={placeholder}
         value={value}
         className={input({ finger })}
         onFocus={(e) => !onChange && e.currentTarget.select()}

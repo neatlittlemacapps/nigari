@@ -18,7 +18,8 @@ import { PageIcon } from './icons';
 // One trashed on its own before its parent keeps its own row (the server
 // restores what went together, server/pages.go restoreTree). The list is
 // derived from the pages the shell keeps current (T009), so a page trashed in
-// another tab or by an agent shows here at once.
+// another tab or by an agent shows here at once. A template is listed too
+// (spec 037, T027): left out, one in the trash could not be had back.
 
 export type TrashProps = {
   open: boolean;
@@ -39,7 +40,7 @@ export function trashRows(pages: PageMeta[], workspace: string): PageMeta[] {
   const byId = new Map(pages.map((p) => [p.id, p]));
   return pages
     .filter((p) => {
-      if (!p.trashed || p.workspaceId !== workspace || p.isTemplate) return false;
+      if (!p.trashed || p.workspaceId !== workspace) return false;
       const parent = p.parentId ? byId.get(p.parentId) : undefined;
       return !(parent?.trashed && parent.trashedAt && parent.trashedAt === p.trashedAt);
     })

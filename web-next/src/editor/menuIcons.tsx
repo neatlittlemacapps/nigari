@@ -1,6 +1,6 @@
 import type { ReactElement } from 'react';
 import * as I from './icons';
-import { NewDatabaseIcon, NewPageIcon } from '../shell/icons';
+import { NewDatabaseIcon, NewPageIcon, TemplateIcon } from '../shell/icons';
 
 // One icon per function in the new editor's menus (web/'s rule, spec 010):
 // a menu item names its function, and the icon comes from this table, so one
@@ -34,6 +34,10 @@ export const MENU_ICONS = {
   openInNewTab: I.OpenInNewTabIcon,
   moveToTop: I.MoveToTopIcon,
   moveToWorkspace: I.MoveToWorkspaceIcon,
+  saveAsTemplate: TemplateIcon,
+  // A template's (actions/template.ts): editing it is `edit`, Move to trash
+  // `delete`.
+  removeTemplateFlag: I.NoTemplateIcon,
   // In its own menu (spec 037).
   description: I.DescriptionIcon,
   toComments: I.ToCommentsIcon,

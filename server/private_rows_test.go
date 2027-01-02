@@ -94,6 +94,29 @@ func TestPrivateRowsStayOutOfTheExport(t *testing.T) {
 	assertRows(t, "export", rec.Body.String(), []string{"Shared row", "Member secret"}, []string{"Admin secret"})
 }
 
+// ?rows=N gives a database's first N rows, for the template gallery's preview.
+// Counted among the rows this person may read; anything that is no count
+// leaves the export whole, which a download relies on.
+func TestExportOfADatabasesFirstRows(t *testing.T) {
+	f := newPrivateRowsFixture(t)
+	rows := func(query string) int {
+		rec := httptest.NewRecorder()
+		req := httptest.NewRequest("GET", "/api/export/"+f.col+query, nil)
+		req.Header.Set("Cookie", f.memberCookie)
+		f.s.ServeHTTP(rec, req)
+		if rec.Code != 200 {
+			t.Fatalf("export%s: %d %s", query, rec.Code, rec.Body.String())
+		}
+		assertRows(t, "export"+query, rec.Body.String(), nil, []string{"Admin secret"})
+		return strings.Count(rec.Body.String(), "\n| ") - 2 // the head's two lines
+	}
+	for query, want := range map[string]int{"": 2, "?rows=1": 1, "?rows=2": 2, "?rows=9": 2, "?rows=0": 2, "?rows=-3": 2, "?rows=x": 2} {
+		if got := rows(query); got != want {
+			t.Errorf("export%s: %d rows, want %d", query, got, want)
+		}
+	}
+}
+
 func TestPrivateRowsStayOutOfAPublicCollection(t *testing.T) {
 	f := newPrivateRowsFixture(t)
 	rec := httptest.NewRecorder()

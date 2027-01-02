@@ -32,6 +32,7 @@ export function Drawer({ open, onClose, label, children }: DrawerProps) {
         <Dialog.Backdrop className="fixed inset-0 z-(--dialog-layer) bg-dialog-backdrop" />
         <Dialog.Popup
           aria-label={label}
+          data-drawer=""
           className="fixed inset-y-0 left-0 z-(--dialog-layer) flex w-popover-width max-w-full flex-col overflow-y-auto bg-surface-default text-text-default shadow-overlay outline-none"
         >
           {children}

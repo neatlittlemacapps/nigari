@@ -135,7 +135,8 @@ tabs, `value` the open one, `children` what the panel shows for it. Base UI
 gives the roles and the arrow keys along the row; `label` names the row. The
 open tab has a background, the others are muted. A row wider than its place
 scrolls sideways, the open tab in sight. `end` stands beside the tabs at the
-end of the row: a screen's main button.
+end of the row: a screen's main button. `finger` makes the tabs 44px high and
+wide at least.
 
 `menu` gives each tab a menu: the open tab shows ▾ and a second press opens it,
 and so do a right click and Shift+F10 on any tab. `add` is a + after the last
@@ -511,7 +512,7 @@ becomes the field for the name). `finger` makes every line 44px high.
 
 For words and what is typed there: `PanelNote` (a line of text; `live` where it
 says what just happened, `tone="danger"` for what went wrong), `PanelInput` (a
-line of text, `secret` for a password; without `onChange` an address to copy,
+line of text, with a `placeholder`, `secret` for a password; without `onChange` an address to copy,
 selected as it is entered, with the button for it as `action`) and
 `PanelButtons` (what the panel can do, side by side).
 
@@ -635,7 +636,8 @@ fetches nothing; `expanded`, `current` and every action come from the
 caller. The ARIA tree pattern: one row in the tab order, ↑ ↓ Home End move,
 → opens a branch or steps into it, ← closes it or steps out, Enter opens the
 page, Shift+F10 or the menu key calls `onMenu`. Each row has a chevron, an
-optional `icon`, the title and a muted `mark` ("Shared", "Collection"); `+`
+optional `icon`, the title and a muted `mark` ("Shared", "Collection"), and a
+`hint` where opening it does something else than show it; `+`
 (`onAdd`) and `⋯` (`onMenu`) show on hover and focus, always on `touch`;
 the keyboard has no `+`, so the `⋯` menu must offer the same command.
 Indent is nesting (each open branch's rows sit in a padded group);
@@ -723,6 +725,21 @@ quiet word at the end (`hint`). The one on the screen is marked
 days, and with `follow` show each version on the way, where it stands beside the
 list. `autoFocus` takes the focus when it appears. `touch` gives each a finger's
 room. Not `NoteList`, whose rows are links to pages.
+
+## TemplateList
+
+The templates of a gallery: a card for each, its icon, title, a line of its
+description (cut at the edge) and its tags. The one shown beside the list is
+marked (`aria-current`). One Tab stop; the arrow keys, Home and End go through
+them, and with `follow` show each on the way. `touch` gives each a finger's
+room. Not `VersionList`, which goes by day, nor `NoteList`, whose cards are
+links.
+
+## PlainText
+
+Text as it is stored, in the mono typeface, its lines and spaces kept: what is
+in a template, as its Markdown. Long lines go on below. Nothing in it is drawn
+as more than text.
 
 ## NoteList
 

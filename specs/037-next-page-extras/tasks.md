@@ -89,10 +89,10 @@ the switch".
 
 **Independent Test**: save a page as a template, look at it in the gallery, make a page from it.
 
-- [ ] T027 [US4] [ui] **Save as template, and Templates in the sidebar.** For a page and a database; the section, its order and its menus by `wiki/templates.md`; a template can be edited, turned back into a page, and trashed with Undo (FR-010); `saveAsTemplate` leaves `PAGE_LEFT_OUT`.
-- [ ] T028 [US4] [ui] **The gallery.** From the section's + and `T`: found by name, description and tag, a preview, and a page made from it that opens; a template trashed meanwhile says so; a database of thousands of rows previews its first ones.
-- [ ] T029 [P] [US4] [i18n] **Strings of templates** in `web-next/src/locales/{de,es,nl}.json`.
-- [ ] T030 [US4] [test] **Browser tests of templates.** `web/tests/next-templates.mjs`: the independent test, a database as template, Undo, a reader, keyboard, 390 px.
+- [x] T027 [US4] [ui] **Save as template, and Templates in the sidebar.** For a page and a database; the section, its order and its menus by `wiki/templates.md`; a template can be edited, turned back into a page, and trashed with Undo (FR-010); `saveAsTemplate` leaves `PAGE_LEFT_OUT`.
+- [x] T028 [US4] [ui] **The gallery.** From the section's + and `T`: found by name, description and tag, a preview, and a page made from it that opens; a template trashed meanwhile says so; a database of thousands of rows previews its first ones.
+- [x] T029 [P] [US4] [i18n] **Strings of templates** in `web-next/src/locales/{de,es,nl}.json`.
+- [x] T030 [US4] [test] **Browser tests of templates.** `web/tests/next-templates.mjs`: the independent test, a database as template, Undo, a reader, keyboard, 390 px.
 
 **Checkpoint**: slice 6 pull request.
 

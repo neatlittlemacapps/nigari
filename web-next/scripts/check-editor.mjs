@@ -221,7 +221,7 @@ export const menu = Object.fromEntries(Object.entries(MENU_ICONS).map(([k, C]) =
   check('every page action left out names its reason', PAGE_LEFT_OUT.filter((a) => !a.reason?.trim()).map((a) => a.id), []);
   check('nothing is both in the menu and left out', PAGE_LEFT_OUT.filter((l) => PAGE_ACTIONS.some((a) => a.id === l.id)).map((l) => l.id), []);
   const writer = { place: 'sidebar', canWrite: true, topLevel: false, collection: false };
-  check('a page inside another: every action, trash last', ids(pageMenuSections(writer)), [['addInside', 'newDatabaseInside'], ['favourite', 'openInNewTab'], ['rename', 'duplicate'], ['moveToTop'], ['trash']]);
+  check('a page inside another: every action, trash last', ids(pageMenuSections(writer)), [['addInside', 'newDatabaseInside'], ['favourite', 'openInNewTab'], ['rename', 'duplicate', 'saveAsTemplate'],['moveToTop'], ['trash']]);
   check('another workspace to write in: it can go there', ids(pageMenuSections({ ...writer, elsewhere: true })).at(-2), ['moveToTop', 'moveToWorkspace']);
   // Its own menu, the ⋯ in its top bar (spec 037, T009).
   const own = { ...writer, place: 'page', comments: true, mayHide: true };
@@ -232,7 +232,8 @@ export const menu = Object.fromEntries(Object.entries(MENU_ICONS).map(([k, C]) =
   check('a reader’s: nothing that changes the page', ids(pageMenuSections({ ...own, canWrite: false, narrow: true })), [['comments', 'versionHistory'], ['favourite', 'shareToWeb']]);
   check('a text that did not load: no comments to go to', ids(pageMenuSections({ ...own, comments: false }))[0], ['description', 'versionHistory']);
   check('every page action stands in a menu', PAGE_ACTIONS.filter((a) => !a.in.length).map((a) => a.id), []);
-  check('a page at the top: no move to the top', ids(pageMenuSections({ ...writer, topLevel: true })), [['addInside', 'newDatabaseInside'], ['favourite', 'openInNewTab'], ['rename', 'duplicate'], ['trash']]);
+  check('a page at the top: no move to the top', ids(pageMenuSections({ ...writer, topLevel: true })), [['addInside', 'newDatabaseInside'], ['favourite', 'openInNewTab'], ['rename', 'duplicate', 'saveAsTemplate'], ['trash']]);
+  check('a row of a database: no template that would be one more row', ids(pageMenuSections({ ...writer, inDatabase: true }))[2], ['rename', 'duplicate']);
   check('a database: no page or database added inside', ids(pageMenuSections({ ...writer, collection: true }))[0], ['favourite', 'openInNewTab']);
   check('a reader: nothing that changes the page (FR-006)', ids(pageMenuSections({ ...writer, canWrite: false })), [['favourite', 'openInNewTab']]);
   check(
@@ -240,6 +241,11 @@ export const menu = Object.fromEntries(Object.entries(MENU_ICONS).map(([k, C]) =
     [{ ...writer, elsewhere: true }, { ...own, narrow: true }].flatMap((p) => pageMenuSections(p)).filter((s) => s.length > 3).length,
     0,
   );
+
+  // ---- A template's actions (spec 037, T027).
+  const { TEMPLATE_ACTIONS } = await load('src/actions/template.ts');
+  check('every template action has its icon', TEMPLATE_ACTIONS.filter((a) => !menu[a.fn]).map((a) => a.id), []);
+  check('a template’s menu: trash last, and apart', TEMPLATE_ACTIONS.map((a) => [a.id, a.group]), [['editTemplate', 'change'], ['removeTemplateFlag', 'change'], ['trash', 'danger']]);
 
   // ---- A database row's actions (spec 035, T016): the same rules.
   const { DRAWN_KINDS, VIEW_ACTIONS, VIEW_ELSEWHERE, drawnKinds, viewMenu } = await load('src/actions/view.ts');

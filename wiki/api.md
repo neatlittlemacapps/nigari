@@ -547,7 +547,8 @@ in. [Import and export](import-export.md) covers the shapes it recognises.
 `GET /api/export/{id}` returns Markdown by default. For a document page,
 `?format=html` returns a standalone HTML file, and `?format=html&print=1`
 returns it inline for printing instead of as a download. A database always
-exports as a Markdown table of its rows. `GET /api/export` without a workspace
+exports as a Markdown table of its rows, and `?rows=50` stops it after the
+first 50. `GET /api/export` without a workspace
 covers everything you can read; pass `?workspace={id}` to keep it to one. The
 difference between the Markdown zip and the workspace archive is that the
 archive is lossless and can be imported back.

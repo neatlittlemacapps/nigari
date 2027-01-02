@@ -31,6 +31,7 @@ export type PageAction = {
     | 'openInNewTab'
     | 'rename'
     | 'duplicate'
+    | 'saveAsTemplate'
     | 'moveToTop'
     | 'moveToWorkspace'
     | 'fullWidth'
@@ -63,6 +64,7 @@ export const PAGE_ACTIONS: readonly PageAction[] = [
   { id: 'openInNewTab', fn: 'openInNewTab', group: 'keep', in: ['sidebar'] },
   { id: 'rename', fn: 'edit', group: 'change', in: ['sidebar'], changes: true },
   { id: 'duplicate', fn: 'duplicate', group: 'change', in: ['sidebar'], changes: true },
+  { id: 'saveAsTemplate', fn: 'saveAsTemplate', group: 'change', in: ['sidebar'], changes: true },
   { id: 'moveToTop', fn: 'moveToTop', group: 'place', in: ['sidebar'], changes: true },
   { id: 'moveToWorkspace', fn: 'moveToWorkspace', group: 'place', in: ['sidebar'], changes: true, choice: true },
   { id: 'fullWidth', fn: 'fullWidth', group: 'look', in: ['page'], changes: true },
@@ -72,7 +74,7 @@ export const PAGE_ACTIONS: readonly PageAction[] = [
 /** What web/'s two page menus have that these leave for a later slice of spec
  *  037, and why. An entry without a reason fails check-editor.mjs. */
 export const PAGE_LEFT_OUT: readonly { id: string; reason: string }[] = [
-  { id: 'saveAsTemplate', reason: 'Spec 037, slice 6: templates.' },
+  { id: 'saveAsDatabaseTemplate', reason: 'Spec 037, slice 7: a database’s own templates.' },
   { id: 'importFile', reason: 'Spec 037, slice 8: in and out.' },
   { id: 'exportMarkdown', reason: 'Spec 037, slice 8: in and out.' },
   { id: 'exportHtml', reason: 'Spec 037, slice 8: in and out.' },
@@ -88,6 +90,10 @@ export type PageMenuFor = {
   mayHide?: boolean;
   /** At the top of its workspace already: nowhere higher to move it. */
   topLevel: boolean;
+  /** Straight in a database, as a row of it: a template made from it would
+   *  land beside it, as one more row. A database's own templates are what is
+   *  wanted there (PAGE_LEFT_OUT). */
+  inDatabase?: boolean;
   /** A database: its rows are made in it, not as pages inside it here; it has
    *  no text, and so no comments, versions or width of its own. */
   collection: boolean;
@@ -111,6 +117,7 @@ export function pageMenuSections(page: PageMenuFor): PageAction[][] {
       !(a.bar && page.place === 'page' && !page.narrow) &&
       !(a.id === 'visibility' && !page.mayHide) &&
       !(a.id === 'moveToTop' && page.topLevel) &&
+      !(a.id === 'saveAsTemplate' && page.inDatabase) &&
       !(a.id === 'moveToWorkspace' && !page.elsewhere) &&
       !(a.id === 'comments' && (page.collection || !page.comments)) &&
       !((a.id === 'fullWidth' || a.id === 'versionHistory') && page.collection) &&

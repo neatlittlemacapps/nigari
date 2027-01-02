@@ -6,6 +6,7 @@ import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { Menu, MenuItem, MenuSeparator, MenuSubmenu } from '../ui/Menu';
 import { MenuIcon } from '../editor/menuIcons';
 import type { PageAction } from '../actions/page';
+import { TEMPLATE_ACTIONS, type TemplateAction } from '../actions/template';
 import { WorkspaceMark } from './WorkspaceMark';
 import { DarkIcon, LanguageIcon, LightIcon, NotesIcon, SignOutIcon, SystemIcon, ThemeIcon } from './icons';
 
@@ -164,6 +165,7 @@ const PAGE_LABELS: Record<PageAction['id'], (is: PageState) => string> = {
   openInNewTab: () => t('Open in new tab'),
   rename: () => t('Rename'),
   duplicate: () => t('Duplicate'),
+  saveAsTemplate: () => t('Save as template'),
   moveToTop: () => t('Move to top level'),
   moveToWorkspace: () => t('Move to workspace'),
   fullWidth: () => t('Full width'),
@@ -217,6 +219,34 @@ export function PageMenu({ label, title, sections, is, elsewhere = [], onRun, ..
               />
             ),
           )}
+        </Fragment>
+      ))}
+    </Menu>
+  );
+}
+
+const TEMPLATE_LABELS: Record<TemplateAction['id'], () => string> = {
+  editTemplate: () => t('Edit the template itself'),
+  removeTemplateFlag: () => t('Remove template flag'),
+  trash: () => t('Move to trash'),
+};
+
+/** A template's menu, from its row in the sidebar (spec 037, T027). */
+export function TemplateMenu({ title, onRun, ...m }: Common & { title: string; onRun: (id: TemplateAction['id']) => void }) {
+  return (
+    <Menu open={m.open} sheet={m.sheet} label={t('Template actions')} title={title} backLabel={t('Back')} anchor={m.anchor} onClose={m.onClose} onClosed={m.onClosed}>
+      {TEMPLATE_ACTIONS.map((a, i) => (
+        <Fragment key={a.id}>
+          {i > 0 && TEMPLATE_ACTIONS[i - 1].group !== a.group && <MenuSeparator />}
+          <MenuItem
+            icon={<MenuIcon fn={a.fn} />}
+            label={TEMPLATE_LABELS[a.id]()}
+            danger={a.group === 'danger'}
+            onClick={() => {
+              m.onClose();
+              onRun(a.id);
+            }}
+          />
         </Fragment>
       ))}
     </Menu>

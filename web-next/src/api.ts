@@ -235,6 +235,20 @@ export const api = {
   /** 'default': back to the colour every tag has by itself. */
   setTagColour: (workspaceId: string, tag: string, color: string) => send<unknown>('PUT', '/api/tag-colors', { workspaceId, tag, color }),
   duplicatePage: (id: string) => send<{ id: string }>('POST', `/api/pages/${encodeURIComponent(id)}/duplicate`),
+  /** The templates of this person's workspaces: none is in the page list. */
+  templates: () => send<PageMeta[]>('GET', '/api/templates'),
+  /** A copy of the page, which becomes the template. */
+  saveAsTemplate: (id: string) => send<{ id: string }>('POST', `/api/pages/${encodeURIComponent(id)}/duplicate?asTemplate=1`),
+  /** A page made from a template, beside it and with its title. */
+  pageFromTemplate: (id: string) => send<{ id: string }>('POST', `/api/pages/${encodeURIComponent(id)}/duplicate?fromTemplate=1`),
+  /** An ordinary page again, where it was. */
+  removeTemplateFlag: (id: string) => send<unknown>('PATCH', `/api/pages/${encodeURIComponent(id)}`, { isTemplate: false }),
+  /** What a page holds, as its Markdown export; of a database its first rows. */
+  exportText: async (id: string, rows: number): Promise<string> => {
+    const res = await fetch(`/api/export/${encodeURIComponent(id)}?rows=${rows}`, { credentials: 'same-origin' });
+    if (!res.ok) throw new ApiError(serverMessage('', res.status, '', {}), '', res.status);
+    return res.text();
+  },
   /** To the trash, with every page under it. */
   trashPage: (id: string) => send<{ ok: boolean }>('DELETE', `/api/pages/${encodeURIComponent(id)}`),
   restorePage: (id: string) => send<{ ok: boolean }>('POST', `/api/pages/${encodeURIComponent(id)}/restore`),

@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"path"
 	"sort"
+	"strconv"
 	"strings"
 )
 
@@ -419,6 +420,12 @@ func safeFilename(name string) string {
 // collectionMarkdown renders a database page as a Markdown table of the rows
 // userID may read. "" is an anonymous visitor of a shared link.
 func (s *Server) collectionMarkdown(p *page, userID string) (string, error) {
+	return s.collectionMarkdownRows(p, userID, -1)
+}
+
+// collectionMarkdownRows is collectionMarkdown with at most `most` rows, the
+// first ones; a negative number means all of them (SQLite's LIMIT).
+func (s *Server) collectionMarkdownRows(p *page, userID string, most int) (string, error) {
 	var schemaJSON string
 	if err := s.db.QueryRow(`SELECT schema FROM collections WHERE page_id = ?`, p.ID).Scan(&schemaJSON); err != nil {
 		return pageMarkdown(p), nil
@@ -457,8 +464,8 @@ func (s *Server) collectionMarkdown(p *page, userID string) (string, error) {
 	b.WriteString("\n")
 
 	rule, ruleArgs := s.privateRowRule(userID, p.ID)
-	rows, err := s.db.Query(`SELECT title, props FROM pages WHERE parent_id = ? AND trashed_at IS NULL AND `+rule+` ORDER BY position, created_at, id`,
-		append([]any{p.ID}, ruleArgs...)...)
+	rows, err := s.db.Query(`SELECT title, props FROM pages WHERE parent_id = ? AND trashed_at IS NULL AND `+rule+` ORDER BY position, created_at, id LIMIT ?`,
+		append(append([]any{p.ID}, ruleArgs...), most)...)
 	if err != nil {
 		return "", err
 	}
@@ -558,7 +565,13 @@ func (s *Server) handleExportPage(w http.ResponseWriter, r *http.Request) {
 	}
 	md := ""
 	if p.Type == "collection" {
-		md, err = s.collectionMarkdown(p, requestUser(r).ID)
+		// rows=N: its first N only. The template gallery shows what a database
+		// holds, and one of thousands of rows is not read whole for that.
+		most := -1
+		if n, err := strconv.Atoi(r.URL.Query().Get("rows")); err == nil && n > 0 {
+			most = n
+		}
+		md, err = s.collectionMarkdownRows(p, requestUser(r).ID, most)
 		if err != nil {
 			httpError(w, 500, err.Error())
 			return

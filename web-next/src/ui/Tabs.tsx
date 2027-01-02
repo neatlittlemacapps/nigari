@@ -43,17 +43,20 @@ export type TabsProps = {
   quiet?: boolean;
   /** With `quiet`: stands in the place of `end` until that shows. */
   resting?: ReactNode;
+  /** On a phone: tabs a finger can hit. */
+  finger?: boolean;
   children: ReactNode;
 };
 
 const tab = cva(
   [
-    'flex shrink-0 items-center gap-100 h-button-height-sm px-button-padding-x-sm rounded-button text-sm whitespace-nowrap cursor-pointer',
+    'flex shrink-0 items-center justify-center gap-100 px-button-padding-x-sm rounded-button whitespace-nowrap cursor-pointer',
     'focus-visible:outline-(length:--focus-width) focus-visible:outline-solid focus-visible:outline-focus',
   ],
   {
     variants: {
       on: { true: 'bg-hover text-text-default', false: 'text-text-muted hover:text-text-default' },
+      finger: { true: 'h-button-height-finger min-w-button-height-finger text-md', false: 'h-button-height-sm text-sm' },
     },
   },
 );
@@ -66,7 +69,7 @@ const quietly = cva('flex shrink-0', { variants: { shown: { true: '', false: 'in
  *  in there; two rows of them can hold the same one. */
 export const tabOf = (value: string, within: ParentNode = document) => [...within.querySelectorAll<HTMLElement>('[data-tab]')].find((t) => t.dataset.tab === value) ?? null;
 
-export function Tabs({ label, items, value, onValueChange, menu, add, after, end, quiet = false, resting, children }: TabsProps) {
+export function Tabs({ label, items, value, onValueChange, menu, add, after, end, quiet = false, resting, finger = false, children }: TabsProps) {
   const root = useRef<HTMLDivElement>(null);
   const hovered = useOver(root, { on: quiet });
   const [focused, setFocused] = useState(false);
@@ -104,7 +107,7 @@ export function Tabs({ label, items, value, onValueChange, menu, add, after, end
                 key={item.value}
                 value={item.value}
                 data-tab={item.value}
-                className={tab({ on: item.value === value })}
+                className={tab({ on: item.value === value, finger })}
                 aria-haspopup={menu ? 'menu' : undefined}
                 aria-description={menu && item.value === value ? menu.hint : undefined}
                 onClick={(e) => {

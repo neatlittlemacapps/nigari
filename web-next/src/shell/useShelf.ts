@@ -23,6 +23,8 @@ import { draftsOfHeads, listenHeads } from '../pages/unsavedHead';
 export type Shelf = {
   /** null until the first answer. */
   pages: PageMeta[] | null;
+  /** The templates of every workspace, which `pages` leaves out (spec 037). */
+  templates: PageMeta[];
   favorites: string[];
   /** Shows at once; rejects with the server's refusal, taken back. */
   toggleFavorite: (id: string) => Promise<unknown>;
@@ -41,6 +43,7 @@ const written = (pages: PageMeta[], changes: ReadonlyMap<string, HeadPatch>): Pa
 
 export function useShelf(): Shelf {
   const [pages, setPages] = useState<PageMeta[] | null>(null);
+  const [templates, setTemplates] = useState<PageMeta[]>([]);
   const [read, setRead] = useState(0);
   const [favorites, setFavorites] = useState<string[]>([]);
   const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
@@ -56,11 +59,13 @@ export function useShelf(): Shelf {
   const reload = useCallback(() => {
     const n = ++seq.current;
     loading.current = true;
-    Promise.all([api.pages(), api.favorites().catch(() => [] as string[]), api.workspaces()]).then(
-      ([p, f, w]) => {
+    // Without the templates the pages are still there: the last ones stay.
+    Promise.all([api.pages(), api.favorites().catch(() => [] as string[]), api.workspaces(), api.templates().catch(() => null)]).then(
+      ([p, f, w, tpl]) => {
         if (n !== seq.current) return;
         loading.current = false;
         setPages(p);
+        if (tpl) setTemplates(tpl);
         setRead(n);
         setFavorites(f);
         // The same answer keeps the old list, so nothing that depends on it
@@ -132,6 +137,7 @@ export function useShelf(): Shelf {
         saved: (id, patch) => {
           setDrafts(draftsOfHeads());
           setPages((cur) => cur && written(cur, new Map([[id, patch]])));
+          setTemplates((cur) => written(cur, new Map([[id, patch]])));
           // A list on its way may have been read before this was saved.
           if (loading.current) reload();
         },
@@ -139,6 +145,7 @@ export function useShelf(): Shelf {
     [reload],
   );
   const shown = useMemo(() => pages && written(pages, drafts), [pages, drafts]);
+  const shownTemplates = useMemo(() => written(templates, drafts), [templates, drafts]);
 
   // A star answers at once, and a second press undoes the first whatever the
   // connection (code review: until the list was read again it did not change,
@@ -170,5 +177,5 @@ export function useShelf(): Shelf {
     queue.current = sent.catch(() => {});
     return sent;
   };
-  return { pages: shown, favorites: shownFavorites, toggleFavorite, workspaces, failed, reload, read };
+  return { pages: shown, templates: shownTemplates, favorites: shownFavorites, toggleFavorite, workspaces, failed, reload, read };
 }
